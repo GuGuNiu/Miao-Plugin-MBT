@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咕咕牛 - 咕咕牛的仓库推送列表</title>
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-SemiBold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    :root {
+      --bg-container: #fcfdff;
+      --card-bg: #f8faff;
+      --card-border: #dfe7f4;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --brand-deep: #1e3a8a;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 760px;
+      margin: 0 auto;
+      padding: 10px 12px 16px;
+      color: var(--text-primary);
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      line-height: 1.5;
+      background: transparent !important;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body.layout-compact {
+      width: 920px;
+    }
+
+    .main-wrapper {
+      position: relative;
+      padding: 5px;
+      border: 2.5px solid #c5d5ef;
+      border-radius: 32px;
+      background: repeating-linear-gradient(-45deg, #dde5f6 0 8px, #eef2fc 8px 16px);
+      box-shadow:
+        0 10px 24px -6px rgba(59, 130, 246, 0.1),
+        0 8px 0 #dbe4f3,
+        inset 0 1px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      background-color: var(--bg-container);
+      border: 2px solid #ffffff;
+      border-radius: 26px;
+      box-shadow:
+        inset 0 0 0 1.5px #e8eef9,
+        inset 0 4px 12px rgba(59, 130, 246, 0.04);
+      overflow: hidden;
+    }
+
+    .header {
+      position: relative;
+      padding: 24px 28px 36px;
+      background: linear-gradient(135deg, #ebf3ff 0%, #f4f3ff 54%, #fbf3ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    .header::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 24px;
+      background-image:
+        radial-gradient(ellipse 64% 95% at 50% 100%, rgba(147, 197, 253, 0.2) 0%, transparent 75%),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 712 24' preserveAspectRatio='none' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 15C130 23 250 4 370 14C490 23 600 6 712 14V24H0V15Z' fill='%23fcfdff' fill-opacity='0.78'/%3E%3Cpath d='M0 19C170 7 330 24 496 13C596 6 656 16 712 19V24H0V19Z' fill='%23fcfdff'/%3E%3Cpath d='M28 13C160 22 280 4 410 14C526 22 618 8 688 14' stroke='%23bfdbfe' stroke-width='1.2' stroke-dasharray='5 5' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .header-bg-scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.75;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .header-info {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .header-mini-mascot {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 auto;
+      filter: drop-shadow(0 3px 4px rgba(59, 130, 246, 0.16));
+    }
+
+    .header-info h1 {
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.4px;
+      color: var(--brand-deep);
+      text-shadow: 0 2px 0 #ffffff;
+    }
+
+    .header-subtitle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nameplate {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3.5px 10px;
+      border: 1.5px solid #1e40af;
+      border-radius: 6px 10px 10px 2px;
+      background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+      box-shadow: 2px 2px 0 #bfdbfe;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 1.3px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .nameplate::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fde047;
+      box-shadow: 0 0 4px #fde047;
+      flex-shrink: 0;
+    }
+
+    .version-capsule {
+      padding: 3px 9px 2px;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 99px;
+      background: #ffffff;
+      box-shadow: 0 2px 0 rgba(22, 163, 74, 0.08);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: #16a34a;
+      white-space: nowrap;
+    }
+
+    .header-rail {
+      flex: 1 1 auto;
+      max-width: 140px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-rail::before {
+      content: '';
+      flex: 1 1 auto;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #93c5fd 0, #93c5fd 5px, transparent 5px, transparent 10px);
+    }
+
+    .header-rail::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1;
+      color: #93c5fd;
+    }
+
+    .header-right {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .tips {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3.5px 11px 3.5px 4px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px dashed rgba(126, 179, 247, 0.75);
+      color: #1e40af;
+      box-shadow: 0 2px 0 rgba(191, 219, 254, 0.45);
+    }
+
+    .tips::before {
+      content: '';
+      width: 20px;
+      height: 14px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      background-color: #3b82f6;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 11px;
+    }
+
+    .content {
+      padding: 8px 26px 16px;
+      background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.35'/%3E%3C/svg%3E");
+      background-size: 140px 140px;
+    }
+
+    .overview-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      border: 2px solid #d6e4f7;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+      box-shadow:
+        0 4px 0 #e2ecfb,
+        inset 0 2px 0 #ffffff;
+    }
+
+    .overview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .overview-metrics {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .metric-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .metric-item + .metric-item {
+      padding-left: 14px;
+      border-left: 1.5px dashed #dbe5f4;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .metric-val {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--brand-deep);
+    }
+
+    .metric-unit {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .state-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px 2px;
+      border: 1.5px solid;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .state-badge::before {
+      content: '';
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .state-badge.is-on {
+      border-color: #6ee7b7;
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      box-shadow: 0 2px 0 #a7f3d0;
+      color: #059669;
+    }
+
+    .state-badge.is-on::before {
+      background: #10b981;
+    }
+
+    .state-badge.is-off {
+      border-color: #fda4af;
+      background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%);
+      box-shadow: 0 2px 0 #fecdd3;
+      color: #e11d48;
+    }
+
+    .state-badge.is-off::before {
+      background: #f43f5e;
+    }
+
+    .state-badge.is-warn {
+      border-color: #f3c862;
+      background: linear-gradient(180deg, #fef9e7 0%, #fef0c7 100%);
+      box-shadow: 0 2px 0 #faeab4;
+      color: #92400e;
+    }
+
+    .state-badge.is-warn::before {
+      background: #f59e0b;
+    }
+
+    .overview-switches {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 9px;
+      border-top: 1.5px dashed #dce7f7;
+    }
+
+    .switches-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .switches-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .sw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2.5px 9px;
+      border: 1.5px solid;
+      border-radius: 8px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .sw-chip::before {
+      content: '';
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sw-chip.on {
+      border-color: #86efac;
+      background: #ffffff;
+      box-shadow: 0 1.5px 0 #bbf7d0;
+      color: #065f46;
+    }
+
+    .sw-chip.on::before {
+      background: #10b981;
+    }
+
+    .sw-chip.off {
+      border-color: #fecdd3;
+      background: #fff8f8;
+      box-shadow: 0 1.5px 0 #ffe4e6;
+      color: #be123c;
+    }
+
+    .sw-chip.off::before {
+      background: #f43f5e;
+    }
+
+    .repo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .repo-card {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      border: 2px solid var(--repo-border, #dce6f5);
+      border-radius: 20px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--repo-bloom, #f6f9ff) 100%);
+      box-shadow:
+        0 4px 0 var(--repo-lip, #e3ecf9),
+        inset 0 2px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .provider-github {
+      --repo-border: #d5e2f7;
+      --repo-bloom: #f6f9ff;
+      --repo-lip: #e1eaf9;
+      --bay-bg: linear-gradient(135deg, #f3f7ff 0%, #eaf1ff 100%);
+      --bay-stroke: #b5ccf4;
+    }
+
+    .provider-gitee {
+      --repo-border: #f7cfd6;
+      --repo-bloom: #fff8f9;
+      --repo-lip: #fae0e5;
+      --bay-bg: linear-gradient(135deg, #fff5f6 0%, #ffe8eb 100%);
+      --bay-stroke: #f6b5c0;
+    }
+
+    .provider-gitlab {
+      --repo-border: #f8d8be;
+      --repo-bloom: #fffaf5;
+      --repo-lip: #fbe7d4;
+      --bay-bg: linear-gradient(135deg, #fff8f1 0%, #ffedd9 100%);
+      --bay-stroke: #f5c397;
+    }
+
+    .provider-gitea {
+      --repo-border: #c6ebd8;
+      --repo-bloom: #f5fdf8;
+      --repo-lip: #daf4e7;
+      --bay-bg: linear-gradient(135deg, #f1fcf5 0%, #e1f8ea 100%);
+      --bay-stroke: #9ce0bd;
+    }
+
+    .provider-gitcode,
+    .provider-cnb,
+    .provider-generic {
+      --repo-border: #cce2fb;
+      --repo-bloom: #f4faff;
+      --repo-lip: #deedfc;
+      --bay-bg: linear-gradient(135deg, #f0f7ff 0%, #e4f0ff 100%);
+      --bay-stroke: #a5cbf6;
+    }
+
+    .repo-card.is-warn {
+      --repo-border: #f3c862;
+      --repo-bloom: #fffcf3;
+      --repo-lip: #f7e8bd;
+    }
+
+    .repo-main {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 13px 12px 13px 16px;
+      z-index: 2;
+    }
+
+    .repo-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .repo-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .repo-sub-key {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 1.5px 7px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .repo-url-row {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .repo-url {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .repo-groups {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .row-tag {
+      flex: 0 0 auto;
+      padding: 2px 7px;
+      border: 1px solid #dbe4f3;
+      border-radius: 6px;
+      background: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #475569;
+    }
+
+    .group-chip {
+      padding: 3px 8px 1.5px;
+      border: 1.5px solid #c7dcf7;
+      border-radius: 7px;
+      background: #ffffff;
+      box-shadow: 0 1.5px 0 #e6effb;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.3px;
+      color: #1e3a8a;
+      white-space: nowrap;
+    }
+
+    .group-more {
+      padding: 2.5px 7px 1.5px;
+      border: 1.5px dashed #93c5fd;
+      border-radius: 7px;
+      background: #eff6ff;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      color: #1d4ed8;
+      white-space: nowrap;
+    }
+
+    .group-empty {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .repo-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 7px;
+      border-top: 1.5px dashed #e2e9f5;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .meta-dot {
+      color: #cbd5e1;
+    }
+
+    .meta-strong-on {
+      color: #059669;
+      font-weight: 800;
+    }
+
+    .meta-strong-off {
+      color: #94a3b8;
+      font-weight: 700;
+    }
+
+    .repo-side {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 146px;
+      padding: 12px 14px 12px 26px;
+      flex-shrink: 0;
+      background: var(--bay-bg);
+      z-index: 2;
+    }
+
+    .wave-divider-svg {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      left: -1px;
+      width: 24px;
+      height: calc(100% + 2px);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .wave-divider-svg .wave-fill {
+      fill: var(--repo-bloom, #f6f9ff);
+    }
+
+    .wave-divider-svg .wave-stroke {
+      fill: none;
+      stroke: var(--bay-stroke, #cbd5e1);
+      stroke-width: 1.8;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+    }
+
+    .provider-tile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 7px;
+      border: 2px solid #ffffff;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 3px 0 rgba(148, 163, 184, 0.25),
+        inset 0 1px 0 #ffffff;
+    }
+
+    .provider-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .provider-name {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #475569;
+      white-space: nowrap;
+    }
+
+    .value.status-bottom {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3.5px 11px;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .value.status-bottom::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    .value.status-bottom.is-ok {
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+      border: 1.5px solid #6ee7b7;
+      box-shadow: 0 2px 0 #a7f3d0;
+      color: #059669;
+    }
+
+    .value.status-bottom.is-warn {
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+      border: 1.5px solid #fda4af;
+      box-shadow: 0 2px 0 #fecdd3;
+      color: #e11d48;
+    }
+
+    .value.status-bottom.is-muted {
+      background: linear-gradient(180deg, #ffffff 0%, #fef9e7 100%);
+      border: 1.5px solid #f3c862;
+      box-shadow: 0 2px 0 #faeab4;
+      color: #92400e;
+    }
+
+    .empty-state {
+      padding: 28px 20px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 18px;
+      background: #f8fafc;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .command-bar {
+      margin-top: 14px;
+      padding: 11px 15px;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 14px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .command-main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .command-tag {
+      padding: 2.5px 8px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 6px;
+      background: #eff6ff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+
+    .command-example {
+      padding: 2.5px 9px;
+      border: 1.5px solid #dbe4f0;
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 1.5px 0 #e2e8f0;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+
+    .command-sub {
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .command-sub code {
+      padding: 1px 5px;
+      border: 1px solid #dbe4f0;
+      border-radius: 5px;
+      background: #ffffff;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+
+    .overview-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .page-capsule {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px 2px;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 99px;
+      background: #eff6ff;
+      box-shadow: 0 2px 0 #dbeafe;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #1d4ed8;
+      white-space: nowrap;
+    }
+
+    .repo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .compact-card {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      padding: 0;
+      border: 1.5px solid var(--repo-border, #dce6f5);
+      border-radius: 15px;
+      background: var(--repo-bloom, #f6f9ff);
+      box-shadow:
+        0 3px 0 var(--repo-lip, #e3ecf9),
+        inset 0 1.5px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .compact-card.is-warn {
+      --repo-border: #f3c862;
+      --repo-bloom: #fffcf3;
+      --repo-lip: #f7e8bd;
+    }
+
+    .compact-side {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 56px;
+      padding: 8px 13px 8px 7px;
+      flex-shrink: 0;
+      background: var(--bay-bg);
+    }
+
+    .compact-wave-svg {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      right: -1px;
+      width: 12px;
+      height: calc(100% + 2px);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .compact-wave-svg .wave-fill {
+      fill: var(--repo-bloom, #f6f9ff);
+    }
+
+    .compact-wave-svg .wave-stroke {
+      fill: none;
+      stroke: var(--bay-stroke, #cbd5e1);
+      stroke-width: 1.5;
+      stroke-dasharray: 3.5 2.5;
+      stroke-linecap: round;
+    }
+
+    .compact-provider-tile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 5px;
+      border: 1.5px solid #ffffff;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow:
+        0 2px 0 rgba(148, 163, 184, 0.22),
+        inset 0 1px 0 #ffffff;
+      flex-shrink: 0;
+    }
+
+    .compact-provider-logo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .compact-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 8px 10px 8px 7px;
+    }
+
+    .compact-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .compact-id-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .compact-top-side {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+    }
+
+    .compact-name-box {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .compact-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+
+    .compact-sub {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 9.5px;
+      font-weight: 500;
+      line-height: 1.15;
+      color: var(--text-muted);
+    }
+
+    .compact-status {
+      flex: 0 0 auto;
+      padding: 2.5px 8px;
+      border-radius: 7px;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .compact-status.is-ok {
+      border: 1px solid #86efac;
+      background: #ecfdf5;
+      color: #059669;
+    }
+
+    .compact-status.is-warn {
+      border: 1px solid #fda4af;
+      background: #fff1f2;
+      color: #e11d48;
+    }
+
+    .compact-status.is-muted {
+      border: 1px solid #f3c862;
+      background: #fef9e7;
+      color: #92400e;
+    }
+
+    .compact-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px dashed #e2e9f5;
+      min-width: 0;
+    }
+
+    .compact-row-tag {
+      flex: 0 0 auto;
+      padding: 1.5px 6px;
+      border: 1px solid #dbe4f3;
+      border-radius: 5px;
+      background: #ffffff;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #475569;
+      white-space: nowrap;
+    }
+
+    .compact-groups {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .compact-group-chip {
+      padding: 2px 6px 1px;
+      border: 1px solid #c7dcf7;
+      border-radius: 6px;
+      background: #ffffff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      color: #1e3a8a;
+      white-space: nowrap;
+    }
+
+    .compact-group-more {
+      padding: 2px 5.5px 1px;
+      border: 1px dashed #93c5fd;
+      border-radius: 6px;
+      background: #eff6ff;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1;
+      color: #1d4ed8;
+      white-space: nowrap;
+    }
+
+    .compact-meta {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 0 0 auto;
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .compact-meta strong {
+      font-weight: 800;
+    }
+
+    .footer {
+      padding: 4px 26px 18px;
+      text-align: center;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-container);
+    }
+
+    .footer svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+
+<body class="{{if isCompactLayout}}layout-compact{{/if}}">
+  <div class="main-wrapper">
+    <div class="container">
+      <header class="header">
+        <svg class="header-bg-scene" viewBox="0 0 712 124" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="582" cy="24" r="52" fill="#dbeafe" opacity="0.55" />
+          <circle cx="652" cy="90" r="36" fill="#f3e8ff" opacity="0.55" />
+          <path d="M446 84h58c7.7 0 14-6.3 14-14 0-6.9-5-12.6-11.5-13.8C504.5 46.5 496 39 485.5 39c-9.6 0-17.6 6.3-20.4 15-1.2-.4-2.5-.6-3.9-.6-7.2 0-13.2 5.8-13.2 13V84z" fill="#ffffff" opacity="0.75" />
+          <path d="M352 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#93c5fd" opacity="0.7" />
+          <path d="M546 88l1.6 3.8 3.8 1.6-3.8 1.6-1.6 3.8-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#c084fc" opacity="0.6" />
+          <circle cx="268" cy="18" r="2.2" fill="#bfdbfe" />
+        </svg>
+
+        <div class="header-info">
+          <div class="header-title-row">
+            <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+              <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M12 8C15 12 11 16 6 15" fill="#93c5fd" />
+              <circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+              <circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+              <rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+              <circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+              <circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+            </svg>
+            <h1>咕咕牛的仓库推送列表</h1>
+          </div>
+          <div class="header-subtitle">
+            <span class="nameplate">/PUSH BOARD/</span>
+            {{if version}}<span class="version-capsule">{{version}}</span>{{/if}}
+            <span class="header-rail"></span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <span class="tips">{{if autoCheck}}每 {{checkInterval || 5}} 分钟自动巡检{{else}}自动巡检已暂停{{/if}}</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="overview-bar">
+          <div class="overview-top">
+            <div class="overview-metrics">
+              <div class="metric-item">
+                <span class="metric-label">订阅仓库</span>
+                <strong class="metric-val">{{repoCount}}</strong>
+                <span class="metric-unit">个</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">推送群聊</span>
+                <strong class="metric-val">{{groupCount}}</strong>
+                <span class="metric-unit">个</span>
+              </div>
+              <div class="metric-item">
+                <span class="metric-label">全局主人私聊</span>
+                <span class="state-badge {{if masterNotify}}is-on{{else}}is-off{{/if}}">{{if masterNotify}}开启{{else}}关闭{{/if}}</span>
+              </div>
+            </div>
+            <div class="overview-badges">
+              {{if isPaged}}<span class="page-capsule">第 {{currentPage}} / {{totalPages}} 页 · 本页 {{pageRepoCount}} 个</span>{{/if}}
+              {{if warnCount > 0}}<span class="state-badge is-warn">异常 {{warnCount}} 个</span>{{/if}}
+              <span class="state-badge {{if autoCheck}}is-on{{else}}is-warn{{/if}}">{{if autoCheck}}巡检运行中{{else}}巡检已暂停{{/if}}</span>
+            </div>
+          </div>
+
+          <div class="overview-switches">
+            <span class="switches-title">推送事件</span>
+            <div class="switches-pills">
+              {{each eventSwitches sw}}
+              <span class="sw-chip {{if sw.enabled}}on{{else}}off{{/if}}">{{sw.short}}</span>
+              {{/each}}
+            </div>
+          </div>
+        </section>
+
+        {{if repos && repos.length > 0}}
+        {{if isCompactLayout}}
+        <div class="repo-grid">
+          {{each repos repo}}
+          <article class="compact-card provider-{{repo.provider}}{{if repo.nobodyReceives || repo.failCount > 0}} is-warn{{/if}}">
+            <div class="compact-side">
+              <div class="compact-provider-tile">
+                <img class="compact-provider-logo" src="{{Cow_Res_Path}}picture/code/{{repo.codeIcon}}" alt="" />
+              </div>
+              <svg class="compact-wave-svg" viewBox="0 0 12 100" preserveAspectRatio="none">
+                <path class="wave-fill" d="M12 0 H5 C1 16, 10 33, 5 50 C0 67, 10 84, 5 100 H12 Z" />
+                <path class="wave-stroke" d="M5 0 C1 16, 10 33, 5 50 C0 67, 10 84, 5 100" />
+              </svg>
+            </div>
+
+            <div class="compact-body">
+              <div class="compact-top">
+                <div class="compact-id-group">
+                  <div class="compact-name-box">
+                    <span class="compact-name">{{repo.displayName}}</span>
+                    {{if repo.subKey}}<span class="compact-sub">{{repo.subKey}}</span>{{/if}}
+                  </div>
+                </div>
+                <div class="compact-top-side">
+                  {{if repo.nobodyReceives}}
+                  <span class="compact-status is-warn">无人接收</span>
+                  {{else if repo.failCount > 0}}
+                  <span class="compact-status is-muted">异常 {{repo.failCount}} 次</span>
+                  {{/if}}
+                  <div class="compact-meta">
+                    <strong class="{{if repo.masterEffective}}meta-strong-on{{else}}meta-strong-off{{/if}}">{{repo.masterShortText}}</strong>
+                    <span class="meta-dot">·</span>
+                    <span>PR {{if repo.pullWatch}}开{{else}}关{{/if}}</span>
+                    <span class="meta-dot">·</span>
+                    <span>{{if repo.lastSuccessText}}{{repo.lastSuccessText}}{{else}}待巡检{{/if}}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="compact-bottom">
+                <span class="compact-row-tag">推送群</span>
+                <div class="compact-groups">
+                  {{if repo.visibleGroups && repo.visibleGroups.length > 0}}
+                  {{each repo.visibleGroups gid}}
+                  <span class="compact-group-chip">{{gid}}</span>
+                  {{/each}}
+                  {{if repo.groupOverflow > 0}}<span class="compact-group-more">+{{repo.groupOverflow}}</span>{{/if}}
+                  {{else}}
+                  <span class="group-empty">未指定群</span>
+                  {{/if}}
+                </div>
+              </div>
+            </div>
+          </article>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="repo-list">
+          {{each repos repo}}
+          <article class="repo-card provider-{{repo.provider}}{{if repo.nobodyReceives}} is-warn{{/if}}">
+            <div class="repo-main">
+              <div class="repo-head">
+                <span class="repo-title">{{repo.displayName}}</span>
+                {{if repo.subKey}}<span class="repo-sub-key">{{repo.subKey}}</span>{{/if}}
+              </div>
+
+              <div class="repo-url-row">
+                <span class="repo-url">{{repo.url}}</span>
+              </div>
+
+              <div class="repo-groups">
+                <span class="row-tag">推送群</span>
+                {{if repo.visibleGroups && repo.visibleGroups.length > 0}}
+                {{each repo.visibleGroups gid}}
+                <span class="group-chip">{{gid}}</span>
+                {{/each}}
+                {{if repo.groupOverflow > 0}}<span class="group-more">+{{repo.groupOverflow}} 群</span>{{/if}}
+                {{else}}
+                <span class="group-empty">未指定群</span>
+                {{/if}}
+              </div>
+
+              <div class="repo-meta">
+                <span>主人私聊：<strong class="{{if repo.masterEffective}}meta-strong-on{{else}}meta-strong-off{{/if}}">{{repo.masterText}}</strong></span>
+                <span class="meta-dot">·</span>
+                <span>PR 监听：{{if repo.pullWatch}}开启{{else}}关闭{{/if}}</span>
+                <span class="meta-dot">·</span>
+                <span>{{if repo.lastSuccessText}}上次巡检 {{repo.lastSuccessText}}{{else}}待首次巡检{{/if}}</span>
+              </div>
+            </div>
+
+            <div class="repo-side">
+              <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+                <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+                <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+              </svg>
+              <div class="provider-tile">
+                <img class="provider-logo" src="{{Cow_Res_Path}}picture/code/{{repo.codeIcon}}" alt="" />
+              </div>
+              <span class="provider-name">{{repo.providerLabel}}</span>
+              {{if repo.nobodyReceives}}
+              <span class="value status-bottom is-warn">无人接收</span>
+              {{else if repo.failCount > 0}}
+              <span class="value status-bottom is-muted">异常 {{repo.failCount}} 次</span>
+              {{/if}}
+            </div>
+          </article>
+          {{/each}}
+        </div>
+        {{/if}}
+        {{else}}
+        <div class="empty-state">现在还没有订阅任何 Git 仓库，发 #咕咕牛订阅 &lt;仓库&gt; [群号] 就可以添加。</div>
+        {{/if}}
+
+        <div class="command-bar">
+          <div class="command-main">
+            {{if isPaged}}
+            <span class="command-tag">分页查看</span>
+            {{if nextPage > 0}}
+            <span class="command-example">#咕咕牛推送列表 {{nextPage}}</span>
+            {{else}}
+            <span class="command-example">#咕咕牛推送列表 1</span>
+            {{/if}}
+            {{else}}
+            <span class="command-tag">常用指令</span>
+            <span class="command-example">#咕咕牛订阅 &lt;仓库&gt; [群号]</span>
+            {{/if}}
+            <span class="command-example">#咕咕牛退订 &lt;仓库&gt; [群号/全部]</span>
+          </div>
+          <p class="command-sub">改主人私聊：<code>#咕咕牛主人推送 [仓库] &lt;开/关&gt;</code> · 改事件开关：<code>#咕咕牛订阅事件</code>{{if isPaged}} · 按页查看：<code>#咕咕牛推送列表 &lt;页码&gt;</code>{{/if}}</p>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
+        </svg>
+        <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('load', function () {
+      requestAnimationFrame(function () {
+        console.log('CowCoo:Morpheus-Ready');
+      });
+    });
+  </script>
+</body>
+
+</html>

@@ -1,4 +1,4 @@
-﻿﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
@@ -39,22 +39,24 @@
     }
 
     :root {
-      --bg-color: #f0f2f5;
-      --container-bg: #ffffff;
-      --text-primary: #1f2937;
-      --text-secondary: #4b5563;
-      --text-muted: #9ca3af;
-      --accent-color: #3b82f6;
-      --accent-light: rgba(59, 130, 246, 0.1);
-      --accent-border: #e5e7eb;
-      --card-bg: #f8fafc;
-      --success-color: #10b981;
-      --warning-color: #f59e0b;
+      --bg-container: #fcfdff;
+      --card-bg: #f5f8ff;
+      --card-border: #e2e8f5;
+      --stroke-cartoon: #334155;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --accent-blue: #3b82f6;
+      --accent-amber: #f59e0b;
+      --accent-purple: #8b5cf6;
+      --accent-pink: #ec4899;
+      --accent-teal: #14b8a6;
+      --success-color: #4fa985;
+      --success-bg: #eaf8f1;
+      --success-border: #b7e4cf;
       --error-color: #ef4444;
-      --highlight-purple: #8b5cf6;
-      --container-glow-blue: rgba(59, 130, 246, 0.28);
-      --container-glow-purple: rgba(139, 92, 246, 0.2);
-      --container-glow-purple-inner: rgba(139, 92, 246, 0.05);
+      --error-bg: #fee2e2;
+      --error-border: #fca5a5;
     }
 
     * {
@@ -65,57 +67,68 @@
 
     body {
       font-family: 'Noto Sans SC', sans-serif;
-        color: var(--text-primary);
+      color: var(--text-primary);
       background: transparent !important;
-      padding: 15px;
-      width: 580px;
+      padding: 8px 11px 18px 11px;
+      width: 600px;
       margin: 0 auto;
       -webkit-font-smoothing: antialiased;
     }
 
-    .container {
-      width: 100%;
-      background: var(--container-bg);
-      border-radius: 20px;
+    
+    .main-wrapper {
       position: relative;
-      overflow: hidden;
-      border: 1px solid var(--accent-border);
+      border-radius: 32px;
+      padding: 5px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #dde5f6 0px,
+        #dde5f6 8px,
+        #eef2fc 8px,
+        #eef2fc 16px
+      );
+      border: 2.5px solid #c5d5ef;
       box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.08),
-        0 0 21px var(--container-glow-blue),
-        0 0 42px var(--container-glow-purple),
-        inset 0 0 14px var(--container-glow-purple-inner);
+        0 14px 32px -8px rgba(59, 130, 246, 0.12),
+        0 0 22px rgba(59, 130, 246, 0.1),
+        0 0 46px rgba(59, 130, 246, 0.05),
+        0 8px 0 #dbe4f3,
+        inset 0 1px 0 #ffffff;
+      overflow: hidden;
     }
 
+    .container {
+      width: 100%;
+      background: var(--bg-container);
+      border-radius: 26px;
+      position: relative;
+      overflow: hidden;
+      border: 2px solid #ffffff;
+      box-shadow:
+        inset 0 0 0 1.5px #e8eef9,
+        inset 0 4px 12px rgba(59, 130, 246, 0.04);
+    }
+
+    
     .header {
-      padding: 35px 50px;
-      background-color: #ffffff;
-      background-image:
-        radial-gradient(circle at 85% 15%, rgba(59, 130, 246, 0.15) 0%, transparent 45%),
-        linear-gradient(to top, rgba(59, 130, 246, 0.05) 0%, transparent 35%),
-        repeating-linear-gradient(45deg, rgba(59, 130, 246, 0.03) 0, rgba(59, 130, 246, 0.03) 1px, transparent 1px, transparent 10px),
-        repeating-linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0, rgba(59, 130, 246, 0.04) 2px, transparent 2px, transparent 24px),
-        radial-gradient(rgba(59, 130, 246, 0.1) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 15px 15px;
-      border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+      padding: 32px 40px 28px;
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 55%, #fdf4ff 100%);
+      border-bottom: 2px dashed #dbe4f3;
       display: flex;
       justify-content: space-between;
       align-items: center;
       position: relative;
-      box-shadow:
-        inset 0 0 50px rgba(59, 130, 246, 0.05),
-        0 8px 20px -8px rgba(0, 0, 0, 0.08);
       overflow: hidden;
       z-index: 5;
     }
 
-    .header::after {
-      content: '';
+    
+    .header-bg-scene {
       position: absolute;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: repeating-linear-gradient(0deg, rgba(59, 130, 246, 0.03) 0px, rgba(59, 130, 246, 0.03) 1px, transparent 1px, transparent 3px);
+      inset: 0;
       pointer-events: none;
-      z-index: 1;
+      z-index: 0;
+      opacity: 0.75;
     }
 
     .header-info {
@@ -123,65 +136,118 @@
       z-index: 2;
     }
 
-    .header-info h1 {
-      font-size: 24px;
-      font-weight: 800;
-      color: #1e40af;
-      letter-spacing: -0.5px;
+    
+    .header-title-row {
       display: flex;
-      align-items: baseline;
-      text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.8);
-      margin-bottom: 5px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
     }
 
-    .header-info h1 span {
-      font-family: 'Orbitron';
-      font-size: 12px;
-      color: #3b82f6;
-      margin-left: 10px;
-      letter-spacing: 2px;
+    .header-mini-mascot {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 4px rgba(59, 130, 246, 0.18));
+    }
+
+    .header-info h1 {
+      font-size: 27px; 
       font-weight: 900;
+      color: #1e3a8a;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      text-shadow: 0 2px 0 #ffffff;
     }
 
     .header-subtitle {
-      margin-top: 10px;
       display: flex;
       align-items: center;
       gap: 8px;
+      position: relative;
     }
 
-    .mbt-badge {
-      padding: 4px 10px;
-      border-radius: 8px;
+    
+    .header-subtitle::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
       font-size: 11px;
       font-weight: 700;
       line-height: 1;
-      letter-spacing: 0.5px;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-      border: 2px solid rgba(255, 255, 255, 0.8);
-      font-family: 'Orbitron';
+      color: #93c5fd;
+      padding-left: 56px;
+      margin-left: 2px;
+      background: repeating-linear-gradient(90deg, #93c5fd 0, #93c5fd 4px, transparent 4px, transparent 8px) left center / 48px 2px no-repeat;
+      pointer-events: none;
     }
 
-    .badge-yunzai {
-      background: #e0f2fe;
-      color: #0284c7;
+    
+    .mbt-badge {
+      padding: 4px 11px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      font-family: 'Orbitron', sans-serif;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+    }
+
+    
+    .badge-setting {
+      font-size: 10px;
+      color: #ffffff;
+      letter-spacing: 1.8px;
+      background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+      padding: 3.5px 10px;
+      border-radius: 6px 10px 10px 2px;
+      border: 1.5px solid #1e40af;
+      box-shadow: 2px 2px 0 #bfdbfe;
+      gap: 6px;
+    }
+
+    .badge-setting::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fde047;
+      box-shadow: 0 0 4px #fde047;
     }
 
     .badge-version {
-      background: #dcfce7;
+      background: #ffffff;
       color: #16a34a;
+      letter-spacing: 0.5px;
+      border: 1.5px solid #bbf7d0;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
     }
 
     .header-image-container {
-      width: 70px;
-      height: 70px;
-      border-radius: 14px;
+      width: 74px;
+      height: 74px;
+      border-radius: 22px;
       overflow: hidden;
       border: 3px solid #ffffff;
-      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
+      box-shadow:
+        0 6px 16px rgba(59, 130, 246, 0.2),
+        0 3px 0 #cbd5e1;
       position: relative;
       z-index: 2;
-      background: #fff;
+      background: linear-gradient(135deg, #e0f2fe, #f3e8ff);
+      transform: rotate(2deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .header-image {
@@ -190,424 +256,530 @@
       object-fit: cover;
     }
 
+    
     .content {
-      padding: 25px 50px;
+      padding: 26px 36px 20px;
       position: relative;
-    }
-
-    .settings-list-section {
-      position: relative;
-      z-index: 1;
     }
 
     .settings-category {
-      margin-bottom: 25px;
+      margin-bottom: 24px;
     }
 
     .settings-category:last-child {
       margin-bottom: 0;
     }
 
-    .settings-category > .setting-item + .setting-item {
-      margin-top: 12px;
-    }
-
+    
     .category-title {
       font-size: 16px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--text-primary);
-      margin-bottom: 15px;
-      padding-bottom: 10px;
+      margin-bottom: 14px;
       display: flex;
       align-items: center;
-      gap: 8px;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+      gap: 10px;
     }
 
-    .category-title svg {
-      width: 20px;
-      height: 20px;
-      color: var(--accent-color);
+    .category-scene-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 #dbeafe;
       flex-shrink: 0;
     }
 
+    .category-scene-icon svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .category-scene-icon.scene-violet {
+      background: #f5f3ff;
+      border-color: #ddd6fe;
+      box-shadow: 0 2px 0 #ede9fe;
+    }
+
     .section-badge-title {
-      display: inline;
-      font-family: inherit;
       font-size: 16px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--text-primary);
-      letter-spacing: 0;
-      text-transform: none;
-      background: transparent;
-      border: none;
-      padding: 0;
+      letter-spacing: 0.2px;
+      position: relative;
     }
 
-    .setting-row-group {
+    .content.settings-list-section {
+      padding: 26px 36px 20px;
+      position: relative;
+      
+      background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.35'/%3E%3C/svg%3E");
+      background-size: 140px 140px;
+    }
+
+    .category-line {
+      flex-grow: 1;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #e2e8f0 0, #e2e8f0 6px, transparent 6px, transparent 12px);
+      margin-left: 6px;
+      position: relative;
       display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 20px;
+      align-items: center;
+      justify-content: flex-end;
     }
 
+    .category-line::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #94a3b8;
+      background: var(--bg-container);
+      padding-left: 6px;
+      line-height: 1;
+    }
+
+    
     .setting-item {
       background: var(--card-bg);
-      border-radius: 16px;
-      padding: 18px;
+      border: 2px solid var(--card-border);
+      border-radius: 20px;
+      padding: 16px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       position: relative;
       z-index: 1;
       overflow: hidden;
+      box-shadow: 0 4px 0 #e6edf8;
     }
 
-    .setting-row-group .setting-item:not(.sr18-card) {
-      flex: 1 1 calc(50% - 6px);
-      margin-bottom: 0;
-      flex-direction: column;
-      justify-content: space-between;
-      align-items: stretch;
-      min-height: 130px;
+    .settings-category > .setting-item + .setting-item {
+      margin-top: 12px;
     }
 
-    .setting-row-group .sr18-card {
-      flex: 1 1 calc(50% - 6px);
+    
+    .micro-scene {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      box-shadow: 0 3px 0 #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 2;
     }
 
-    .feature-toggle-group {
+    .micro-scene svg {
+      width: 40px;
+      height: 40px;
+      overflow: visible;
+    }
+
+    
+    .setting-row-group {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 14px;
     }
 
-    .feature-toggle-group .setting-item {
-      flex: 1 1 calc(33.33% - 8px);
-      min-width: 0;
-      margin-bottom: 0;
-      padding: 16px;
+    .setting-row-group .setting-item.folder-card {
+      flex: 0 0 calc(50% - 7px);
+      width: calc(50% - 7px);
+      height: 146px; 
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      position: relative;
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .folder-svg-shell {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    
+    .folder-card .micro-scene {
+      position: absolute;
+      top: 4px;
+      left: 2px;
+      width: 58px;
+      height: 56px;
+      border-radius: 16px;
+      background: #ffffff;
+      z-index: 3;
+    }
+
+    .item-tuku .micro-scene {
+      border: 2px solid #94c0f2; 
+      box-shadow: 0 4px 0 #d2e3fb, inset 0 2px 0 #f5f9ff;
+    }
+
+    .item-pfl .micro-scene {
+      border: 2px solid #f0c67a; 
+      box-shadow: 0 4px 0 #fbeac6, inset 0 2px 0 #fffdf5;
+    }
+
+    
+    .folder-tab-header {
+      position: relative;
+      z-index: 2;
+      margin-left: 70px;
+      height: 67px;
+      padding: 6px 10px 0 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      text-align: center;
-      gap: 0;
-      min-height: 110px;
-    }
-
-    .feature-toggle-group .setting-item .item-right,
-    .setting-row-group .setting-item .item-right {
-      display: none;
-    }
-
-    .feature-toggle-group .setting-item .item-left {
-      width: 100%;
-      flex-grow: 1;
-      padding-left: 0;
-      align-items: center;
       justify-content: center;
+      gap: 5px;
     }
 
-    .setting-row-group .setting-item:not(.sr18-card) .item-left {
-      width: 100%;
-      flex-grow: 1;
-      padding-left: 0;
-      align-items: flex-start;
-      justify-content: flex-start;
-    }
-
-    .feature-toggle-group .setting-item .label {
-      font-size: 14px;
-      margin-bottom: 4px;
-      padding-bottom: 0;
-      width: 100%;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      line-height: 1.4;
-    }
-
-    .feature-toggle-group .setting-item .label::before {
-      display: none;
-    }
-
-    .feature-toggle-group .setting-item .value-description,
-    .feature-toggle-group .setting-item .command-example {
-      display: none;
-    }
-
-    .setting-item .value.status-bottom,
-    .setting-item .value.status-bottom-main {
-      display: inline-flex;
-      justify-content: center;
-      align-items: center;
-      width: auto;
-      padding: 6px 12px;
-      margin-top: 0;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      background: transparent;
-      border: none;
-      color: var(--status-color, var(--text-primary));
-    }
-
-    .feature-toggle-group .setting-item.value-enabled .value,
-    .setting-item .value.value-enabled {
-      --status-color: var(--success-color);
-    }
-
-    .feature-toggle-group .setting-item.value-disabled .value,
-    .setting-item .value.value-disabled {
-      --status-color: var(--error-color);
-    }
-
-    .group-command-example {
-      margin: 4px 0 28px;
-      text-align: center;
-      color: var(--text-secondary);
-      background: transparent;
-      border: none;
-      padding: 0;
-      font-size: 11px;
-      line-height: 1.5;
-    }
-
-    .group-command-example .value-description {
-      display: inline;
-      font-size: 11px;
-      color: var(--text-secondary);
-      padding-left: 0;
+    
+    .folder-tab-header .label {
+      font-size: 15px;
+      font-weight: 900;
       margin-bottom: 0;
+      letter-spacing: 0.5px;
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-shadow: 0 1px 0 #ffffff;
     }
 
-    .group-command-example .command-example {
-      display: inline;
-      font-size: 10px;
-      color: var(--text-muted);
-      padding-left: 4px;
-      font-family: 'Consolas', 'Menlo', monospace;
-    }
-
-    .group-command-example .command-example::before {
-      content: '·';
-      margin-right: 6px;
-      color: var(--text-muted);
-    }
-
-    .value-level-0 {
-      --status-color: var(--text-muted);
-    }
-
-    .item-tuku { --item-color: #3b82f6; }
-    .item-pfl { --item-color: #f59e0b; }
-    .item-layout { --item-color: #3b82f6; }
-    .item-easteregg { --item-color: #8b5cf6; }
-    .item-ai { --item-color: #ef4444; }
-    .item-merge { --item-color: #10b981; }
-    .item-placeholder { --item-color: #06b6d4; }
-    .item-renderscale,
-    .item-original-intercept,
-    .item-mihoyosplash {
-      position: relative;
-      overflow: hidden;
-    }
-
-    .item-renderscale { --item-color: #64748b; }
-
-    .item-renderscale::after,
-    .item-original-intercept::after,
-    .item-mihoyosplash::after {
+    .folder-tab-header .label::before {
       content: '';
-      position: absolute;
-      top: -50%;
-      right: -30px;
-      width: 140px;
-      height: 200%;
-      z-index: 0;
-      pointer-events: none;
-      background-image:
-        linear-gradient(90deg, rgba(255, 255, 255, 0.8) 8px, transparent 8px),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.8) 8px, transparent 8px);
-      background-size: 16px 16px;
-      transform: rotate(45deg);
-      transform-origin: center;
-      filter: blur(0.5px);
-      box-shadow: -6px 0 16px rgba(0, 0, 0, 0.05);
-      mask-image: linear-gradient(to right, transparent 0%, black 18%, black 100%);
-      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 18%, black 100%);
-      clip-path: polygon(
-        0% 0%, 100% 0%, 100% 100%, 0% 100%,
-        0% 88%, 28% 88%, 28% 78%, 0% 78%,
-        0% 66%, 36% 66%, 36% 54%, 0% 54%,
-        0% 44%, 24% 44%, 24% 34%, 0% 34%,
-        0% 22%, 32% 22%, 32% 12%, 0% 12%
-      );
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
     }
 
-    .item-original-intercept { --item-color: #ec4899; }
-    .item-mihoyosplash { --item-color: #14b8a6; }
-
-    .item-original-intercept.value-enabled::after,
-    .item-mihoyosplash.value-enabled::after {
-      background-image:
-        linear-gradient(90deg, rgba(167, 243, 208, 0.08) 8px, transparent 8px),
-        linear-gradient(180deg, rgba(167, 243, 208, 0.08) 8px, transparent 8px);
+    .item-tuku .folder-tab-header .label {
+      color: #2b4c7e; 
+    }
+    .item-tuku .folder-tab-header .label::before {
+      background: #67a2f4;
+      box-shadow: 0 0 0 2px rgba(103, 162, 244, 0.17);
     }
 
-    .item-original-intercept.value-disabled::after,
-    .item-mihoyosplash.value-disabled::after {
-      background-image:
-        linear-gradient(90deg, rgba(254, 202, 202, 0.08) 8px, transparent 8px),
-        linear-gradient(180deg, rgba(254, 202, 202, 0.08) 8px, transparent 8px);
+    .item-pfl .folder-tab-header .label {
+      color: #7c4a1e; 
+    }
+    .item-pfl .folder-tab-header .label::before {
+      background: #e8ac3c;
+      box-shadow: 0 0 0 2px rgba(232, 172, 60, 0.18);
     }
 
+    
+    .tips {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px 2px 3px;
+      border-radius: 99px;
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px dashed rgba(148, 163, 184, 0.5);
+      color: #475569;
+    }
+
+    .tips::before {
+      content: '';
+      width: 20px;
+      height: 14px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      background-color: #64748b;
+      
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 11px;
+    }
+
+    .item-tuku .tips {
+      border-color: rgba(126, 179, 247, 0.5);
+      color: #43618d;
+    }
+    .item-tuku .tips::before {
+      background-color: #5b9bd5;
+    }
+
+    .item-pfl .tips {
+      border-color: rgba(243, 200, 98, 0.6);
+      color: #8c5319;
+    }
+    .item-pfl .tips::before {
+      background-color: #e6a23c;
+    }
+
+    
+    .folder-tab-header .command-example {
+      margin-top: 0;
+      font-size: 9.5px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: none;
+      white-space: nowrap;
+    }
+
+    
+    .folder-card .item-left {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 79px;
+      
+      padding: 10px 14px 21px 14px;
+      display: flex;
+      align-items: stretch;
+      justify-content: stretch;
+    }
+
+    .folder-card .value.status-bottom-main {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0 16px;
+      border-radius: 13px;
+      font-size: 15px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.8),
+        0 2px 4px rgba(15, 23, 42, 0.05);
+    }
+
+    
+    .setting-item .value.status-bottom-main::before,
+    .item-pfl .value.status-bottom-main::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    
     .item-left {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       flex-grow: 1;
       position: relative;
-      z-index: 1;
-      padding-left: 0;
+      z-index: 2;
+    }
+
+    .horizontal-card-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-grow: 1;
+      z-index: 2;
     }
 
     .setting-item .label {
       color: var(--text-primary);
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       font-size: 15px;
-      line-height: 1.4;
-      margin-bottom: 6px;
-      letter-spacing: 0.25px;
-      font-weight: 700;
-    }
-
-    .setting-item .label::before {
-      content: '';
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--item-color);
-      flex-shrink: 0;
+      line-height: 1.3;
+      margin-bottom: 4px;
+      font-weight: 800;
     }
 
     .value-description {
       font-size: 12px;
       color: var(--text-secondary);
-      line-height: 1.5;
-      padding-left: 0;
-      margin-top: 2px;
+      line-height: 1.45;
+      margin-top: 1px;
     }
 
     .command-example {
-      font-size: 11px;
-      color: var(--text-muted);
-      padding-left: 0;
-      margin-top: 4px;
+      display: inline-block;
+      font-size: 10.5px;
+      line-height: 14px;
+      color: #475569;
+      background: #ffffff;
+      border: 1.5px solid #dbe4f0;
+      padding: 2px 8px;
+      border-radius: 8px;
+      margin-top: 6px;
       font-family: 'Consolas', 'Menlo', monospace;
+      box-shadow: 0 1.5px 0 #e2e8f0;
     }
 
-    .item-right {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      flex-shrink: 0;
-      min-width: 95px;
-      position: relative;
-      z-index: 1;
-    }
-
+    
     .setting-item .value {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      border: none;
-      color: var(--status-color, var(--text-primary));
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      padding: 5px 12px;
+      border-radius: 99px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-    }
-
-    .value-enabled {
-      --status-color: var(--success-color);
-    }
-
-    .value-disabled {
-      --status-color: var(--error-color);
-    }
-
-    .setting-row-group .setting-item.item-pfl .value.status-bottom-main[data-level="0"] {
-      --status-color: var(--text-muted);
-    }
-
-    .value-level-custom {
-      font-size: 14px;
-      font-weight: 700;
-      padding: 6px 14px;
-      border-radius: 10px;
-      background: linear-gradient(145deg, #ecfdf5 0%, #a7f3d0 40%, #6ee7b7 100%);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #064e3b;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      box-shadow:
-        0 1px 0 rgba(255, 255, 255, 0.6) inset,
-        0 -1px 0 rgba(6, 78, 59, 0.12) inset,
-        0 2px 4px rgba(16, 185, 129, 0.15),
-        0 4px 8px rgba(16, 185, 129, 0.1),
-        0 8px 16px rgba(16, 185, 129, 0.08);
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+      gap: 5px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: var(--text-primary);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
       position: relative;
+      z-index: 2;
     }
 
-    .value-level-custom::before {
+    .setting-item .value::before {
       content: '';
-      position: absolute;
-      top: 1px;
-      left: 1px;
-      right: 1px;
-      height: 40%;
-      border-radius: 9px 9px 0 0;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, transparent 100%);
-      pointer-events: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
     }
 
-    .item-disabled .label,
-    .item-disabled .value-description,
-    .item-disabled .command-example {
-      color: var(--text-muted) !important;
+    
+    .value.value-enabled,
+    .feature-toggle-group .setting-item.value-enabled .value {
+      background: var(--success-bg);
+      border-color: var(--success-border);
+      color: #3f8f72;
     }
 
-    .item-disabled .label::before {
-      background: var(--text-muted) !important;
+    .value.value-disabled,
+    .feature-toggle-group .setting-item.value-disabled .value {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+      color: #dc2626;
     }
 
-    .item-disabled .value {
-      opacity: 0.6;
+    
+    .item-pfl .value.status-bottom-main {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      background: #fff9e8;
+      border-color: #fae4b0;
+      color: #d1811c;
+      padding: 4px 13px;
     }
 
-    .sr18-card {
-      border: 1px solid #e2e8f0;
+    .item-pfl .value.status-bottom-main::before {
+      content: 'LV.';
+      width: auto;
+      height: auto;
+      background: transparent;
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.75;
+    }
+
+    .item-pfl .value.status-bottom-main[data-level="0"] {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: var(--text-muted);
+    }
+
+    
+    .setting-row-group .sr18-card {
+      flex: 1 1 100%;
+      border: 2px solid #cbd5e1;
+      border-radius: 20px;
       overflow: hidden;
       position: relative;
-      background: rgba(148, 163, 184, 0.1);
-      min-height: 100px;
+      background: linear-gradient(135deg, rgba(148, 163, 184, 0.12) 0%, rgba(226, 232, 240, 0.35) 100%);
+      box-shadow: 0 4px 0 #cbd5e1;
+      min-height: 114px;
       display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding-left: 20px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px 16px 22px;
     }
 
     .sr18-card.active {
-      background: #fbf8ff;
-      border-color: #e9d1ff;
-      box-shadow: 0 4px 12px rgba(200, 100, 255, 0.2), 0 0 10px rgba(217, 76, 255, 0.5);
+      background: linear-gradient(135deg, #fbfaff 0%, #fdf3ff 66%, #f8e9fe 100%);
+      border-color: #e5aef0;
+      box-shadow:
+        0 4px 0 #d8b4fe,
+        0 6px 12px rgba(200, 100, 255, 0.12),
+        inset 0 0 14px rgba(217, 76, 255, 0.05);
+    }
+
+    .sr18-corner-deco {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: 15px;
+      height: 15px;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .sr18-card.active .sr18-corner-deco {
+      opacity: 0.85;
+    }
+
+    .sr18-corner-deco::before,
+    .sr18-corner-deco::after {
+      content: '';
+      position: absolute;
+      background-color: #94a3b8;
+      border-radius: 2px;
+    }
+
+    .sr18-card.active .sr18-corner-deco::before,
+    .sr18-card.active .sr18-corner-deco::after {
+      background-color: #dd93ee;
+      box-shadow: 0 0 4px rgba(217, 76, 255, 0.3);
+    }
+
+    .sr18-corner-deco::before { top: 0; left: 0; width: 100%; height: 2.5px; }
+    .sr18-corner-deco::after { top: 0; left: 0; width: 2.5px; height: 100%; }
+
+    .sr18-viewfinder {
+      position: absolute;
+      inset: 9px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .sr18-viewfinder svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 1px 2px rgba(147, 51, 234, 0.35));
+      opacity: 0.55;
+      transition: opacity 0.3s ease;
+    }
+
+    .sr18-card.active .sr18-viewfinder svg,
+    .sr18-card.value-enabled .sr18-viewfinder svg {
+      opacity: 1;
     }
 
     .sr18-text-group {
@@ -615,10 +787,9 @@
       flex-direction: column;
       align-items: flex-start;
       z-index: 2;
-      margin-top: 5px;
-      width: 100%;
-      padding-right: 20px;
-      box-sizing: border-box;
+      margin-top: 4px;
+      flex-grow: 1;
+      padding-right: 10px;
     }
 
     .sr18-main-row {
@@ -631,73 +802,23 @@
     .sr18-title-group {
       display: flex;
       align-items: baseline;
-      gap: 8px;
-    }
-
-    .sr18-command {
-      font-family: 'Consolas', 'Menlo', 'monospace';
-      font-size: 10px;
-      color: #94a3b8;
-      opacity: 0.7;
-      transform: skewX(-8deg);
-    }
-
-    .sr18-card.active .sr18-command {
-      color: #a270c4;
-      opacity: 1;
-    }
-
-    .breasts-icon {
-      display: flex;
-      gap: 4px;
-      transform: skewX(-8deg);
-    }
-
-    .breast {
-      width: 24px;
-      height: 24px;
-      border: 3px solid #94a3b8;
-      border-radius: 50%;
-      position: relative;
-      box-sizing: border-box;
-    }
-
-    .breast::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 4px;
-      height: 4px;
-      background-color: #94a3b8;
-      border-radius: 50%;
-    }
-
-    .sr18-card.active .breast {
-      border-color: #4f0073;
-      box-shadow: 0 0 4px #ff00ff;
-    }
-
-    .sr18-card.active .breast::after {
-      background-color: #4f0073;
-      box-shadow: 0 0 2px #ff00ff;
+      gap: 10px;
     }
 
     .sr18-main-text {
       font-family: 'Orbitron', sans-serif;
-      font-size: 36px;
+      font-size: 34px;
       font-weight: 700;
       color: #94a3b8;
       letter-spacing: 1px;
       transform: skewX(-8deg);
       position: relative;
-      line-height: 1.2;
+      line-height: 1.15;
     }
 
     .sr18-card.active .sr18-main-text {
       color: #4f0073;
-      text-shadow: 0 0 4px #ff00ff, 1px 1px 1px rgba(0,0,0,0.3);
+      text-shadow: 0 0 3px rgba(255, 0, 255, 0.22), 1px 1px 1px rgba(0, 0, 0, 0.25);
     }
 
     .sr18-main-text::before,
@@ -708,7 +829,7 @@
       left: 0;
       width: 100%;
       height: 100%;
-      background: rgba(148, 163, 184, 0.1);
+      background: transparent;
       overflow: hidden;
       opacity: 0.3;
     }
@@ -727,28 +848,44 @@
 
     .sr18-card.active .sr18-main-text::before,
     .sr18-card.active .sr18-main-text::after {
-      background: #fbf8ff;
       opacity: 1;
     }
 
     .sr18-card.active .sr18-main-text::before {
-      text-shadow: -2px 0 #00ffff;
+      text-shadow: -2px 0 rgba(0, 255, 255, 0.45);
       animation: glitch-anim-1 2.5s infinite linear alternate-reverse;
     }
 
     .sr18-card.active .sr18-main-text::after {
-      text-shadow: 2px 0 #ff00ff;
+      text-shadow: 2px 0 rgba(255, 0, 255, 0.45);
       animation: glitch-anim-2 3s infinite linear alternate-reverse;
+    }
+
+    .sr18-command {
+      font-family: 'Consolas', 'Menlo', monospace;
+      font-size: 10.5px;
+      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.65);
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      transform: skewX(-8deg);
+    }
+
+    .sr18-card.active .sr18-command {
+      color: #86198f;
+      background: rgba(255, 255, 255, 0.85);
+      border-color: #e879f9;
     }
 
     .sr18-sub-text {
       font-family: 'Rajdhani', sans-serif;
       font-size: 11px;
-      font-weight: 600;
-      color: #cbd5e1;
+      font-weight: 700;
+      color: #94a3b8;
       text-transform: uppercase;
       letter-spacing: 1.5px;
-      margin-top: 2px;
+      margin-top: 3px;
     }
 
     .sr18-card.active .sr18-sub-text {
@@ -757,93 +894,129 @@
 
     .sr18-description {
       font-family: 'Noto Sans SC', sans-serif;
-      font-size: 11px;
+      font-size: 11.5px;
       color: #94a3b8;
-      margin-top: 8px;
+      margin-top: 6px;
       padding-left: 2px;
       line-height: 1.4;
-      text-align: left;
     }
 
     .sr18-card.active .sr18-description {
-      color: #a270c4;
+      color: #7e22ce;
     }
 
-    .sr18-corner-deco {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      width: 15px;
-      height: 15px;
-      opacity: 0.3;
-      pointer-events: none;
+    
+    .sr18-scene-box {
+      width: 116px;
+      height: 88px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .sr18-card.active .sr18-corner-deco {
-      opacity: 1;
+    .sr18-scene-box svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: grayscale(1) opacity(0.42);
+      transition: all 0.3s ease;
     }
 
-    .sr18-corner-deco::before, .sr18-corner-deco::after {
+    .sr18-card.active .sr18-scene-box svg {
+      filter: drop-shadow(0 2px 6px rgba(217, 76, 255, 0.28));
+    }
+
+    
+    .sr18-card.active,
+    .sr18-card.value-enabled {
+      background: linear-gradient(135deg, #fcfbff 0%, #fdf6ff 66%, #faf2fe 100%);
+      border-color: #e8c6f0;
+      box-shadow:
+        0 4px 0 #e2cff6,
+        0 6px 14px rgba(200, 100, 255, 0.1),
+        inset 0 0 16px rgba(217, 76, 255, 0.04);
+    }
+
+    
+    .sr18-card.active::after,
+    .sr18-card.value-enabled::after {
       content: '';
       position: absolute;
-      background-color: #cbd5e1;
+      inset: 0;
+      background-image: radial-gradient(rgba(217, 76, 255, 0.05) 1px, transparent 1px);
+      background-size: 12px 12px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .sr18-card.active .sr18-corner-deco,
+    .sr18-card.value-enabled .sr18-corner-deco {
+      opacity: 0.85;
     }
 
     .sr18-card.active .sr18-corner-deco::before,
-    .sr18-card.active .sr18-corner-deco::after {
-      background-color: #d94cff;
-      box-shadow: 0 0 5px #d94cff;
+    .sr18-card.active .sr18-corner-deco::after,
+    .sr18-card.value-enabled .sr18-corner-deco::before,
+    .sr18-card.value-enabled .sr18-corner-deco::after {
+      background-color: #dd93ee;
+      box-shadow: 0 0 4px rgba(217, 76, 255, 0.3);
     }
 
-    .sr18-corner-deco::before { top: 0; left: 0; width: 100%; height: 2px; }
-    .sr18-corner-deco::after { top: 0; left: 0; width: 2px; height: 100%; }
-
-    .sr18-heel-deco {
-      position: absolute;
-      bottom: 12px;
-      right: 60px;
-      width: 24px;
-      height: 24px;
-      fill: #cbd5e1;
-      opacity: 0.5;
-      pointer-events: none;
+    .sr18-card.active .sr18-main-text,
+    .sr18-card.value-enabled .sr18-main-text {
+      color: #4f0073;
+      text-shadow: 0 0 3px rgba(255, 0, 255, 0.22), 1px 1px 1px rgba(0, 0, 0, 0.25);
     }
 
-    .sr18-card.active .sr18-heel-deco {
+    
+    .sr18-card.active .sr18-main-text::before,
+    .sr18-card.active .sr18-main-text::after,
+    .sr18-card.value-enabled .sr18-main-text::before,
+    .sr18-card.value-enabled .sr18-main-text::after {
+      background: #fbf8ff;
       opacity: 1;
-      fill: #d94cff;
-      filter: drop-shadow(0 0 5px rgba(217, 76, 255, 0.7));
     }
 
-    .sr18-wine-glass {
-      display: inline-block;
-      position: relative;
-      width: 28px;
-      height: 28px;
+    .sr18-card.active .sr18-main-text::before,
+    .sr18-card.value-enabled .sr18-main-text::before {
+      text-shadow: -2px 0 rgba(0, 255, 255, 0.45);
+      animation: glitch-anim-1 2.5s infinite linear alternate-reverse;
     }
 
-    .sr18-wine-glass svg {
-      width: 100%;
-      height: 100%;
-      fill: none;
-      stroke: #cbd5e1;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      opacity: 0.5;
+    .sr18-card.active .sr18-main-text::after,
+    .sr18-card.value-enabled .sr18-main-text::after {
+      text-shadow: 2px 0 rgba(255, 0, 255, 0.45);
+      animation: glitch-anim-2 3s infinite linear alternate-reverse;
     }
 
-    .sr18-card.active .sr18-wine-glass svg {
-      stroke: #d94cff;
-      opacity: 1;
-      filter: drop-shadow(0 0 4px #d94cff);
+    .sr18-card.active .sr18-command,
+    .sr18-card.value-enabled .sr18-command {
+      color: #7a5c86;
+      background: rgba(255, 255, 255, 0.9);
+      border-color: #e3c4ee;
+      box-shadow: 0 0 5px rgba(217, 76, 255, 0.1);
     }
 
-    .sr18-status {
-      position: absolute;
-      right: 20px;
-      top: 65%;
-      transform: translateY(-50%);
+    .sr18-card.active .sr18-sub-text,
+    .sr18-card.value-enabled .sr18-sub-text {
+      color: #a98bbd;
+      text-shadow: 0 0 3px rgba(217, 76, 255, 0.1);
+    }
+
+    .sr18-card.active .sr18-description,
+    .sr18-card.value-enabled .sr18-description {
+      color: #7a4f92;
+      font-weight: 500;
+    }
+
+    
+    .sr18-card.active .sr18-scene-box svg,
+    .sr18-card.value-enabled .sr18-scene-box svg {
+      filter: drop-shadow(0 2px 6px rgba(217, 76, 255, 0.28));
+      transform: scale(1.03);
     }
 
     @keyframes glitch-anim-1 {
@@ -863,29 +1036,1395 @@
       100% { clip-path: inset(50% 0 45% 0); }
     }
 
-    .footer {
-      padding: 0 0 25px;
+    .feature-toggle-group {
+      display: flex;
+      gap: 14px;
+      margin-top: 30px;
+      margin-bottom: 12px;
+    }
+
+    .feature-toggle-group .setting-item {
+      flex: 1 1 calc(33.33% - 10px);
+      min-width: 0;
+      padding: 36px 14px 14px;
+      min-height: 114px;
+      border-radius: 20px 20px 24px 24px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 68%, #f1f5f9 100%);
+      border: 2px solid #e2e8f0;
+      box-shadow:
+        0 6px 0 #dbe4f0,
+        0 10px 18px -4px rgba(15, 23, 42, 0.06),
+        inset 0 2px 0 #ffffff,
+        inset 0 -3px 6px rgba(148, 163, 184, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
       text-align: center;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-muted);
-      letter-spacing: 0.5px;
+      position: relative;
+      overflow: visible !important;
+    }
+
+    
+    .feature-toggle-group .setting-item::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 76px;
+      height: 20px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, #dde5f0 0%, #edf2f7 65%, #f8fafc 100%);
+      border: 1.5px solid #ffffff;
+      box-shadow:
+        inset 0 2.5px 5px rgba(15, 23, 42, 0.1),
+        0 1px 2px rgba(15, 23, 42, 0.03);
       pointer-events: none;
+      z-index: 1;
+    }
+
+    
+    .feature-toggle-group .setting-item::after {
+      content: '';
+      position: absolute;
+      top: 13px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.06) 60%, transparent 80%);
+      filter: blur(0.8px);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    
+    .feature-toggle-group .micro-scene {
+      position: absolute;
+      top: -25px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 2px solid #dbe4f3;
+      box-shadow:
+        0 4px 0 #cbd5e1,
+        0 8px 14px -2px rgba(15, 23, 42, 0.15),
+        inset 0 2px 0 #ffffff;
+      z-index: 4;
+    }
+
+    .feature-toggle-group .setting-item .item-left {
+      width: 100%;
+      align-items: center;
+      justify-content: center;
+      z-index: 3;
+      margin-bottom: 6px;
+    }
+
+    .feature-toggle-group .setting-item .label {
+      font-size: 14px;
+      font-weight: 900;
+      margin-bottom: 0;
+      justify-content: center;
+      color: var(--text-primary);
+    }
+
+    .feature-toggle-group .setting-item .value.status-bottom {
+      z-index: 3;
+      width: 100%;
+      padding: 4.5px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    
+    .feature-toggle-group .setting-item.value-enabled {
+      border-color: #dbe4f0;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 68%, #eff4fb 100%);
+      box-shadow:
+        0 6px 0 #d5dfed,
+        0 10px 18px -4px rgba(15, 23, 42, 0.07),
+        inset 0 2px 0 #ffffff;
+    }
+
+    .feature-toggle-group .setting-item.value-enabled::before {
+      background: radial-gradient(ellipse at center, #d8e2ef 0%, #eaf0f8 65%, #f8fafc 100%);
+      box-shadow:
+        inset 0 2.5px 5px rgba(15, 23, 42, 0.1),
+        0 1px 2px rgba(255, 255, 255, 0.8);
+    }
+
+    .feature-toggle-group .setting-item.value-enabled::after {
+      background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.07) 60%, transparent 80%);
+      box-shadow: none;
+    }
+
+    .feature-toggle-group .setting-item.value-enabled .micro-scene {
+      border-color: #dbe4f0;
+      box-shadow:
+        0 4px 0 #cbd5e1,
+        0 8px 14px -2px rgba(15, 23, 42, 0.14),
+        inset 0 2px 0 #ffffff;
+    }
+
+    .feature-toggle-group .setting-item.value-enabled .value.status-bottom,
+    .feature-toggle-group .setting-item .value.status-bottom.value-enabled {
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%) !important;
+      border: 1.5px solid #6ee7b7 !important;
+      color: #059669 !important;
+      box-shadow: 0 2px 0 #a7f3d0 !important;
+    }
+
+    
+    .feature-toggle-group .setting-item.value-disabled,
+    .feature-toggle-group .setting-item.item-disabled {
+      border-color: #dbe2ec;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 65%, #e2e8f0 100%);
+      box-shadow:
+        0 5px 0 #cbd5e1,
+        inset 0 2px 0 #ffffff;
+    }
+
+    .feature-toggle-group .setting-item.value-disabled .micro-scene,
+    .feature-toggle-group .setting-item.item-disabled .micro-scene {
+      border-color: #cbd5e1;
+      filter: grayscale(0.55) opacity(0.8);
+      transform: translateX(-50%) translateY(2px);
+      box-shadow:
+        0 2px 0 #cbd5e1,
+        0 5px 10px -2px rgba(15, 23, 42, 0.1);
+    }
+
+    .feature-toggle-group .setting-item.value-disabled .label,
+    .feature-toggle-group .setting-item.item-disabled .label {
+      color: #64748b;
+    }
+
+    .feature-toggle-group .setting-item.value-disabled .value.status-bottom,
+    .feature-toggle-group .setting-item .value.status-bottom.value-disabled {
+      background: linear-gradient(180deg, #fff1f2 0%, #ffe4e6 100%) !important;
+      border: 1.5px solid #fda4af !important;
+      color: #e11d48 !important;
+      box-shadow: 0 2px 0 #fecdd3 !important;
+    }
+
+    .feature-toggle-group .setting-item::before {
+      top: 10px;
+    }
+
+    .feature-toggle-group .setting-item::after {
+      top: 15px;
+    }
+
+    .setting-item .value::before,
+    .setting-item .value.status-bottom::before,
+    .feature-toggle-group .setting-item .value.status-bottom::before,
+    .feature-toggle-group .setting-item.value-enabled .value.status-bottom::before,
+    .feature-toggle-group .setting-item.value-disabled .value.status-bottom::before,
+    .wave-split-card .value::before,
+    .wave-split-card .label::before,
+    .feature-toggle-group .label::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    .group-command-example {
+      margin: 8px 0 18px;
+      padding: 8px 14px;
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .group-command-example .value-description {
+      display: inline;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .group-command-example .command-example {
+      margin-top: 0;
+    }
+
+    
+    .item-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-shrink: 0;
+      margin-left: 12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    
+    .value-level-custom {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 2px solid #6ee7b7 !important;
+      color: #047857 !important;
+      box-shadow: 0 3px 0 #a7f3d0 !important;
+    }
+
+    .value-level-custom::before {
+      display: none !important;
+    }
+
+    
+
+    
+    .setting-item.wave-split-card {
+      padding: 0;
+      min-height: 86px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      border-radius: 20px;
+      box-shadow: 0 4px 0 #e6edf8;
+      overflow: hidden;
+    }
+
+    .wave-split-card .horizontal-card-left {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      flex: 1;
+      padding: 13px 10px 13px 16px;
+      z-index: 2;
+    }
+
+    .wave-split-card .micro-scene {
+      width: 50px;
+      height: 50px;
+      border-radius: 15px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      overflow: hidden;
+    }
+
+    .wave-split-card .micro-scene .takeover-chip {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      border-radius: 14px;
+      border: 0;
+      box-shadow: none;
+      mix-blend-mode: multiply;
+    }
+
+    .wave-split-card .item-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      flex: 1;
+    }
+
+    
+    .wave-split-card .item-header-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 5px;
+    }
+
+    .wave-split-card .label {
+      margin-bottom: 0;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .wave-split-card .value-description {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+      margin-top: 0;
+    }
+
+    .wave-split-card .command-example {
+      margin-top: 0;
+      font-size: 10px;
+      padding: 1.5px 8px;
+    }
+
+    
+    .wave-split-card .item-right {
+      position: relative;
+      width: 132px;
+      margin-left: 0;
+      padding: 0 14px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #eaf1ff;
+      z-index: 2;
+    }
+
+    .item-renderscale.wave-split-card .item-right {
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    }
+
+    .wave-split-card.value-enabled .item-right {
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    }
+
+    .wave-split-card.value-disabled .item-right {
+      background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    }
+
+    
+    .wave-divider-svg {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      left: -1px;
+      width: 24px;
+      height: calc(100% + 2px);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .wave-divider-svg .wave-fill {
+      fill: var(--card-bg);
+    }
+
+    .wave-divider-svg .wave-stroke {
+      fill: none;
+      stroke: #cbd5e1;
+      stroke-width: 2;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+    }
+
+    .item-renderscale .wave-divider-svg .wave-stroke { stroke: #6ee7b7; }
+    .wave-split-card.value-enabled .wave-divider-svg .wave-stroke { stroke: #86efac; }
+    .wave-split-card.value-disabled .wave-divider-svg .wave-stroke { stroke: #fca5a5; }
+
+    
+    
+    
+    .value-description,
+    .wave-split-card .value-description,
+    .group-command-example .value-description {
+      font-size: 10px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .command-example,
+    .wave-split-card .command-example,
+    .group-command-example .command-example {
+      font-size: 12px;
+      padding: 2px 8px;
+    }
+
+    .folder-tab-header .command-example {
+      margin-top: 0;
+      font-size: 11px;
+      padding: 1.5px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      box-shadow: none;
+      white-space: nowrap;
+    }
+
+    .imgsource-hub {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      background: linear-gradient(180deg, #fbfdff 0%, #f1f5f9 100%);
+      border: 2px solid #e3eaf6;
+      border-radius: 22px;
+      box-shadow: 0 4px 0 #edf2fa, inset 0 2px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .imgsource-hub.mode-physical {
+      background: linear-gradient(180deg, #fbfdff 0%, #eef5ff 100%);
+      border-color: #d2e2fa;
+      box-shadow: 0 4px 0 #eaf2fe, inset 0 2px 0 #ffffff;
+    }
+
+    .imgsource-hub.mode-physical .imgsource-master-bar {
+      background: #f8fbff;
+    }
+
+    .imgsource-hub.mode-api {
+      background: linear-gradient(180deg, #fdfbff 0%, #f6efff 100%);
+      border-color: #e6d7f9;
+      box-shadow: 0 4px 0 #f3ecfe, inset 0 2px 0 #ffffff;
+    }
+
+    .imgsource-hub.mode-api .imgsource-master-bar {
+      background: #faf7ff;
+    }
+
+    .imgsource-hub.mode-api .imgsource-api-dock {
+      background: linear-gradient(180deg, #ffffff 0%, #f5edff 100%);
+      border-top-color: #e9d5ff;
+    }
+
+    .imgsource-hub.mode-api .adh-left,
+    .imgsource-hub.mode-api .api-cmdline {
+      color: #6b21a8;
+    }
+
+    .imgsource-hub.mode-idle {
+      background: linear-gradient(180deg, #fbfefc 0%, #ecfdf5 100%);
+      border-color: #d1fae5;
+      box-shadow: 0 4px 0 #ecfdf5, inset 0 2px 0 #ffffff;
+    }
+
+    .imgsource-hub.mode-idle .imgsource-master-bar {
+      background: #f7fefb;
+    }
+
+    .imgsource-hub.mode-idle .imb-right {
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+    }
+
+    .imgsource-master-bar {
+      min-height: 76px;
+      padding: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border-bottom: 1.5px dashed #cbd5e1;
+      position: relative;
+    }
+
+    .imgsource-tips-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.20) 0%, rgba(251, 191, 36, 0.09) 42%, rgba(251, 191, 36, 0.02) 74%, rgba(251, 191, 36, 0) 100%);
+      border-bottom: 1.5px dashed #fde68a;
+      font-size: 11px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.3;
+    }
+
+    .imgsource-tips-row .itp-badge {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 8.5px;
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      padding: 2px 9px;
+      border-radius: 99px;
+      letter-spacing: 0.6px;
+      flex-shrink: 0;
+      box-shadow: 0 1.5px 0 #fde68a;
+    }
+
+    .imgsource-tips-row .itp-text {
+      min-width: 0;
+    }
+
+    .imb-left {
+      flex: 1;
+      padding: 12px 12px 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      z-index: 2;
+    }
+
+    .imb-left .micro-scene {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      border-color: #93c5fd;
+      box-shadow: 0 3px 0 #dbeafe;
+    }
+
+    .imb-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .imb-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .imb-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .imb-info .command-example {
+      margin-top: 0;
+      font-size: 11.5px;
+      padding: 1.5px 8px;
+    }
+
+    .imb-right {
+      position: relative;
+      width: 142px;
+      padding: 0 14px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #faf5ff 0%, #ede9fe 100%);
+      z-index: 2;
+      flex-shrink: 0;
+    }
+
+    .imgsource-hub.mode-physical .imb-right {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    }
+
+    .imb-right .wave-divider-svg .wave-fill {
+      fill: var(--card-bg);
+    }
+
+    .imgsource-hub.mode-physical .imb-right .wave-divider-svg .wave-fill {
+      fill: #f8fbff;
+    }
+
+    .imgsource-hub.mode-api .imb-right .wave-divider-svg .wave-fill {
+      fill: #faf7ff;
+    }
+
+    .imb-right .wave-divider-svg .wave-stroke {
+      stroke: #c084fc;
+    }
+
+    .imgsource-hub.mode-physical .imb-right .wave-divider-svg .wave-stroke {
+      stroke: #93c5fd;
+    }
+
+    .imb-right .value.status-bottom {
+      min-width: 96px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      background: linear-gradient(180deg, #ffffff 0%, #faf0ff 100%) !important;
+      border: 2px solid #c084fc !important;
+      color: #6b21a8 !important;
+      box-shadow: 0 3px 0 #e9d5ff !important;
+    }
+
+    .value-mode-physical,
+    .imgsource-hub.mode-physical .imb-right .value.status-bottom {
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%) !important;
+      border: 2px solid #60a5fa !important;
+      color: #1d4ed8 !important;
+      box-shadow: 0 3px 0 #bfdbfe !important;
+    }
+
+    .value-mode-idle,
+    .imgsource-hub.mode-idle .imb-right .value.status-bottom {
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%) !important;
+      border: 2px solid #6ee7b7 !important;
+      color: #047857 !important;
+      box-shadow: 0 3px 0 #a7f3d0 !important;
+    }
+
+    .modes-dual-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+      padding: 0;
+    }
+
+    .mode-showcase-card {
+      position: relative;
+      border-radius: 0;
+      padding: 13px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .mode-card-physical {
+      background: linear-gradient(180deg, #f4f9ff 0%, #ffffff 100%);
+      border-right: 1.5px dashed #cbd5e1;
+    }
+
+    .mode-card-api {
+      background: linear-gradient(180deg, #faf0ff 0%, #ffffff 100%);
+    }
+
+    .mode-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .mode-index-pill {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 7px;
+      overflow: hidden;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.04);
+    }
+
+    .mode-card-physical .mode-index-pill { border-color: #93c5fd; }
+    .mode-card-api .mode-index-pill { border-color: #d8b4fe; }
+    .mode-card-zero .mode-index-pill { border-color: #6ee7b7; }
+
+    .mip-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8.5px;
+      font-weight: 900;
+      color: #ffffff;
+      padding: 2px 8px 2px 3px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+      line-height: 1;
+    }
+
+    .mip-left .micro-scene {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      flex-shrink: 0;
+    }
+
+    .mip-left .micro-scene svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .mode-card-physical .mip-left { background: linear-gradient(90deg, #2563eb, #3b82f6); }
+    .mode-card-api .mip-left { background: linear-gradient(90deg, #7c00d9, #a020f0); }
+    .mode-card-zero .mip-left { background: linear-gradient(90deg, #059669, #10b981); }
+
+    .mip-right {
+      display: inline-flex;
+      align-items: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 6px 2px 2px;
+      line-height: 1;
+    }
+
+    .mode-card-physical .mip-right { color: #1e40af; }
+    .mode-card-api .mip-right { color: #6b21a8; }
+    .mode-card-zero .mip-right { color: #047857; }
+
+    .mode-state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1.5px 7px;
+      border-radius: 99px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #64748b;
+    }
+
+    .mode-state-dot {
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+
+    .mode-card-physical .mode-state-pill {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .mode-card-physical .mode-state-dot {
+      background: #3b82f6;
+      box-shadow: 0 0 5px #3b82f6;
+    }
+
+    .mode-card-api .mode-state-pill {
+      background: #faf0ff;
+      border-color: #d8b4fe;
+      color: #6b21a8;
+    }
+
+    .mode-card-api .mode-state-dot {
+      background: #a020f0;
+      box-shadow: 0 0 5px #a020f0;
+    }
+
+    .mode-card-body {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      z-index: 2;
+    }
+
+    .mode-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .mode-card-desc {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      line-height: 1.35;
+      text-indent: 2em;
+    }
+
+    .mode-card-desc code {
+      font-family: 'Orbitron', 'Consolas', monospace;
+      font-size: 9px;
+      font-weight: 800;
+      color: #1e3a8a;
+      background: #eef2ff;
+      border: 1px solid #c7d2fe;
+      border-radius: 4px;
+      padding: 0.5px 4px;
+      letter-spacing: 0.2px;
+    }
+
+    .mode-card-specs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 0 0;
+      border-top: 1px dashed #e2e8f0;
+      z-index: 2;
+    }
+
+    .mode-spec-tag {
+      flex: 1;
+      text-align: center;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .mode-card-physical .mode-spec-tag {
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #dbeafe;
+    }
+
+    .mode-card-api .mode-spec-tag {
+      background: #faf0ff;
+      color: #6b21a8;
+      border: 1px solid #ecd5ff;
+    }
+
+    .imgsource-api-dock {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%);
+      border-top: 1.5px dashed #cbd5e1;
+      padding: 13px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      overflow: hidden;
+    }
+
+    .api-dock-header {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .adh-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #1e3a8a;
+    }
+
+    .adh-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 5px #10b981;
+    }
+
+    .api-cmdline {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+      border: 1.5px solid #bfdbfe;
+      box-shadow: 0 2px 0 #dbeafe, inset 0 2px 0 #ffffff;
+      font-family: 'Orbitron', 'Consolas', monospace;
+      overflow: hidden;
+    }
+
+    .cmd-prompt {
+      color: #10b981;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .cmd-text {
+      flex: 1;
+      min-width: 0;
+      color: #1e3a8a;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cmd-cursor {
+      width: 7px;
+      height: 14px;
+      background: #93c5fd;
+      flex-shrink: 0;
+    }
+
+    .footer {
+      padding: 6px 0 24px;
+      text-align: center;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .footer svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .category-exclusive-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #6d28d9;
+      background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+      border: 1.5px solid #ddd6fe;
+      border-radius: 4px;
+      padding: 3px 8px 2px;
+      line-height: 1;
+      box-shadow: 0 2px 0 #ede9fe;
+      margin-left: 2px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .takeover-chassis {
+      position: relative;
+      margin-top: 10px;
+      margin-bottom: 4px;
+      filter: drop-shadow(0 6px 0 #ddd6fe);
+    }
+
+    .takeover-armor-shell {
+      position: relative;
+      background: #c4b5fd;
+      clip-path: polygon(
+        0 36px, 1px 30px, 4px 24px, 24px 4px, 30px 1px, 36px 0,
+        226px 0, 231px 1px, 235px 3px, 243px 10px, 247px 12px,
+        calc(100% - 32px) 12px, calc(100% - 28px) 13px, calc(100% - 24px) 16px, calc(100% - 13px) 31px, calc(100% - 11px) 35px, 100% 42px,
+        100% 96px, calc(100% - 2px) 100px, calc(100% - 12px) 106px, calc(100% - 12px) 142px, calc(100% - 2px) 148px, 100% 152px,
+        100% calc(100% - 44px), calc(100% - 1px) calc(100% - 38px), calc(100% - 4px) calc(100% - 32px), calc(100% - 32px) calc(100% - 4px), calc(100% - 38px) calc(100% - 1px), calc(100% - 44px) 100%,
+        calc(50% + 80px) 100%, calc(50% + 76px) calc(100% - 1px), calc(50% + 68px) calc(100% - 8px), calc(50% + 64px) calc(100% - 9px), calc(50% - 64px) calc(100% - 9px), calc(50% - 68px) calc(100% - 8px), calc(50% - 76px) calc(100% - 1px), calc(50% - 80px) 100%,
+        28px 100%, 23px calc(100% - 1px), 18px calc(100% - 4px), 4px calc(100% - 18px), 1px calc(100% - 23px), 0 calc(100% - 28px),
+        0 152px, 2px 148px, 12px 142px, 12px 106px, 2px 100px, 0 96px
+      );
+      padding: 2.5px;
+    }
+
+    .takeover-sentinel-pod {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #faf8ff 55%, #f6f0fe 100%);
+      clip-path: polygon(
+        0 35px, 1px 29px, 4px 23px, 23px 4px, 29px 1px, 35px 0,
+        224px 0, 229px 1px, 233px 3px, 241px 10px, 245px 12px,
+        calc(100% - 31px) 12px, calc(100% - 27px) 13px, calc(100% - 23px) 16px, calc(100% - 12px) 31px, calc(100% - 10px) 35px, 100% 41px,
+        100% 95px, calc(100% - 2px) 99px, calc(100% - 12px) 105px, calc(100% - 12px) 141px, calc(100% - 2px) 147px, 100% 151px,
+        100% calc(100% - 43px), calc(100% - 1px) calc(100% - 37px), calc(100% - 4px) calc(100% - 31px), calc(100% - 31px) calc(100% - 4px), calc(100% - 37px) calc(100% - 1px), calc(100% - 43px) 100%,
+        calc(50% + 79px) 100%, calc(50% + 75px) calc(100% - 1px), calc(50% + 67px) calc(100% - 8px), calc(50% + 63px) calc(100% - 9px), calc(50% - 63px) calc(100% - 9px), calc(50% - 67px) calc(100% - 8px), calc(50% - 75px) calc(100% - 1px), calc(50% - 79px) 100%,
+        27px 100%, 22px calc(100% - 1px), 17px calc(100% - 4px), 4px calc(100% - 17px), 1px calc(100% - 22px), 0 calc(100% - 27px),
+        0 151px, 2px 147px, 12px 141px, 12px 105px, 2px 99px, 0 95px
+      );
+      display: flex;
+      flex-direction: column;
+      box-shadow: inset 0 2px 0 #ffffff;
+    }
+
+    .tsp-header-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      min-height: 88px;
+      background: #ffffff;
+      position: relative;
+      border-bottom: 2px dashed #e9d5ff;
+    }
+
+    .tsp-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      padding: 12px 14px 12px 22px;
+      z-index: 2;
+    }
+
+    .tsp-chip-pedestal {
+      width: 58px;
+      height: 58px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 0 #ddd6fe);
+    }
+
+    .tsp-radar-ring {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .tsp-radar-ring svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .takeover-chip-img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 2px 4px rgba(148, 163, 184, 0.35));
+    }
+
+    .tsp-chip-status-dot {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+      z-index: 3;
+    }
+
+    .takeover-sentinel-pod.value-enabled .tsp-chip-status-dot {
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+    }
+
+    .tsp-info-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      flex: 1;
+      min-width: 0;
+      gap: 6px;
+    }
+
+    .tsp-title-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .tsp-main-title {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #1e293b;
+      letter-spacing: 0.1px;
+    }
+
+    .tsp-info-col .command-example {
+      margin-top: 0;
+      font-size: 10px;
+      padding: 2px 8px;
+      background: #ffffff;
+      border: 1.5px solid #dbe4f0;
+      border-radius: 4px;
+      box-shadow: 0 1.5px 0 #e2e8f0;
+      color: #1e293b;
+      font-family: Consolas, Menlo, monospace;
+      font-weight: 600;
+    }
+
+    .tsp-right-bay {
+      position: relative;
+      width: 136px;
+      padding: 12px 14px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+      z-index: 2;
+      flex-shrink: 0;
+      align-self: stretch;
+    }
+
+    .takeover-sentinel-pod.value-enabled .tsp-right-bay {
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    }
+
+    .takeover-sentinel-pod.value-disabled .tsp-right-bay {
+      background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    }
+
+    .tsp-right-bay .wave-divider-svg .wave-fill {
+      fill: #ffffff;
+    }
+
+    .tsp-right-bay .wave-divider-svg .wave-stroke {
+      stroke: #c4b5fd;
+    }
+
+    .takeover-sentinel-pod.value-enabled .tsp-right-bay .wave-divider-svg .wave-stroke {
+      stroke: #86efac;
+    }
+
+    .takeover-sentinel-pod.value-disabled .tsp-right-bay .wave-divider-svg .wave-stroke {
+      stroke: #fca5a5;
+    }
+
+    .tsp-right-bay .value.status-bottom {
+      min-width: 96px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      text-align: center;
+      line-height: 1;
+      margin: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #faf0ff 100%) !important;
+      border: 2px solid #c084fc !important;
+      color: #6b21a8 !important;
+      box-shadow: 0 3px 0 #e9d5ff !important;
+    }
+
+    .takeover-sentinel-pod.value-enabled .tsp-right-bay .value.status-bottom,
+    .takeover-sentinel-pod .tsp-right-bay .value.status-bottom.value-enabled {
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%) !important;
+      border: 2px solid #6ee7b7 !important;
+      color: #059669 !important;
+      box-shadow: 0 3px 0 #a7f3d0 !important;
+    }
+
+    .takeover-sentinel-pod.value-disabled .tsp-right-bay .value.status-bottom,
+    .takeover-sentinel-pod .tsp-right-bay .value.status-bottom.value-disabled {
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%) !important;
+      border: 2px solid #fda4af !important;
+      color: #e11d48 !important;
+      box-shadow: 0 3px 0 #fecdd3 !important;
+    }
+
+    .tsp-right-bay .value.status-bottom::before {
+      display: none !important;
+    }
+
+    .wave-split-card.value-enabled .value.status-bottom,
+    .wave-split-card .value.status-bottom.value-enabled {
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%) !important;
+      border: 1.5px solid #6ee7b7 !important;
+      color: #059669 !important;
+      box-shadow: 0 2px 0 #a7f3d0 !important;
+    }
+
+    .wave-split-card.value-disabled .value.status-bottom,
+    .wave-split-card .value.status-bottom.value-disabled {
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%) !important;
+      border: 1.5px solid #fda4af !important;
+      color: #e11d48 !important;
+      box-shadow: 0 2px 0 #fecdd3 !important;
+    }
+
+    .tsp-right-bay .value.status-bottom::before {
+      display: none !important;
+    }
+
+    .tsp-narrative-ribbon {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 22px;
+      background: #faf8ff;
+      border-bottom: 1.5px dashed #ede9fe;
+    }
+
+    .tnr-mark {
+      font-size: 10px;
+      font-weight: 800;
+      color: #5b21b6;
+      background: #ede9fe;
+      border: 1px solid #ddd6fe;
+      border-radius: 4px;
+      padding: 2px 6px;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .tnr-text {
+      font-size: 11px;
+      color: #475569;
+      line-height: 1.35;
+      font-weight: 600;
+    }
+
+    .tsp-mechanisms-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 18px 14px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .tsp-mech-card {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      padding: 8px 10px 9px;
+      border-radius: 8px;
+      box-shadow: 0 2px 0 #ede9fe;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      position: relative;
+    }
+
+    .tmc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+
+    .tmc-index {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 900;
+      color: #94a3b8;
+      line-height: 1;
+    }
+
+    .tmc-tag {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #475569;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 5px;
+      line-height: 1;
+    }
+
+    .tmc-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #1e293b;
+      letter-spacing: 0.1px;
+      line-height: 1.2;
+    }
+
+    .tmc-desc {
+      font-size: 10px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+
+    .mode-card-zero {
+      border-top: 1.5px dashed #cbd5e1;
+      padding: 10px 14px 11px;
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .mcz-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mcz-top .mode-index-pill {
+      flex-shrink: 0;
+    }
+
+    .mode-zero-desc {
+      font-size: 10.5px;
+      color: #475569;
+      line-height: 1.35;
+      text-align: right;
+      letter-spacing: 0.1px;
+      white-space: nowrap;
+    }
+
+    .mode-card-zero .api-cmdline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      height: 28px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1.5px solid #334155;
+      box-shadow: 0 2px 0 #cbd5e1;
+      font-family: Consolas, Menlo, monospace;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .mode-card-zero .cmd-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mode-card-zero .cmd-prompt {
+      color: #34d399;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .mode-card-zero .cmd-text {
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .mode-card-zero .cmd-cursor {
+      width: 6px;
+      height: 12px;
+      background: #34d399;
+      flex-shrink: 0;
     }
   </style>
 </head>
 
 <body style="{{RenderMatrix}}">
+  <div class="main-wrapper">
   <div class="container">
+    
     <header class="header">
+      
+      <svg class="header-bg-scene" viewBox="0 0 580 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="460" cy="25" r="55" fill="#dbeafe" opacity="0.55" />
+        <circle cx="520" cy="95" r="40" fill="#f3e8ff" opacity="0.6" />
+        
+        <path d="M350 95H410C418.284 95 425 88.2843 425 80C425 72.6004 419.644 66.4524 412.601 65.2241C410.427 54.8286 401.213 47 390 47C379.669 47 371.01 53.7975 368.062 63.1497C366.753 62.7277 365.354 62.5 363.9 62.5C356.223 62.5 350 68.7232 350 76.4C350 86.6725 350 95 350 95Z" fill="#ffffff" opacity="0.75" />
+        
+        <path d="M290 28L293 36L301 39L293 42L290 50L287 42L279 39L287 36L290 28Z" fill="#93c5fd" opacity="0.65" />
+        <path d="M440 100L442 105L447 107L442 109L440 114L438 109L433 107L438 105L440 100Z" fill="#c084fc" opacity="0.65" />
+        <circle cx="80" cy="22" r="5" fill="#bfdbfe" />
+        <circle cx="240" cy="112" r="4" fill="#ddd6fe" />
+      </svg>
+
       <div class="header-info">
-        <h1>咕咕牛的设置面板<span>/ISETTINGI/</span></h1>
+        <div class="header-title-row">
+          
+          <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+            <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M12 8C15 12 11 16 6 15" fill="#93c5fd" />
+            <circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+            <circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+            <rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+            <circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+            <circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+          </svg>
+          <h1>咕咕牛的设置面板</h1>
+        </div>
         <div class="header-subtitle">
-          <div class="mbt-badge badge-yunzai">Yunzai</div>
+          <div class="mbt-badge badge-setting">/SETTING/</div>
           <div class="mbt-badge badge-version">v{{ Version }}</div>
         </div>
       </div>
+
       <div class="header-image-container">
         {{ if headerImg }}
         <img src="{{ headerImg }}" class="header-image" />
@@ -893,146 +2432,745 @@
       </div>
     </header>
 
+    
     <main class="content settings-list-section">
+      
       <div class="settings-category">
         <h2 class="category-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
-          </svg>
+          <div class="category-scene-icon">
+            
+            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="5" width="22" height="18" rx="5" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+              <circle cx="10" cy="14" r="3.5" fill="#60a5fa" stroke="#1d4ed8" stroke-width="1.8" />
+              <path d="M17 11H21M17 17H21" stroke="#2563eb" stroke-width="2" stroke-linecap="round" />
+              <circle cx="22" cy="5" r="2.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.5" />
+            </svg>
+          </div>
           <span class="section-badge-title">主要设置</span>
+          <div class="category-line"></div>
         </h2>
+
         <div class="setting-row-group">
-          <div class="setting-item item-tuku">
-            <div class="item-left">
+          
+          <div class="setting-item folder-card item-tuku">
+            <svg class="folder-svg-shell" viewBox="0 0 246 146" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="tukuFolderGrad" x1="0" y1="0" x2="0" y2="146" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#e4effd" />
+                  <stop offset="48%" stop-color="#f3f9ff" />
+                  <stop offset="100%" stop-color="#fbfdff" />
+                </linearGradient>
+              </defs>
+              <rect x="52" y="10" width="186" height="60" rx="14" fill="#aacbf5" opacity="0.44" />
+              <g transform="rotate(-2.5 110 38)">
+                <rect x="60" y="14" width="62" height="44" rx="5" fill="#ffffff" stroke="#aacbf5" stroke-width="1.5" />
+                <line x1="68" y1="23" x2="102" y2="23" stroke="#cfe2f9" stroke-width="2" stroke-linecap="round" />
+              </g>
+              <path d="M 16 72 H 50 Q 70 72 70 52 V 24 Q 70 7 87 7 H 227 Q 244 7 244 24 V 126 Q 244 143 227 143 H 19 Q 2 143 2 126 V 86 Q 2 72 16 72 Z" fill="#cfe2f9" />
+              <path d="M 16 67 H 50 Q 70 67 70 47 V 20 Q 70 3 87 3 H 227 Q 244 3 244 20 V 122 Q 244 139 227 139 H 19 Q 2 139 2 122 V 81 Q 2 67 16 67 Z" fill="url(#tukuFolderGrad)" stroke="#87b8f4" stroke-width="2.2" />
+              <path d="M 16 69.5 H 50 Q 72.5 69.5 72.5 47 V 20 Q 72.5 5.5 87 5.5 H 227 Q 241.5 5.5 241.5 20" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+              <line x1="14" y1="67" x2="232" y2="67" stroke="#aacbf5" stroke-width="1.5" stroke-dasharray="4 4" />
+            </svg>
+
+            <div class="micro-scene">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="18" fill="#ddebf9" opacity="0.6" />
+                <path d="M8 16C8 13.7909 9.79086 12 12 12H19L23 16H36C38.2091 16 40 17.7909 40 20V34C40 36.2091 38.2091 38 36 38H12C9.79086 38 8 36.2091 8 34V16Z" fill="#67a7f1" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+                <rect x="14" y="10" width="20" height="16" rx="3" transform="rotate(-4 14 10)" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" />
+                <circle cx="20" cy="15" r="2" fill="#f6d033" />
+                <path d="M16 23L21 18L25 21L29 17L32 23H16Z" fill="#4dcfaa" />
+                <rect x="8" y="21" width="32" height="17" rx="4" fill="#9ac7f6" stroke="#1e3a8a" stroke-width="2.2" />
+                <path d="M29 32H36C37.6569 32 39 30.6569 39 29C39 27.4663 37.8488 26.2016 36.3627 26.0216C35.7294 23.7097 33.6134 22 31.1 22C28.1177 22 25.7 24.4177 25.7 27.4C25.7 27.6061 25.7115 27.8095 25.734 28.0096C24.7289 28.4368 24 29.436 24 30.6C24 32.1464 25.2536 33.4 26.8 33.4" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </div>
+
+            
+            <div class="folder-tab-header">
               <span class="label">图库状态</span>
-              <div class="value-description">同步图库至插件内的文件夹</div>
-              <div class="command-example">#[启用/禁用]咕咕牛</div>
+              <div class="tips">图库启用状态</div>
             </div>
-            <span class="value status-bottom-main {{ tuKuStatus.class }}">{{ tuKuStatus.text }}</span>
-          </div>
-          <div class="setting-item item-pfl">
+
+            
             <div class="item-left">
-              <span class="label">净化等级</span>
-              <div class="value-description">{{ pflStatus.description }}</div>
-              <div class="command-example">#咕咕牛设置净化等级[0/1/2]</div>
+              <span class="value status-bottom-main {{ tuKuStatus.class }}">{{ tuKuStatus.text }}</span>
             </div>
-            <span class="value status-bottom-main {{ pflStatus.class }}" data-level="{{ pflStatus.level }}">{{ pflStatus.level }}</span>
           </div>
+
+          
+          <div class="setting-item folder-card item-pfl">
+            <svg class="folder-svg-shell" viewBox="0 0 246 146" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="pflFolderGrad" x1="0" y1="0" x2="0" y2="146" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#fef6dd" />
+                  <stop offset="48%" stop-color="#fffdf5" />
+                  <stop offset="100%" stop-color="#ffffff" />
+                </linearGradient>
+              </defs>
+              <rect x="52" y="10" width="186" height="60" rx="14" fill="#f6db8c" opacity="0.44" />
+              <g transform="rotate(-2.5 110 38)">
+                <rect x="60" y="14" width="62" height="44" rx="5" fill="#ffffff" stroke="#f3d689" stroke-width="1.5" />
+                <line x1="68" y1="23" x2="102" y2="23" stroke="#f9eabe" stroke-width="2" stroke-linecap="round" />
+              </g>
+              <path d="M 16 72 H 50 Q 70 72 70 52 V 24 Q 70 7 87 7 H 227 Q 244 7 244 24 V 126 Q 244 143 227 143 H 19 Q 2 143 2 126 V 86 Q 2 72 16 72 Z" fill="#f9eabe" />
+              <path d="M 16 67 H 50 Q 70 67 70 47 V 20 Q 70 3 87 3 H 227 Q 244 3 244 20 V 122 Q 244 139 227 139 H 19 Q 2 139 2 122 V 81 Q 2 67 16 67 Z" fill="url(#pflFolderGrad)" stroke="#efc96e" stroke-width="2.2" />
+              <path d="M 16 69.5 H 50 Q 72.5 69.5 72.5 47 V 20 Q 72.5 5.5 87 5.5 H 227 Q 241.5 5.5 241.5 20" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+              <line x1="14" y1="67" x2="232" y2="67" stroke="#f3d689" stroke-width="1.5" stroke-dasharray="4 4" />
+            </svg>
+
+            <div class="micro-scene">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="25" r="18" fill="#fef6cf" opacity="0.8" />
+                <path d="M10 12L11.5 15.5L15 17L11.5 18.5L10 22L8.5 18.5L5 17L8.5 15.5L10 12Z" fill="#f8c445" />
+                <circle cx="39" cy="14" r="2.5" fill="#f2a83b" />
+                <path d="M24 8L37 13V23C37 31.5 31.2 38.6 24 41C16.8 38.6 11 31.5 11 23V13L24 8Z" fill="#fae262" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round" />
+                <path d="M24 12L33 15.5V22.5C33 28.8 29.1 34.1 24 36.2V12Z" fill="#f6cd3a" />
+                <path d="M24 17L26 22L31 24L26 26L24 31L22 26L17 24L22 22L24 17Z" fill="#ffffff" stroke="#78350f" stroke-width="1.8" stroke-linejoin="round" />
+              </svg>
+            </div>
+
+            
+            <div class="folder-tab-header">
+              <span class="label">净化等级</span>
+              <div class="tips">限制管控等级</div>
+            </div>
+
+            
+            <div class="item-left">
+              <span class="value status-bottom-main {{ pflStatus.class }}" data-level="{{ pflStatus.level }}">{{ pflStatus.level }}</span>
+            </div>
+          </div>
+
+          
           <div class="setting-item sr18-card {{ sr18Status.class }}">
-            <div class="sr18-corner-deco"></div>
+            <div class="sr18-viewfinder">
+              <svg viewBox="0 0 540 100" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M2 20V5C2 3.34315 3.34315 2 5 2H22" stroke="#d98ce8" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M518 2H535C536.657 2 538 3.34315 538 5V20" stroke="#d98ce8" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M2 80V95C2 96.6569 3.34315 98 5 98H22" stroke="#d98ce8" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M518 98H535C536.657 98 538 96.6569 538 95V80" stroke="#d98ce8" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M240 2V7M255 2V5M270 2V7M285 2V10M300 2V7M315 2V5M330 2V7" stroke="#dd93ee" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                <path d="M240 98V93M255 98V95M270 98V93M285 98V90M300 98V93M315 98V95M330 98V93" stroke="#dd93ee" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                <rect x="466" y="10" width="52" height="19" rx="9.5" fill="rgba(88, 28, 135, 0.5)" />
+                <circle cx="478" cy="19.5" r="3.6" fill="#f43f5e" />
+                <text x="486" y="22.8" fill="#ffffff" font-family="Orbitron, monospace" font-size="9" font-weight="700" letter-spacing="1.1">REC</text>
+                <text x="20" y="90" fill="#a21caf" font-family="Orbitron, monospace" font-size="8" font-weight="700" letter-spacing="1" opacity="0.9">ISO 1600 // F1.8</text>
+              </svg>
+            </div>
+            
+
             <div class="sr18-text-group">
               <div class="sr18-main-row">
                 <div class="sr18-title-group">
                   <span class="sr18-main-text">SR18+</span>
                   <span class="sr18-command">#咕咕牛设置SR18开启/关闭</span>
                 </div>
-                <div class="breasts-icon">
-                  <div class="breast"></div>
-                  <div class="breast"></div>
-                </div>
               </div>
               <span class="sr18-sub-text">S-RARE :: RESTRICTED CONTENT</span>
-              <div class="sr18-description">高尺度的性趣味玩法图片 & 限制级22+，需要做好心理准备</div>
+              <div class="sr18-description">高尺度的性趣味玩法 &amp; 限制级22 +</div>
             </div>
-            <svg class="sr18-heel-deco" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path d="M19.33,15.25l-3.61-3.61a1.49,1.49,0,0,0-2.1,0L11.78,13.5a.49.49,0,0,1-.69,0L5.33,7.74a1.49,1.49,0,0,0-2.1,0L2.4,8.57a1.49,1.49,0,0,0,0,2.1l5.76,5.76a.49.49,0,0,1,0,.69L4.22,21.06a1.49,1.49,0,0,0,0,2.1l.83.83a1.49,1.49,0,0,0,2.1,0l3.94-3.94a.49.49,0,0,1,.69,0l1.84,1.84a1.49,1.49,0,0,0,2.1,0l3.61-3.61A1.49,1.49,0,0,0,19.33,15.25Z"/>
-            </svg>
-            <div class="sr18-status">
-              <div class="sr18-wine-glass">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M19 6c0 4.97-3.13 9-7 9s-7-4.03-7-9V5h14v1z" />
-                  <path d="M12 15v6" />
-                  <path d="M8 21h8" />
-                </svg>
-              </div>
+
+            
+            <div class="sr18-scene-box">
+              <svg viewBox="0 0 128 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  
+                  <radialGradient id="sr18MoonGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#f5d0fe" stop-opacity="0.85" />
+                    <stop offset="65%" stop-color="#e879f9" stop-opacity="0.35" />
+                    <stop offset="100%" stop-color="#a21caf" stop-opacity="0" />
+                  </radialGradient>
+                  
+                  <linearGradient id="sr18StockingGrad" x1="36" y1="6" x2="88" y2="80" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#f3e8ff" />
+                    <stop offset="45%" stop-color="#d8b4fe" />
+                    <stop offset="85%" stop-color="#9333ea" />
+                    <stop offset="100%" stop-color="#581c87" />
+                  </linearGradient>
+                  
+                  <linearGradient id="sr18HeelUpper" x1="40" y1="56" x2="112" y2="86" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#3b0764" />
+                    <stop offset="50%" stop-color="#701a75" />
+                    <stop offset="100%" stop-color="#be185d" />
+                  </linearGradient>
+                </defs>
+
+                
+                <circle cx="64" cy="48" r="42" fill="url(#sr18MoonGlow)" />
+                <circle cx="64" cy="46" r="31" fill="#fdf4ff" stroke="#e879f9" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.7" />
+                
+                <path d="M78 18C88 24 91 38 85 50C79 62 65 67 53 62C65 62 75 55 80 43C84 32 81 23 78 18Z" fill="#f0abfc" opacity="0.65" />
+
+                
+                <g opacity="0.88">
+                  
+                  <path d="M18 68C19 58 24 50 26 42C27 36 23 30 25 24C27 18 33 15 37 18C40 20 39 25 37 28C39 30 41 34 39 39C37 44 33 47 34 53C35 59 40 64 41 70H18Z" fill="#6b21a8" />
+                  
+                  <path d="M25 24C19 26 14 33 16 41C17 46 22 48 23 53" stroke="#6b21a8" stroke-width="2.5" stroke-linecap="round" />
+                  
+                  <path d="M36 37L46 31L55 26" stroke="#581c87" stroke-width="1.8" stroke-linecap="round" />
+                  <circle cx="56" cy="25.5" r="1.5" fill="#f43f5e" />
+                  
+                  <path d="M57 23C59 19 55 15 58 11C60 8 65 8 66 5" stroke="#e879f9" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
+                </g>
+
+                
+                
+                <path d="M 38 6
+                         C 35 20, 36 35, 43 48
+                         C 46 54, 47 60, 44 66
+                         C 42 70, 45 74, 51 74
+                         C 59 75, 68 81, 80 85
+                         L 98 85
+                         C 94 79, 86 76, 78 73
+                         C 69 69, 62 61, 59 52
+                         C 56 39, 55 23, 57 6
+                         Z"
+                      fill="url(#sr18StockingGrad)"
+                      stroke="#4c1d95"
+                      stroke-width="2"
+                      stroke-linejoin="round" />
+
+                
+                <path d="M 50 10 C 49 26, 51 42, 56 56 C 59 64, 67 71, 76 75"
+                      stroke="#ffffff"
+                      stroke-width="2.2"
+                      stroke-linecap="round"
+                      opacity="0.55" />
+
+                
+                <path d="M 36.5 19 C 42 22.5, 50 22, 56 18.5" stroke="#be185d" stroke-width="3.5" stroke-linecap="round" />
+                <path d="M 36.5 19 C 42 22.5, 50 22, 56 18.5" stroke="#fbcfe8" stroke-width="1.2" stroke-dasharray="2 2" stroke-linecap="round" />
+                
+                <path d="M 52 19.5 C 49 16, 47 21, 52 20.5 C 57 21, 55 16, 52 19.5 Z" fill="#f43f5e" stroke="#4c1d95" stroke-width="1.2" />
+                <circle cx="52" cy="24" r="1.6" fill="#00ffff" />
+
+                
+                
+                <path d="M 42.5 70 L 43.8 89 L 46.2 89 L 48.5 73 Z" fill="#3b0764" stroke="#3b0764" stroke-width="1.2" stroke-linejoin="round" />
+                
+                <line x1="44.8" y1="72" x2="44.8" y2="87" stroke="#f0abfc" stroke-width="1.2" stroke-linecap="round" />
+                <rect x="43.3" y="88" width="3.4" height="2" rx="0.8" fill="#f43f5e" />
+
+                
+                <path d="M 47 72.5
+                         C 55 74, 63 81, 73 87.5
+                         C 85 88.5, 100 88, 113 86
+                         L 111 84.5
+                         C 98 86, 84 86, 73 84.5
+                         C 63 79, 55 72.5, 47 71
+                         Z"
+                      fill="#f43f5e"
+                      stroke="#9f1239"
+                      stroke-width="1" />
+
+                
+                <path d="M 44 55
+                         C 39.5 61, 39.5 68, 43 72.5
+                         C 51 73.5, 60 79.5, 72 85.5
+                         C 85 86.5, 100 86.5, 114 85.5
+                         C 106 79.5, 95 75.5, 84 74.5
+                         C 74 75.5, 65 69.5, 60 61
+                         C 55 63.5, 48.5 61.5, 44 55
+                         Z"
+                      fill="url(#sr18HeelUpper)"
+                      stroke="#3b0764"
+                      stroke-width="2"
+                      stroke-linejoin="round" />
+
+                
+                <path d="M 43.5 56 C 48.5 58.5, 55 57.5, 59.5 54.5" stroke="#701a75" stroke-width="2.6" stroke-linecap="round" />
+                <rect x="50" y="55" width="3.5" height="3.5" rx="1" transform="rotate(-10 50 55)" fill="#fde047" stroke="#3b0764" stroke-width="1" />
+
+                
+                <path d="M 86 77.5 C 94 78.5, 102 81, 108 83.5" stroke="#fdf4ff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                <path d="M 43 59 C 41.5 63.5, 42 67.5, 45 70" stroke="#f5d0fe" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+
+                
+                <g transform="translate(88, 22) rotate(12)">
+                  <path d="M 0 6 C 3 2, 6 4, 8 5 C 10 4, 13 2, 16 6 C 13 8, 3 8, 0 6 Z" fill="#f43f5e" />
+                  <path d="M 1 7 C 4 11, 12 11, 15 7 C 11 8.5, 5 8.5, 1 7 Z" fill="#be123c" />
+                </g>
+                <path d="M 106 44 L 108 49 L 113 51 L 108 53 L 106 58 L 104 53 L 99 51 L 104 49 L 106 44 Z" fill="#00ffff" />
+                <circle cx="22" cy="18" r="2" fill="#ff00ff" />
+              </svg>
             </div>
           </div>
         </div>
       </div>
 
+      
       <div class="settings-category">
         <h2 class="category-title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <line x1="4" y1="21" x2="4" y2="14"></line>
-            <line x1="4" y1="10" x2="4" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12" y2="3"></line>
-            <line x1="20" y1="21" x2="20" y2="16"></line>
-            <line x1="20" y1="12" x2="20" y2="3"></line>
-            <line x1="1" y1="14" x2="7" y2="14"></line>
-            <line x1="9" y1="8" x2="15" y2="8"></line>
-            <line x1="17" y1="16" x2="23" y2="16"></line>
-          </svg>
-          <span class="section-badge-title">附加选项</span>
+          <div class="category-scene-icon">
+            
+            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="6" width="20" height="5" rx="2.5" fill="#e0e7ff" stroke="#4f46e5" stroke-width="1.8" />
+              <circle cx="18" cy="8.5" r="3.5" fill="#818cf8" stroke="#3730a3" stroke-width="1.8" />
+              <rect x="4" y="17" width="20" height="5" rx="2.5" fill="#fce7f3" stroke="#db2777" stroke-width="1.8" />
+              <circle cx="10" cy="19.5" r="3.5" fill="#f472b6" stroke="#9d174d" stroke-width="1.8" />
+            </svg>
+          </div>
+          <span class="section-badge-title">扩展功能</span>
+          <div class="category-line"></div>
         </h2>
+
+        
         <div class="feature-toggle-group">
+          
           <div class="setting-item item-ai {{ aiStatus.class }}">
+            <div class="micro-scene">
+              
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="25" r="18" fill="#fee2e2" opacity="0.7" />
+                <path d="M24 8V14" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="24" cy="7" r="3" fill="#f43f5e" stroke="#1e293b" stroke-width="1.8" />
+                <rect x="11" y="14" width="26" height="22" rx="7" fill="#ffffff" stroke="#1e293b" stroke-width="2.2" />
+                <rect x="15" y="18" width="18" height="11" rx="4" fill="#fecdd3" />
+                
+                <circle cx="20" cy="23.5" r="2.2" fill="#1e293b" />
+                <circle cx="28" cy="23.5" r="2.2" fill="#1e293b" />
+                <path d="M21 32H27" stroke="#fb7185" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M38 11L39.5 14.5L43 16L39.5 17.5L38 21L36.5 17.5L33 16L36.5 14.5L38 11Z" fill="#fb7185" />
+              </svg>
+            </div>
             <div class="item-left">
               <span class="label">AI图</span>
             </div>
             <span class="value status-bottom {{ aiStatus.class }}">{{ aiStatus.text }}</span>
           </div>
+
+          
           <div class="setting-item item-easteregg {{ easterEggStatus.class }}">
+            <div class="micro-scene">
+              
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="25" r="18" fill="#f3e8ff" opacity="0.8" />
+                
+                <path d="M36 27C36 34.732 30.6274 40 24 40C17.3726 40 12 34.732 12 27C12 18.5 17.3726 9 24 9C30.6274 9 36 18.5 36 27Z" fill="#c084fc" stroke="#3b0764" stroke-width="2.2" />
+                
+                <path d="M12.5 25L17 22L21.5 25L26 22L30.5 25L35.5 22" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="20" cy="32" r="2.5" fill="#fde047" />
+                <circle cx="28" cy="31" r="2" fill="#f472b6" />
+                <circle cx="24" cy="16" r="2" fill="#ffffff" />
+                
+                <path d="M10 13L11.5 16L14.5 17.5L11.5 19L10 22L8.5 19L5.5 17.5L8.5 16L10 13Z" fill="#a855f7" />
+              </svg>
+            </div>
             <div class="item-left">
               <span class="label">彩蛋图</span>
             </div>
             <span class="value status-bottom {{ easterEggStatus.class }}">{{ easterEggStatus.text }}</span>
           </div>
+
+          
           <div class="setting-item item-layout {{ layoutStatus.class }}">
+            <div class="micro-scene">
+              
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="25" r="18" fill="#dbeafe" opacity="0.7" />
+                <rect x="7" y="13" width="34" height="22" rx="5" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2.2" />
+                
+                <circle cx="16" cy="20" r="3" fill="#facc15" />
+                <path d="M9 33L18 24L25 30L31 23L39 33H9Z" fill="#60a5fa" />
+                <path d="M22 33L30 24L39 33H22Z" fill="#3b82f6" />
+              </svg>
+            </div>
             <div class="item-left">
               <span class="label">横屏图</span>
             </div>
-            <div class="value status-bottom {{ MihoyoSplashStatus.class }}">{{ MihoyoSplashStatus.text }}</div>
+            <div class="value status-bottom {{ layoutStatus.class }}">{{ layoutStatus.text }}</div>
           </div>
         </div>
+
         <div class="group-command-example">
-          <div class="value-description">是否允许使用Ai生成、彩蛋、横屏图片</div>
+          <div class="value-description">是否允许使用 Ai生成、彩蛋、横屏图片</div>
           <div class="command-example">#咕咕牛设置[Ai/彩蛋/横屏][开启/关闭]</div>
         </div>
-        <div class="setting-item item-renderscale">
-          <div class="item-left">
-            <span class="label">渲染精度</span>
-            <div class="value-description">调整所有生成图片的清晰度(缩放因子)(100%-500%)</div>
-            <div class="command-example">#咕咕牛设置渲染精度[数值]</div>
+
+        
+        <div class="setting-item wave-split-card item-renderscale">
+          <div class="horizontal-card-left">
+            <div class="micro-scene">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="18" fill="#d1fae5" opacity="0.7" />
+                <rect x="10" y="12" width="20" height="20" rx="4" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                <path d="M10 19H30M10 25H30M17 12V32M23 12V32" stroke="#a7f3d0" stroke-width="1.5" />
+                <circle cx="27" cy="26" r="8" fill="#6ee7b7" fill-opacity="0.6" stroke="#065f46" stroke-width="2.2" />
+                <path d="M33 32L39 38" stroke="#065f46" stroke-width="3" stroke-linecap="round" />
+                <text x="23" y="29" fill="#064e3b" font-family="Orbitron, sans-serif" font-weight="700" font-size="7">HD</text>
+              </svg>
+            </div>
+            <div class="item-left">
+              <div class="item-header-row">
+                <span class="label">渲染精度</span>
+                <div class="value-description">生成图片的清晰度(100%-500%)</div>
+              </div>
+              <div class="command-example">#咕咕牛设置渲染精度[数值]</div>
+            </div>
           </div>
           <div class="item-right">
+            <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+              <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+              <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+            </svg>
             <div class="value value-level-custom">{{ RenderScale.value }}%</div>
           </div>
         </div>
-        <div class="setting-item item-original-intercept {{ preemptStatus.class }}">
-          <div class="item-left">
-            <span class="label">原图拦截</span>
-            <div class="value-description">是否允许发送面板图的原图，非图库面板图不受影响</div>
-            <div class="command-example">#咕咕牛设置原图拦截[开启/关闭]</div>
+
+        
+        <div class="setting-item wave-split-card item-original-intercept {{ preemptStatus.class }}">
+          <div class="horizontal-card-left">
+            <div class="micro-scene">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="18" fill="#fce7f3" opacity="0.7" />
+                <rect x="10" y="10" width="24" height="19" rx="3.5" fill="#ffffff" stroke="#831843" stroke-width="2" />
+                <circle cx="17" cy="16" r="2" fill="#f472b6" />
+                <path d="M12 27L19 20L25 25L31 19L33 27H12Z" fill="#fbcfe8" />
+                <rect x="16" y="24" width="22" height="10" rx="3" fill="#fb7185" stroke="#831843" stroke-width="2" />
+                <path d="M21 24L18 34M28 24L25 34M35 24L32 34" stroke="#ffffff" stroke-width="2.2" />
+                <path d="M20 34V39M34 34V39" stroke="#831843" stroke-width="2.2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="item-left">
+              <div class="item-header-row">
+                <span class="label">原图拦截</span>
+                <div class="value-description">是否允许发送面板图的原图</div>
+              </div>
+              <div class="command-example">#咕咕牛设置原图拦截[开启/关闭]</div>
+            </div>
           </div>
           <div class="item-right">
+            <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+              <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+              <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+            </svg>
             <span class="value status-bottom {{ preemptStatus.class }}">{{ preemptStatus.text }}</span>
           </div>
         </div>
-        <div class="setting-item item-mihoyosplash {{ MihoyoSplashStatus.class }}">
-          <div class="item-left">
-            <span class="label">官方立绘</span>
-            <div class="value-description">是否跟随图库同步官方立绘图片</div>
-            <div class="command-example">#咕咕牛设置官方立绘[开启/关闭]</div>
+
+        
+        <div class="setting-item wave-split-card item-mihoyosplash {{ MihoyoSplashStatus.class }}">
+          <div class="horizontal-card-left">
+            <div class="micro-scene">
+              
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                
+                <circle cx="24" cy="25" r="19" fill="#dbeafe" />
+                <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
+                <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
+                <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
+
+                
+                <g transform="rotate(-12 24 9)">
+                  <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
+                  <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
+                  
+                  <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
+                </g>
+
+                
+                <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+                
+                <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                
+                <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
+                <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
+                
+                <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
+                <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
+                <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
+                <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
+
+                
+                <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                
+                <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M20 16.5C22.5 15.5 26.5 15.5 29.5 17.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+
+                
+                <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
+                <circle cx="21.2" cy="19" r="1" fill="#fde047" />
+
+                
+                <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                <path d="M21 34.5L24.5 38.5L28 34.5" fill="#ffffff" stroke="#1e293b" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
+              </svg>
+            </div>
+            <div class="item-left">
+              <div class="item-header-row">
+                <span class="label">官方立绘</span>
+                <div class="value-description">是否跟随图库同步官方立绘图片</div>
+              </div>
+              <div class="command-example">#咕咕牛设置官方立绘[开启/关闭]</div>
+            </div>
           </div>
           <div class="item-right">
+            <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+              <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+              <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+            </svg>
             <span class="value status-bottom {{ MihoyoSplashStatus.class }}">{{ MihoyoSplashStatus.text }}</span>
+          </div>
+        </div>
+
+        
+      </div>
+
+      <div class="settings-category">
+        <h2 class="category-title">
+          <div class="category-scene-icon">
+            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="4" width="22" height="14" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />
+              <circle cx="9" cy="9" r="2" fill="#facc15" />
+              <path d="M5 16L10.5 11L15 14.5L19.5 10L23 16H5Z" fill="#60a5fa" />
+              <path d="M14 18V24M7 24H21" stroke="#2563eb" stroke-width="2" stroke-linecap="round" />
+              <circle cx="7" cy="24" r="2" fill="#3b82f6" />
+              <circle cx="14" cy="24" r="2.2" fill="#10b981" />
+              <circle cx="21" cy="24" r="2" fill="#3b82f6" />
+            </svg>
+          </div>
+          <span class="section-badge-title">面板图调用方式</span>
+          <div class="category-line"></div>
+        </h2>
+
+        <div class="imgsource-hub item-imgsource {{ imgSourceStatus.mode }}">
+          <div class="imgsource-master-bar">
+            <div class="imb-left">
+              <div class="micro-scene">
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M8 15C8 13.3 9.3 12 11 12H18L21 15H37C38.7 15 40 16.3 40 18V34C40 35.7 38.7 37 37 37H11C9.3 37 8 35.7 8 34V15Z" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+                  <rect x="13" y="10" width="22" height="14" rx="3" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" />
+                  <circle cx="18.5" cy="15" r="2" fill="#facc15" />
+                  <path d="M15 22L20 17L24 20L28 16L33 22H15Z" fill="#93c5fd" />
+                  <rect x="8" y="21" width="32" height="16" rx="4" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2.2" />
+                  <rect x="15" y="26" width="10" height="6" rx="3" stroke="#2563eb" stroke-width="2" />
+                  <rect x="23" y="26" width="10" height="6" rx="3" stroke="#1e3a8a" stroke-width="2" />
+                </svg>
+              </div>
+              <div class="imb-info">
+                <div class="imb-title-row">
+                  <span class="imb-title">当前模式</span>
+                  <div class="tips">支持热切换图源</div>
+                </div>
+                <div class="command-example">#咕咕牛设置图源[0-2] / 1+0 / 2+0</div>
+              </div>
+            </div>
+            <div class="imb-right">
+              <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+                <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+                <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+              </svg>
+              <span class="value status-bottom {{ imgSourceStatus.pill }}">{{ imgSourceStatus.text }}</span>
+            </div>
+          </div>
+
+          <div class="imgsource-tips-row">
+            <span class="itp-badge">Tips</span>
+            <span class="itp-text">M0 可叠加 (图源 1+0、2+0)；M2 仅支持 Miao-Plugin，鸣潮/绝区零为复制。</span>
+          </div>
+
+          <div class="modes-dual-grid">
+            <div class="mode-showcase-card mode-card-physical">
+              <div class="mode-card-top">
+                <div class="mode-index-pill">
+                  <span class="mip-left"><span class="micro-scene">
+                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect x="9" y="14" width="30" height="20" rx="6" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" />
+                      <path d="M16 24H32" stroke="#93c5fd" stroke-width="3" stroke-linecap="round" />
+                      <circle cx="18" cy="24" r="4.5" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2" />
+                      <circle cx="30" cy="24" r="4.5" fill="#34d399" stroke="#065f46" stroke-width="2" />
+                      <path d="M24 8V14M19 10L24 14L29 10" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>Mode</span>
+                  <span class="mip-right">01</span>
+                </div>
+                <span class="mode-state-pill">
+                  <span class="mode-state-dot"></span>
+                  <span>由插件方管理</span>
+                </span>
+              </div>
+              <div class="mode-card-body">
+                <div class="mode-card-info">
+                  <span class="mode-card-desc">热拷贝一份图片文件副本至插件内使用，那么假设图片是<code>1MB</code>，实际占用就是<code>2MB</code> 在你的设备上。</span>
+                </div>
+              </div>
+              <div class="mode-card-specs">
+                <span class="mode-spec-tag">两份占用</span>
+                <span class="mode-spec-tag">兼容好</span>
+              </div>
+            </div>
+
+            <div class="mode-showcase-card mode-card-api">
+              <div class="mode-card-top">
+                <div class="mode-index-pill">
+                  <span class="mip-left"><span class="micro-scene">
+                    <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect x="9" y="11" width="30" height="11" rx="3.5" fill="#ffffff" stroke="#6b21a8" stroke-width="2.2" />
+                      <circle cx="14.5" cy="16.5" r="1.8" fill="#a020f0" />
+                      <circle cx="19.5" cy="16.5" r="1.8" fill="#c084fc" />
+                      <path d="M25 16.5H34" stroke="#d8b4fe" stroke-width="2.2" stroke-linecap="round" />
+                      <rect x="9" y="26" width="30" height="11" rx="3.5" fill="#faf0ff" stroke="#6b21a8" stroke-width="2.2" />
+                      <circle cx="14.5" cy="31.5" r="1.8" fill="#a020f0" />
+                      <path d="M25 31.5H34" stroke="#c084fc" stroke-width="2.2" stroke-linecap="round" />
+                      <circle cx="24" cy="24" r="8" fill="#a020f0" stroke="#6b21a8" stroke-width="2" />
+                      <path d="M25 18.5L20.5 24.5H24.2L23 29.5L27.5 23.5H23.8L25 18.5Z" fill="#fde047" />
+                    </svg>
+                  </span>Mode</span>
+                  <span class="mip-right">02</span>
+                </div>
+                <span class="mode-state-pill">
+                  <span class="mode-state-dot"></span>
+                  <span>由咕咕牛管理</span>
+                </span>
+              </div>
+              <div class="mode-card-body">
+                <div class="mode-card-info">
+                  <span class="mode-card-desc">不拷贝文件副本，只通过咕咕牛的动态注入服务直供插件方调用图库接口拿到图片，只需要占用<code>一份文件/1MB</code>。</span>
+                </div>
+              </div>
+              <div class="mode-card-specs">
+                <span class="mode-spec-tag">一份占用</span>
+                <span class="mode-spec-tag">多源合并</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-showcase-card mode-card-zero">
+            <div class="mcz-top">
+              <div class="mode-index-pill">
+                <span class="mip-left"><span class="micro-scene">
+                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="8" y="12" width="32" height="24" rx="5" fill="#ffffff" stroke="#047857" stroke-width="2.2" />
+                    <circle cx="14" cy="18" r="2" fill="#10b981" />
+                    <circle cx="20" cy="18" r="2" fill="#34d399" />
+                    <path d="M12 28L18 22L24 26L32 18" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                    <circle cx="32" cy="18" r="2.5" fill="#fde047" stroke="#047857" stroke-width="1.2" />
+                  </svg>
+                </span>Mode</span>
+                <span class="mip-right">0</span>
+              </div>
+              <span class="mode-zero-desc">HTTP API 供图</span>
+            </div>
+            <div class="api-cmdline">
+              <div class="cmd-left">
+                <span class="cmd-prompt">$</span>
+                <span class="cmd-text">{{ (imgSourceStatus && imgSourceStatus.ip) ? imgSourceStatus.ip : '127.0.0.1' }}:{{ (imgSourceStatus && imgSourceStatus.port) ? imgSourceStatus.port : '3323' }}</span>
+              </div>
+              <span class="cmd-cursor"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-category category-advanced">
+        <h2 class="category-title">
+          <div class="category-scene-icon scene-violet">
+            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M14 2.6L23.4 5.9V13.5C23.4 19 19.5 22.9 14 25.4C8.5 22.9 4.6 19 4.6 13.5V5.9L14 2.6Z" fill="#ede9fe" stroke="#5b21b6" stroke-width="2" stroke-linejoin="round" />
+              <path d="M9.8 13.8L14 9.6L18.2 13.8" stroke="#6d28d9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9.8 18L14 13.8L18.2 18" stroke="#8b5cf6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M23.4 2.6L24 3.7L25.1 4.3L24 4.9L23.4 6L22.8 4.9L21.7 4.3L22.8 3.7L23.4 2.6Z" fill="#fbbf24" stroke="#b45309" stroke-width="0.5" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <span class="section-badge-title">进阶设置</span>
+          <div class="category-line"></div>
+        </h2>
+
+        <div class="takeover-chassis">
+          <div class="takeover-armor-shell">
+            <div class="takeover-sentinel-pod item-update-takeover {{ takeoverStatus.class }}">
+              <div class="tsp-header-bar">
+                <div class="tsp-left">
+                  <div class="tsp-chip-pedestal">
+                    <div class="tsp-radar-ring">
+                      <svg viewBox="0 0 58 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M 12 1.5 H 46 L 56.5 12 V 46 L 46 56.5 H 12 L 1.5 46 V 12 Z" fill="#ffffff" stroke="#c4b5fd" stroke-width="2" stroke-linejoin="round" />
+                        <path d="M 14 5.5 H 44 L 52.5 14 V 44 L 44 52.5 H 14 L 5.5 44 V 14 Z" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.2" stroke-dasharray="3 3" stroke-linejoin="round" />
+                        <circle cx="29" cy="29" r="14" stroke="#c4b5fd" stroke-width="1" opacity="0.5" />
+                        <path d="M 29 2 V 6 M 29 52 V 56 M 2 29 H 6 M 52 29 H 56" stroke="#c4b5fd" stroke-width="1.5" stroke-linecap="round" />
+                        <circle cx="43" cy="18" r="1.5" fill="#c4b5fd" />
+                        <circle cx="15" cy="40" r="1.2" fill="#c4b5fd" />
+                      </svg>
+                    </div>
+                    <img class="takeover-chip-img" src="{{Cow_Res_Path}}picture/cowcoos/CM_Chip.webp" alt="" />
+                    <span class="tsp-chip-status-dot"></span>
+                  </div>
+                  <div class="tsp-info-col">
+                    <div class="tsp-title-row">
+                      <span class="tsp-main-title">Yunzai 插件更新全量接管</span>
+                    </div>
+                    <div class="command-example">#咕咕牛设置接管更新[开启/关闭]</div>
+                  </div>
+                </div>
+                <div class="tsp-right-bay">
+                  <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+                    <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+                    <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+                  </svg>
+                  <span class="value status-bottom {{ takeoverStatus.class }}">{{ takeoverStatus.text }}</span>
+                </div>
+              </div>
+
+              <div class="tsp-narrative-ribbon">
+                <span class="tnr-mark">运作机制</span>
+                <span class="tnr-text">插件更新遭遇网络异常或断流时，自动接力换源。</span>
+              </div>
+
+              <div class="tsp-mechanisms-grid">
+                <div class="tsp-mech-card">
+                  <div class="tmc-top">
+                    <span class="tmc-index">01</span>
+                    <span class="tmc-tag">静默待命</span>
+                  </div>
+                  <div class="tmc-title">零侵入放行</div>
+                  <div class="tmc-desc">平时静默待命不打扰，不改动插件原有配置与代码</div>
+                </div>
+
+                <div class="tsp-mech-card">
+                  <div class="tmc-top">
+                    <span class="tmc-index">02</span>
+                    <span class="tmc-tag">节点接力</span>
+                  </div>
+                  <div class="tmc-title">多源节点池</div>
+                  <div class="tmc-desc">检测到连接失败或断流时瞬时接手，换源加速破障</div>
+                </div>
+
+                <div class="tsp-mech-card">
+                  <div class="tmc-top">
+                    <span class="tmc-index">03</span>
+                    <span class="tmc-tag">异常消噪</span>
+                  </div>
+                  <div class="tmc-title">无感与汇报</div>
+                  <div class="tmc-desc">屏蔽控制台刺眼报错红字，更新完成后贴心通知</div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </main>
 
+    
     <footer class="footer">
-      Github项目库: Miao-Plugin-MBT & CowCoo 面板图库 © 2023
+      
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
+      </svg>
+      <span>Github库: Miao-Plugin-MBT & CowCoo 面板图库 © 2026</span>
     </footer>
   </div>
-<script>
-  window.addEventListener('load', function() {
-    requestAnimationFrame(function() {
-      console.log('CowCoo:Morpheus-Ready');
+  </div>
+
+  <script>
+    window.addEventListener('load', function() {
+      requestAnimationFrame(function() {
+        console.log('CowCoo:Morpheus-Ready');
+      });
     });
-  });
-</script>
+  </script>
 </body>
 
 </html>

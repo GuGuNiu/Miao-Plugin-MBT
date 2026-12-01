@@ -1,9 +1,9 @@
-﻿﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
     <meta charset="UTF-8">
-    <title>咕咕牛 - 社区图库报告</title>
+    <title>咕咕牛 - 社区图库部署</title>
     <style>
         @font-face {
             font-family: 'Orbitron';
@@ -39,20 +39,21 @@
         }
 
         :root {
-            --bg-color: #f5f3ff;
-            --container-bg: rgba(255, 255, 255, 0.72);
-            --text-primary: #1f2937;
-            --text-secondary: #4b5563;
-            --text-muted: #9ca3af;
-            --accent-color: #8b5cf6;
-            --accent-light: rgba(139, 92, 246, 0.12);
-            --accent-border: rgba(167, 139, 250, 0.45);
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-            --error-color: #ef4444;
-            --container-glow-purple: rgba(139, 92, 246, 0.28);
-            --container-glow-soft: rgba(167, 139, 250, 0.22);
-            --container-glow-inner: rgba(139, 92, 246, 0.06);
+            --bg-container: #fcfdff;
+            --container-border: #e3ddf7;
+            --container-shadow: #e6e0f8;
+            --card-bg: #fbfaff;
+            --card-border: #e8e3f7;
+            --card-shadow: #ece7fa;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --accent-purple: #8b5cf6;
+            --accent-deep: #6d28d9;
+            --accent-ink: #4c1d95;
+            --accent-soft: #ede9fe;
+            --accent-line: #ddd6fe;
+            --success-text: #0d9488;
         }
 
         * {
@@ -64,74 +65,98 @@
         body {
             font-family: 'Noto Sans SC', sans-serif;
             color: var(--text-primary);
-            width: 800px;
-            margin: 50px auto;
+            background: transparent !important;
+            padding: 14px;
+            width: 796px;
+            margin: 0 auto;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .main-wrapper {
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: repeating-linear-gradient(
+                -45deg,
+                #c4b5fd 0px,
+                #c4b5fd 8px,
+                #ede9fe 8px,
+                #ede9fe 16px
+            );
+            border: 2.5px solid #8b5cf6;
+            box-shadow:
+                0 0 22px rgba(109, 40, 217, 0.18),
+                0 0 46px rgba(109, 40, 217, 0.09),
+                0 8px 0 #c4b5fd,
+                inset 0 1px 0 #ffffff;
+            overflow: hidden;
         }
 
         .container {
             width: 100%;
-            min-height: 378px;
-            background: var(--container-bg);
-            position: relative;
-            overflow: hidden;
-            border: 1px solid var(--accent-border);
-            box-shadow:
-                0 12px 40px rgba(91, 33, 182, 0.12),
-                0 0 24px var(--container-glow-purple),
-                0 0 48px var(--container-glow-soft),
-                inset 0 0 20px rgba(255, 255, 255, 0.45);
-            backdrop-filter: blur(16px) saturate(140%);
+            min-height: 360px;
             display: flex;
-            flex-direction: row;
+            align-items: stretch;
+            background: var(--bg-container);
+            border: 2px solid #ffffff;
+            border-radius: 26px;
+            overflow: hidden;
+            position: relative;
+            box-shadow:
+                inset 0 0 0 1.5px var(--container-border),
+                inset 0 4px 12px rgba(109, 40, 217, 0.05);
         }
 
         .header {
-            width: 220px;
+            width: 236px;
             flex-shrink: 0;
-            padding: 35px 25px;
-            background-color: rgba(255, 255, 255, 0.55);
-            background-image:
-                radial-gradient(circle at 50% 15%, rgba(139, 92, 246, 0.2) 0%, transparent 52%),
-                linear-gradient(to bottom, rgba(139, 92, 246, 0.06) 0%, transparent 40%),
-                repeating-linear-gradient(45deg, rgba(139, 92, 246, 0.03) 0, rgba(139, 92, 246, 0.03) 1px, transparent 1px, transparent 10px),
-                repeating-linear-gradient(135deg, rgba(139, 92, 246, 0.04) 0, rgba(139, 92, 246, 0.04) 2px, transparent 2px, transparent 24px),
-                radial-gradient(rgba(139, 92, 246, 0.1) 1px, transparent 1px);
-            background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 15px 15px;
-            border-right: 1px solid rgba(167, 139, 250, 0.22);
+            padding: 30px 20px 22px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
             position: relative;
-            box-shadow:
-                inset 0 0 50px rgba(139, 92, 246, 0.06),
-                4px 0 20px -8px rgba(91, 33, 182, 0.1);
             overflow: hidden;
             z-index: 5;
+            background: linear-gradient(160deg, #f7f4ff 0%, #fbf9ff 46%, #fdf7ff 100%);
+            border-right: 2px dashed #e6e0f8;
+            box-shadow:
+                inset -1px 0 0 #ffffff,
+                inset 0 2px 0 #ffffff,
+                10px 0 24px -18px rgba(109, 40, 217, 0.32);
         }
 
-        .header::after {
-            content: '';
+        .header-scene {
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: repeating-linear-gradient(0deg, rgba(139, 92, 246, 0.03) 0px, rgba(139, 92, 246, 0.03) 1px, transparent 1px, transparent 3px);
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
             pointer-events: none;
-            z-index: 1;
+            opacity: 0.85;
         }
 
-        .header-logo {
-            width: 130px;
-            height: 130px;
-            border-radius: 18px;
-            overflow: hidden;
+        .brand-tile {
+            width: 124px;
+            height: 124px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             position: relative;
             z-index: 2;
-            object-fit: contain;
-            margin-bottom: 22px;
+            margin: 2px 0 14px;
         }
 
-        .header-info {
+        .brand-tile img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 10px 18px rgba(109, 40, 217, 0.22));
+        }
+
+        .brand {
             position: relative;
             z-index: 2;
             display: flex;
@@ -139,308 +164,706 @@
             align-items: center;
         }
 
-        .header-info h1 {
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 20px;
-            font-weight: 800;
-            color: #5b21b6;
+        .brand h1 {
+            font-size: 21px;
+            font-weight: 900;
+            color: var(--accent-ink);
             letter-spacing: -0.3px;
             line-height: 1.35;
-            text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.8);
-            margin-bottom: 6px;
+            text-shadow: 0 2px 0 #ffffff;
         }
 
-        .header-info h1 span {
-            display: block;
-            font-family: 'Orbitron';
-            font-size: 11px;
-            color: #8b5cf6;
-            letter-spacing: 2px;
-            font-weight: 900;
-            margin-top: 6px;
-        }
-
-        .header-subtitle {
-            margin-top: 14px;
+        .brand-badges {
             display: flex;
-            flex-direction: column;
             align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
             gap: 6px;
+            margin-top: 14px;
+            position: relative;
+            z-index: 2;
         }
 
-        .mbt-badge {
-            padding: 4px 10px;
-            border-radius: 8px;
-            font-size: 11px;
+        .badge-deploy {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3.5px 9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
             font-weight: 700;
-            line-height: 1;
-            letter-spacing: 0.5px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-            border: 2px solid rgba(255, 255, 255, 0.8);
-            font-family: 'Orbitron';
+            letter-spacing: 1.4px;
+            color: #ffffff;
+            background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%);
+            border: 1.5px solid #5b21b6;
+            border-radius: 6px 10px 10px 2px;
+            box-shadow: 2px 2px 0 var(--accent-line);
         }
 
-        .badge-yunzai {
-            background: #ede9fe;
-            color: #6d28d9;
+        .badge-deploy::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
         }
 
         .badge-version {
-            background: #f3e8ff;
-            color: #7c3aed;
+            padding: 3px 9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--accent-deep);
+            background: #ffffff;
+            border: 1.5px solid var(--accent-line);
+            border-radius: 99px;
+            box-shadow: 0 2px 0 #f1edfd;
+        }
+
+        .brand-rail {
+            width: calc(100% - 18px);
+            height: 2px;
+            margin-top: 16px;
+            position: relative;
+            z-index: 2;
+            background: repeating-linear-gradient(90deg, var(--accent-line) 0, var(--accent-line) 5px, transparent 5px, transparent 10px);
+        }
+
+        .brand-rail::after {
+            content: '/';
+            position: absolute;
+            right: -11px;
+            top: -9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: #c4b5fd;
+            line-height: 1;
+        }
+
+        .footer {
+            position: absolute;
+            left: 20px;
+            right: 20px;
+            bottom: 22px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8.5px;
+            font-weight: 500;
+            color: #b4aed0;
+            letter-spacing: 0.6px;
+            z-index: 2;
         }
 
         .main-content-area {
             flex: 1;
-            padding: 35px 40px;
+            min-width: 0;
+            padding: 24px 26px 22px;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            gap: 25px;
+            gap: 15px;
             position: relative;
             z-index: 2;
-            background-image:
-                radial-gradient(circle at 85% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 35%),
-                radial-gradient(circle at 15% 85%, rgba(167, 139, 250, 0.06) 0%, transparent 30%),
-                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 0 L80 40 L40 80 L0 40 Z' fill='none' stroke='rgba(139,92,246,0.05)' stroke-width='1'/%3E%3Cpath d='M40 20 L60 40 L40 60 L20 40 Z' fill='none' stroke='rgba(139,92,246,0.035)' stroke-width='1'/%3E%3C/svg%3E");
+            background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23a78bfa' opacity='0.35'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.35'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.3'/%3E%3C/svg%3E");
+            background-size: 140px 140px;
         }
 
-        .content-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 20px;
-            position: relative;
-        }
-
-        .info-list {
+        .section {
             display: flex;
             flex-direction: column;
-            gap: 28px;
+            gap: 10px;
+        }
+
+        .category-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: 0.2px;
+        }
+
+        .category-icon {
+            width: 30px;
+            height: 30px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            background: #f7f4ff;
+            border: 1.5px solid var(--accent-line);
+            box-shadow: 0 2px 0 #eee9fd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .category-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        .category-line {
             flex: 1;
+            height: 2px;
+            margin-left: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: repeating-linear-gradient(90deg, #e6e2f5 0, #e6e2f5 6px, transparent 6px, transparent 12px);
+        }
+
+        .category-line::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            line-height: 1;
+            color: #a8a2c4;
+            background: var(--bg-container);
+            padding-left: 6px;
+        }
+
+        .deploy-card {
+            display: flex;
+            align-items: stretch;
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            box-shadow:
+                0 4px 0 var(--card-shadow),
+                inset 0 2px 0 #ffffff;
+        }
+
+        .deploy-info {
+            flex: 1;
+            min-width: 0;
+            padding: 13px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
             min-width: 0;
         }
 
-        .info-item {
-            display: flex;
-            align-items: baseline;
-            gap: 12px;
-            font-size: 15px;
-        }
-
         .info-label {
+            width: 42px;
             flex-shrink: 0;
+            padding: 2.5px 0;
+            text-align: center;
+            font-size: 10px;
             font-weight: 700;
-            color: var(--text-secondary);
-            min-width: 60px;
-            text-align: right;
+            letter-spacing: 1.5px;
+            color: #9b93c2;
+            background: #f7f4ff;
+            border: 1.2px dashed var(--accent-line);
+            border-radius: 6px;
         }
 
         .info-value {
+            font-size: 12.5px;
+            font-weight: 700;
             color: var(--text-primary);
-            word-break: break-all;
-            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
         }
 
         .alias-value {
             font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
             font-weight: 800;
-            color: var(--accent-color);
-            font-size: 22px;
-            letter-spacing: 0.5px;
+            color: #5b21b6;
+            letter-spacing: 0.2px;
         }
 
         .owner-value {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 8px;
+            color: var(--text-secondary);
         }
 
-        .owner-value img {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            border: 2px solid #fff;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
-        }
-
-        .platform-icon {
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: 80px;
-            height: 80px;
-            background: rgba(255, 255, 255, 0.55);
-            border-radius: 16px;
-            border: 1px solid rgba(167, 139, 250, 0.35);
-            box-shadow:
-                0 8px 20px rgba(91, 33, 182, 0.12),
-                0 2px 8px rgba(139, 92, 246, 0.08);
+        .url-value {
+            flex: 0 1 auto;
+            min-width: 0;
+            font-family: 'Consolas', 'Menlo', monospace;
+            font-size: 10px;
+            font-weight: 500;
+            color: #7d7a99;
+            background: #ffffff;
+            border: 1.5px solid #ece7fa;
+            border-radius: 7px;
+            box-shadow: 0 1.5px 0 #f1edfd;
+            padding: 2.5px 8px;
+            max-width: 100%;
+            white-space: nowrap;
             overflow: hidden;
-            z-index: 3;
-            transform: translateY(-4px);
+            text-overflow: ellipsis;
         }
 
-        .platform-icon img {
+        .deploy-avatar {
+            width: 108px;
+            flex-shrink: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-left: 5px;
+            background: transparent;
+        }
+
+        .deploy-wave {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .deploy-wave .wave-fill {
+            fill: #ece4ff;
+        }
+
+        .deploy-wave .wave-stroke {
+            fill: none;
+            stroke: #c9bce8;
+            stroke-width: 1.8;
+            stroke-dasharray: 4 3;
+            stroke-linecap: round;
+        }
+
+        .avatar-deco {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .avatar-tile {
+            width: 68px;
+            height: 68px;
+            border-radius: 20px;
+            background: #ffffff;
+            border: 2px solid #e6e0f8;
+            box-shadow:
+                0 4px 0 #ece7fa,
+                inset 0 2px 0 #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+            transform: rotate(3deg);
+            overflow: hidden;
+        }
+
+        .avatar-tile img {
+            width: 46px;
+            height: 46px;
+            object-fit: contain;
+            border-radius: 10px;
         }
 
         .result-panel {
+            position: relative;
+            padding: 2px 2px 0;
+        }
+
+        .result-row {
+            display: flex;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 10px 12px;
+        }
+
+        .result-side {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            padding-left: 12px;
+            border-left: 1.5px dashed #e6e2f5;
+            flex-shrink: 0;
+        }
+
+        .side-item {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 14px;
-            padding: 28px 0px;
-            border-top: 1px dashed rgba(139, 92, 246, 0.18);
-            background: rgba(255, 255, 255, 0.35);
-            backdrop-filter: blur(8px);
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .side-label {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            color: #a8a2c4;
+            line-height: 1;
+        }
+
+        .side-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 800;
+            line-height: 1;
+            color: #5b21b6;
+            letter-spacing: 0;
+            white-space: nowrap;
+        }
+
+        .side-value.is-empty {
+            color: #b4aed0;
+        }
+
+        .result-head {
+            display: flex;
+            align-items: flex-end;
+            gap: 7px;
+            position: relative;
+            z-index: 2;
+            flex-shrink: 0;
+        }
+
+        .sync-count {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 30px;
+            font-weight: 800;
+            line-height: 1;
+            color: var(--success-text);
+            letter-spacing: 0.5px;
+        }
+
+        .result-unit {
+            font-size: 12px;
+            font-weight: 800;
+            color: #8b83a8;
+            padding-bottom: 3px;
+            white-space: nowrap;
+        }
+
+        .result-text {
+            margin-bottom: 5px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #8f8ca7;
+            letter-spacing: 0.3px;
+            position: relative;
+            z-index: 2;
         }
 
         .analysis-capsules {
             display: flex;
             flex-wrap: wrap;
-            justify-content: center;
-            gap: 10px;
+            gap: 7px;
+            margin-top: 13px;
+            padding-top: 13px;
+            border-top: 1.5px dashed #e6e2f5;
+            position: relative;
+            z-index: 2;
         }
 
         .capsule {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            padding: 5px 12px;
-            background: rgba(255, 255, 255, 0.45);
-            border: 1px solid rgba(167, 139, 250, 0.3);
+            gap: 6px;
+            padding: 3px 5px 3px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #6d28d9;
+            background: #f8f5ff;
+            border: 1.5px solid #ddd6fe;
             border-radius: 999px;
-            box-shadow: 0 2px 6px rgba(139, 92, 246, 0.05);
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--text-primary);
+            box-shadow: 0 2px 0 #ece7fb;
+        }
+
+        .capsule.has-avatar {
+            padding-left: 3px;
+            gap: 5px;
+        }
+
+        .game-avatar {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: #ffffff;
+            border: 1.2px solid #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+            display: inline-flex;
+        }
+
+        .game-avatar svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .capsule.is-zero .game-avatar {
+            opacity: 0.55;
+        }
+
+        .avatar-sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
         }
 
         .capsule-count {
             font-family: 'Orbitron', sans-serif;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--accent-color);
-        }
-
-        .result-icon {
-            width: 46px;
-            height: 46px;
-            border-radius: 50%;
-            background: var(--success-color);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
-            flex-shrink: 0;
-        }
-
-        .result-icon svg {
-            width: 24px;
-            height: 24px;
-            color: #fff;
-            stroke-width: 3;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-            fill: none;
-        }
-
-        .result-text {
-            font-size: 16px;
-            color: var(--text-primary);
-            font-weight: 700;
-            line-height: 1.5;
-        }
-
-        .sync-count {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 28px;
+            font-size: 10.5px;
             font-weight: 800;
-            color: var(--accent-color);
-            margin: 0 4px;
+            color: #6d28d9;
+            background: #ede9fe;
+            border: 1.2px solid #ddd6fe;
+            border-radius: 999px;
+            padding: 1px 6px;
+            min-width: 22px;
+            text-align: center;
         }
 
-        .footer {
-            position: absolute;
-            bottom: 12px;
-            left: 0;
-            right: 0;
-            text-align: center;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 9px;
-            font-weight: 500;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-            pointer-events: none;
+        .capsule.is-zero {
+            color: #9aa4b2;
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            box-shadow: 0 2px 0 #eef2f7;
+        }
+
+        .capsule.is-zero .capsule-count {
+            color: #a8b1bf;
+            background: #f8fafc;
+            border-color: #eef2f7;
         }
     </style>
 </head>
 
 <body style="{{ RenderMatrix }}">
+    <svg class="avatar-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="avatar-gs" viewBox="0 0 48 48">
+            <circle cx="24" cy="25" r="19" fill="#dbeafe" />
+            <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
+            <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
+            <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
+            <g transform="rotate(-12 24 9)">
+                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
+                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
+                <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
+            </g>
+            <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
+            <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
+            <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
+            <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
+            <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
+            <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
+            <circle cx="21.2" cy="19" r="1" fill="#fde047" />
+            <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
+        </symbol>
+        <symbol id="avatar-sr" viewBox="0 0 48 48">
+            <circle cx="24" cy="25" r="19" fill="#e2e8f0" />
+            <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+            <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+            <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
+            <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
+            <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
+            <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+            <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+            <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
+            <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
+            <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
+            <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
+            <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+            <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+            <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+            <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
+        </symbol>
+    </svg>
+    <div class="main-wrapper">
     <div class="container">
         <header class="header">
-            <img class="header-logo" src="{{ Cow_Res_Path }}img/icon/cowcoos/RM_Safety.png" alt="Logo">
-            <div class="header-info">
-                <h1>社区图库部署<span>/IREPORTI/</span></h1>
-                <div class="header-subtitle">
-                    <div class="mbt-badge badge-version">v{{ Version }}</div>
-                </div>
+            <svg class="header-scene" viewBox="0 0 236 520" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <circle cx="118" cy="92" r="86" fill="#ede9fe" opacity="0.45" />
+                <circle cx="118" cy="92" r="56" fill="#f5f3ff" opacity="0.75" />
+                <path d="M22 124c0-6.1 4.9-11 11-11 3.6 0 6.8 1.7 8.8 4.4 1.3-.6 2.8-.9 4.3-.9 6.1 0 11 4.9 11 11 0 1.2-.2 2.3-.5 3.4H22.5c-.3-1.1-.5-2.2-.5-3.4z" fill="#ddd6fe" opacity="0.75" />
+                <path d="M156 424c0-5 4-9 9-9 3 0 5.6 1.4 7.2 3.6 1.1-.5 2.3-.8 3.5-.8 5 0 9 4 9 9 0 1-.2 1.9-.4 2.8h-27.8c-.3-.9-.5-1.8-.5-2.8z" fill="#e9e3fb" opacity="0.9" />
+                <path d="M14 206C56 234 116 232 158 200" stroke="#ddd6fe" stroke-width="1.6" stroke-dasharray="4 7" opacity="0.8" />
+                <path d="M186 62l2.6 5.9 5.9 2.6-5.9 2.6-2.6 5.9-2.6-5.9-5.9-2.6 5.9-2.6z" fill="#c4b5fd" opacity="0.8" />
+                <path d="M40 300l1.9 4.3 4.3 1.9-4.3 1.9-1.9 4.3-1.9-4.3-4.3-1.9 4.3-1.9z" fill="#ded7fb" />
+                <circle cx="202" cy="252" r="2.4" fill="#c4b5fd" opacity="0.8" />
+                <circle cx="34" cy="382" r="1.8" fill="#ded7fb" />
+                <circle cx="96" cy="470" r="2.2" fill="#e6e0f8" />
+            </svg>
+
+            <div class="brand-tile">
+                <img src="{{ Cow_Res_Path }}picture/cowcoos/RM_Safety.png" alt="Logo">
             </div>
-            <footer class="footer">CowCoo 面板图库 © 2023</footer>
+
+            <div class="brand">
+                <h1>社区图库部署</h1>
+            </div>
+
+            <div class="brand-badges">
+                <div class="badge-deploy">/DEPLOY/</div>
+                <div class="badge-version">v{{ Version }}</div>
+            </div>
+
+            <div class="brand-rail"></div>
+
+            <footer class="footer">CowCoo 面板图库 © 2026</footer>
         </header>
+
         <main class="main-content-area">
-            <div class="content-top">
-                <div class="info-list">
-                    <div class="info-item">
-                        <span class="info-label">简 称</span>
-                        <span class="info-value alias-value">{{ alias }}</span>
+            <div class="section">
+                <h2 class="category-title">
+                    <div class="category-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="11" fill="#ede9fe" />
+                            <path d="M8 19.5V11.5C8 10.7 8.7 10 9.5 10H15l4 4v5.5c0 .8-.7 1.5-1.5 1.5h-8c-.8 0-1.5-.7-1.5-1.5z" fill="#ffffff" stroke="#5b21b6" stroke-width="1.6" stroke-linejoin="round" />
+                            <path d="M15 10v3.2c0 .5.4.8.8.8H19" stroke="#5b21b6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M10.6 14.4h4.6M10.6 16.8h3" stroke="#a78bfa" stroke-width="1.1" stroke-linecap="round" />
+                            <circle cx="20.5" cy="8" r="2.2" fill="#fde047" stroke="#ca8a04" stroke-width="1.3" />
+                        </svg>
                     </div>
-                    <div class="info-item">
-                        <span class="info-label">用 户</span>
-                        <span class="info-value owner-value">
-                            <span>{{ ownerName || '未知作者' }}</span>
-                        </span>
+                    <span>部署信息</span>
+                    <div class="category-line"></div>
+                </h2>
+
+                <div class="deploy-card">
+                    <div class="deploy-info">
+                        <div class="info-row">
+                            <span class="info-label">简 称</span>
+                            <span class="info-value alias-value">{{ alias }}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">库 管</span>
+                            <span class="info-value owner-value"><span>{{ ownerName || '未知作者' }}</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">来 源</span>
+                            <span class="url-value">{{ url }}</span>
+                        </div>
                     </div>
-                    <div class="info-item">
-                        <span class="info-label">来 源</span>
-                        <span class="info-value">{{ url }}</span>
+                    <div class="deploy-avatar">
+                        <svg class="deploy-wave" viewBox="0 0 108 200" preserveAspectRatio="none" aria-hidden="true">
+                            <path class="wave-fill" d="M5 0 C1 25, 9 50, 5 75 C1 100, 9 125, 5 150 C1 175, 9 190, 5 200 H108 V0 Z" />
+                            <path class="wave-stroke" d="M5 0 C1 25, 9 50, 5 75 C1 100, 9 125, 5 150 C1 175, 9 190, 5 200" />
+                        </svg>
+                        <svg class="avatar-deco" viewBox="0 0 108 108" fill="none" aria-hidden="true">
+                            <circle cx="54" cy="54" r="42" fill="#ffffff" opacity="0.28" />
+                            <path d="M15 20l1.9 4.3 4.3 1.9-4.3 1.9-1.9 4.3-1.9-4.3-4.3-1.9 4.3-1.9z" fill="#b39dfb" opacity="0.95" />
+                            <circle cx="95" cy="26" r="2.1" fill="#c4b5fd" opacity="0.9" />
+                            <circle cx="16" cy="72" r="1.7" fill="#c4b5fd" opacity="0.85" />
+                            <circle cx="93" cy="82" r="1.5" fill="#ddd6fe" />
+                            <path d="M12 88c5 4 11 6 17 5" stroke="#c4b5fd" stroke-width="1.5" stroke-dasharray="3 5" stroke-linecap="round" opacity="0.85" />
+                            <path d="M92 46c2.4 1.6 3.6 4.2 3.4 7" stroke="#ddd6fe" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round" />
+                            <path d="M54 12a42 42 0 0 1 30 13" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.75" />
+                        </svg>
+                        <div class="avatar-tile">
+                            {{ if ownerAvatarUrl }}
+                            <img src="{{ ownerAvatarUrl }}" alt="avatar" onerror="this.onerror=null;this.src='{{ if url.includes('github') }}{{ Cow_Res_Path }}picture/code/github.png{{ else if url.includes('gitee') }}{{ Cow_Res_Path }}picture/code/gitee.png{{ else if url.includes('gitcode') }}{{ Cow_Res_Path }}picture/code/gitcode.png{{ else }}{{ Cow_Res_Path }}picture/code/github.png{{ /if }}'">
+                            {{ else if url.includes('github') }}
+                            <img src="{{ Cow_Res_Path }}picture/code/github.png">
+                            {{ else if url.includes('gitee') }}
+                            <img src="{{ Cow_Res_Path }}picture/code/gitee.png">
+                            {{ else if url.includes('gitcode') }}
+                            <img src="{{ Cow_Res_Path }}picture/code/gitcode.png">
+                            {{ else }}
+                            <img src="{{ Cow_Res_Path }}picture/code/github.png">
+                            {{ /if }}
+                        </div>
                     </div>
-                </div>
-                <div class="platform-icon">
-                    {{ if ownerAvatarUrl }}
-                    <img src="{{ ownerAvatarUrl }}" alt="avatar" onerror="this.onerror=null;this.src='{{ if url.includes('github') }}{{ Cow_Res_Path }}img/icon/github.png{{ else if url.includes('gitee') }}{{ Cow_Res_Path }}img/icon/gitee.png{{ else if url.includes('gitcode') }}{{ Cow_Res_Path }}img/icon/gitcode.png{{ else }}{{ Cow_Res_Path }}img/icon/github.png{{ /if }}'">
-                    {{ else if url.includes('github') }}
-                    <img src="{{ Cow_Res_Path }}img/icon/github.png">
-                    {{ else if url.includes('gitee') }}
-                    <img src="{{ Cow_Res_Path }}img/icon/gitee.png">
-                    {{ else if url.includes('gitcode') }}
-                    <img src="{{ Cow_Res_Path }}img/icon/gitcode.png">
-                    {{ /if }}
                 </div>
             </div>
-            <div class="result-panel">
-                <div class="result-text">
-                    成功同步并应用了 <span class="sync-count">{{ syncedCount }}</span> 张角色的面板图
-                </div>
-                <div class="analysis-capsules">
-                    {{ each analysisCapsules }}
-                    <div class="capsule"><span>{{ $value.label }}</span><span class="capsule-count">{{ $value.count }}</span></div>
-                    {{ /each }}
+
+            <div class="section">
+                <h2 class="category-title">
+                    <div class="category-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="11" fill="#f0fdfa" />
+                            <circle cx="14" cy="14" r="7.4" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.6" />
+                            <path d="M10.6 14.3l2.4 2.4 4.6-5" stroke="#0d9488" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M11 11.6c1.6-1.4 3.8-2 6-1.7" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.8" />
+                            <circle cx="21.6" cy="7.6" r="1.9" fill="#fde047" stroke="#ca8a04" stroke-width="1.2" />
+                        </svg>
+                    </div>
+                    <span>同步结果</span>
+                    <div class="category-line"></div>
+                </h2>
+
+                <div class="result-panel">
+                    <div class="result-text">成功同步并应用</div>
+                    <div class="result-row">
+                        <div class="result-head">
+                            <span class="sync-count">{{ syncedCount }}</span>
+                            <span class="result-unit">张面板图</span>
+                        </div>
+                        <div class="result-side">
+                            <div class="side-item">
+                                <span class="side-label">图库体积</span>
+                                <span class="side-value{{ if !repoSize || repoSize === 'N/A' }} is-empty{{ /if }}">{{ repoSize || 'N/A' }}</span>
+                            </div>
+                            <div class="side-item">
+                                <span class="side-label">最近更新时间</span>
+                                <span class="side-value{{ if !lastSyncText || lastSyncText === 'N/A' }} is-empty{{ /if }}">{{ lastSyncText || 'N/A' }}</span>
+                            </div>
+                            {{ if elapsedText }}
+                            <div class="side-item">
+                                <span class="side-label">实际耗时</span>
+                                <span class="side-value">{{ elapsedText }}</span>
+                            </div>
+                            {{ /if }}
+                            {{ if trafficText }}
+                            <div class="side-item">
+                                <span class="side-label">实际流量</span>
+                                <span class="side-value">{{ trafficText }}</span>
+                            </div>
+                            {{ /if }}
+                        </div>
+                    </div>
+                    {{ if analysisCapsules && analysisCapsules.length }}
+                    <div class="analysis-capsules">
+                        {{ each analysisCapsules }}
+                        <div class="capsule{{ if $value.count === 0 }} is-zero{{ /if }}{{ if $value.label === '原神' || $value.label === '星铁' }} has-avatar{{ /if }}">
+                            {{ if $value.label === '原神' }}<span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-gs" /></svg></span>{{ else if $value.label === '星铁' }}<span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-sr" /></svg></span>{{ /if }}
+                            <span>{{ $value.label }}</span><span class="capsule-count">{{ $value.count }}</span>
+                        </div>
+                        {{ /each }}
+                    </div>
+                    {{ /if }}
                 </div>
             </div>
         </main>
     </div>
-<script>
-  window.addEventListener('load', function() {
-    requestAnimationFrame(function() {
-      console.log('CowCoo:Morpheus-Ready');
-    });
-  });
-</script>
+    </div>
+    <script>
+        window.addEventListener('load', function () {
+            requestAnimationFrame(function () {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
 </body>
 
 </html>

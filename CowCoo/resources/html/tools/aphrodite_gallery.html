@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图集画册看板 - {{title}}</title>
+    <style>
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Medium.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Bold.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Black.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype');
+        }
+
+        :root {
+            --bg-paper: #fffdf9;
+            --stripe-a: #f9a8d4;
+            --stripe-b: #fef2f8;
+            --rose-deep: #7a1442;
+            --rose-main: #db2777;
+            --rose-lip: #9d174d;
+            --plum-deep: #581c87;
+            --plum-soft: #f3e8ff;
+            --ink-main: #2a1829;
+            --ink-sub: #64748b;
+            --ink-muted: #94a3b8;
+            --line-soft: #f2d5e5;
+            --card-lip: #fbcfe8;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        h1,
+        h2,
+        h3,
+        p,
+        span {
+            margin: 0;
+        }
+
+        body {
+            width: 1044px;
+            margin: 16px auto;
+            padding: 12px;
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            color: var(--ink-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .lookbook-shell {
+            position: relative;
+            border-radius: 32px;
+            padding: 6px;
+            background: repeating-linear-gradient(
+                135deg,
+                var(--stripe-a) 0px,
+                var(--stripe-a) 9px,
+                var(--stripe-b) 9px,
+                var(--stripe-b) 18px
+            );
+            border: 2.5px solid var(--rose-main);
+            box-shadow:
+                0 7px 0 var(--card-lip),
+                0 18px 42px rgba(122, 20, 66, 0.16),
+                inset 0 1px 0 #ffffff;
+        }
+
+        .lookbook-canvas {
+            position: relative;
+            background: var(--bg-paper);
+            border: 2px solid #ffffff;
+            border-radius: 26px;
+            padding: 22px 22px 0;
+            overflow: hidden;
+            box-shadow:
+                inset 0 0 0 1.5px var(--line-soft),
+                inset 0 4px 16px rgba(219, 39, 119, 0.05);
+        }
+
+        .lookbook-canvas::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(to right, rgba(219, 39, 119, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(219, 39, 119, 0.04) 1px, transparent 1px);
+            background-size: 28px 28px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .editorial-hero {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: 236px minmax(0, 1fr);
+            gap: 22px;
+            padding: 20px;
+            border-radius: 24px;
+            background: linear-gradient(125deg, #fff4f8 0%, #fffaf2 55%, #f9f3ff 100%);
+            border: 2px solid #f472b6;
+            box-shadow:
+                0 5px 0 #fbcfe8,
+                inset 0 1px 0 #ffffff;
+            margin-bottom: 18px;
+        }
+
+        .polaroid-frame {
+            position: relative;
+            background: #ffffff;
+            border: 2px solid #e9b6d1;
+            border-radius: 18px;
+            padding: 10px 10px 14px;
+            transform: rotate(-1.4deg);
+            align-self: start;
+            box-shadow:
+                0 6px 0 #f8d8ea,
+                0 12px 24px rgba(122, 20, 66, 0.12);
+        }
+
+        .polaroid-viewport {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            border-radius: 12px;
+            overflow: hidden;
+            background: linear-gradient(155deg, #fce7f3 0%, #f3e8ff 100%);
+            border: 1.5px solid #f5d0e3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .polaroid-viewport img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .polaroid-foot {
+            margin-top: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2px;
+        }
+
+        .polaroid-id {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--rose-deep);
+            letter-spacing: 0.05em;
+        }
+
+        .dossier {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .title-banner {
+            position: relative;
+            background: linear-gradient(180deg, #ffffff 0%, #fff7fb 100%);
+            border: 2px solid #f472b6;
+            border-radius: 18px;
+            padding: 13px 16px 14px;
+            box-shadow:
+                0 4px 0 #fbcfe8,
+                inset 0 1.5px 0 #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .title-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1.5px dashed #f5d0e3;
+        }
+
+        .title-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--rose-deep);
+        }
+
+        .title-kicker-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #ff7eb6 0%, #db2777 100%);
+            box-shadow: 0 0 0 2.5px #fce7f3;
+        }
+
+        .title-main-row {
+            display: flex;
+            align-items: stretch;
+            gap: 11px;
+        }
+
+        .title-accent-bar {
+            width: 6px;
+            border-radius: 999px;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #f472b6 0%, #db2777 55%, #9d174d 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .gallery-title {
+            font-size: 22px;
+            font-weight: 900;
+            line-height: 1.32;
+            color: var(--rose-deep);
+            word-break: break-word;
+            letter-spacing: 0.01em;
+        }
+
+        .meta-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .meta-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 11px;
+            border-radius: 10px;
+            font-size: 11.5px;
+            font-weight: 700;
+            border: 1.5px solid var(--line-soft);
+            background: linear-gradient(180deg, #ffffff 0%, #fff9fc 100%);
+            box-shadow: 0 2.5px 0 #f8d8ea, inset 0 1px 0 #ffffff;
+            color: var(--ink-main);
+        }
+
+        .meta-pill.role {
+            background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+            border-color: #f59e0b;
+            box-shadow: 0 2.5px 0 #fde68a, inset 0 1px 0 #ffffff;
+            color: #92400e;
+        }
+
+        .meta-pill.cat {
+            background: linear-gradient(180deg, #faf5ff 0%, #f3e8ff 100%);
+            border-color: #c084fc;
+            box-shadow: 0 2.5px 0 #e9d5ff, inset 0 1px 0 #ffffff;
+            color: var(--plum-deep);
+        }
+
+        .meta-pill.count strong {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--rose-main);
+        }
+
+        .tag-panel {
+            background: linear-gradient(180deg, #ffffff 0%, #fff7fb 100%);
+            border: 1.5px solid #f472b6;
+            border-radius: 16px;
+            padding: 10px 13px 12px;
+            box-shadow:
+                0 3.5px 0 #fbcfe8,
+                inset 0 1px 0 #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .tag-header-bar {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .tag-title-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2.5px 10px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #9d174d 0%, #7a1442 100%);
+            border: 1.5px solid #500724;
+            box-shadow: 0 2px 0 #fbcfe8, inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+        }
+
+        .tag-title-rail {
+            flex: 1;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #f472b6 0%, transparent 100%);
+        }
+
+        .tag-count-badge {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--rose-deep);
+            background: #fce7f3;
+            border: 1px solid #f9a8d4;
+            padding: 1.5px 8px;
+            border-radius: 999px;
+        }
+
+        .tag-ribbon {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+        }
+
+        .tag-chip {
+            padding: 3.5px 11px;
+            border-radius: 9px;
+            background: linear-gradient(180deg, #ffffff 0%, #ffeef6 100%);
+            border: 1.5px solid #f472b6;
+            box-shadow:
+                0 2.5px 0 #fbcfe8,
+                inset 0 1px 0 #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--rose-deep);
+        }
+
+        .sheet-head {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 0 2px;
+        }
+
+        .sheet-title {
+            font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+            font-size: 20px;
+            color: var(--rose-deep);
+        }
+
+        .sheet-rail {
+            flex: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #f472b6 0px, #f472b6 8px, transparent 8px, transparent 14px);
+        }
+
+        .sheet-page-badge {
+            display: inline-flex;
+            align-items: center;
+            overflow: hidden;
+            border-radius: 12px;
+            border: 2px solid #9d174d;
+            background: linear-gradient(180deg, #ff7eb6 0%, #db2777 100%);
+            box-shadow:
+                0 4px 0 #9d174d,
+                0 6px 14px rgba(157, 23, 77, 0.22),
+                inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+        }
+
+        .sheet-page-prefix {
+            padding: 5px 10px;
+            background: rgba(122, 20, 66, 0.35);
+            border-right: 1.5px solid rgba(255, 255, 255, 0.3);
+            font-size: 11px;
+            font-weight: 800;
+            color: #fff5f9;
+        }
+
+        .sheet-page-val {
+            padding: 5px 12px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 1px 0 rgba(122, 20, 66, 0.45);
+        }
+
+        .contact-grid {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-auto-rows: 1fr;
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+
+        .slide-card {
+            background: #ffffff;
+            border: 2px solid #f2cde1;
+            border-radius: 18px;
+            padding: 9px;
+            box-shadow:
+                0 4px 0 #fae3ef,
+                inset 0 1px 0 #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slide-sprocket {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 3px 8px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, #fff5f9 0%, #fce7f3 100%);
+            border: 1px solid #f5d0e3;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--rose-deep);
+        }
+
+        .slide-frame {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            border-radius: 12px;
+            overflow: hidden;
+            background: linear-gradient(160deg, #fff1f7 0%, #f3e8ff 100%);
+            border: 1.5px solid #f7d6e6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slide-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .slide-placeholder {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            color: var(--ink-muted);
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+
+        .slide-caption {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 4px 2px;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink-sub);
+        }
+
+        .slide-format {
+            padding: 1.5px 8px;
+            border-radius: 6px;
+            background: var(--plum-soft);
+            color: var(--plum-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 700;
+        }
+
+        .empty-sheet {
+            position: relative;
+            z-index: 1;
+            padding: 36px 24px;
+            margin-bottom: 24px;
+            border-radius: 18px;
+            background: #fff7fa;
+            border: 2px solid #f9a8d4;
+            text-align: center;
+            color: var(--rose-deep);
+            font-size: 13.5px;
+            font-weight: 700;
+        }
+
+        .footer {
+            position: relative;
+            z-index: 1;
+            margin: 0 -22px;
+            padding: 0;
+            background-color: #fff2f8;
+            border-top: 1.5px solid #f8d4e6;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .footer-bar {
+            width: 100%;
+            padding: 12px 24px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .footer-copyright {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--ink-sub);
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .footer-copyright svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+        }
+
+        .foot-tip {
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1.5px solid #f472b6;
+            box-shadow: 0 2px 0 #fbcfe8;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--rose-deep);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="lookbook-shell">
+        <div class="lookbook-canvas">
+            <div class="editorial-hero">
+                <div class="polaroid-frame">
+                    <div class="polaroid-viewport">
+                        {{if coverSrc}}
+                        <img src="{{coverSrc}}" alt="封面预览">
+                        {{else}}
+                        <div class="slide-placeholder">
+                            <svg width="46" height="46" viewBox="0 0 46 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="5" y="9" width="36" height="28" rx="6" stroke="#db2777" stroke-width="2" fill="#ffffff" />
+                                <circle cx="17" cy="19" r="3.5" fill="#f472b6" />
+                                <path d="M9 32L19 22L27 29L33 24L39 32H9Z" fill="#f9a8d4" />
+                            </svg>
+                            <span>封面待装填</span>
+                        </div>
+                        {{/if}}
+                    </div>
+                    <div class="polaroid-foot">
+                        <span class="polaroid-id">#{{articleId || '0000'}}</span>
+                    </div>
+                </div>
+
+                <div class="dossier">
+                    <div class="title-banner">
+                        <div class="title-header-bar">
+                            <div class="title-kicker">
+                                <span class="title-kicker-dot"></span>
+                                <span>画册作品档案</span>
+                            </div>
+                        </div>
+                        <div class="title-main-row">
+                            <div class="title-accent-bar"></div>
+                            <h1 class="gallery-title">{{title}}</h1>
+                        </div>
+                    </div>
+
+                    <div class="meta-pills">
+                        {{if protagonist}}
+                        <span class="meta-pill role">出镜 · {{protagonist}}</span>
+                        {{/if}}
+                        {{if category}}
+                        <span class="meta-pill cat">分类 · {{category}}</span>
+                        {{/if}}
+                        {{if publishTime}}
+                        <span class="meta-pill">收录 · {{publishTime}}</span>
+                        {{/if}}
+                        <span class="meta-pill count">图片 <strong>{{totalImages}}P</strong></span>
+                        {{if previewTotal < totalImages}}
+                        <span class="meta-pill count">印样 <strong>{{previewTotal}}P</strong></span>
+                        {{/if}}
+                        <span class="meta-pill count">源分页 <strong>{{sourcePages}}</strong></span>
+                        {{if totalVideos > 0}}
+                        <span class="meta-pill count">视频 <strong>{{totalVideos}}</strong></span>
+                        {{/if}}
+                    </div>
+
+                    {{if tags && tags.length > 0}}
+                    <div class="tag-panel">
+                        <div class="tag-header-bar">
+                            <span class="tag-title-pill">Tag: 作品标签</span>
+                            <div class="tag-title-rail"></div>
+                            <span class="tag-count-badge">共 {{tags.length}} 枚</span>
+                        </div>
+                        <div class="tag-ribbon">
+                            {{each tags tag}}
+                            <span class="tag-chip">#{{tag}}</span>
+                            {{/each}}
+                        </div>
+                    </div>
+                    {{/if}}
+
+                </div>
+            </div>
+
+            <div class="sheet-head">
+                <h2 class="sheet-title">画册印样预览</h2>
+                <div class="sheet-rail"></div>
+                <div class="sheet-page-badge">
+                    <span class="sheet-page-prefix">分栏分页</span>
+                    <span class="sheet-page-val">第 {{currentViewPage}} / {{renderPages}} 页 · {{items.length}} / {{previewTotal}} 张</span>
+                </div>
+            </div>
+
+            {{if items && items.length > 0}}
+            <div class="contact-grid">
+                {{each items item}}
+                <div class="slide-card">
+                    <div class="slide-sprocket">
+                        <span>第 {{item.index}} 张</span>
+                        <span>源第 {{item.pageIndex}} 页</span>
+                    </div>
+                    <div class="slide-frame">
+                        {{if item.src}}
+                        <img src="{{item.src}}" alt="第 {{item.index}} 张">
+                        {{else}}
+                        <div class="slide-placeholder">
+                            <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="4" y="7" width="32" height="26" rx="5" stroke="#db2777" stroke-width="1.8" fill="#ffffff" />
+                                <path d="M9 28L17 20L24 26L29 22L34 28H9Z" fill="#f9a8d4" />
+                            </svg>
+                            <span>第 {{item.index}} 张暂未加载</span>
+                        </div>
+                        {{/if}}
+                    </div>
+                    <div class="slide-caption">
+                        <span>编号 #{{item.index}} · 第 {{item.pageIndex}} 分页</span>
+                        <span class="slide-format">{{item.format || 'IMG'}}</span>
+                    </div>
+                </div>
+                {{/each}}
+            </div>
+            {{else}}
+            <div class="empty-sheet">当前页暂时没有可展示的图片</div>
+            {{/if}}
+
+            <div class="footer">
+                <div class="footer-bar">
+                    <div class="footer-copyright">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="12" cy="12" r="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.6" />
+                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#7a1442" />
+                        </svg>
+                        <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+                    </div>
+                    <span class="foot-tip">翻页指令：#图站解析 {{articleId || '编号'}} {{currentViewPage < renderPages ? currentViewPage + 1 : 1}}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            requestAnimationFrame(function () {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
+</body>
+
+</html>

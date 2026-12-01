@@ -1,0 +1,128 @@
+import {
+  Period_Alias_Map,
+  Board_Alias_Map,
+  Size_Alias_Map,
+  Universe_Alias_Map,
+  Index_Alias_Map,
+  Market_Alias_Map,
+  Normalize_Code
+} from "./Rule.js";
+
+const Valid_Tyche_Intents = new Set([
+  "help",
+  "chart",
+  "detail",
+  "watch_list",
+  "watch_add",
+  "watch_remove",
+  "push_open",
+  "push_close",
+  "push_list",
+  "none"
+]);
+
+const Write_Tyche_Intents = new Set(["watch_add", "watch_remove", "push_open", "push_close"]);
+
+const Tyche_System_Prompt = [
+  "你是股票大盘指令解析器，只返回严格 JSON，禁止输出多余解释。",
+  "可用意图 intent：",
+  "- help：查看大盘帮助/指令手册",
+  "- chart：看大盘热力图/指数/板块/市场排行（如 A股、港股、美股、创业板、纳指100、按市值前100）",
+  "- detail：查单只股票或指数K线详情（提取 code 或 stockName，及可选 period）",
+  "- watch_list：查看我的自选股列表",
+  "- watch_add：添加自选股（提取 tokens 数组，支持代码或名称）",
+  "- watch_remove：删除自选股（提取 tokens 数组或 all: true）",
+  "- push_open：开启收盘大盘推送（提取可选 market、groupId）",
+  "- push_close：关闭收盘大盘推送（提取可选 market、groupId）",
+  "- push_list：查看大盘推送状态",
+  "- none：完全无关或无法判断",
+  "market 枚举：\"cn\" | \"us\" | \"hk\" | \"all\"；period 枚举：\"1d\" | \"1w\" | \"1m\" | \"3m\" | \"6m\" | \"ytd\" | \"1y\"。",
+  "sizeBy 枚举：\"amount\" | \"mktcap\" | \"float\"。",
+  "返回格式：{\"intent\":\"...\",\"confidence\":0.0-1.0,\"market\":\"\",\"board\":\"\",\"universe\":\"\",\"indexCode\":\"\",\"sizeBy\":\"\",\"topN\":0,\"code\":\"\",\"stockName\":\"\",\"period\":\"\",\"tokens\":[],\"all\":false,\"groupId\":\"\"}"
+].join("\n");
+
+const Clean_Period = (value) => {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  if (["1d", "1w", "1m", "3m", "6m", "ytd", "1y"].includes(text.toLowerCase())) return text.toLowerCase();
+  return Period_Alias_Map[text] ?? Period_Alias_Map[text.toLowerCase()] ?? "";
+};
+
+const Clean_Market = (value, fallback = "cn") => {
+  const text = String(value ?? "").trim();
+  if (!text) return fallback;
+  if (["cn", "us", "hk", "all"].includes(text.toLowerCase())) return text.toLowerCase();
+  return Market_Alias_Map[text] ?? Market_Alias_Map[text.toLowerCase()] ?? fallback;
+};
+
+const Validate_Tyche_Intent = (raw = {}, payload = {}) => {
+  const intent = String(raw?.intent ?? "").trim();
+  if (!Valid_Tyche_Intents.has(intent)) {
+    return { ok: false, reason: "invalid_intent" };
+  }
+  const confidence = Number(raw?.confidence ?? 0);
+  if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+    return { ok: false, reason: "invalid_confidence" };
+  }
+  if (intent === "none") {
+    return { ok: true, data: { intent: "none", confidence } };
+  }
+
+  const defaultMarket = payload.defaultMarket ?? "all";
+  const market = Clean_Market(raw.market, defaultMarket);
+  const board = Board_Alias_Map[raw.board] ?? Board_Alias_Map[String(raw.board ?? "").toLowerCase()] ?? (["all", "sh", "sz", "cyb", "kcb", "bj", "hk", "us"].includes(raw.board) ? raw.board : "");
+  const sizeBy = Size_Alias_Map[raw.sizeBy] ?? (["amount", "mktcap", "float"].includes(raw.sizeBy) ? raw.sizeBy : payload.defaultSizeBy ?? "amount");
+  const universe = Universe_Alias_Map[raw.universe] ?? (["ndx100", "sp500", "top500", "top200", "top100"].includes(raw.universe) ? raw.universe : "");
+  const indexCode = Index_Alias_Map[raw.indexCode] ?? (raw.indexCode && /^(?:sh|sz|hk|us)[A-Za-z0-9]+$/.test(raw.indexCode) ? raw.indexCode : "");
+  const numericTopN = Number(raw.topN ?? 0);
+  const topN = Number.isFinite(numericTopN) && numericTopN >= 1 && numericTopN <= 5000 ? Math.floor(numericTopN) : payload.defaultTopN ?? 0;
+  const period = Clean_Period(raw.period);
+  const groupId = /^\d{5,12}$/.test(String(raw.groupId ?? "").trim()) ? String(raw.groupId).trim() : "";
+
+  const normalizedCode = raw.code ? Normalize_Code(raw.code, { market }) : null;
+  const stockName = String(raw.stockName ?? "").trim();
+  if (intent === "detail" && !normalizedCode && !stockName) {
+    return { ok: false, reason: "missing_detail_target" };
+  }
+
+  const rawTokens = Array.isArray(raw.tokens) ? raw.tokens.map((item) => String(item ?? "").trim()).filter(Boolean) : [];
+  const tokenList = raw.all === true ? ["全部"] : rawTokens;
+  if (intent === "watch_add" && tokenList.length === 0) {
+    return { ok: false, reason: "missing_watch_tokens" };
+  }
+
+  return {
+    ok: true,
+    data: {
+      intent,
+      confidence,
+      market: normalizedCode?.market ?? market,
+      board,
+      universe,
+      indexCode,
+      sizeBy,
+      topN,
+      code: normalizedCode?.code ?? "",
+      stockName,
+      period,
+      tokenList,
+      groupId,
+      writeAction: Write_Tyche_Intents.has(intent)
+    }
+  };
+};
+
+const Tyche_Intent_Spec = {
+  id: "tyche_intent",
+  systemPrompt: Tyche_System_Prompt,
+  buildPrompt: (payload) => `用户输入：${String(payload?.text ?? "").trim()}`,
+  validate: Validate_Tyche_Intent,
+  confidenceThreshold: 0.78,
+  maxTokens: 256,
+  temperature: 0,
+  timeoutMs: 4500,
+  cacheTtlMs: 60_000
+};
+
+export { Tyche_Intent_Spec, Valid_Tyche_Intents, Write_Tyche_Intents, Validate_Tyche_Intent };
+export default { Tyche_Intent_Spec, Validate_Tyche_Intent };

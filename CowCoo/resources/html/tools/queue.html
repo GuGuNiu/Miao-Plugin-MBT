@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咕咕牛 - 通用下载器</title>
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    :root {
+      --night-bg: #0d111d;
+      --night-panel: #121826;
+      --night-border: #263147;
+      --night-lip: #070a12;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-blue: #6366f1;
+      --accent-violet: #a855f7;
+      --accent-pink: #f472b6;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 815px;
+      padding: 16px 18px 20px;
+      margin: 0 auto;
+      background: transparent !important;
+      font-family: 'Noto Sans SC', sans-serif;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .capture-frame {
+      position: relative;
+      width: 100%;
+    }
+
+    .container {
+      position: relative;
+      width: 100%;
+      background: var(--night-bg);
+      border: 2px solid var(--night-border);
+      border-radius: 24px;
+      box-shadow: 0 6px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .side-rail {
+      position: absolute;
+      top: -6px;
+      bottom: -6px;
+      width: 30px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 0 10px;
+      background: repeating-linear-gradient(90deg, #161d2b 0px, #161d2b 1px, #111825 1px, #111825 2px, #161d2b 2px, #161d2b 3px);
+      border: 1.5px solid var(--night-border);
+      box-shadow: 0 4px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      z-index: 3;
+    }
+
+    .side-rail.left {
+      left: 0;
+      border-radius: 16px 0 0 16px;
+    }
+
+    .side-rail.right {
+      right: 0;
+      border-radius: 0 16px 16px 0;
+    }
+
+    .rail-cap {
+      flex: 0 0 auto;
+      width: 14px;
+      height: 4px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #334155, #475569, #334155);
+      box-shadow: 0 1px 0 var(--night-lip);
+    }
+
+    .rail-spine {
+      position: relative;
+      flex: 1 1 auto;
+      width: 4px;
+      border-radius: 99px;
+      background: #080d15;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+
+    .rail-spine-fill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--transfer-pct, 0%);
+      border-radius: 99px;
+      background: linear-gradient(180deg, var(--accent-cyan), var(--accent-violet));
+    }
+
+    .rail-diamond {
+      flex: 0 0 auto;
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      border-radius: 2px;
+      background: #334155;
+      box-shadow: 0 1.5px 0 var(--night-lip);
+    }
+
+    .rail-diamond.is-live {
+      background: var(--accent-cyan);
+    }
+
+    .rail-diamond.is-done {
+      background: var(--accent-emerald);
+    }
+
+    .rail-screw {
+      flex: 0 0 auto;
+      width: 9px;
+      height: 9px;
+      border-radius: 99px;
+      background: radial-gradient(circle at 35% 30%, #475569, #1e293b 70%);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.16), 0 1px 0 var(--night-lip);
+    }
+
+    .h-stub {
+      position: absolute;
+      width: 44px;
+      height: 5px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #1e293b, #3b4a63, #1e293b);
+      border: 1px solid #0b1220;
+      z-index: 4;
+    }
+
+    .h-stub.tl {
+      top: -6px;
+      left: 28px;
+    }
+
+    .h-stub.tr {
+      top: -6px;
+      right: 28px;
+    }
+
+    .h-stub.bl {
+      bottom: -6px;
+      left: 28px;
+    }
+
+    .h-stub.br {
+      bottom: -6px;
+      right: 28px;
+    }
+
+    .content {
+      position: relative;
+      margin: 0 30px;
+      padding: 20px 26px 22px;
+      background-image: radial-gradient(circle, rgba(148, 163, 184, 0.13) 1px, transparent 1px), radial-gradient(760px 300px at 88% 0%, rgba(168, 85, 247, 0.12), transparent 68%), radial-gradient(640px 280px at 6% 2%, rgba(56, 189, 248, 0.13), transparent 66%);
+      background-size: 140px 140px, 100% 100%, 100% 100%;
+    }
+
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .badge-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px 5px 9px;
+      border-radius: 99px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      border: 1.5px solid rgba(147, 197, 253, 0.45);
+      box-shadow: 0 3px 0 rgba(46, 16, 101, 0.85);
+    }
+
+    .stage-star {
+      font-size: 10px;
+      line-height: 1;
+      color: #fde68a;
+    }
+
+    .stage-text {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      text-transform: uppercase;
+      color: #f5f3ff;
+      line-height: 1;
+      padding-top: 1px;
+    }
+
+    .time-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 7px;
+      padding: 4px 11px 5px 9px;
+      border-radius: 9px;
+      background: rgba(18, 25, 36, 0.9);
+      border: 1.5px solid var(--night-border);
+      box-shadow: 0 3px 0 var(--night-lip);
+    }
+
+    .time-pill::before {
+      content: 'ELAPSED';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+    }
+
+    .time-pill-value {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #e2e8f0;
+      line-height: 1;
+      padding-top: 2px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 11px;
+    }
+
+    .title-left-group {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .header-mini-mascot {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      filter: drop-shadow(0 3px 0 #020617);
+    }
+
+    .main-title-stack {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .main-title {
+      max-width: 100%;
+      font-size: 25px;
+      font-weight: 900;
+      line-height: 1.16;
+      letter-spacing: 0.2px;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .title-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 5px;
+    }
+
+    .main-title-badge {
+      flex: 0 0 auto;
+      padding: 2px 7px 3px;
+      border-radius: 5px 9px 9px 2px;
+      background: linear-gradient(135deg, #4c1d95, #1e3a8a);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      box-shadow: 1.5px 1.5px 0 #1e1b4b;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 1.1px;
+      color: #e9d5ff;
+      line-height: 1;
+      padding-top: 3px;
+    }
+
+    .title-sub-rail {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex: 1 1 auto;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #334155 0px, #334155 5px, transparent 5px, transparent 10px);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-muted);
+    }
+
+    .title-sub-rail::after {
+      content: '/';
+      padding-left: 5px;
+      background: var(--night-bg);
+    }
+
+    .count-col {
+      flex: 0 0 auto;
+      text-align: right;
+    }
+
+    .count-kicker {
+      display: block;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .count-text {
+      display: block;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 25px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.4px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet) 62%, var(--accent-pink));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .tag-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 13px;
+    }
+
+    .status-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px 4px 8px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(99, 102, 241, 0.14));
+      border: 1.5px solid rgba(96, 165, 250, 0.44);
+      box-shadow: 0 2px 0 var(--night-lip);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #a8c8f2;
+      line-height: 1.1;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background: #60a5fa;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+      flex: 0 0 auto;
+    }
+
+    .tag-spacer {
+      flex: 1 1 auto;
+    }
+
+    .tele-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 220px;
+      padding: 3px 9px 4px;
+      border-radius: 8px;
+      background: rgba(18, 25, 36, 0.86);
+      border: 1.5px solid var(--night-border);
+      box-shadow: 0 2px 0 var(--night-lip);
+    }
+
+    .tele-key {
+      flex: 0 0 auto;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 6.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+    }
+
+    .tele-val {
+      min-width: 0;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #cbd5e1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tele-chip.is-mirror .tele-val {
+      color: var(--accent-cyan);
+    }
+
+    .tele-chip.is-engine .tele-val {
+      color: #c4b5fd;
+    }
+
+    .progress-deck {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 17px;
+    }
+
+    .progress-caption {
+      flex: 0 0 auto;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 1.3px;
+      color: var(--text-muted);
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1 1 auto;
+      height: 14px;
+      border-radius: 99px;
+      background: #080d15;
+      border: 1.5px solid #1f2a3c;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+    }
+
+    .progress-track::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.18) 0px, rgba(148, 163, 184, 0.18) 1px, transparent 1px, transparent 14px);
+    }
+
+    .progress-fill {
+      position: relative;
+      height: 100%;
+      border-radius: 99px;
+      background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.18) 0px, rgba(255, 255, 255, 0.18) 5px, transparent 5px, transparent 11px), linear-gradient(90deg, #0ea5e9, var(--accent-blue) 55%, var(--accent-violet));
+      background-size: 11px 11px, 100% 100%;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .main-body {
+      display: flex;
+      align-items: stretch;
+      gap: 16px;
+    }
+
+    .panel-col {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .panel-col.is-telemetry {
+      flex: 1 1 54%;
+    }
+
+    .panel-col.is-chunks {
+      flex: 1 1 46%;
+    }
+
+    .col-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px 8px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1b2434, #111827);
+      border: 1.5px solid #2c3a52;
+      box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+
+    .col-header::before {
+      content: '';
+      position: absolute;
+      top: -10px;
+      right: 22%;
+      width: 54px;
+      height: 40px;
+      transform: skewX(-22deg);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent);
+      pointer-events: none;
+    }
+
+    .col-dot {
+      flex: 0 0 auto;
+      width: 6px;
+      height: 6px;
+      border-radius: 99px;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+
+    .is-chunks .col-dot {
+      background: var(--accent-violet);
+      box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.16);
+    }
+
+    .col-title {
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: #e2e8f0;
+    }
+
+    .col-mark {
+      margin-left: auto;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 6.5px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: #465569;
+    }
+
+    .stat-stack {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      gap: 8px;
+    }
+
+    .stat-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 auto;
+      max-height: 96px;
+      gap: 10px;
+      padding: 9px 10px 10px 9px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.94));
+      border: 1.5px solid #24314a;
+      box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      overflow: hidden;
+    }
+
+    .stat-row.is-speed {
+      color: var(--accent-cyan);
+    }
+
+    .stat-row.is-data {
+      color: var(--accent-violet);
+    }
+
+    .stat-row.is-eta {
+      color: var(--accent-amber);
+    }
+
+    .stat-row.is-streams {
+      color: var(--accent-emerald);
+    }
+
+    .stat-icon-wrap {
+      position: relative;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 11px;
+      background: #0b1119;
+      border: 1.5px solid currentColor;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .stat-icon-wrap svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .stat-index {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 15px;
+      height: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      background: currentColor;
+      box-shadow: 0 1.5px 0 var(--night-lip);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 6.5px;
+      font-weight: 700;
+      color: #0b1119;
+      line-height: 1;
+    }
+
+    .stat-meta {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .stat-name {
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      color: #e2e8f0;
+      line-height: 1.1;
+    }
+
+    .stat-node {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 4px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 6.5px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .stat-node::before {
+      content: '';
+      flex: 0 0 auto;
+      width: 4px;
+      height: 4px;
+      border-radius: 99px;
+      background: currentColor;
+    }
+
+    .stat-compartment {
+      position: relative;
+      flex: 0 0 auto;
+      min-width: 104px;
+      max-width: 158px;
+      padding: 8px 9px 6px 14px;
+      text-align: right;
+    }
+
+    .wave-split {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 12px;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .stat-readout {
+      display: block;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      line-height: 1;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stat-row.is-speed .stat-readout {
+      color: var(--accent-cyan);
+    }
+
+    .chunks-deck {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .chunk-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 94px;
+      padding: 10px 10px 11px;
+      border-radius: 11px;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.055) 0 1px, transparent 1px 10px),
+        linear-gradient(160deg, rgba(30, 41, 59, 0.9), rgba(12, 18, 28, 0.94));
+      border: 1.5px solid #24314a;
+      box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .chunk-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .chunk-tag {
+      flex: 0 0 auto;
+      padding: 2px 5px 3px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: #93c5fd;
+      line-height: 1;
+    }
+
+    .chunk-state {
+      min-width: 0;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: var(--text-sub);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chunk-mini-bar {
+      height: 6px;
+      border-radius: 99px;
+      background: #070c14;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+    }
+
+    .chunk-mini-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #22d3ee, #3b82f6 55%, var(--accent-violet));
+    }
+
+    .chunk-legend {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: auto;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: rgba(12, 18, 28, 0.7);
+      border: 1.5px dashed #3b4759;
+    }
+
+    .legend-pulse {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.13), 0 0 6px rgba(34, 211, 238, 0.4);
+    }
+
+    .legend-text {
+      min-width: 0;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--text-sub);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .spec-sheet {
+      margin-top: 16px;
+      padding: 4px 13px;
+      border-radius: 14px;
+      background: linear-gradient(160deg, rgba(23, 32, 46, 0.86), rgba(10, 15, 23, 0.9));
+      border: 1.5px solid #22304a;
+      box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .spec-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .spec-row + .spec-row {
+      border-top: 1.5px dashed #2b3648;
+    }
+
+    .spec-label {
+      flex: 0 0 92px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+    }
+
+    .spec-val-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .spec-val-text {
+      min-width: 0;
+      font-family: 'Consolas', 'Menlo', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2px;
+      color: #cbd5e1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .spec-pill {
+      flex: 0 0 auto;
+      padding: 2px 8px 3px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.13);
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #b6c2d3;
+      line-height: 1.1;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-top: 15px;
+      padding: 11px 56px 0;
+      border-top: 1.5px dashed #2b3648;
+    }
+
+    .footer-brand {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 7px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      color: #4e5d72;
+    }
+
+    .footer-copy {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 9.5px;
+      letter-spacing: 0.3px;
+      color: var(--text-muted);
+    }
+
+    .footer-copy svg {
+      width: 14px;
+      height: 14px;
+      fill: var(--text-muted);
+    }
+  </style>
+</head>
+
+<body style="{{RenderMatrix}}">
+  <div class="capture-frame">
+    <div class="container" style="--transfer-pct: {{PercentageNumber}}%;">
+      <div class="side-rail left">
+        <span class="rail-cap"></span>
+        <span class="rail-diamond is-done"></span>
+        <span class="rail-diamond is-live"></span>
+        <span class="rail-diamond"></span>
+        <div class="rail-spine">
+          <div class="rail-spine-fill"></div>
+        </div>
+        <span class="rail-screw"></span>
+        <span class="rail-screw"></span>
+      </div>
+
+      <div class="side-rail right">
+        <span class="rail-cap"></span>
+        <span class="rail-diamond is-done"></span>
+        <span class="rail-diamond is-live"></span>
+        <span class="rail-diamond"></span>
+        <div class="rail-spine">
+          <div class="rail-spine-fill"></div>
+        </div>
+        <span class="rail-screw"></span>
+        <span class="rail-screw"></span>
+      </div>
+
+      <span class="h-stub tl"></span>
+      <span class="h-stub tr"></span>
+      <span class="h-stub bl"></span>
+      <span class="h-stub br"></span>
+
+      <div class="content">
+        <div class="top-row">
+          <span class="badge-stage">
+            <span class="stage-star">★</span>
+            <span class="stage-text">{{ModeLabel}}</span>
+          </span>
+          <span class="time-pill">
+            <span class="time-pill-value">{{ElapsedText}}</span>
+          </span>
+        </div>
+
+        <div class="title-row">
+          <div class="title-left-group">
+            <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="8" width="32" height="28" rx="12" fill="#1e293b" stroke="#60a5fa" stroke-width="2.4" />
+              <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" />
+              <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" />
+              <path d="M12 8C15 12 11 16 6 15" fill="#38bdf8" opacity="0.55" />
+              <circle cx="14" cy="20" r="2" fill="#f8fafc" />
+              <circle cx="26" cy="20" r="2" fill="#f8fafc" />
+              <rect x="11" y="24" width="18" height="8" rx="4" fill="#f472b6" stroke="#1e293b" stroke-width="1.8" />
+              <circle cx="16.5" cy="28" r="1.2" fill="#1e293b" />
+              <circle cx="23.5" cy="28" r="1.2" fill="#1e293b" />
+            </svg>
+            <div class="main-title-stack">
+              <h1 class="main-title">{{TaskName}}</h1>
+              <div class="title-sub-row">
+                <span class="main-title-badge">/QUEUE/</span>
+                <span class="title-sub-rail"></span>
+              </div>
+            </div>
+          </div>
+          <div class="count-col">
+            <span class="count-kicker">TRANSFER</span>
+            <span class="count-text">{{PercentageText}}</span>
+          </div>
+        </div>
+
+        <div class="tag-row">
+          <span class="status-flag">
+            <span class="pulse-dot"></span>
+            {{StatusText}}
+          </span>
+          <span class="tag-spacer"></span>
+          <span class="tele-chip is-mirror">
+            <span class="tele-key">MIRROR</span>
+            <span class="tele-val">{{ActiveMirror}}</span>
+          </span>
+          <span class="tele-chip is-engine">
+            <span class="tele-key">ENGINE</span>
+            <span class="tele-val">{{EngineTag}}</span>
+          </span>
+        </div>
+
+        <div class="progress-deck">
+          <span class="progress-caption">PROGRESS</span>
+          <div class="progress-track">
+            <div class="progress-fill" style="width: {{PercentageNumber}}%;"></div>
+          </div>
+        </div>
+
+        <div class="main-body">
+          <div class="panel-col is-telemetry">
+            <div class="col-header">
+              <span class="col-dot"></span>
+              <span class="col-title">传输遥测</span>
+              <span class="col-mark">TELEMETRY</span>
+            </div>
+            <div class="stat-stack">
+              <div class="stat-row is-speed">
+                <div class="stat-icon-wrap">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 33A15 15 0 0 1 39 33" />
+                    <path d="M24 33L33 21" />
+                    <circle cx="24" cy="33" r="3.2" fill="currentColor" stroke="none" />
+                    <path d="M12.5 26.5h3.2" />
+                    <path d="M24 19.5v3.2" />
+                    <path d="M35.5 26.5h-3.2" />
+                  </svg>
+                  <span class="stat-index">01</span>
+                </div>
+                <div class="stat-meta">
+                  <div class="stat-name">下载速度</div>
+                  <div class="stat-node">SPEED</div>
+                </div>
+                <div class="stat-compartment">
+                  <svg class="wave-split" viewBox="0 0 12 60" preserveAspectRatio="none">
+                    <path d="M4 0C9 15 9 45 4 60L12 60L12 0Z" fill="currentColor" opacity="0.10" />
+                    <path d="M4 0C9 15 9 45 4 60" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.6" />
+                  </svg>
+                  <span class="stat-readout">{{SpeedText}}</span>
+                </div>
+              </div>
+
+              <div class="stat-row is-data">
+                <div class="stat-icon-wrap">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M24 8v17" />
+                    <path d="M17.5 18.5L24 25L30.5 18.5" />
+                    <path d="M10 32h28" />
+                    <path d="M13 39h22" />
+                  </svg>
+                  <span class="stat-index">02</span>
+                </div>
+                <div class="stat-meta">
+                  <div class="stat-name">已传输</div>
+                  <div class="stat-node">DATA</div>
+                </div>
+                <div class="stat-compartment">
+                  <svg class="wave-split" viewBox="0 0 12 60" preserveAspectRatio="none">
+                    <path d="M4 0C9 15 9 45 4 60L12 60L12 0Z" fill="currentColor" opacity="0.10" />
+                    <path d="M4 0C9 15 9 45 4 60" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.6" />
+                  </svg>
+                  <span class="stat-readout">{{SizeProgressText}}</span>
+                </div>
+              </div>
+
+              <div class="stat-row is-eta">
+                <div class="stat-icon-wrap">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="24" cy="24" r="14" />
+                    <path d="M24 15.5V24l6 4" />
+                    <path d="M24 6.5v3" />
+                  </svg>
+                  <span class="stat-index">03</span>
+                </div>
+                <div class="stat-meta">
+                  <div class="stat-name">预计剩余</div>
+                  <div class="stat-node">ETA</div>
+                </div>
+                <div class="stat-compartment">
+                  <svg class="wave-split" viewBox="0 0 12 60" preserveAspectRatio="none">
+                    <path d="M4 0C9 15 9 45 4 60L12 60L12 0Z" fill="currentColor" opacity="0.10" />
+                    <path d="M4 0C9 15 9 45 4 60" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.6" />
+                  </svg>
+                  <span class="stat-readout">{{EtaText}}</span>
+                </div>
+              </div>
+
+              <div class="stat-row is-streams">
+                <div class="stat-icon-wrap">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 15h19" />
+                    <path d="M34 15l-4.5-3.6" />
+                    <path d="M34 15l-4.5 3.6" />
+                    <path d="M9 24h19" />
+                    <path d="M34 24l-4.5-3.6" />
+                    <path d="M34 24l-4.5 3.6" />
+                    <path d="M9 33h19" />
+                    <path d="M34 33l-4.5-3.6" />
+                    <path d="M34 33l-4.5 3.6" />
+                  </svg>
+                  <span class="stat-index">04</span>
+                </div>
+                <div class="stat-meta">
+                  <div class="stat-name">分片并发</div>
+                  <div class="stat-node">STREAMS</div>
+                </div>
+                <div class="stat-compartment">
+                  <svg class="wave-split" viewBox="0 0 12 60" preserveAspectRatio="none">
+                    <path d="M4 0C9 15 9 45 4 60L12 60L12 0Z" fill="currentColor" opacity="0.10" />
+                    <path d="M4 0C9 15 9 45 4 60" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round" opacity="0.6" />
+                  </svg>
+                  <span class="stat-readout">{{ActiveThreads}}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-col is-chunks">
+            <div class="col-header">
+              <span class="col-dot"></span>
+              <span class="col-title">分片通道</span>
+              <span class="col-mark">CHUNKS</span>
+            </div>
+            <div class="chunks-deck">
+              {{@ChunkCardsHtml}}
+            </div>
+            <div class="chunk-legend">
+              <span class="legend-pulse"></span>
+              <span class="legend-text">各分片独立传输，完成度见单卡进度条</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="spec-sheet">
+          <div class="spec-row">
+            <span class="spec-label">TARGET PATH</span>
+            <div class="spec-val-box">
+              <span class="spec-val-text">{{TargetPath}}</span>
+            </div>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">SOURCE URL</span>
+            <div class="spec-val-box">
+              <span class="spec-val-text">{{SourceUrl}}</span>
+            </div>
+          </div>
+          <div class="spec-row">
+            <span class="spec-label">CHECKSUM</span>
+            <div class="spec-val-box">
+              <span class="spec-val-text">{{ChecksumText}}</span>
+              <span class="spec-pill">{{ChecksumStatus}}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <span class="footer-brand">COWCOO HERMES MULTI-STREAM ENGINE</span>
+        <div class="footer-copy">
+          <svg viewBox="0 0 24 24">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" />
+          </svg>
+          <span>Github库: Miao-Plugin-MBT & CowCoo 面板图库 © 2026</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('load', function() {
+      requestAnimationFrame(function() {
+        console.log('CowCoo:Morpheus-Ready');
+      });
+    });
+  </script>
+</body>
+
+</html>

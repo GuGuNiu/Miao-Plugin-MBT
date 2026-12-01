@@ -1,0 +1,706 @@
+{
+  "schema_version": 2,
+  "rules_version": "2026.11.25",
+  "diagnosis": {
+    "rules": {
+      "NETWORK": {
+        "keywords": [
+          "timed out",
+          "timeout",
+          "connection refused",
+          "connection was reset",
+          "resolve host",
+          "could not resolve host",
+          "unable to access",
+          "403 forbidden",
+          "502 bad gateway",
+          "504 gateway time-out",
+          "error: 502",
+          "error: 522",
+          "error: 504",
+          "error: 429",
+          "etimedout",
+          "econnrefused",
+          "enotfound",
+          "http/2",
+          "rpc failed",
+          "curl 56",
+          "curl 92",
+          "curl 35",
+          "ssl connect error",
+          "ssl certificate problem",
+          "ssl/tls connection failed",
+          "schannel: failed to receive handshake",
+          "gnutls_handshake",
+          "handshake failed",
+          "recv failure",
+          "eslownet",
+          "socks",
+          "代理连接失败",
+          "请求超时",
+          "连接超时",
+          "命令执行超时",
+          "command timed out",
+          "command timeout",
+          "credential url cannot be parsed",
+          "url cannot be parsed",
+          "unexpected disconnect",
+          "err_network_io",
+          "fetch failed"
+        ],
+        "suggestions": [
+          "网络不通的话，先发 #咕咕牛测速 看看各节点通不通",
+          "当前节点不通时会自动换一个能用的，不用你手动切",
+          "网络恢复后会自动重试；一直没好转的话，发 #咕咕牛测速 看看各节点的情况",
+          "镜像拉不下来，可以改用 #更新咕咕牛 或 #下载咕咕牛"
+        ],
+        "weight": 1,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "network_io",
+        "codes": [
+          "ERR_NETWORK_IO",
+          "ESLOWNET"
+        ],
+        "patterns": [
+          "(?:econnrefused|etimedout|enotfound|eai_again)",
+          "(?:4|5)\\d\\d (?:forbidden|bad gateway|gateway time-out|too many requests)"
+        ],
+        "probe": "#咕咕牛测速 采集各加速节点的连通情况"
+      },
+      "GITNOTICE": {
+        "keywords": [
+          "http_status_",
+          "git_sentinel_all_nodes_unreachable",
+          "gitnotice",
+          "增量引用清单",
+          "引用快照",
+          "仓库推送",
+          "仓库订阅",
+          "巡检锁"
+        ],
+        "suggestions": [
+          "发 #咕咕牛推送列表 看看，订阅地址要和浏览器里能直接打开的仓库地址一致",
+          "私有仓库要用能公开读取的地址；打不开的话，先在浏览器里试试这个地址",
+          "仓库改名或删掉的话，先发 #咕咕牛退订 <仓库别名>，再重新 #咕咕牛订阅",
+          "所有节点都不通的话，发 #咕咕牛测速 看看各节点；恢复后会自动重试"
+        ],
+        "weight": 1.5,
+        "severity": "SEV3",
+        "nature": "transient",
+        "category": "git_protocol",
+        "codes": [
+          "ERR_GITNOTICE",
+          "GIT_SENTINEL_ALL_NODES_UNREACHABLE"
+        ],
+        "patterns": [
+          "http_status_\\d{3}",
+          "git_sentinel_all_nodes_unreachable"
+        ],
+        "probe": "读取 config.json 里该仓库的订阅地址，请求 info/refs 看看状态码"
+      },
+      "GIT": {
+        "keywords": [
+          "not a git repository",
+          "lock file",
+          "index.lock",
+          "shallow.lock",
+          "authentication failed",
+          "permission denied",
+          "unrelated histories",
+          "diverging branches",
+          "git",
+          "clone",
+          "pull",
+          "push",
+          "early eof",
+          "index-pack failed",
+          "unpack-objects failed",
+          "repository not found",
+          "commit your changes",
+          "untracked working tree files",
+          "exit code 128",
+          "e_git_io_stall",
+          "e_git_byte_idle_timeout",
+          "e_git_zombie_idle",
+          "e_git_speed_floor",
+          "e_all_node_failed",
+          "e_zero_byte_all",
+          "eslownet",
+          "abuse report",
+          "suspended due to abuse",
+          "401 unauthorized",
+          "403 forbidden",
+          "err_git_failed"
+        ],
+        "suggestions": [
+          "仓库冲突或损坏的话，先发 #更新咕咕牛 修一下",
+          "仓库损坏得比较重的话，发 #重置咕咕牛 重建，再发 #下载咕咕牛 重新拉",
+          "Git 报错是网络引起的话，发 #咕咕牛测速 确认一下连通性",
+          "节点被限流的话，等一会儿再重试；插件也会自动换其他能用的节点"
+        ],
+        "weight": 1,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "git_protocol",
+        "codes": [
+          "ERR_GIT_FAILED",
+          "E_GIT_IO_STALL",
+          "E_GIT_BYTE_IDLE_TIMEOUT",
+          "E_ALL_NODE_FAILED"
+        ],
+        "patterns": [
+          "(?:fatal|error): (?:unable to access|repository not found|early eof)",
+          "index-pack failed|unpack-objects failed"
+        ],
+        "probe": "git ls-remote 主仓库，再看看 .git/index.lock 在不在"
+      },
+      "FILESYSTEM": {
+        "keywords": [
+          "eacces",
+          "eperm",
+          "ebusy",
+          "enoent",
+          "permission denied",
+          "access denied",
+          "no space left",
+          "write error",
+          "磁盘已满",
+          "out of memory",
+          "memory exhausted",
+          "err_fs_io"
+        ],
+        "suggestions": [
+          "磁盘空间不够的话，先清理一下再重试",
+          "重启机器人，把被占用的文件释放出来",
+          "一直没好转的话，发 #重置咕咕牛 重建目录"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "permanent",
+        "category": "filesystem_io",
+        "codes": [
+          "ERR_FS_IO"
+        ],
+        "patterns": [
+          "\\b(?:eacces|eperm|ebusy|enoent|enospc)\\b"
+        ],
+        "probe": "看看目标目录能不能写、磁盘还剩多少空间"
+      },
+      "CONFIG": {
+        "keywords": [
+          "json.parse",
+          "yaml.parse",
+          "unexpected token",
+          "syntaxerror",
+          "无效的yaml内容",
+          "不是合法的 yaml",
+          "prompt解析失败",
+          "初始化配置文件失败",
+          "cowset.yaml",
+          "banlist.json",
+          "repodata.json",
+          "err_config_invalid"
+        ],
+        "suggestions": [
+          "打开配置文件 resources/CowCoos/CowCoo/CowSet.yaml 和黑名单文件 banlist.json 看看格式，比如每一项都要有冒号和缩进",
+          "远端配置坏了会自动回退到本地缓存，重启机器人就能重新拉取",
+          "配置实在恢复不了的话，发 #重置咕咕牛 还原默认配置"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "config",
+        "category": "config_invalid",
+        "codes": [
+          "ERR_CONFIG_INVALID"
+        ],
+        "patterns": [
+          "unexpected (?:token|end of (?:json|input))"
+        ],
+        "probe": "读取 CowSet.yaml 和 banlist.json，看看结构对不对"
+      },
+      "RENDER": {
+        "keywords": [
+          "渲染器截图失败",
+          "渲染器html生成失败",
+          "font wait timeout",
+          "puppeteer",
+          "chromium",
+          "生成帮助图片失败",
+          "帮助图片",
+          "模板文件",
+          "截图失败",
+          "morpheus",
+          "pageboundingrect",
+          "morpheussignal",
+          "模板渲染失败",
+          "evaltemplate",
+          "err_render_engine"
+        ],
+        "suggestions": [
+          "渲染依赖会随插件一起下发；缺了的话，发 #更新咕咕牛 同步完整资源",
+          "截图临时目录空间不够时会自动改用文字回复，清理磁盘后再试",
+          "截图失败时会自动改用文字回复，直接再试一次就行"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "render_engine",
+        "codes": [
+          "ERR_RENDER_ENGINE"
+        ],
+        "patterns": [
+          "(?:puppeteer|chromium)[^\\n]*?(?:timeout|crash|failed|error)"
+        ],
+        "probe": "渲染器用空模板试渲染一次"
+      },
+      "WORKER": {
+        "keywords": [
+          "worker线程异常退出",
+          "worker initialization failed",
+          "未知的任务类型"
+        ],
+        "suggestions": [
+          "工作线程不可用时会自动改在主线程执行，不用你管",
+          "一直没好转的话，重启一下 Yunzai-Bot",
+          "经常出现的话，发 #重置咕咕牛 重建运行时"
+        ],
+        "weight": 1,
+        "severity": "SEV3",
+        "nature": "transient",
+        "category": "worker_abort",
+        "codes": [
+          "ERR_WORKER_ABORT"
+        ],
+        "patterns": [
+          "worker[^\\n]*?(?:exit|terminated|failed)"
+        ],
+        "probe": "看看扫描引擎线程池还在不在、任务队列有多长"
+      },
+      "SCHEDULER": {
+        "keywords": [
+          "metis_busy",
+          "metis_wait_timeout",
+          "metis_ttl_expired",
+          "metis_reset",
+          "metiserror",
+          "scheduler_abort",
+          "sigterm",
+          "abort_err",
+          "aborterror",
+          "任务等待超时",
+          "锁被占用",
+          "锁强制重置",
+          "锁被重置",
+          "等锁超过",
+          "err_sched_mutex"
+        ],
+        "suggestions": [
+          "先看看是不是已经有 #下载咕咕牛 或 #更新咕咕牛 在跑",
+          "等当前任务结束再重试",
+          "任务卡住的话，发 #重置咕咕牛 释放调度锁"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "scheduler_mutex",
+        "codes": [
+          "ERR_SCHED_MUTEX",
+          "METIS_BUSY",
+          "METIS_WAIT_TIMEOUT",
+          "METIS_TTL_EXPIRED"
+        ],
+        "patterns": [
+          "\\bmetis_(?:busy|wait_timeout|ttl_expired|reset)\\b"
+        ],
+        "probe": "看看调度锁状态和当前在跑的任务"
+      },
+      "MEMORY": {
+        "keywords": [
+          "e_cerberus_pulse_timeout",
+          "e_cerberus_byte_idle",
+          "cerberus",
+          "内存极低",
+          "内存不足",
+          "lowmem",
+          "freeMemMB",
+          "内存不太够",
+          "系统内存极低",
+          "err_system_memory"
+        ],
+        "suggestions": [
+          "内存占用太高的话，先少开几个下载和出图任务",
+          "重启 Yunzai-Bot，把占用的内存释放出来",
+          "内存一直紧张时，插件会自动跳过云露分析，出图也会降级"
+        ],
+        "weight": 1.5,
+        "severity": "SEV1",
+        "nature": "transient",
+        "category": "memory_pressure",
+        "codes": [
+          "ERR_SYSTEM_MEMORY",
+          "E_CERBERUS_PULSE_TIMEOUT",
+          "E_CERBERUS_BYTE_IDLE"
+        ],
+        "patterns": [
+          "out of memory|heap out of memory"
+        ],
+        "probe": "比较 process.memoryUsage 和 v8 heap_size_limit"
+      },
+      "COMMUNITY": {
+        "keywords": [
+          "社区图库",
+          "commins",
+          "commsync",
+          "commun",
+          "咕咕牛安装",
+          "咕咕牛更新",
+          "咕咕牛卸载",
+          "咕咕牛列表",
+          "repopool",
+          "sync_manifest",
+          "没有找到简称"
+        ],
+        "suggestions": [
+          "仓库地址失效的话，发 #咕咕牛列表 看看已装的图库，再重新装一次",
+          "发 #咕咕牛列表 看看已经装了哪些社区图库",
+          "重新装的时候用 #咕咕牛安装 [仓库地址]:[简称]，例如 #咕咕牛安装 https://github.com/liulyx/net-cat:测试库"
+        ],
+        "weight": 1,
+        "severity": "SEV3",
+        "nature": "user",
+        "category": "community_repo",
+        "codes": [
+          "ERR_COMMUNITY_SYNC"
+        ],
+        "patterns": [
+          "community[^\\n]*?(?:not found|invalid)"
+        ],
+        "probe": "#咕咕牛列表 核对已安装的社区仓库清单"
+      },
+      "STUDIO": {
+        "keywords": [
+          "cowstudio",
+          "studio",
+          "3322",
+          "牛棚",
+          "登录失败",
+          "访问凭证",
+          "重置鉴权",
+          "登录验证模块未部署",
+          "登录验证模块还没部署",
+          "CowStudio 还没部署",
+          "token",
+          "jwt",
+          "seed",
+          "express",
+          "channel.js",
+          "auth.js",
+          "studio.js",
+          "commands.js",
+          "err_studio_auth",
+          "err_studio_port",
+          "err_studio_service"
+        ],
+        "suggestions": [
+          "牛棚依赖会随插件一起下发；启动失败的话，发 #更新咕咕牛 同步完整资源，再重启机器人",
+          "登录凭证过期的话，先发 #咕咕牛重置鉴权 重新生成，再发 #咕咕牛登录",
+          "端口被占用的话，在配置文件 resources/CowCoos/CowCoo/CowSet.yaml 里把牛棚端口改掉，比如 StudioPort: 3324，再重启机器人",
+          "模块还没准备好的话，发 #更新咕咕牛 同步最新代码"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "config",
+        "category": "studio_service",
+        "codes": [
+          "ERR_STUDIO_AUTH",
+          "ERR_STUDIO_PORT",
+          "ERR_STUDIO_SERVICE"
+        ],
+        "patterns": [
+          "(?:cowstudio|studio)[^\\n]*?(?:eaddrinuse|eacces|listen|jwt|seed)"
+        ],
+        "probe": "探测牛棚端口占用和凭证 TTL"
+      },
+      "FETCHER": {
+        "keywords": [
+          "fetcher",
+          "咕咕牛下载",
+          "通用下载器",
+          "queues.js",
+          "archive.json",
+          "分批断点",
+          "批次下载",
+          "manifest",
+          "ledger",
+          "atlas",
+          "ladon",
+          "sisyphus",
+          "目标目录已存在",
+          "目标目录里已经有东西了",
+          "下载完成但目标目录不存在",
+          "下载结束了，但目标目录没找到",
+          "插件下载完成",
+          "未找到插件",
+          "没有找到插件",
+          "已经装过了",
+          "err_fetcher_batch",
+          "err_fetcher_queue",
+          "err_fetcher_conflict",
+          "raw 镜像探测",
+          "批次镜像全部不通",
+          "批次下载不可用",
+          "rawprobe",
+          "disk-overflow",
+          "disk-floor",
+          "manifest-truncated",
+          "体积已知",
+          "体积未知",
+          "磁盘空间不足",
+          "磁盘空间不足，图库体积超过磁盘可用空间",
+          "磁盘空间不太够",
+          "磁盘可用空间不太够",
+          "磁盘可用空间不够",
+          "磁盘可用空间低于红线",
+          "e_raw_probe_dead",
+          "err_raw_probe_dead",
+          "err_disk_overflow",
+          "err_disk_floor"
+        ],
+        "suggestions": [
+          "下载没成功的话，先发 #咕咕牛测速 看看镜像通不通，再发一次 #下载咕咕牛",
+          "所有镜像都不通的话，发 #咕咕牛测速 看看能用的镜像；也可以把超大图库的传输方式改成整仓克隆，比如 UltraLargeTransport: clone",
+          "磁盘可用空间低于最低要求（4.9GiB）时先清理磁盘再重试；图库体积也要比磁盘剩余空间小",
+          "目标目录里已经有东西的话，先把原来的插件目录删掉再装，或者先手动备份再清理",
+          "传输超时的话，发 #咕咕牛测速 检查各镜像源，再重试一次"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "fetcher_pipeline",
+        "codes": [
+          "ERR_FETCHER_BATCH",
+          "ERR_FETCHER_QUEUE",
+          "ERR_FETCHER_CONFLICT",
+          "ERR_RAW_PROBE_DEAD",
+          "ERR_DISK_OVERFLOW",
+          "ERR_DISK_FLOOR"
+        ],
+        "patterns": [
+          "批次[^\\n]*?(?:全灭|失败|不可用|不通)",
+          "\\bmanifest-truncated\\b",
+          "\\bdisk-(?:overflow|floor)\\b"
+        ],
+        "probe": "核对 archive.json 的分批断点和 raw 探针状态"
+      },
+      "PANEL": {
+        "keywords": [
+          "panel.js",
+          "panelapi",
+          "图源",
+          "空载供图",
+          "模式零",
+          "模式一",
+          "模式二",
+          "panelmode",
+          "guarddeploymode",
+          "switchmode",
+          "normal-character",
+          "zerocopy",
+          "零拷贝",
+          "m0",
+          "m1",
+          "m2",
+          "m1+m0",
+          "m2+m0",
+          "composite",
+          "3323",
+          "compresspayload",
+          "brotli",
+          "err_panel_mode",
+          "err_panel_disk",
+          "err_panel_port"
+        ],
+        "suggestions": [
+          "模式一（M1）和模式二（M2）要装 miao-plugin；没装的话会自动回退到模式零（M0）",
+          "换供图方式发 #咕咕牛设置图源1（创建副本）或 #咕咕牛设置图源2（零拷贝）；想同时开放接口，就发 #咕咕牛设置图源1+0 或 #咕咕牛设置图源2+0。手动改配置文件容易和实际运行对不上，尽量用指令来改",
+          "接口跟着供图方式一起开关：要 HTTP 接口就用 #咕咕牛设置图源0、#咕咕牛设置图源1+0 或 #咕咕牛设置图源2+0；选 #咕咕牛设置图源1 或 #咕咕牛设置图源2 会把接口关掉，没有单独的开关",
+          "接口端口默认是 3323；被占用的话，在配置文件 resources/CowCoos/CowCoo/CowSet.yaml 里改接口端口，比如 PanelApiPort: 3324，再重启机器人",
+          "磁盘可用空间低于 9.9GB 时会自动改用模式二，省着点磁盘用；空载模式（M0）不参与自动切换"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "config",
+        "category": "panel_mode",
+        "codes": [
+          "ERR_PANEL_MODE",
+          "ERR_PANEL_DISK",
+          "ERR_PANEL_PORT"
+        ],
+        "patterns": [
+          "\\b(?:m0|m1|m2)\\b[^\\n]*?(?:回退|受限|拦截)"
+        ],
+        "probe": "读取 CowSet.yaml 的 PanelMode/PanelApiPort，和实际运行情况对一下"
+      },
+      "TAKEOVER": {
+        "keywords": [
+          "takeover",
+          "更新接管",
+          "另一个更新流程",
+          "直连更新被中止",
+          "传输长时间没有进展",
+          "takeover.js",
+          "insteadof",
+          "更新接管补挂失败",
+          "err_takeover_pipe",
+          "err_takeover_lock"
+        ],
+        "suggestions": [
+          "加速节点都探测不通的话，可以发 #强制更新 回退到原生更新",
+          "已经有一个更新在跑了，不用反复发指令",
+          "发 #咕咕牛测速 看看哪些加速节点能用",
+          "也可以发 #咕咕牛设置接管更新关闭 关掉接管更新，再重试"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "transient",
+        "category": "takeover_pipe",
+        "codes": [
+          "ERR_TAKEOVER_PIPE",
+          "ERR_TAKEOVER_LOCK"
+        ],
+        "patterns": [
+          "(?:takeover|接管)[^\\n]*?(?:lock|pipe|中止|熔断|没有进展|更新流程)"
+        ],
+        "probe": "看看 insteadOf 改写和接管锁文件"
+      },
+      "DEPS": {
+        "keywords": [
+          "依赖安装异常",
+          "deps.js",
+          "pnpm",
+          "cnpm",
+          "ynpm",
+          "package.json",
+          "npm install",
+          "依赖安装失败",
+          "依赖没装上",
+          "依赖安装权限不足",
+          "没有权限安装依赖",
+          "err_deps_missing"
+        ],
+        "suggestions": [
+          "依赖没装上的话，插件下次启动会自动重试；一直没好转就发 #更新咕咕牛 重新安装",
+          "目录不能写的话，把插件放到有写权限的目录，再重启机器人",
+          "网络超时的话，下次启动会自动重试；一直没好转就发 #更新咕咕牛 重新安装",
+          "依赖会由插件自动安装；一直没好转就发 #更新咕咕牛 重新安装"
+        ],
+        "weight": 1.2,
+        "severity": "SEV2",
+        "nature": "permanent",
+        "category": "deps_missing",
+        "codes": [
+          "ERR_DEPS_MISSING"
+        ],
+        "patterns": [
+          "\\b(?:pnpm|npm|yarn)\\b[^\\n]*?(?:eacces|eperm|not found|command not found)"
+        ],
+        "probe": "看看 pnpm -v 和 package.json 里的依赖目录在不在"
+      },
+      "LIFECYCLE": {
+        "keywords": [
+          "初始化失败",
+          "初始化提交被拒绝",
+          "非法生命周期流转",
+          "初始化结果没提交上",
+          "状态接不上",
+          "初始化作废了",
+          "hmr_gen",
+          "gensync",
+          "系统正在关闭",
+          "bootstrap",
+          "teardown"
+        ],
+        "suggestions": [
+          "重启 Yunzai-Bot 后再试一次",
+          "一直启动不起来的话，先发 #重置咕咕牛，再发 #下载咕咕牛"
+        ],
+        "weight": 1.5,
+        "severity": "SEV1",
+        "nature": "internal",
+        "category": "lifecycle_state",
+        "codes": [
+          "ERR_LIFECYCLE_INVALID"
+        ],
+        "patterns": [
+          "(?:初始化|生命周期)[^\\n]*?(?:失败|拒绝|非法)"
+        ],
+        "probe": "用 HotModule.snapshot 看当前代际和生命周期状态"
+      },
+      "REDIS": {
+        "keywords": [
+          "redis",
+          "cooldown",
+          "cd:",
+          "redis 操作失败"
+        ],
+        "suggestions": [
+          "缓存由 Yunzai 框架托管，没启用会自动跳过；重启机器人就能重新连接",
+          "重启 Yunzai-Bot，重新连上 Redis",
+          "同一个错误在冷却时间内只会提醒一次，等冷却过了再试就行"
+        ],
+        "weight": 1,
+        "severity": "SEV3",
+        "nature": "transient",
+        "category": "redis_io",
+        "codes": [
+          "ERR_REDIS_IO"
+        ],
+        "patterns": [
+          "\\bredis[^\\n]*?(?:econnrefused|timeout|closed)"
+        ],
+        "probe": "Redis ping 看看连接状态"
+      },
+      "CODE": {
+        "keywords": [
+          "referenceerror",
+          "typeerror",
+          "rangeerror",
+          "is not defined"
+        ],
+        "suggestions": [
+          "可能是插件内部的问题，截图发给维护者就好",
+          "重启 Yunzai-Bot 后再试一次",
+          "一直没好转的话，发 #重置咕咕牛 重建"
+        ],
+        "weight": 1,
+        "severity": "SEV3",
+        "nature": "internal",
+        "category": "internal_bug",
+        "codes": [
+          "ERR_CODE_FAULT"
+        ],
+        "patterns": [
+          "\\b(?:referenceerror|typeerror|rangeerror)\\b"
+        ],
+        "probe": "把复现路径缩到最小，再抓完整堆栈"
+      }
+    },
+    "common_suggestions": [
+      "- 看看控制台日志里的完整堆栈",
+      "- 一直没好转的话，可以试试 `#重置咕咕牛`",
+      "- 网络类的问题，先跑一下 `#咕咕牛测速` 看看连通性"
+    ],
+    "debounce_ms": 5000,
+    "memory_threshold_gb": 1.2,
+    "memory_stress_ratio": 0.85,
+    "min_score": 1,
+    "min_confidence": 0.55,
+    "history_limit": 240,
+    "max_scan_chars": 8000,
+    "rate": {
+      "capacity": 12,
+      "refill_per_sec": 1
+    }
+  }
+}

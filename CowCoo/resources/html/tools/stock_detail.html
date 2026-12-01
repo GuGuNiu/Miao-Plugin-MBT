@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 个股档案</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Rajdhani';
+            font-style: normal;
+            font-weight: 600;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-SemiBold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Rajdhani';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+        }
+
+        :root {
+            --night-bg: #0d111d;
+            --night-container-bg: #12161c;
+            --night-border: #263147;
+            --night-lip: #070a12;
+            --night-text: #e2e8f0;
+            --night-text-dim: #94a3b8;
+            --night-deep: #080b10;
+            --rise: #f87171;
+            --fall: #4ade80;
+            --accent: #7dd3fc;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+            background: transparent !important;
+            padding: 0;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .wolf-panel {
+            position: relative;
+            width: 100%;
+            background: #070a11;
+            overflow: hidden;
+            isolation: isolate;
+        }
+
+        .panel-inner {
+            position: relative;
+            z-index: 1;
+            padding: 17px 15px 16px 15px;
+            background-image:
+                radial-gradient(140% 120% at 50% 50%, transparent 60%, rgba(2, 4, 8, 0.70) 100%),
+                linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, transparent 22%),
+                radial-gradient(780px 480px at 86% 4%, rgba(var(--tone-rgb), 0.17) 0%, rgba(var(--tone-rgb), 0.08) 36%, rgba(var(--tone-rgb), 0.015) 70%, transparent 100%),
+                radial-gradient(720px 440px at 50% 30%, rgba(56, 189, 248, 0.07) 0%, rgba(99, 102, 241, 0.035) 45%, transparent 75%),
+                radial-gradient(820px 540px at 8% 92%, rgba(124, 58, 237, 0.09) 0%, rgba(59, 130, 246, 0.04) 40%, transparent 75%),
+                radial-gradient(520px 380px at 0% 0%, rgba(var(--tone-rgb), 0.065) 0%, transparent 65%),
+                radial-gradient(540px 380px at 100% 100%, rgba(45, 212, 191, 0.055) 0%, transparent 65%),
+                linear-gradient(180deg, #090e18 0%, #0a111c 35%, #080d16 70%, #060910 100%);
+            background-repeat: no-repeat;
+            overflow: hidden;
+            box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .panel-inner::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+                linear-gradient(180deg, rgba(125, 211, 252, 0.018) 1px, transparent 1px);
+            background-size: 24px 24px, 100% 120px;
+            opacity: 0.85;
+        }
+
+        .panel-inner::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 160px 160px;
+            opacity: 0.038;
+            mix-blend-mode: overlay;
+        }
+
+        .info-row,
+        .ticker,
+        .range-strip,
+        .period-bar,
+        .chart-card,
+        .stat-section,
+        .stat-grid,
+        .meta-bar {
+            position: relative;
+            z-index: 1;
+        }
+
+        .info-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            margin-top: 14px;
+            padding: 9px 0 8px 0;
+            border-top: 1px solid rgba(56, 78, 112, 0.45);
+            border-bottom: 1px solid rgba(56, 78, 112, 0.45);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .info-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 3px;
+            min-width: 0;
+            padding: 0 10px;
+            border-left: 1px solid rgba(38, 49, 71, 0.5);
+        }
+
+        .info-col:first-child {
+            padding-left: 0;
+            border-left: 0;
+        }
+
+        .info-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #6b7a94;
+            white-space: nowrap;
+        }
+
+        .info-value {
+            max-width: 100%;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #e8eefc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-line {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            min-width: 0;
+            max-width: 100%;
+            height: 21px;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: #94a3b8;
+            box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.12);
+        }
+
+        .status-line.live .status-dot,
+        .status-line.open .status-dot {
+            background: #4ade80;
+            box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+        }
+
+        .status-line.pre .status-dot,
+        .status-line.noon .status-dot {
+            background: #fbbf24;
+            box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.14);
+        }
+
+        .status-line.post .status-dot {
+            background: #60a5fa;
+            box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16);
+        }
+
+        .status-line.closed .status-dot,
+        .status-line.weekend .status-dot,
+        .status-line.holiday .status-dot {
+            background: #94a3b8;
+            box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.12);
+        }
+
+        .status-text {
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #e8eefc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ticker {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 4px 4px 12px 4px;
+        }
+
+        .brand-tile {
+            flex: none;
+            width: 54px;
+            height: 54px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .brand-mark {
+            width: 34px;
+            height: 34px;
+            display: block;
+        }
+
+        .brand-initial {
+            font-size: 20px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            color: #e2e8f0;
+            line-height: 1;
+        }
+
+        .ticker-name {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+            margin-right: auto;
+        }
+
+        .ticker-title {
+            margin: 0;
+            max-width: 100%;
+            font-size: 32px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: #f1f5f9;
+            line-height: 1.1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ticker-meta {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .code-chip {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #cbd5e1;
+            background: rgba(148, 163, 184, 0.12);
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            border-radius: 5px;
+            padding: 2px 7px 1px 7px;
+        }
+
+        .board-chip {
+            font-size: 11px;
+            font-weight: 700;
+            color: #7dd3fc;
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(125, 211, 252, 0.3);
+            border-radius: 99px;
+            padding: 2px 9px;
+        }
+
+        .sector-chip {
+            font-size: 11px;
+            font-weight: 700;
+            color: #c4b5fd;
+            background: rgba(167, 139, 250, 0.12);
+            border: 1px solid rgba(196, 181, 253, 0.3);
+            border-radius: 99px;
+            padding: 2px 9px;
+        }
+
+        .ticker-price {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+
+        .price-line {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+        }
+
+        .price {
+            font-size: 44px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            line-height: 0.95;
+            color: #f1f5f9;
+        }
+
+        .price.up {
+            color: var(--rise);
+        }
+
+        .price.down {
+            color: var(--fall);
+        }
+
+        .wolf-panel.reversed {
+            --rise: #4ade80;
+            --fall: #f87171;
+        }
+
+        .wolf-panel.reversed .chg-capsule.up {
+            border-color: rgba(74, 222, 128, 0.4);
+            background: rgba(74, 222, 128, 0.1);
+        }
+
+        .wolf-panel.reversed .chg-capsule.down {
+            border-color: rgba(248, 113, 113, 0.4);
+            background: rgba(248, 113, 113, 0.1);
+        }
+
+        .price-unit {
+            font-size: 12px;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .chg-capsule {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 6px 11px 5px 11px;
+            border-radius: 9px;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            background: rgba(148, 163, 184, 0.08);
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .chg-capsule .chg {
+            font-size: 15px;
+            letter-spacing: 0.5px;
+        }
+
+        .chg-capsule .pct {
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            opacity: 0.85;
+        }
+
+        .chg-capsule.up {
+            color: var(--rise);
+            border-color: rgba(248, 113, 113, 0.4);
+            background: rgba(248, 113, 113, 0.1);
+        }
+
+        .chg-capsule.down {
+            color: var(--fall);
+            border-color: rgba(74, 222, 128, 0.4);
+            background: rgba(74, 222, 128, 0.1);
+        }
+
+        .chg-capsule.flat {
+            color: #cbd5e1;
+        }
+
+        .market-strip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            padding: 0 4px 13px 4px;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #64748b;
+            white-space: nowrap;
+        }
+
+        .strip-label {
+            color: #64748b;
+        }
+
+        .strip-value {
+            color: #cbd5e1;
+            font-weight: 800;
+        }
+
+        .strip-value.up {
+            color: var(--rise);
+        }
+
+        .strip-value.down {
+            color: var(--fall);
+        }
+
+        .strip-extra {
+            color: #566480;
+            font-weight: 600;
+        }
+
+        .range-strip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 4px 14px 4px;
+        }
+
+        .range-label {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: #7dd3fc;
+            flex-shrink: 0;
+        }
+
+        .range-track {
+            position: relative;
+            flex: 1;
+            height: 8px;
+            border-radius: 99px;
+            background: linear-gradient(90deg, rgba(74, 222, 128, 0.55) 0%, rgba(148, 163, 184, 0.35) 50%, rgba(248, 113, 113, 0.55) 100%);
+            box-shadow: inset 0 1px 0 rgba(8, 11, 16, 0.7);
+        }
+
+        .range-fill {
+            position: absolute;
+            inset: 0;
+            border-radius: 99px;
+            background: repeating-linear-gradient(90deg, rgba(8, 11, 16, 0.5) 0, rgba(8, 11, 16, 0.5) 1px, transparent 1px, transparent 5px);
+            opacity: 0.5;
+        }
+
+        .range-prev {
+            position: absolute;
+            top: -4px;
+            width: 2px;
+            height: 16px;
+            background: #e2e8f0;
+            opacity: 0.8;
+            border-radius: 1px;
+        }
+
+        .range-cur {
+            position: absolute;
+            top: -5px;
+            width: 4px;
+            height: 18px;
+            border-radius: 2px;
+            background: #f1f5f9;
+            box-shadow: 0 0 0 2px rgba(8, 11, 16, 0.85);
+        }
+
+        .range-cur.up {
+            background: var(--rise);
+        }
+
+        .range-cur.down {
+            background: var(--fall);
+        }
+
+        .range-text {
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        .range-text b {
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .chart-card {
+            position: relative;
+            padding: 15px 0 0 0;
+        }
+
+        .period-bar {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 12px;
+            padding: 0 2px;
+        }
+
+        .period-tab {
+            flex: 1;
+            padding: 5px 0 6px 0;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            text-align: center;
+            color: #64748b;
+            border-bottom: 2px solid transparent;
+        }
+
+        .period-tab.active {
+            color: #e8eefc;
+            border-bottom-color: rgba(125, 211, 252, 0.75);
+        }
+
+        .chart-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 2px 6px 2px;
+        }
+
+        .chart-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            color: #dbeafe;
+            flex-shrink: 0;
+        }
+
+        .chart-title svg {
+            width: 16px;
+            height: 16px;
+            display: block;
+        }
+
+        .chart-title sub {
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            color: #7dd3fc;
+            vertical-align: baseline;
+        }
+
+        .chart-legend {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+
+        .chart-legend i {
+            display: inline-block;
+            width: 8px;
+            height: 2px;
+            margin-right: 4px;
+            vertical-align: middle;
+            border-radius: 1px;
+        }
+
+        .chart-note {
+            margin-left: auto;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #4b5976;
+            white-space: nowrap;
+        }
+
+        .chart-svg {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .stat-section {
+            margin-top: 14px;
+        }
+
+        .stat-section-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 0 2px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            color: #9aabc2;
+            white-space: nowrap;
+        }
+
+        .stat-section-title::before,
+        .stat-section-title::after {
+            content: "";
+            flex: 1;
+            min-width: 0;
+            height: 1px;
+        }
+
+        .stat-section-title::before {
+            background: linear-gradient(90deg, rgba(125, 211, 252, 0), rgba(125, 211, 252, 0.42));
+        }
+
+        .stat-section-title::after {
+            background: linear-gradient(90deg, rgba(125, 211, 252, 0.42), rgba(125, 211, 252, 0));
+        }
+
+        .news-list {
+            margin-top: 6px;
+            padding: 0 2px;
+        }
+
+        .news-item {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 6px 0;
+            border-top: 1px solid rgba(38, 49, 71, 0.45);
+        }
+
+        .news-item:first-child {
+            border-top: 0;
+        }
+
+        .news-date {
+            flex-shrink: 0;
+            width: 34px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #64748b;
+        }
+
+        .news-title {
+            min-width: 0;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #cbd5e1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .news-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .news-orig {
+            min-width: 0;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #5b6b86;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .news-source {
+            flex-shrink: 0;
+            max-width: 110px;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #566480;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 1px;
+            margin-top: 6px;
+            background: rgba(148, 163, 184, 0.09);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-top: 1.5px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.12),
+                0 0 36px -12px rgba(var(--tone-rgb), 0.38),
+                0 16px 36px -16px rgba(1, 4, 9, 0.85);
+            backdrop-filter: blur(14px);
+        }
+
+        .stat-cell {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 9px 10px 8px 10px;
+            background:
+                linear-gradient(180deg, rgba(20, 29, 44, 0.65) 0%, rgba(12, 17, 28, 0.78) 65%, rgba(8, 12, 20, 0.86) 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-label {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #a7b5c9;
+            white-space: nowrap;
+        }
+
+        .stat-label b {
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            color: #6c7c96;
+        }
+
+        .stat-value {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #e8eefc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-value.up {
+            color: var(--rise);
+        }
+
+        .stat-value.down {
+            color: var(--fall);
+        }
+
+        .stat-value.accent {
+            color: #7dd3fc;
+        }
+
+        .stat-arrow {
+            margin-left: 3px;
+            font-size: 9px;
+            font-style: normal;
+            line-height: 1;
+            vertical-align: 1px;
+        }
+
+        .stat-arrow.up {
+            color: var(--rise);
+        }
+
+        .stat-arrow.down {
+            color: var(--fall);
+        }
+
+        .stat-value.warn {
+            color: #fbbf24;
+        }
+
+        .risk-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 6px;
+            padding: 0 2px;
+        }
+
+        .risk-chip {
+            flex: 1 1 auto;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+            min-width: 0;
+            padding: 5px 11px;
+            border: 1px solid rgba(56, 78, 112, 0.45);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 9px;
+            background: linear-gradient(180deg, rgba(22, 32, 48, 0.65) 0%, rgba(10, 15, 24, 0.82) 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(10px);
+        }
+
+        .risk-chip b {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            color: #6c7c96;
+        }
+
+        .risk-chip span {
+            font-size: 12.5px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            color: #dbe6f7;
+        }
+
+        .risk-chip.warn {
+            border-color: rgba(251, 191, 36, 0.46);
+            border-top: 1px solid rgba(251, 191, 36, 0.55);
+            background: linear-gradient(180deg, rgba(66, 48, 16, 0.68) 0%, rgba(24, 18, 8, 0.88) 100%);
+        }
+
+        .risk-chip.warn span {
+            color: #fbbf24;
+        }
+
+        .event-list {
+            margin-top: 6px;
+            padding: 0 2px;
+        }
+
+        .event-item {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 6px 0;
+            border-top: 1px solid rgba(38, 49, 71, 0.45);
+        }
+
+        .event-item:first-child {
+            border-top: 0;
+        }
+
+        .event-date {
+            flex-shrink: 0;
+            width: 62px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #64748b;
+        }
+
+        .event-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .event-title {
+            flex-shrink: 0;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #cbd5e1;
+        }
+
+        .event-detail {
+            min-width: 0;
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #5b6b86;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .event-tag {
+            flex-shrink: 0;
+            align-self: center;
+            padding: 1px 5px;
+            border: 1px solid rgba(100, 116, 139, 0.35);
+            border-radius: 4px;
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 1.35;
+            letter-spacing: 0.3px;
+            color: #64748b;
+            background: rgba(100, 116, 139, 0.08);
+        }
+
+        .event-item.past .event-date,
+        .event-item.past .event-title {
+            color: #64748b;
+        }
+
+        .meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 16px;
+            padding: 16px 0 0 0;
+            border-top: 1px solid rgba(56, 78, 112, 0.55);
+            box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.10);
+        }
+
+        .meta-left {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            min-width: 0;
+            font-family: 'Rajdhani', sans-serif;
+            font-size: 11.5px;
+            font-weight: 600;
+            letter-spacing: 0.9px;
+            line-height: 1.4;
+            color: #6b7a99;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .meta-left b {
+            color: #b7c4dd;
+            font-weight: 700;
+        }
+
+        .meta-dot {
+            margin: 0 6px;
+            opacity: 0.45;
+        }
+
+        .meta-sep {
+            margin: 0 7px;
+            opacity: 0.4;
+        }
+
+        .meta-right {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.3px;
+            color: #66748f;
+        }
+
+        .meta-right svg {
+            width: 14px;
+            height: 14px;
+            display: block;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+
+<body style="width: {{currentRenderWidth}}px; {{RenderMatrix}}">
+    <div class="wolf-panel{{ if reversed }} reversed{{ /if }}" style="--tone-rgb: {{toneRgb}};">
+        <div class="panel-inner">
+            <div class="ticker">
+                {{ if logo }}
+                <div class="brand-tile" style="background:{{logo.tile}}; box-shadow: inset 0 0 0 1px {{logo.ring}}, 0 3px 0 rgba(7, 10, 18, 0.85);">
+                    {{ if logo.markList.length }}
+                    <svg class="brand-mark" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        {{ each logo.markList mark }}
+                        <path d="{{mark.d}}" {{ if mark.fill }}fill="{{mark.fill}}" {{ /if }}{{ if mark.stroke }}stroke="{{mark.stroke}}" stroke-width="{{mark.width}}" stroke-linecap="round" stroke-linejoin="round" {{ /if }}/>
+                        {{ /each }}
+                    </svg>
+                    {{ else }}
+                    <span class="brand-initial">{{logo.initial}}</span>
+                    {{ /if }}
+                </div>
+                {{ /if }}
+                <div class="ticker-name">
+                    <h2 class="ticker-title">{{name}}</h2>
+                    <div class="ticker-meta">
+                        <span class="code-chip">{{code}}</span>
+                        <span class="board-chip">{{boardLabel}}</span>
+                        {{ if marketLabel }}<span class="sector-chip">{{marketLabel}}</span>{{ /if }}
+                    </div>
+                </div>
+                <div class="ticker-price">
+                    <div class="price-line">
+                        <span class="price {{tone}}">{{priceText}}</span>
+                        <span class="price-unit">{{unitLabel}}</span>
+                    </div>
+                    <div class="chg-capsule {{tone}}">
+                        <span class="chg">{{chgText}}</span>
+                        <span class="pct">{{pctText}}</span>
+                    </div>
+                </div>
+            </div>
+
+            {{ if strip }}
+            <div class="market-strip">
+                <span class="strip-label">{{strip.label}}</span>
+                <span class="strip-value {{strip.tone}}">{{strip.value}}</span>
+                {{ if strip.extra }}<span class="strip-extra">{{strip.extra}}</span>{{ /if }}
+            </div>
+            {{ /if }}
+
+            <div class="range-strip">
+                <span class="range-label">今日振幅</span>
+                <div class="range-track" style="background:{{range.gradient}};">
+                    <span class="range-fill"></span>
+                    <span class="range-prev" style="left:{{range.prevPct}}%;"></span>
+                    <span class="range-cur {{tone}}" style="left:{{range.curPct}}%;"></span>
+                </div>
+                <span class="range-text">最低 <b>{{range.lowText}}</b> — 最高 <b>{{range.highText}}</b> · {{range.amplitudeText}}</span>
+            </div>
+
+            <div class="period-bar">
+                {{ each periodList item }}<span class="period-tab {{item.active}}">{{item.label}}</span>{{ /each }}
+            </div>
+
+            <div class="chart-card">
+                <div class="chart-head">
+                    <span class="chart-title">
+                        <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 2v12" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round" />
+                            <rect x="1.6" y="5.4" width="2.8" height="5.2" rx="0.8" fill="#f87171" />
+                            <path d="M8 2.6v10.8" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round" />
+                            <rect x="6.6" y="7" width="2.8" height="3.6" rx="0.8" fill="#4ade80" />
+                            <path d="M13 2.4v11" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round" />
+                            <rect x="11.6" y="3.6" width="2.8" height="6.4" rx="0.8" fill="#f87171" />
+                        </svg>
+                        {{chart.title}} · 近 <sub>{{chart.count}}</sub> {{chart.unitText}}
+                    </span>
+                    <span class="chart-legend">
+                        {{ each chart.maList item }}<span><i style="background:{{item.color}};"></i>{{item.name}}</span>{{ /each }}
+                    </span>
+                    <span class="chart-note">{{chart.note}}</span>
+                </div>
+                <svg class="chart-svg" viewBox="0 0 {{chart.width}} {{chart.height}}" xmlns="http://www.w3.org/2000/svg">
+                    {{ each chart.gridList item }}
+                    <line x1="{{item.x1}}" y1="{{item.y}}" x2="{{item.x2}}" y2="{{item.y}}" stroke="#94a3b8" stroke-opacity="0.12" stroke-width="1" />
+                    <text x="{{item.textX}}" y="{{item.textY}}" fill="#64748b" font-size="9.5" font-weight="700" text-anchor="start">{{item.label}}</text>
+                    {{ /each }}
+                    {{ if chart.prevCloseShow }}
+                    <line x1="{{chart.plotLeft}}" y1="{{chart.prevCloseY}}" x2="{{chart.plotRight}}" y2="{{chart.prevCloseY}}" stroke="#cbd5e1" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="5 4" />
+                    <text x="{{chart.plotLeft}}" y="{{chart.prevCloseY}}" dx="9" dy="-5" fill="#cbd5e1" stroke="#0b0f19" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" font-size="8.5" font-weight="700" text-anchor="start">昨收 {{chart.prevCloseText}}</text>
+                    {{ /if }}
+                    <line x1="{{chart.plotLeft}}" y1="{{chart.volumeTop}}" x2="{{chart.plotRight}}" y2="{{chart.volumeTop}}" stroke="#94a3b8" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="3 4" />
+                    {{ each chart.volumeList item }}
+                    <rect x="{{item.x}}" y="{{item.y}}" width="{{item.w}}" height="{{item.h}}" fill="{{item.color}}" fill-opacity="{{item.opacity}}" rx="0.8" />
+                    {{ /each }}
+                    {{ each chart.candleList item }}
+                    <line x1="{{item.cx}}" y1="{{item.yHigh}}" x2="{{item.cx}}" y2="{{item.yLow}}" stroke="{{item.color}}" stroke-width="1" stroke-linecap="round" />
+                    <rect x="{{item.x}}" y="{{item.yTop}}" width="{{item.w}}" height="{{item.h}}" fill="{{item.color}}" fill-opacity="{{item.opacity}}" stroke="{{item.color}}" stroke-width="0.8" rx="0.6" />
+                    {{ /each }}
+                    {{ each chart.maList item }}
+                    <polyline points="{{item.points}}" fill="none" stroke="{{item.color}}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.95" />
+                    {{ /each }}
+                    {{ each chart.dateList item }}
+                    <text x="{{item.x}}" y="{{chart.dateY}}" fill="#64748b" font-size="9" font-weight="700" text-anchor="{{item.anchor}}">{{item.label}}</text>
+                    {{ /each }}
+                    <line x1="{{chart.plotLeft}}" y1="{{chart.plotBottom}}" x2="{{chart.plotRight}}" y2="{{chart.plotBottom}}" stroke="#94a3b8" stroke-opacity="0.2" stroke-width="1" />
+                </svg>
+            </div>
+
+            <div class="info-row">
+                <div class="info-col">
+                    <span class="info-label">交易日</span>
+                    <span class="info-value">{{tradingDate}}</span>
+                </div>
+                <div class="info-col">
+                    <span class="info-label">市场状态</span>
+                    <span class="status-line {{phase}}">
+                        <span class="status-dot"></span>
+                        <span class="status-text">{{phaseText}}</span>
+                    </span>
+                </div>
+                <div class="info-col">
+                    <span class="info-label">快照</span>
+                    <span class="info-value">{{asOfText}}</span>
+                </div>
+                <div class="info-col">
+                    <span class="info-label">数据源</span>
+                    <span class="info-value">{{sourceText}}{{ if klineText }} · {{klineText}}{{ /if }}</span>
+                </div>
+            </div>
+
+            <div class="stat-section">
+                <div class="stat-section-title">今日行情</div>
+                <div class="stat-grid">
+                    {{ each quoteList item }}
+                    <div class="stat-cell">
+                        <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
+                        <span class="stat-value {{item.tone}}">{{item.value}}{{ if item.arrowGlyph }}<i class="stat-arrow {{item.arrow}}">{{item.arrowGlyph}}</i>{{ /if }}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+
+            <div class="stat-section">
+                <div class="stat-section-title">区间与估值</div>
+                <div class="stat-grid">
+                    {{ each statList item }}
+                    <div class="stat-cell">
+                        <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
+                        <span class="stat-value {{item.tone}}">{{item.value}}{{ if item.arrowGlyph }}<i class="stat-arrow {{item.arrow}}">{{item.arrowGlyph}}</i>{{ /if }}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+
+            {{ if newsList.length }}
+            <div class="stat-section">
+                <div class="stat-section-title">公司动态</div>
+                <div class="news-list">
+                    {{ each newsList item }}
+                    <div class="news-item">
+                        <span class="news-date">{{item.dateText}}</span>
+                        <div class="news-main">
+                            <span class="news-title">{{item.title}}</span>
+                            {{ if item.originalTitle }}<span class="news-orig">{{item.originalTitle}}</span>{{ /if }}
+                        </div>
+                        <span class="news-source">{{item.source}}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+            {{ /if }}
+
+            {{ if fundList.length }}
+            <div class="stat-section">
+                <div class="stat-section-title">资金动向</div>
+                <div class="stat-grid">
+                    {{ each fundList item }}
+                    <div class="stat-cell">
+                        <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
+                        <span class="stat-value {{item.tone}}">{{item.value}}{{ if item.arrowGlyph }}<i class="stat-arrow {{item.arrow}}">{{item.arrowGlyph}}</i>{{ /if }}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+            {{ /if }}
+
+            {{ if valueList.length }}
+            <div class="stat-section">
+                <div class="stat-section-title">估值分位</div>
+                <div class="stat-grid">
+                    {{ each valueList item }}
+                    <div class="stat-cell">
+                        <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
+                        <span class="stat-value {{item.tone}}">{{item.value}}{{ if item.arrowGlyph }}<i class="stat-arrow {{item.arrow}}">{{item.arrowGlyph}}</i>{{ /if }}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+            {{ /if }}
+
+            {{ if riskList.length }}
+            <div class="stat-section">
+                <div class="stat-section-title">风险标记</div>
+                <div class="risk-chips">
+                    {{ each riskList item }}
+                    <div class="risk-chip {{item.tone}}">
+                        <b>{{item.label}}</b>
+                        <span>{{item.value}}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+            {{ /if }}
+
+            {{ if eventList.length }}
+            <div class="stat-section">
+                <div class="stat-section-title">重要日程</div>
+                <div class="event-list">
+                    {{ each eventList item }}
+                    <div class="event-item{{ if item.past }} past{{ /if }}">
+                        <span class="event-date">{{item.dateText}}</span>
+                        <div class="event-main">
+                            <span class="event-title">{{item.title}}</span>
+                            {{ if item.past }}<span class="event-tag">已过</span>{{ /if }}
+                            {{ if item.detail }}<span class="event-detail">{{item.detail}}</span>{{ /if }}
+                        </div>
+                    </div>
+                    {{ /each }}
+                </div>
+            </div>
+            {{ /if }}
+
+            <div class="meta-bar">
+                <div class="meta-left">{{disclaimer}}</div>
+                <div class="meta-right">
+                    <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.addEventListener('load', function () {
+            requestAnimationFrame(function () {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
+</body>
+
+</html>
+
+

@@ -1,0 +1,935 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { Resolve_Event_Rule, Resolve_Provider_Rule, Create_Provider_Adapter, Load_Octocat_Icon } from "./Rules.js";
+import { Generate_Pixel_Avatar } from "./AvatarPainter.js";
+import { Resolve_Hades } from "../infra/Hades.js";
+
+const Max_Summary_Chars = 260;
+
+const Res_Base_Url = pathToFileURL(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../resources") + path.sep
+).href;
+
+function Format_Branch_Label(branch = "") {
+  const text = String(branch ?? "").trim();
+  if (!/^[A-Za-z][A-Za-z0-9]*$/.test(text)) {
+    return text;
+  }
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const Event_Time_Label_Table = {
+  release: "发布",
+  commit: "提交",
+  pull_request: "更新",
+  pr: "更新",
+  build: "运行",
+  ci: "运行"
+};
+
+function Format_Event_Stamp(timestamp) {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(new Date(timestamp));
+  const pick = (type) => parts.find((part) => part.type === type)?.value ?? "";
+  return {
+    date: `${pick("year")}-${pick("month")}-${pick("day")}`,
+    clock: `${pick("hour")}:${pick("minute")}`
+  };
+}
+
+function Format_Event_Age(timestamp) {
+  const diff = Date.now() - Number(timestamp);
+  if (!(diff > 0) || diff < 60 * 1000) {
+    return "刚刚";
+  }
+  const minutes = Math.floor(diff / (60 * 1000));
+  if (minutes < 60) {
+    return `${minutes} 分钟前`;
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} 小时前`;
+  }
+  const days = Math.floor(hours / 24);
+  return days < 30 ? `${days} 天前` : `${Math.floor(days / 30)} 个月前`;
+}
+
+function Resolve_Event_Time(eventType, data = {}) {
+  const sourceTime = Number(data.publishedAt || data.committedAt || data.updatedAt || data.startedAt) || 0;
+  const timestamp = sourceTime || Date.now();
+  const stamp = Format_Event_Stamp(timestamp);
+  return {
+    verb: sourceTime ? Event_Time_Label_Table[eventType] ?? "更新" : "检测",
+    date: stamp.date,
+    clock: stamp.clock,
+    ago: Format_Event_Age(timestamp)
+  };
+}
+
+const Commit_Type_Alias_Table = {
+  持续集成: "ci",
+  紧急修复: "hotfix",
+  热修: "hotfix",
+  修复: "fix",
+  修正: "fix",
+  修补: "fix",
+  新增: "feat",
+  添加: "feat",
+  特性: "feat",
+  文档: "docs",
+  样式: "style",
+  格式: "style",
+  重构: "refactor",
+  性能: "perf",
+  优化: "perf",
+  测试: "test",
+  构建: "build",
+  打包: "build",
+  编译: "build",
+  部署: "deploy",
+  发布: "deploy",
+  上线: "deploy",
+  回滚: "revert",
+  回退: "revert",
+  撤销: "revert",
+  杂项: "chore",
+  维护: "chore",
+  清理: "chore"
+};
+
+const Commit_Type_Leading = String.raw`^[\s【\[（(「『]*`;
+
+const Commit_Type_Tail = String.raw`(?:[(（【\[]([^)）】\]]*)[)）】\]])?[!！]?[\]】）)」』]*[\s:：=＝\-—－·.、。|/]*`;
+
+const Commit_Type_Reg = new RegExp(
+  `${Commit_Type_Leading}(feat|fix|hotfix|ci|build|refactor|perf|docs|test|style|chore|revert|deploy)(?![A-Za-z0-9_])${Commit_Type_Tail}`,
+  "i"
+);
+
+const Commit_Type_Alias_Keys = Object.keys(Commit_Type_Alias_Table).sort((left, right) => right.length - left.length);
+
+const Commit_Type_Alias_Reg = new RegExp(`${Commit_Type_Leading}(${Commit_Type_Alias_Keys.join("|")})了?${Commit_Type_Tail}`);
+
+const Commit_Type_Resolver_List = [
+  [Commit_Type_Reg, (matched) => matched[1].toLowerCase()],
+  [Commit_Type_Alias_Reg, (matched) => Commit_Type_Alias_Table[matched[1]] ?? ""]
+];
+
+export function Split_Commit_Type(text = "") {
+  const source = String(text ?? "");
+  for (const [pattern, resolveType] of Commit_Type_Resolver_List) {
+    const matched = pattern.exec(source);
+    if (!matched) {
+      continue;
+    }
+    const message = source.slice(matched[0].length).trim();
+    if (!message) {
+      continue;
+    }
+    return {
+      type: resolveType(matched),
+      scope: (matched[2] ?? "").trim(),
+      message
+    };
+  }
+  return { type: "", scope: "", message: source.trim() };
+}
+
+function Resolve_Badge_Tone(eventType = "", data = {}) {
+  if (eventType === "release") {
+    return "release";
+  }
+  if (eventType === "pull_request" || eventType === "pr") {
+    return data.merged ? "merge" : data.state === "closed" ? "closed" : "pr";
+  }
+  if (eventType === "build" || eventType === "ci") {
+    return data.status === "failing" || data.status === "failed" ? "ci-fail" : "ci-pass";
+  }
+  return "push";
+}
+
+function Resolve_Header_Tone(eventType = "", data = {}) {
+  if (eventType === "release") {
+    return "release";
+  }
+  if (eventType === "pull_request" || eventType === "pr") {
+    return "pr";
+  }
+  if (eventType === "build" || eventType === "ci") {
+    return data.status === "failing" || data.status === "failed" ? "ci-fail" : "ci-pass";
+  }
+  const { type } = Split_Commit_Type(data.title || data.content || "");
+  return type === "fix" || type === "hotfix" ? "fix" : type === "feat" ? "feat" : "";
+}
+
+function Format_Byte_Size(bytes = 0) {
+  const value = Number(bytes) || 0;
+  return value >= 1024 * 1024 * 1024
+    ? `${(value / 1024 / 1024 / 1024).toFixed(1)} GB`
+    : value >= 1024 * 1024
+      ? `${(value / 1024 / 1024).toFixed(1)} MB`
+      : value >= 1024
+        ? `${value >= 10240 ? (value / 1024).toFixed(0) : (value / 1024).toFixed(1)} KB`
+        : value > 0
+          ? `${value} B`
+          : "";
+}
+
+function Format_Plain_Body(text = "") {
+  const flattened = String(text ?? "")
+    .replace(/\r\n/g, "\n")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s*(?:Co-Authored-By|Signed-off-by|Reviewed-by|Change-Id)\s*:.*$/gim, "")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/#{2,6}\s*/g, " ")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(^|\s)[*_]([^*_]+)[*_]/g, "$1$2")
+    .replace(/^\s*[-*+]\s+/gm, "· ")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+  return flattened.length > Max_Summary_Chars ? `${flattened.slice(0, Max_Summary_Chars).trimEnd()}…` : flattened;
+}
+
+function Render_Actor_Html(label, name, avatarImage) {
+  const avatarSource = avatarImage?.base64 || Generate_Pixel_Avatar(name);
+  return `<div class="actor-info"><img src="${avatarSource}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid #e2e8f0;background:#f8fafc;image-rendering:pixelated;">${label}: <span class="actor-name">${name}</span></div>`;
+}
+
+function Render_Status_Pill(kind, label, withDot = false) {
+  const dotHtml = withDot ? `<i class="status-dot"></i>` : "";
+  return `<span class="status-pill status-pill--${kind}">${dotHtml}${label}</span>`;
+}
+
+function Render_Badge_Pair(type, scope) {
+  if (!type) {
+    return "";
+  }
+  const typeHtml = `<span class="commit-type commit-type--${type}">${type.toUpperCase()}</span>`;
+  return scope
+    ? `<span class="commit-badge-pair">${typeHtml}<span class="commit-scope">${scope}</span></span>`
+    : typeHtml;
+}
+
+function Asset_Extension(name = "") {
+  const segments = String(name).toLowerCase().split(".");
+  if (segments.length < 2) {
+    return "FILE";
+  }
+  const tail = segments[segments.length - 1];
+  const previous = segments[segments.length - 2];
+  return (previous === "tar" ? `tar.${tail}` : tail).toUpperCase();
+}
+
+function Render_Asset_Rows(assets = []) {
+  const list = Array.isArray(assets) ? assets : [];
+  return list
+    .map((asset) => {
+      const name = typeof asset === "string" ? asset : asset?.name ?? "";
+      const size = typeof asset === "string" ? 0 : Number(asset?.size) || 0;
+      const downloadCount = typeof asset === "string" ? 0 : Number(asset?.downloadCount) || 0;
+      const metaParts = [Format_Byte_Size(size), downloadCount > 0 ? `${downloadCount.toLocaleString("en-US")} 次下载` : ""].filter(Boolean);
+      return `<div class="asset-shelf-item">
+              <span class="asset-ext">${Asset_Extension(name)}</span>
+              <span class="asset-name">${name}</span>
+              <span class="asset-meta">${metaParts.join(" · ")}</span>
+            </div>`;
+    })
+    .join("");
+}
+
+function Render_Gallery_Overflow(overflowCount = 0) {
+  return Number(overflowCount) > 0
+    ? `<div style="font-size:11px;font-weight:700;color:#64748b;text-align:center;padding:2px 0 12px;">另有 ${Number(overflowCount)} 张配图未展示</div>`
+    : "";
+}
+
+function Render_Ci_Badge(ciBadge) {
+  if (!ciBadge?.status || ciBadge.status === "unknown") {
+    return "";
+  }
+  const detail = String(ciBadge.text ?? "").trim();
+  const kind = ciBadge.isPassing ? "pass" : ciBadge.isFailing ? "fail" : "warn";
+  const verb = ciBadge.isPassing ? "CI 通过" : ciBadge.isFailing ? "CI 失败" : "CI 运行中";
+  const label = /\d/.test(detail) && detail.length <= 12 ? detail : verb;
+  return Render_Status_Pill(kind, label, true);
+}
+
+function Render_Diff_Compact(additions = 0, deletions = 0, changedFiles = 0) {
+  const addedCount = Number(additions) || 0;
+  const deletedCount = Number(deletions) || 0;
+  const fileCount = Number(changedFiles) || 0;
+  if (addedCount <= 0 && deletedCount <= 0 && fileCount <= 0) {
+    return "";
+  }
+  const total = addedCount + deletedCount;
+  const addPercent = total > 0 ? Math.round((addedCount / total) * 100) : 0;
+  const numbersHtml =
+    total > 0
+      ? `<span class="diff-add">+${addedCount}</span><span class="diff-del">-${deletedCount}</span><div class="diff-compact-bar"><div class="diff-bar-add" style="width: ${addPercent}%;"></div><div class="diff-bar-del" style="width: ${100 - addPercent}%;"></div></div>`
+      : "";
+  return `<div class="diff-compact">
+        <span class="diff-compact-label">DIFF</span>
+        ${numbersHtml}
+        <span class="diff-compact-files">${fileCount > 0 ? `${fileCount} 个文件` : "文件数未知"}</span>
+      </div>`;
+}
+
+function Render_Meta_Bar(leftHtml = "", rightHtml = "") {
+  if (!leftHtml && !rightHtml) {
+    return "";
+  }
+  const left = leftHtml ? `<div class="ref-flow-pill">${leftHtml}</div>` : "";
+  return `<div class="git-meta-bar">${left}${rightHtml}</div>`;
+}
+
+function Resolve_File_Op(status = "") {
+  const text = String(status ?? "").trim().toLowerCase();
+  if (text === "added" || text === "a" || text === "add") return "A";
+  if (text === "removed" || text === "deleted" || text === "d" || text === "delete") return "D";
+  if (text === "renamed" || text === "r" || text === "rename") return "R";
+  if (text === "copied" || text === "c" || text === "copy") return "C";
+  if (text === "changed" || text === "t" || text === "typechange") return "T";
+  return "M";
+}
+
+function Shorten_File_Path(pathText = "") {
+  const text = String(pathText ?? "");
+  const segments = text.split("/").filter(Boolean);
+  if (segments.length <= 2) {
+    return text;
+  }
+  const leaf = segments[segments.length - 1];
+  const parent = segments[segments.length - 2];
+  return parent.length <= 24 ? `…/${parent}/${leaf}` : `…/${leaf}`;
+}
+
+function Render_File_Shelf(files = [], title = "本次提交的变更列表", totalCount = 0) {
+  const list = Array.isArray(files) ? files.filter(Boolean) : [];
+  if (list.length === 0) {
+    return "";
+  }
+  const total = Number(totalCount) > list.length ? Number(totalCount) : list.length;
+  const rows = list
+    .map((file) => {
+      const status = Resolve_File_Op(file.status ?? file.state ?? "M");
+      const additions = Number(file.additions) || 0;
+      const deletions = Number(file.deletions) || 0;
+      const pathText = String(file.path ?? file.filename ?? "");
+      return `<div class="file-shelf-item">
+        <span class="file-op file-op--${status}">${status}</span>
+        <span class="file-path" title="${pathText}">${Shorten_File_Path(pathText)}</span>
+        ${additions > 0 ? `<span class="file-stat" style="color:#16a34a;">+${additions}</span>` : ""}
+        ${deletions > 0 ? `<span class="file-stat" style="color:#dc2626;">-${deletions}</span>` : ""}
+      </div>`;
+    })
+    .join("");
+  const countText = total > list.length ? `已显示 ${list.length} / 共 ${total}` : `${list.length} 个文件`;
+  return `<div class="file-shelf">
+        <div class="file-shelf-head">
+          <span class="file-shelf-title">${title}</span>
+          <span class="file-shelf-count">${countText}</span>
+        </div>
+        <div class="file-shelf-list">${rows}</div>
+      </div>`;
+}
+
+function Render_Actor_Trail(author, avatarImage, merger, mergerAvatarImage, mergedAt, merged = false) {
+  const avatarOf = (image, name, waiting) =>
+    waiting
+      ? `<span class="trail-avatar trail-avatar-empty"></span>`
+      : `<img class="trail-avatar" src="${image?.base64 || Generate_Pixel_Avatar(name)}">`;
+  const mergedStamp = Number(mergedAt) > 0 ? `<span class="trail-stamp">${Format_Event_Stamp(mergedAt).date}</span>` : "";
+  const nodeHtml = (role, name, image, waiting, stamp = "") =>
+    `<div class="trail-node">${avatarOf(image, name, waiting)}<span class="trail-meta"><span class="trail-name${waiting ? " trail-name-wait" : ""}">${name}</span><span class="trail-sub"><span class="trail-role">${role}</span>${stamp}</span></span></div>`;
+  const mergeNode =
+    merger && merger !== author
+      ? nodeHtml("合并人", merger, mergerAvatarImage, false, mergedStamp)
+      : merged
+        ? nodeHtml("合并人", "已合并", null, true, mergedStamp)
+        : nodeHtml("合并人", "等待合并", null, true);
+  return `<div class="actor-trail">
+        ${nodeHtml("提议人", author, avatarImage, false)}
+        <div class="trail-edge${merged ? " trail-edge-done" : ""}"></div>
+        ${mergeNode}
+      </div>`;
+}
+
+const Label_Palette_List = [
+  { background: "#eff6ff", color: "#1d4ed8", border: "#bfdbfe" },
+  { background: "#f5f3ff", color: "#6d28d9", border: "#ddd6fe" },
+  { background: "#fefce8", color: "#b45309", border: "#fde68a" },
+  { background: "#ecfdf5", color: "#047857", border: "#a7f3d0" }
+];
+
+function Render_Label_Chips(labels = []) {
+  const list = Array.isArray(labels) ? labels : [];
+  if (list.length === 0) {
+    return "";
+  }
+  const chips = list
+    .map((label, index) => {
+      const palette = Label_Palette_List[index % Label_Palette_List.length];
+      return `<span class="git-label" style="background:${palette.background};color:${palette.color};border-color:${palette.border};">${label}</span>`;
+    })
+    .join("");
+  return `<div class="git-labels">${chips}</div>`;
+}
+
+function Format_Card_Inner_Html(eventRule, data, eventType) {
+  const { theme, headline } = eventRule;
+  const summary = Format_Plain_Body(eventRule.summary);
+
+  if (eventType === "release") {
+    const heroImgHtml = data.heroImage?.base64
+      ? `<div class="hero-banner-box">
+           <img src="${data.heroImage.base64}">
+         </div>`
+      : "";
+
+    const galleryHtml =
+      data.gallery?.length > 0
+        ? `<div class="gallery-grid">
+             ${data.gallery
+               .map((img, index) => {
+                 const isLonelyLast = index === data.gallery.length - 1 && data.gallery.length % 2 === 1;
+                 return `<div class="gallery-card"${isLonelyLast ? ` style="grid-column:span 2;"` : ""}>
+                      <img src="${img.base64}">
+                    </div>`;
+               })
+               .join("")}
+           </div>
+           ${Render_Gallery_Overflow(data.overflowCount)}`
+        : "";
+
+    const assetItems = data.assets?.length
+      ? `<div class="assets-card">
+           <div class="asset-shelf-head">
+             <span class="asset-shelf-title">发布产物</span>
+             <span class="asset-shelf-count">${data.assets.length} 个产物</span>
+           </div>
+           <div class="asset-shelf-list">
+             ${Render_Asset_Rows(data.assets)}
+           </div>
+         </div>`
+      : "";
+
+    const isPre = data.prerelease === true || /-(?:alpha|beta|rc|pre|dev)/i.test(String(data.tag ?? ""));
+    const metaLeft = [
+      `<span class="ref-pill ref-pill--base"><span>${Format_Branch_Label(data.branch || "main")}</span></span>`,
+      `<span class="ref-state-tag">TAG ${data.tag || "latest"}</span>`
+    ].join("");
+
+    return `
+      <section class="event-card event-card--release">
+        <div class="card-top-row">
+          <div class="card-top-left">
+            <span class="event-badge event-badge--release">${theme.badgeLabel}</span>
+            <span class="tag-identifier">${data.tag || "vLatest"}</span>
+          </div>
+          <div class="card-top-right">
+            ${Render_Status_Pill(isPre ? "warn" : "pass", isPre ? "Pre-release" : "Latest")}
+            ${Render_Actor_Html("发布人", data.author || "maintainer", data.avatarImage)}
+          </div>
+        </div>
+        <div class="headline-text">${headline}</div>
+        <div class="summary-box">${summary}</div>
+        ${heroImgHtml}
+        ${galleryHtml}
+        ${assetItems}
+        ${Render_Meta_Bar(metaLeft, "")}
+      </section>
+    `;
+  }
+
+  if (eventType === "build" || eventType === "ci") {
+    const failing = data.status === "failing" || data.status === "failed";
+    const running = !failing && (data.status === "running" || data.status === "pending");
+    const tone = failing ? "ci-fail" : running ? "ci-run" : "ci-pass";
+    const steps = Array.isArray(data.steps) ? data.steps : [];
+    const glyphOf = (state) => (state === "pass" ? "✔" : state === "fail" ? "✖" : state === "run" ? "●" : "•");
+    const stepsHtml = steps
+      .map((step) => {
+        const state = String(step?.state ?? "skip");
+        return `<span class="ci-step ci-step--${state}">${glyphOf(state)} ${step?.name ?? ""}</span>`;
+      })
+      .join("");
+    const doneCount = steps.filter((step) => step?.state === "pass" || step?.state === "fail").length;
+    const panelHtml = stepsHtml
+      ? `<div class="ci-panel">
+          <div class="ci-head">
+            <span class="ci-workflow-name">${doneCount}/${steps.length} 步骤完成</span>
+            ${data.duration ? `<span class="ci-duration">${data.duration}</span>` : ""}
+          </div>
+          <div class="ci-steps">${stepsHtml}</div>
+        </div>`
+      : "";
+    const metaLeft = [
+      `<span class="ref-pill ref-pill--base"><span>${Format_Branch_Label(data.branch || "main")}</span></span>`,
+      `<span class="ref-state-tag">WORKFLOW</span>`
+    ].join("");
+    const metaRight = data.sha
+      ? `<div class="diff-compact"><span class="diff-compact-label">SHA</span><span class="diff-compact-files">${data.sha.slice(0, 8)}</span></div>`
+      : "";
+
+    return `
+      <section class="event-card event-card--${tone}">
+        <div class="card-top-row">
+          <div class="card-top-left">
+            <span class="event-badge event-badge--${tone}">${theme.badgeLabel}</span>
+            <span class="tag-identifier">RUN #${data.runId || data.sha?.slice(0, 6) || "0"}</span>
+          </div>
+          <div class="card-top-right">
+            ${Render_Status_Pill(failing ? "fail" : running ? "warn" : "pass", failing ? "失败" : running ? "运行中" : "通过", true)}
+          </div>
+        </div>
+        <div class="headline-text">${headline}</div>
+        ${panelHtml}
+        ${Render_Meta_Bar(metaLeft, metaRight)}
+      </section>
+    `;
+  }
+
+  if (eventType === "pull_request" || eventType === "pr") {
+    const badgeTone = Resolve_Badge_Tone(eventType, data);
+    const closed = data.state === "closed" && !data.merged;
+    const statePill = data.merged
+      ? Render_Status_Pill("merged", "已合并")
+      : closed
+        ? Render_Status_Pill("fail", "已关闭")
+        : Render_Status_Pill("warn", "待评审");
+    const stateTag = data.merged ? "MERGED" : closed ? "CLOSED" : "OPEN";
+    const cardClass = data.merged ? "event-card event-card--merge" : "event-card event-card--pr";
+    const summaryHtml = summary.startsWith("分支变更") ? "" : `<div class="summary-box">${summary}</div>`;
+    const prParts = Split_Commit_Type(headline);
+    const prHeadline = `${Render_Badge_Pair(prParts.type, prParts.scope)} ${prParts.message}`.trim();
+    const sourceBranch = data.sourceBranch || "";
+    const targetBranch = data.targetBranch || "";
+    const refPills = [
+      sourceBranch ? `<span class="ref-pill ref-pill--head"><span>${Format_Branch_Label(sourceBranch)}</span></span>` : "",
+      sourceBranch && targetBranch ? `<span class="ref-arrow">-&gt;</span>` : "",
+      targetBranch ? `<span class="ref-pill ref-pill--base"><span>${Format_Branch_Label(targetBranch)}</span></span>` : "",
+      `<span class="ref-state-tag">${stateTag}</span>`
+    ].filter(Boolean).join("");
+    return `
+      <section class="${cardClass}">
+        <div class="card-top-row">
+          <div class="card-top-left">
+            <span class="event-badge event-badge--${badgeTone}">${theme.badgeLabel}</span>
+            <span class="tag-identifier">PR #${data.prId || "0"}</span>
+          </div>
+          <div class="card-top-right">
+            ${statePill}
+            ${Render_Ci_Badge(data.ciBadge)}
+          </div>
+        </div>
+        <div class="pr-body">
+          <div class="pr-panel">
+            <div class="headline-text">${prHeadline}</div>
+            ${Render_Label_Chips(data.labels)}
+            ${Render_File_Shelf(data.files, "本次合并的变更列表", data.changedFiles)}
+            ${Render_Meta_Bar(refPills, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles))}
+            ${summaryHtml}
+          </div>
+        </div>
+        ${Render_Actor_Trail(data.author || "contributor", data.avatarImage, data.merger || "", data.mergerAvatarImage, data.mergedAt, data.merged)}
+      </section>
+    `;
+  }
+
+  const commitParts = Split_Commit_Type(headline);
+  const commitCount = Number(data.commitCount) || 1;
+  const metaLeft = [
+    `<span class="ref-pill ref-pill--base"><span>${Format_Branch_Label(data.branch || "main")}</span></span>`,
+    `<span class="ref-state-tag">${commitCount} COMMIT${commitCount > 1 ? "S" : ""}</span>`
+  ].join("");
+
+  return `
+    <section class="event-card event-card--push">
+      <div class="card-top-row">
+        <div class="card-top-left">
+          <span class="event-badge event-badge--push">${theme.badgeLabel}</span>
+          <span class="tag-identifier">SHA: ${data.sha ? data.sha.slice(0, 8) : "HEAD"}</span>
+        </div>
+        <div class="card-top-right">
+          ${Render_Ci_Badge(data.ciBadge)}
+          ${Render_Actor_Html("提交人", data.author || "committer", data.avatarImage)}
+        </div>
+      </div>
+      <div class="headline-text">${Render_Badge_Pair(commitParts.type, commitParts.scope)} ${commitParts.message}</div>
+      <div class="summary-box">${summary}</div>
+      ${Render_Meta_Bar(metaLeft, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles))}
+      ${Render_File_Shelf(data.files, "本次提交的变更列表", data.changedFiles)}
+    </section>
+  `;
+}
+
+function Locate_Template_Path(resourcesRoot) {
+  const candidates = [
+    path.join(resourcesRoot, "resources/html/tools/git_notice.html"),
+    path.join(resourcesRoot, "CowCoo/resources/html/tools/git_notice.html"),
+    path.resolve(process.cwd(), "CowCoo/resources/html/tools/git_notice.html"),
+    path.resolve(process.cwd(), "resources/html/tools/git_notice.html")
+  ];
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function Split_Repo_Name(repoName = "") {
+  const normalized = String(repoName ?? "").trim();
+  const segments = normalized.split("/").filter(Boolean);
+  return segments.length < 2
+    ? { repo: normalized || "未命名仓库", owner: "未知所有者" }
+    : { repo: segments[segments.length - 1], owner: segments.slice(0, -1).join("/") };
+}
+
+export function Generate_Card_Html(eventData = {}, options = {}) {
+  const { resourcesRoot = "" } = options;
+  const { provider = "github", repoName = "owner/repo", eventType = "commit", data = {} } = eventData;
+
+  const eventRule = Resolve_Event_Rule({ eventType, data });
+  const providerAdapter = Create_Provider_Adapter(provider, resourcesRoot);
+  const providerSvg = providerAdapter.Resolve_Icon();
+  const repoDisplay = Split_Repo_Name(repoName);
+
+  const bodyContentHtml = Format_Card_Inner_Html(eventRule, data, eventType);
+  const eventTime = Resolve_Event_Time(eventType, data);
+  const eventTone = Resolve_Header_Tone(eventType, data);
+
+  const templatePath = Locate_Template_Path(resourcesRoot);
+  if (templatePath) {
+    try {
+      const templateRaw = fs.readFileSync(templatePath, "utf-8");
+      return templateRaw
+        .replaceAll("{{Cow_Res_Path}}", Res_Base_Url)
+        .replaceAll("{{RepoName}}", repoDisplay.repo)
+        .replaceAll("{{OwnerName}}", repoDisplay.owner)
+        .replaceAll("{{EventTimeVerb}}", eventTime.verb)
+        .replaceAll("{{EventTimeDate}}", eventTime.date)
+        .replaceAll("{{EventTimeClock}}", eventTime.clock)
+        .replaceAll("{{EventTimeAgo}}", eventTime.ago)
+        .replaceAll("{{EventTone}}", eventTone)
+        .replaceAll("{{@ProviderSvg}}", providerSvg)
+        .replaceAll("{{@OctocatIcon}}", Load_Octocat_Icon(resourcesRoot))
+        .replaceAll("{{@CardContentHtml}}", bodyContentHtml)
+        .replaceAll("{{RenderMatrix}}", "");
+    } catch {
+      return Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml);
+    }
+  }
+
+  return Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml);
+}
+
+function Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml) {
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; width: 760px; padding: 12px; }
+    .main-wrapper { border-radius: 32px; padding: 5px; background: repeating-linear-gradient(-45deg, #dde5f6 0px, #dde5f6 8px, #eef2fc 8px, #eef2fc 16px); border: 2.5px solid #c5d5ef; box-shadow: 0 8px 0 #dbe4f3, inset 0 1px 0 #ffffff; }
+    .container { background-color: #fcfdff; border-radius: 26px; padding: 24px; border: 2px solid #ffffff; box-shadow: inset 0 0 0 1.5px #e8eef9; }
+    .header { display: flex; align-items: center; justify-content: space-between; padding-bottom: 16px; border-bottom: 2px dashed #dbe4f3; margin-bottom: 18px; }
+  </style>
+</head>
+<body>
+  <div class="main-wrapper">
+    <div class="container">
+      <div class="header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:46px;height:46px;border-radius:12px;background:#ffffff;border:1.5px solid #dbe4f3;display:flex;align-items:center;justify-content:center;padding:8px;">
+            ${providerSvg}
+          </div>
+          <div>
+            <div style="font-size:18px;font-weight:800;color:#0f172a;">${repoName}</div>
+            <div style="font-size:12px;color:#64748b;">平台: ${providerAdapter.label} · 检测方式: Git Smart HTTP</div>
+          </div>
+        </div>
+        <div style="background:${eventRule.theme.badgeColor};color:#ffffff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">
+          ${eventRule.theme.badgeLabel}
+        </div>
+      </div>
+      ${bodyContentHtml}
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export async function Render_Event_Card(eventData = {}, options = {}) {
+  const { Morpheus = null, Hades: HadesInjected = null, segment = null, resourcesRoot = "" } = options;
+  const Hades = Resolve_Hades(options, HadesInjected);
+  const html = Generate_Card_Html(eventData, { resourcesRoot });
+
+  if (!Morpheus?.shot) {
+    Hades?.W?.("画报渲染器不可用");
+    return null;
+  }
+
+  try {
+    const img = await Morpheus.shot("Git-Notice", {
+      htmlContent: html,
+      width: 760,
+      pageBoundingRect: { selector: "body" },
+      logger: Hades
+    });
+    if (img && segment?.image) {
+      return segment.image(img);
+    }
+    return img || null;
+  } catch (err) {
+    Hades?.E?.("画报渲染失败:", err);
+    return null;
+  }
+}
+
+export async function Render_Help_Panel(options = {}) {
+  const { Morpheus = null, Hades: HadesInjected = null, width = 920, checkInterval = 5, version = "" } = options;
+  const Hades = Resolve_Hades(options, HadesInjected);
+
+  if (!Morpheus?.shot) {
+    Hades?.W?.("推送手册渲染器不可用");
+    return null;
+  }
+
+  try {
+    return await Morpheus.shot("Git-Push-Help", {
+      tplName: "help/push_help.html",
+      data: { width, version, checkInterval },
+      width,
+      pageBoundingRect: { selector: "body" },
+      Transparent_Background: true,
+      logger: Hades
+    });
+  } catch (err) {
+    Hades?.E?.("推送手册渲染失败:", err);
+    return null;
+  }
+}
+
+const Event_Switch_Board = [
+  { kind: "commit", name: "代码提交", short: "commit", alias: "commit · 提交", tone: "mint", note: "有新提交进来，提交信息和变更文件会推给你" },
+  { kind: "release", name: "新版本", short: "release", alias: "release · 发布 · 版本", tone: "amber", note: "仓库打上新的版本号，更新日志会推给你" },
+  { kind: "pull_request", name: "合并请求", short: "pr", alias: "pr · pull · 合并", tone: "sky", note: "有人开合并请求或者被合进去，详情会推给你" },
+  { kind: "build", name: "构建结果", short: "build", alias: "build · 构建", tone: "violet", note: "构建跑完，结果和耗时都会推给你" },
+  { kind: "ci", name: "持续集成", short: "ci", alias: "ci · 持续集成 · 流水线", tone: "cyan", note: "流水线跑完或者状态变化，结果会推给你" }
+];
+
+function Format_Switch_Stamp() {
+  const { date, clock } = Format_Event_Stamp(Date.now());
+  return `${date.slice(5)} ${clock}`;
+}
+
+export function Build_Event_Switch_Data(options = {}) {
+  const { switches = {}, checkInterval = 5, version = "" } = options;
+  const events = Event_Switch_Board.map((item) => ({ ...item, enabled: switches?.[item.kind] !== false }));
+  const totalCount = events.length;
+  const openCount = events.filter((item) => item.enabled).length;
+  const closedCount = totalCount - openCount;
+  const summaryTone = !closedCount ? "all" : openCount ? "part" : "none";
+  const summaryText = summaryTone === "all" ? "全部开启" : summaryTone === "none" ? "全部关闭" : `已关 ${closedCount} 类`;
+  return {
+    version,
+    stamp: Format_Switch_Stamp(),
+    checkInterval,
+    openCount,
+    totalCount,
+    summaryTone,
+    summaryText,
+    events
+  };
+}
+
+export async function Render_Event_Switch_Panel(options = {}) {
+  const { Morpheus = null, Hades: HadesInjected = null, width = 660 } = options;
+  const Hades = Resolve_Hades(options, HadesInjected);
+
+  if (!Morpheus?.shot) {
+    Hades?.W?.("事件开关渲染器不可用");
+    return null;
+  }
+
+  try {
+    return await Morpheus.shot("Git-Event-Switch", {
+      tplName: "tools/git_event_switch.html",
+      data: Build_Event_Switch_Data(options),
+      width,
+      pageBoundingRect: { selector: "body" },
+      Transparent_Background: true,
+      logger: Hades
+    });
+  } catch (err) {
+    Hades?.E?.("事件开关渲染失败:", err);
+    return null;
+  }
+}
+
+const Compact_Board_Threshold = 7;
+const Board_Page_Size = 50;
+const Visible_Groups_Card = 6;
+const Visible_Groups_Compact = 4;
+
+function Format_Last_Poll(timestamp) {
+  const numeric = Number(timestamp);
+  if (!(numeric > 0)) return "";
+  const { date, clock } = Format_Event_Stamp(numeric);
+  return `${date.slice(5)} ${clock}`;
+}
+
+export function Build_Target_Board_Data(options = {}) {
+  const {
+    targetBoard = {},
+    checkInterval = 5,
+    runtimeMap = null,
+    version = "",
+    page = 1,
+    pageSize = Board_Page_Size
+  } = options;
+  const rawRepos = Array.isArray(targetBoard?.repos) ? targetBoard.repos : [];
+  const switches = targetBoard?.eventSwitches ?? {};
+  const masterNotify = targetBoard?.masterNotify !== false;
+  const autoCheck = targetBoard?.autoCheck !== false;
+  const eventSwitches = Event_Switch_Board.map((item) => ({
+    kind: item.kind,
+    short: item.short,
+    label: item.name,
+    enabled: switches?.[item.kind] !== false
+  }));
+
+  const isCompactLayout = rawRepos.length >= Compact_Board_Threshold;
+  const layoutMode = isCompactLayout ? "compact" : "cards";
+  const maxVisibleGroups = isCompactLayout ? Visible_Groups_Compact : Visible_Groups_Card;
+
+  const groupSet = new Set();
+  const allRepos = rawRepos.map((repo, index) => {
+    const groups = Array.isArray(repo?.groups) ? repo.groups.map(String).filter(Boolean) : [];
+    for (const gid of groups) groupSet.add(gid);
+
+    const visibleGroups = groups.slice(0, maxVisibleGroups);
+    const groupOverflow = Math.max(0, groups.length - visibleGroups.length);
+
+    const providerRule = Resolve_Provider_Rule(repo?.provider);
+    const repoKey = String(repo?.key || repo?.repoName || "");
+    const repoName = String(repo?.repoName || repoKey);
+    const alias = String(repo?.alias || "").trim();
+    const split = Split_Repo_Name(repoName);
+    const displayName = alias || (split.owner === "未知所有者" ? split.repo : repoName);
+    const subKey = alias && alias !== repoName ? repoName : "";
+
+    const notifyMaster = repo?.notifyMaster ?? "default";
+    const isMasterEffective = notifyMaster === "default" ? masterNotify : notifyMaster === true;
+    const masterText =
+      notifyMaster === "default"
+        ? masterNotify
+          ? "跟随全局 · 开启"
+          : "跟随全局 · 关闭"
+        : notifyMaster
+          ? "单独开启"
+          : "单独关闭";
+    const masterShortText = isMasterEffective ? "主人通知 开" : "主人通知 关";
+
+    const isNobodyReceiving = !groups.length && !isMasterEffective;
+    const runtime = runtimeMap instanceof Map ? runtimeMap.get(repoKey) : runtimeMap?.[repoKey];
+    const failCount = Number(runtime?.failCount) || 0;
+
+    return {
+      indexLabel: String(index + 1).padStart(2, "0"),
+      key: repoKey,
+      displayName,
+      subKey,
+      url: String(repo?.url || ""),
+      provider: providerRule.provider,
+      providerLabel: providerRule.label,
+      codeIcon: providerRule.codeIcon,
+      groups,
+      visibleGroups,
+      groupOverflow,
+      masterEffective: isMasterEffective,
+      masterText,
+      masterShortText,
+      pullWatch: repo?.pullWatch !== false,
+      nobodyReceives: isNobodyReceiving,
+      lastSuccessText: Format_Last_Poll(runtime?.lastSuccessAt),
+      failCount
+    };
+  });
+
+  const safePageSize = Math.max(1, Number(pageSize) || Board_Page_Size);
+  const totalPages = Math.max(1, Math.ceil(allRepos.length / safePageSize));
+  const requestedPage = Number(page) || 1;
+  const currentPage = Math.min(totalPages, Math.max(1, requestedPage));
+  const startIndex = (currentPage - 1) * safePageSize;
+  const repos = allRepos.slice(startIndex, startIndex + safePageSize);
+  const warnCount = allRepos.filter((item) => item.nobodyReceives || item.failCount > 0).length;
+
+  return {
+    version,
+    autoCheck,
+    checkInterval,
+    masterNotify,
+    repoCount: allRepos.length,
+    groupCount: groupSet.size,
+    warnCount,
+    layoutMode,
+    isCompactLayout,
+    currentPage,
+    totalPages,
+    isPaged: totalPages > 1,
+    pageRepoCount: repos.length,
+    nextPage: currentPage < totalPages ? currentPage + 1 : 0,
+    eventSwitches,
+    repos
+  };
+}
+
+export async function Render_Target_Board_Panel(options = {}) {
+  const { Morpheus = null, Hades: HadesInjected = null } = options;
+  const Hades = Resolve_Hades(options, HadesInjected);
+
+  if (!Morpheus?.shot) {
+    Hades?.W?.("推送列表渲染器不可用");
+    return null;
+  }
+
+  try {
+    const data = Build_Target_Board_Data(options);
+    const width = options.width ?? (data.isCompactLayout ? 920 : 760);
+    return await Morpheus.shot("Git-Push-List", {
+      tplName: "tools/git_push_list.html",
+      data,
+      width,
+      pageBoundingRect: { selector: "body" },
+      Transparent_Background: true,
+      logger: Hades
+    });
+  } catch (err) {
+    Hades?.E?.("推送列表渲染失败:", err);
+    return null;
+  }
+}
+
+export default {
+  Generate_Card_Html,
+  Render_Event_Card,
+  Render_Help_Panel,
+  Render_Event_Switch_Panel,
+  Render_Target_Board_Panel
+};

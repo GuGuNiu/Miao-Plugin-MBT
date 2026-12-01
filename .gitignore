@@ -6,7 +6,9 @@
 /**/达达利亚.webp
 /test
 *.bak
-/.catpaw
-/.npm-cache
-Claude.md
 /CowStudio
+/agents.md
+/.render_preview
+/.agents
+/temp
+/*.log

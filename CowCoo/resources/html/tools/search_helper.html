@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
@@ -40,37 +40,14 @@
         }
 
         :root {
-            --bg-color: #f0f2f5;
-            --container-bg: #ffffff;
-            --text-primary: #1f2937;
-            --text-secondary: #4b5563;
-            --text-muted: #9ca3af;
-            --accent-color: #3b82f6;
-            --accent-light: rgba(59, 130, 246, 0.1);
-            --accent-border: #e5e7eb;
-            --card-bg: #f8fafc;
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-            --error-color: #ef4444;
-            --highlight-purple: #8b5cf6;
-            --container-glow-blue: rgba(59, 130, 246, 0.28);
-            --container-glow-purple: rgba(139, 92, 246, 0.2);
-            --container-glow-purple-inner: rgba(139, 92, 246, 0.05);
-
-            --popular-char-bg: #e6f7ff;
-            --popular-char-text: #007bff;
-            --gs-tag-bg: #cfe2ff;
-            --gs-tag-text: #0a58ca;
-            --sr-tag-bg: #e9ecef;
-            --sr-tag-text: #495057;
-            --zzz-tag-bg: #fce4ec;
-            --zzz-tag-text: #ad1457;
-            --waves-tag-bg: #fffde7;
-            --waves-tag-text: #fc9d05;
-            --misc-tag-bg: #e1bee7;
-            --misc-tag-text: #7b1fa2;
-            --secondary-tag-bg: #e0f2f1;
-            --secondary-tag-text: #00796b;
+            --bg-container: #fcfdff;
+            --container-border: #dbe4f3;
+            --card-bg: #f5f8ff;
+            --card-border: #e2e8f5;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --stroke-cartoon: #334155;
         }
 
         * {
@@ -83,55 +60,65 @@
             font-family: 'Noto Sans SC', sans-serif;
             color: var(--text-primary);
             background: transparent !important;
-            padding: 15px;
-            width: 680px;
+            padding: 8px 11px 18px 11px;
+            width: {{RenderWidth}}px;
             margin: 0 auto;
             -webkit-font-smoothing: antialiased;
         }
 
+        .main-wrapper {
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: repeating-linear-gradient(
+                -45deg,
+                #dde5f6 0px,
+                #dde5f6 8px,
+                #eef2fc 8px,
+                #eef2fc 16px
+            );
+            border: 2.5px solid #c5d5ef;
+            box-shadow:
+                0 14px 32px -8px rgba(59, 130, 246, 0.12),
+                0 0 22px rgba(59, 130, 246, 0.1),
+                0 0 46px rgba(59, 130, 246, 0.05),
+                0 8px 0 #dbe4f3,
+                inset 0 1px 0 #ffffff;
+            overflow: hidden;
+        }
+
         .container {
             width: 100%;
-            background: var(--container-bg);
-            border-radius: 20px;
+            background: var(--bg-container);
+            border-radius: 26px;
             position: relative;
             overflow: hidden;
-            border: 1px solid var(--accent-border);
+            border: 2px solid #ffffff;
             box-shadow:
-                0 8px 24px rgba(0, 0, 0, 0.08),
-                0 0 21px var(--container-glow-blue),
-                0 0 42px var(--container-glow-purple),
-                inset 0 0 14px var(--container-glow-purple-inner);
+                inset 0 0 0 1.5px #e8eef9,
+                inset 0 4px 12px rgba(59, 130, 246, 0.04);
         }
 
         .header {
-            padding: 35px 50px;
-            background-color: #ffffff;
-            background-image:
-                radial-gradient(circle at 85% 15%, rgba(59, 130, 246, 0.15) 0%, transparent 45%),
-                linear-gradient(to top, rgba(59, 130, 246, 0.05) 0%, transparent 35%),
-                repeating-linear-gradient(45deg, rgba(59, 130, 246, 0.03) 0, rgba(59, 130, 246, 0.03) 1px, transparent 1px, transparent 10px),
-                repeating-linear-gradient(135deg, rgba(59, 130, 246, 0.04) 0, rgba(59, 130, 246, 0.04) 2px, transparent 2px, transparent 24px),
-                radial-gradient(rgba(59, 130, 246, 0.1) 1px, transparent 1px);
-            background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 15px 15px;
-            border-bottom: 1px solid rgba(59, 130, 246, 0.1);
+            padding: 32px 40px 26px;
+            background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 55%, #fdf4ff 100%);
+            border-bottom: 2px dashed var(--container-border);
             display: flex;
             justify-content: space-between;
             align-items: center;
             position: relative;
-            box-shadow:
-                inset 0 0 50px rgba(59, 130, 246, 0.05),
-                0 8px 20px -8px rgba(0, 0, 0, 0.08);
             overflow: hidden;
             z-index: 5;
         }
 
-        .header::after {
-            content: '';
+        .header-bg-scene {
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: repeating-linear-gradient(0deg, rgba(59, 130, 246, 0.03) 0px, rgba(59, 130, 246, 0.03) 1px, transparent 1px, transparent 3px);
+            inset: 0;
+            width: 100%;
+            height: 100%;
             pointer-events: none;
-            z-index: 1;
+            z-index: 0;
+            opacity: 0.75;
         }
 
         .header-info {
@@ -139,65 +126,107 @@
             z-index: 2;
         }
 
-        .header-info h1 {
-            font-size: 24px;
-            font-weight: 800;
-            color: #1e40af;
-            letter-spacing: -0.5px;
+        .header-title-row {
             display: flex;
-            align-items: baseline;
-            text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.8);
-            margin-bottom: 5px;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
         }
 
-        .header-info h1 span {
-            font-family: 'Orbitron';
-            font-size: 12px;
-            color: #3b82f6;
-            margin-left: 10px;
-            letter-spacing: 2px;
+        .header-mini-mascot {
+            width: 42px;
+            height: 42px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 3px 4px rgba(59, 130, 246, 0.18));
+        }
+
+        .header-info h1 {
+            font-size: 27px;
             font-weight: 900;
+            color: #1e3a8a;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            text-shadow: 0 2px 0 #ffffff;
         }
 
         .header-subtitle {
-            margin-top: 10px;
             display: flex;
             align-items: center;
             gap: 8px;
+            position: relative;
         }
 
-        .mbt-badge {
-            padding: 4px 10px;
-            border-radius: 8px;
+        .header-subtitle::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
             font-size: 11px;
             font-weight: 700;
             line-height: 1;
-            letter-spacing: 0.5px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-            border: 2px solid rgba(255, 255, 255, 0.8);
-            font-family: 'Orbitron';
+            color: #93c5fd;
+            padding-left: 56px;
+            margin-left: 2px;
+            background: repeating-linear-gradient(90deg, #93c5fd 0, #93c5fd 4px, transparent 4px, transparent 8px) left center / 48px 2px no-repeat;
+            pointer-events: none;
         }
 
-        .badge-yunzai {
-            background: #e0f2fe;
-            color: #0284c7;
+        .mbt-badge {
+            padding: 4px 11px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            font-family: 'Orbitron', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+        }
+
+        .badge-setting {
+            font-size: 10px;
+            color: #ffffff;
+            letter-spacing: 1.8px;
+            background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+            padding: 3.5px 10px;
+            border-radius: 6px 10px 10px 2px;
+            border: 1.5px solid #1e40af;
+            box-shadow: 2px 2px 0 #bfdbfe;
+            gap: 6px;
+        }
+
+        .badge-setting::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
         }
 
         .badge-version {
-            background: #dcfce7;
+            background: #ffffff;
             color: #16a34a;
+            letter-spacing: 0.5px;
+            border: 1.5px solid #bbf7d0;
         }
 
         .header-image-container {
-            width: 70px;
-            height: 70px;
-            border-radius: 14px;
+            width: 74px;
+            height: 74px;
+            border-radius: 22px;
             overflow: hidden;
             border: 3px solid #ffffff;
-            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.2);
+            box-shadow:
+                0 6px 16px rgba(59, 130, 246, 0.2),
+                0 3px 0 #cbd5e1;
             position: relative;
             z-index: 2;
-            background: #fff;
+            background: linear-gradient(135deg, #e0f2fe, #f3e8ff);
+            transform: rotate(2deg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .header-image {
@@ -207,146 +236,247 @@
         }
 
         .content {
-            padding: 25px 50px;
+            padding: 26px 34px 22px;
             position: relative;
+            background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.35'/%3E%3C/svg%3E");
+            background-size: 140px 140px;
         }
 
         .section {
-            margin-bottom: 20px;
+            position: relative;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 2px solid var(--card-border);
+            border-radius: 20px;
+            padding: 15px 17px 16px;
+            box-shadow: 0 4px 0 #e8eef9;
+            margin-bottom: 14px;
         }
 
         .section:last-of-type {
             margin-bottom: 0;
         }
 
-        .section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin: 0 0 15px 0;
-            padding-bottom: 10px;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        }
-
-        .title-wrapper {
+        .section-head {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
+            margin-bottom: 13px;
         }
 
-        .title-deco {
-            flex-shrink: 0;
-            width: 20px;
-            height: 20px;
-            color: var(--accent-color);
+        .cat-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 13px;
+            background: #eff6ff;
+            border: 1.5px solid #bfdbfe;
+            box-shadow: 0 2px 0 #dbeafe;
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-shrink: 0;
         }
 
-        .title-deco svg {
-            width: 100%;
-            height: 100%;
-            fill: none;
-            stroke: currentColor;
-            stroke-width: 2;
-            stroke-linecap: round;
-            stroke-linejoin: round;
+        .cat-icon svg {
+            width: 36px;
+            height: 36px;
+            overflow: visible;
         }
 
-        h2 {
+        .gs .cat-icon {
+            background: #eaf3fe;
+            border-color: #bbd9fb;
+            box-shadow: 0 2px 0 #d8e8fc;
+        }
+
+        .sr .cat-icon {
+            background: #eef1f6;
+            border-color: #cdd6e4;
+            box-shadow: 0 2px 0 #dfe5ee;
+        }
+
+        .cat-name {
             font-family: 'Noto Sans SC', sans-serif;
-            font-weight: 700;
             font-size: 16px;
-            margin: 0;
-            padding: 0;
-            line-height: 20px;
+            font-weight: 800;
             color: var(--text-primary);
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
-        .example-text {
-            font-size: 12px;
+        .category-line {
+            flex-grow: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #e2e8f0 0, #e2e8f0 6px, transparent 6px, transparent 12px);
+            margin: 0 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .category-line::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 900;
+            color: #94a3b8;
+            background: #ffffff;
+            padding-left: 6px;
+            line-height: 1;
+        }
+
+        .command-example {
+            display: inline-flex;
+            align-items: center;
+            font-size: 11.5px;
             font-family: 'Consolas', 'Menlo', monospace;
             font-weight: 600;
-            color: var(--text-muted);
+            color: #475569;
+            background: #ffffff;
+            border: 1.5px solid #dbe4f0;
+            padding: 3px 9px;
+            border-radius: 8px;
+            box-shadow: 0 1.5px 0 #e2e8f0;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .item-list {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 9px;
         }
 
-        .item {
-            padding: 6px 14px;
-            font-size: 14px;
+        .tag-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 13px;
+            font-size: 13.5px;
             font-family: 'Noto Sans SC', sans-serif;
-            font-weight: 500;
-            border-radius: 8px;
+            font-weight: 700;
+            line-height: 1.2;
+            border-radius: 11px;
             white-space: nowrap;
-            background-color: var(--accent-light);
-            color: var(--accent-color);
-            border: none;
+            border: 1.5px solid transparent;
+            box-shadow: 0 2.5px 0 rgba(148, 163, 184, 0.22);
         }
 
-        .popular-char-tag {
-            background-color: var(--popular-char-bg);
-            color: var(--popular-char-text);
+        .tag-chip::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.55;
+            flex-shrink: 0;
         }
 
-        .gs .item {
-            background-color: var(--gs-tag-bg);
-            color: var(--gs-tag-text);
+        .popular-characters .tag-chip {
+            background: #e8f4ff;
+            color: #0866c6;
+            border-color: #bfe0ff;
+            box-shadow: 0 2.5px 0 #d3eaff;
         }
 
-        .sr .item {
-            background-color: var(--sr-tag-bg);
-            color: var(--sr-tag-text);
+        .gs .tag-chip {
+            background: #e5f0fd;
+            color: #1d4ed8;
+            border-color: #bcd6fb;
+            box-shadow: 0 2.5px 0 #d6e6fd;
         }
 
-        .zzz-tag {
-            background-color: var(--zzz-tag-bg);
-            color: var(--zzz-tag-text);
+        .sr .tag-chip {
+            background: #f3ecff;
+            color: #7c3aed;
+            border-color: #ddd0fb;
+            box-shadow: 0 2.5px 0 #e9dffb;
         }
 
-        .waves-tag {
-            background-color: var(--waves-tag-bg);
-            color: var(--waves-tag-text);
+        .games-section .tag-chip.zzz-tag {
+            background: #fdeaf2;
+            color: #be185d;
+            border-color: #fbcfe0;
+            box-shadow: 0 2.5px 0 #fbd9e8;
         }
 
-        .tags .item {
-            background-color: var(--misc-tag-bg);
-            color: var(--misc-tag-text);
+        .games-section .tag-chip.waves-tag {
+            background: #fff7e0;
+            color: #b45309;
+            border-color: #fde9a8;
+            box-shadow: 0 2.5px 0 #fbeec2;
         }
 
-        .secondary-tags .item {
-            background-color: var(--secondary-tag-bg);
-            color: var(--secondary-tag-text);
+        .tags .tag-chip {
+            background: #f6ecff;
+            color: #7b1fa2;
+            border-color: #e6d0fb;
+            box-shadow: 0 2.5px 0 #efdcfb;
+        }
+
+        .secondary-tags .tag-chip {
+            background: #e6f7f4;
+            color: #0f766e;
+            border-color: #b9ebe0;
+            box-shadow: 0 2.5px 0 #d3f0ea;
         }
 
         .footer {
-            padding: 0 0 25px;
+            padding: 4px 0 24px;
             text-align: center;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 13px;
-            font-weight: 500;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
             color: var(--text-muted);
-            letter-spacing: 0.5px;
-            pointer-events: none;
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .footer svg {
+            width: 16px;
+            height: 16px;
         }
     </style>
 </head>
 
 <body style="{{RenderMatrix}}">
+    <div class="main-wrapper">
     <div class="container">
         <header class="header">
+            <svg class="header-bg-scene" viewBox="0 0 580 140" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+                <circle cx="470" cy="24" r="58" fill="#dbeafe" opacity="0.55" />
+                <circle cx="528" cy="98" r="42" fill="#f3e8ff" opacity="0.6" />
+                <path d="M330 96H392C400.284 96 407 89.2843 407 81C407 73.6004 401.644 67.4524 394.601 66.2241C392.427 55.8286 383.213 48 372 48C361.669 48 353.01 54.7975 350.062 64.1497C348.753 63.7277 347.354 63.5 345.9 63.5C338.223 63.5 332 69.7232 332 77.4C332 87.6725 332 96 330 96Z" fill="#ffffff" opacity="0.75" />
+                <path d="M280 24L283 32L291 35L283 38L280 46L277 38L269 35L277 32L280 24Z" fill="#93c5fd" opacity="0.65" />
+                <path d="M448 100L450 105L455 107L450 109L448 114L446 109L441 107L446 105L448 100Z" fill="#c084fc" opacity="0.65" />
+                <circle cx="70" cy="24" r="5" fill="#bfdbfe" />
+                <circle cx="230" cy="114" r="4" fill="#ddd6fe" />
+            </svg>
+
             <div class="header-info">
-                <h1>咕咕牛的查看助手<span>/ISEARCHI/</span></h1>
+                <div class="header-title-row">
+                    <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#93c5fd" />
+                        <circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+                        <circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+                    </svg>
+                    <h1>咕咕牛的查看助手</h1>
+                </div>
                 <div class="header-subtitle">
-                    <div class="mbt-badge badge-yunzai">Yunzai</div>
+                    <div class="mbt-badge badge-setting">/ISEARCH/</div>
                     <div class="mbt-badge badge-version">v{{ Version }}</div>
                 </div>
             </div>
+
             <div class="header-image-container">
                 {{ if headerImg }}
                 <img src="{{ headerImg }}" class="header-image" />
@@ -356,38 +486,64 @@
 
         <main class="content">
             <div class="section popular-characters">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
-                        </div>
-                        <h2>热门角色</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="10" fill="#dbeafe" opacity="0.7" />
+                            <path d="M14 4.5L16.1 10.4L22 12.5L16.1 14.6L14 20.5L11.9 14.6L6 12.5L11.9 10.4L14 4.5Z" fill="#fde047" stroke="#ca8a04" stroke-width="1.6" stroke-linejoin="round" />
+                            <circle cx="21.5" cy="6" r="1.6" fill="#93c5fd" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看芙宁娜/芙芙/水神</span>
+                    <h2 class="cat-name">热门角色</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看芙宁娜/芙芙/水神</span>
                 </div>
                 <div class="item-list">
-                    <span class="item popular-char-tag">桑多涅</span>
-                    <span class="item popular-char-tag">哥伦比娅</span>
-                    <span class="item popular-char-tag">流萤</span>
-                    <span class="item popular-char-tag">白厄</span>
-                    <span class="item popular-char-tag">卡芙卡</span>
+                    <span class="tag-chip">桑多涅</span>
+                    <span class="tag-chip">哥伦比娅</span>
+                    <span class="tag-chip">流萤</span>
+                    <span class="tag-chip">白厄</span>
+                    <span class="tag-chip">卡芙卡</span>
                 </div>
             </div>
 
             {{ if gameData.gs }}
             <div class="section gs">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path><line x1="2" y1="12" x2="22" y2="12"></line></svg>
-                        </div>
-                        <h2>{{ gameData.gs.name }}</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="24" cy="25" r="19" fill="#dbeafe" />
+                            <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
+                            <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
+                            <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
+                            <g transform="rotate(-12 24 9)">
+                                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
+                                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
+                                <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
+                            </g>
+                            <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                            <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
+                            <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
+                            <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
+                            <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
+                            <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
+                            <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                            <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
+                            <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
+                            <circle cx="21.2" cy="19" r="1" fill="#fde047" />
+                            <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                            <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看原神 <元素></span>
+                    <h2 class="cat-name">{{ gameData.gs.name }}</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看原神 &lt;元素&gt;</span>
                 </div>
                 <div class="item-list">
                     {{ each gameData.gs.elements element }}
-                    <span class="item">{{ element }}</span>
+                    <span class="tag-chip">{{ element }}</span>
                     {{ /each }}
                 </div>
             </div>
@@ -395,70 +551,108 @@
 
             {{ if gameData.sr }}
             <div class="section sr">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                        </div>
-                        <h2>{{ gameData.sr.name }}</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="24" cy="25" r="19" fill="#e2e8f0" />
+                            
+                            <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+                            <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+                            
+                            <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+                            <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+                            
+                            <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
+                            <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
+                            
+                            <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+                            <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
+                            <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
+                            
+                            <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+                            <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+                            <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
+                            <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
+                            <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
+                            <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
+                            <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+                            <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+                            <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                            
+                            <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+                            <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看星铁 <元素></span>
+                    <h2 class="cat-name">{{ gameData.sr.name }}</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看星铁 &lt;元素&gt;</span>
                 </div>
                 <div class="item-list">
                     {{ each gameData.sr.elements element }}
-                    <span class="item">{{ element }}</span>
+                    <span class="tag-chip">{{ element }}</span>
                     {{ /each }}
                 </div>
             </div>
             {{ /if }}
 
             <div class="section games-section">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                        </div>
-                        <h2>更多游戏</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="10" fill="#e6f7f1" opacity="0.8" />
+                            <rect x="4.5" y="8.5" width="19" height="11.5" rx="5.5" fill="#6ee7b7" stroke="#0f766e" stroke-width="1.7" />
+                            <circle cx="10" cy="14.3" r="2" fill="#0f766e" />
+                            <path d="M18.5 12.6V15.6M17 14.1H20" stroke="#0f766e" stroke-width="1.5" stroke-linecap="round" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看<游戏名></span>
+                    <h2 class="cat-name">更多游戏</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看&lt;游戏名&gt;</span>
                 </div>
                 <div class="item-list">
-                    {{ if gameData.zzz }}<span class="item zzz-tag">绝区零</span>{{ /if }}
-                    {{ if gameData.waves }}<span class="item waves-tag">鸣潮</span>{{ /if }}
+                    {{ if gameData.zzz }}<span class="tag-chip zzz-tag">绝区零</span>{{ /if }}
+                    {{ if gameData.waves }}<span class="tag-chip waves-tag">鸣潮</span>{{ /if }}
                 </div>
             </div>
 
             <div class="section tags">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                        </div>
-                        <h2>主标签</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="10" fill="#f6ecff" opacity="0.8" />
+                            <path d="M6 12.4L12 6.4H19.6A1.6 1.6 0 0 1 21.2 8V15.6L15.2 21.6A1.6 1.6 0 0 1 12.9 21.6L6 14.7A1.6 1.6 0 0 1 6 12.4Z" fill="#d8b4fe" stroke="#7b1fa2" stroke-width="1.6" stroke-linejoin="round" />
+                            <circle cx="17.3" cy="10.7" r="1.6" fill="#ffffff" stroke="#7b1fa2" stroke-width="1.2" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看<标签名></span>
+                    <h2 class="cat-name">主标签</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看&lt;标签名&gt;</span>
                 </div>
                 <div class="item-list">
                     {{ each tags tagName }}
-                    <span class="item misc-tag">{{ tagName }}</span>
+                    <span class="tag-chip">{{ tagName }}</span>
                     {{ /each }}
                 </div>
             </div>
 
             {{ if secTags && secTags.length > 0 }}
             <div class="section secondary-tags">
-                <div class="section-header">
-                    <div class="title-wrapper">
-                        <div class="title-deco">
-                            <svg viewBox="0 0 24 24"><path d="M17.5 19c0-1.7-1.3-3-3-3h-5c-1.7 0-3 1.3-3 3"></path><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                        </div>
-                        <h2>二级标签</h2>
+                <div class="section-head">
+                    <div class="cat-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="10" fill="#e6f7f4" opacity="0.8" />
+                            <rect x="6" y="8.5" width="12" height="8" rx="2.5" fill="#99f6e4" stroke="#0f766e" stroke-width="1.5" transform="rotate(-6 12 12.5)" />
+                            <rect x="9" y="12" width="12.5" height="8" rx="2.5" fill="#5eead4" stroke="#0f766e" stroke-width="1.5" />
+                            <circle cx="12.4" cy="16" r="1.2" fill="#0f766e" />
+                        </svg>
                     </div>
-                    <span class="example-text">#咕咕牛查看<二级标签></span>
+                    <h2 class="cat-name">二级标签</h2>
+                    <div class="category-line"></div>
+                    <span class="command-example">#咕咕牛查看&lt;二级标签&gt;</span>
                 </div>
                 <div class="item-list">
                     {{ each secTags tagName }}
-                    <span class="item">{{ tagName }}</span>
+                    <span class="tag-chip">{{ tagName }}</span>
                     {{ /each }}
                 </div>
             </div>
@@ -466,8 +660,13 @@
         </main>
 
         <footer class="footer">
-            Github项目库: Miao-Plugin-MBT & CowCoo 面板图库 © 2023
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+                <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
+            </svg>
+            <span>Github 项目库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
         </footer>
+    </div>
     </div>
 <script>
   window.addEventListener('load', function() {

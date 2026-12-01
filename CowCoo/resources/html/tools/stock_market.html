@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - {{marketLabel}}大盘</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Rajdhani';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Rajdhani';
+            font-style: normal;
+            font-weight: 600;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-SemiBold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Rajdhani';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+        }
+
+        :root {
+            --night-bg: #0d111d;
+            --night-container-bg: #12161c;
+            --night-glass: rgba(18, 25, 36, 0.72);
+            --night-glass-blur: blur(9px);
+            --night-border: #263147;
+            --night-lip: #070a12;
+            --night-text: #e2e8f0;
+            --night-text-dim: #94a3b8;
+            --night-deep: #080b10;
+            --phase-live: #4ade80;
+            --phase-pre: #fbbf24;
+            --phase-post: #60a5fa;
+            --phase-closed: #64748b;
+            --phase-weekend: #818cf8;
+            --phase-holiday: #fb7185;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+            background: transparent !important;
+            padding: 0;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .wolf-panel {
+            position: relative;
+            width: 100%;
+            background: #090c14;
+            overflow: hidden;
+        }
+
+        .panel-diffuse-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+            filter: blur(58px) saturate(1.8);
+            opacity: 0.36;
+            mix-blend-mode: screen;
+        }
+
+        .diffuse-band {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+        }
+
+        .wolf-panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            opacity: 0.65;
+            background-repeat: repeat;
+            background-size: 140px 140px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M22 22h6M25 19v6' stroke='%232c3b57' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='98' cy='36' r='1.5' fill='%232c3b57'/%3E%3Cpath d='M114 106l5-5' stroke='%232c3b57' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='46' cy='118' r='1.4' fill='%232c3b57'/%3E%3C/svg%3E");
+        }
+
+        .panel-inner {
+            position: relative;
+            z-index: 2;
+        }
+
+        .header-band {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 78px;
+            padding: 0 20px;
+            background: linear-gradient(180deg, rgba(14, 20, 32, 0.82) 0%, rgba(10, 14, 22, 0.72) 100%);
+            border-bottom: 1px solid rgba(38, 49, 71, 0.75);
+            backdrop-filter: blur(14px);
+        }
+
+        .header-band::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            z-index: 12;
+            background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 35%, #38bdf8 70%, transparent 100%);
+        }
+
+        .header-identity {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            min-width: 0;
+            z-index: 2;
+        }
+
+        .micro-scene {
+            position: relative;
+            width: 50px;
+            height: 48px;
+            flex-shrink: 0;
+            border-radius: 13px;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 58%, #eef2f8 100%);
+            border: 2px solid #ffffff;
+            box-shadow: 0 3px 0 #c9d6e8, inset 0 0 0 1px #e8eef9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .micro-scene svg {
+            width: 40px;
+            height: 40px;
+            display: block;
+        }
+
+        .identity-copy {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+        }
+
+        .identity-title {
+            margin: 0;
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            line-height: 1.1;
+            color: #f8fafc;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+            white-space: nowrap;
+        }
+
+        .header-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+
+        .phase-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 28px;
+            padding: 0 12px 0 10px;
+            border-radius: 7px;
+            background: rgba(14, 20, 32, 0.85);
+            border: 1px solid var(--night-border);
+            box-shadow: 0 2px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .phase-beacon {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--phase-closed);
+            box-shadow: 0 0 6px var(--phase-closed);
+            flex-shrink: 0;
+        }
+
+        .phase-pill.live .phase-beacon {
+            background: var(--phase-live);
+            box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+        }
+
+        .phase-pill.pre .phase-beacon {
+            background: var(--phase-pre);
+            box-shadow: 0 0 6px rgba(251, 191, 36, 0.8);
+        }
+
+        .phase-pill.post .phase-beacon {
+            background: var(--phase-post);
+            box-shadow: 0 0 6px rgba(96, 165, 250, 0.8);
+        }
+
+        .phase-pill.closed .phase-beacon {
+            background: var(--phase-closed);
+            box-shadow: none;
+        }
+
+        .phase-pill.weekend .phase-beacon {
+            background: var(--phase-weekend);
+            box-shadow: 0 0 6px rgba(129, 140, 248, 0.7);
+        }
+
+        .phase-pill.holiday .phase-beacon {
+            background: var(--phase-holiday);
+            box-shadow: 0 0 6px rgba(251, 113, 133, 0.7);
+        }
+
+        .phase-text {
+            font-size: 11.5px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--night-text);
+            white-space: nowrap;
+        }
+
+        .clock-capsule {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            height: 28px;
+            padding: 0 12px 0 10px;
+            background: rgba(14, 20, 32, 0.85);
+            border: 1px solid var(--night-border);
+            border-radius: 7px;
+            box-shadow: 0 2px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .clock-radar {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #38bdf8;
+            box-shadow: 0 0 6px #38bdf8;
+            flex-shrink: 0;
+        }
+
+        .clock-zone {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: #38bdf8;
+            letter-spacing: 0.5px;
+            line-height: 1;
+            padding: 2px 5px;
+            border-radius: 4px;
+            background: rgba(56, 189, 248, 0.12);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .clock-date {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            line-height: 1;
+            color: #94a3b8;
+            white-space: nowrap;
+        }
+
+        .clock-divider {
+            width: 1px;
+            height: 12px;
+            background: rgba(38, 49, 71, 0.95);
+            flex-shrink: 0;
+        }
+
+        .clock-time {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14.5px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            line-height: 1;
+            color: #f1f5f9;
+            text-shadow: 0 0 8px rgba(147, 197, 253, 0.35);
+            white-space: nowrap;
+        }
+
+        .stat-bar {
+            display: flex;
+            gap: 10px;
+            padding: 13px 18px 11px 18px;
+        }
+
+        .stat-cell {
+            flex: 1;
+            min-width: 0;
+            height: 52px;
+            background: rgba(14, 21, 33, 0.72);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px var(--night-border);
+            border-radius: 10px;
+            padding: 0 14px 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .stat-cell.up-cell,
+        .stat-cell.down-cell,
+        .stat-cell.flat-cell {
+            flex: 0.8;
+        }
+
+        .stat-cell.turnover-cell {
+            flex: 1.4;
+        }
+
+        .stat-cell.index-cell {
+            flex: 1.2;
+        }
+
+        .stat-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #94a3b8;
+            white-space: nowrap;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .stat-beacon {
+            width: 5px;
+            height: 5px;
+            flex-shrink: 0;
+            border-radius: 1px;
+            background: #94a3b8;
+        }
+
+        .stat-beacon.up {
+            background: #f87171;
+            box-shadow: 0 0 4px rgba(248, 113, 113, 0.6);
+        }
+
+        .stat-beacon.down {
+            background: #4ade80;
+            box-shadow: 0 0 4px rgba(74, 222, 128, 0.6);
+        }
+
+        .stat-beacon.flat {
+            background: #94a3b8;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            color: var(--night-text);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+        }
+
+        .turnover-cell .stat-value {
+            font-size: 15.5px;
+        }
+
+        .index-cell .stat-value {
+            font-size: 17.5px;
+        }
+
+        .stat-arrow {
+            width: 9px;
+            height: 9px;
+            margin-left: 4px;
+            flex-shrink: 0;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .stat-arrow.up {
+            color: #f87171;
+        }
+
+        .stat-arrow.down {
+            color: #4ade80;
+        }
+
+        .stat-bar.reversed .stat-arrow.up {
+            color: #4ade80;
+        }
+
+        .stat-bar.reversed .stat-arrow.down {
+            color: #f87171;
+        }
+
+        .stat-value.up {
+            color: #f87171;
+        }
+
+        .stat-value.down {
+            color: #4ade80;
+        }
+
+        .stat-value.flat {
+            color: #cbd5e1;
+        }
+
+        .stat-bar.reversed .stat-value.up {
+            color: #4ade80;
+        }
+
+        .stat-bar.reversed .stat-value.down {
+            color: #f87171;
+        }
+
+        .stat-bar.reversed .stat-beacon.up {
+            background: #4ade80;
+        }
+
+        .stat-bar.reversed .stat-beacon.down {
+            background: #f87171;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 18px 8px 18px;
+        }
+
+        .category-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--night-text);
+            white-space: nowrap;
+        }
+
+        .category-note {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            line-height: 1;
+            color: #94a3b8;
+            white-space: nowrap;
+            padding-top: 2px;
+        }
+
+        .category-line {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: 6px;
+            min-width: 24px;
+        }
+
+        .category-line::before {
+            content: '';
+            flex: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #263147 0, #263147 6px, transparent 6px, transparent 12px);
+        }
+
+        .category-line::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 900;
+            line-height: 1;
+            color: #94a3b8;
+        }
+
+        .market-stage-wrap {
+            position: relative;
+            margin: 0 18px;
+        }
+
+        .stage-diffuse-halo {
+            position: absolute;
+            inset: -8px -6px;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(22px);
+            opacity: 0.36;
+            overflow: hidden;
+            border-radius: 10px;
+        }
+
+        .market-stage {
+            position: relative;
+            width: auto;
+            overflow: hidden;
+            background: rgba(10, 14, 22, 0.72);
+            box-shadow: inset 0 0 0 1px var(--night-border), 0 4px 0 var(--night-lip);
+            border-radius: 6px;
+            z-index: 1;
+        }
+
+        .stage-diffuse-bed {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(14px);
+            opacity: 0.35;
+            mix-blend-mode: screen;
+            overflow: hidden;
+        }
+
+        .diffuse-tile {
+            position: absolute;
+            border-radius: 3px;
+        }
+
+        .stage-topline {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            z-index: 4;
+            pointer-events: none;
+            background: linear-gradient(90deg, #60a5fa 0%, rgba(37, 99, 235, 0.55) 32%, rgba(38, 49, 71, 0) 78%);
+        }
+
+        .sector-frame {
+            position: absolute;
+            z-index: 1;
+            border-radius: 5px;
+            pointer-events: none;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(38, 49, 71, 0.92);
+        }
+
+        .sector-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            height: 20px;
+            padding: 0 6px;
+            line-height: 20px;
+            background: linear-gradient(180deg, rgba(18, 25, 38, 0.8) 0%, rgba(13, 18, 28, 0.6) 100%);
+            border-bottom: 1px solid rgba(38, 49, 71, 0.65);
+        }
+
+        .sector-name {
+            font-size: 11px;
+            font-weight: 800;
+            color: #b7c4dd;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .sector-chg {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .sector-arrow {
+            width: 7px;
+            height: 7px;
+            margin-left: 2px;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        .stock-tile {
+            position: absolute;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            border-radius: 3px;
+            overflow: hidden;
+            text-align: center;
+            padding: 0 2px;
+            color: #ffffff;
+            font-weight: 700;
+            line-height: 1.12;
+            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.38);
+        }
+
+        .stock-label {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+        }
+
+        .stock-label:empty {
+            display: none;
+        }
+
+        .stock-pct {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82em;
+            font-weight: 700;
+            letter-spacing: 0.1px;
+            opacity: 0.94;
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .stock-pct:empty {
+            display: none;
+        }
+
+        .legend-area {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 13px 18px 4px 18px;
+        }
+
+        .legend-ramp {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .legend-bar {
+            height: 12px;
+            border-radius: 6px;
+            box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(38, 49, 71, 0.9);
+        }
+
+        .legend-ticks {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #7f8db0;
+        }
+
+        .legend-title {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            line-height: 1;
+            color: #8f9dbe;
+        }
+
+        .meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 11px 18px 13px 18px;
+            border-top: 1px solid rgba(38, 49, 71, 0.55);
+        }
+
+        .meta-left {
+            min-width: 0;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.4px;
+            line-height: 1.4;
+            color: #6b7a99;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .meta-left b {
+            color: #b7c4dd;
+            font-weight: 700;
+        }
+
+        .meta-dot {
+            margin: 0 6px;
+            opacity: 0.45;
+        }
+
+        .meta-sep {
+            margin: 0 7px;
+            opacity: 0.4;
+        }
+
+        .meta-right {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.3px;
+            color: #66748f;
+        }
+
+        .meta-right svg {
+            width: 14px;
+            height: 14px;
+            display: block;
+            opacity: 0.9;
+        }
+
+        .news-head {
+            margin-top: 14px;
+        }
+
+        .news-list {
+            margin: 0 18px;
+            padding: 4px 14px;
+            background: rgba(12, 17, 26, 0.65);
+            backdrop-filter: blur(14px);
+            border-radius: 12px;
+        }
+
+        .news-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 7px 0;
+            border-top: 1px solid rgba(38, 49, 71, 0.45);
+        }
+
+        .news-item:first-child {
+            border-top: 0;
+        }
+
+        .news-date {
+            flex-shrink: 0;
+            width: 34px;
+            height: 18px;
+            display: inline-flex;
+            align-items: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #64748b;
+        }
+
+        .news-sector {
+            flex-shrink: 0;
+            max-width: 96px;
+            height: 18px;
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 7px;
+            border-radius: 6px;
+            background: rgba(56, 189, 248, 0.1);
+            box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.22);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: #8fc7ea;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .news-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .news-title {
+            min-width: 0;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 18px;
+            letter-spacing: 0.2px;
+            color: #cbd5e1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .news-orig {
+            min-width: 0;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #5b6b86;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .news-source {
+            flex-shrink: 0;
+            max-width: 110px;
+            height: 18px;
+            display: inline-flex;
+            align-items: center;
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+            color: #566480;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body style="width: {{currentRenderWidth}}px; {{RenderMatrix}}">
+    <div class="wolf-panel">
+        <div class="panel-diffuse-layer" aria-hidden="true">
+            <div class="diffuse-band title-diffuse">
+                {{ each sectors sector }}
+                    {{ each sector.stocks stock }}
+                        {{ if stock.y < 260 }}
+                            <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y * 0.65 + 10}}px;width:{{stock.w}}px;height:{{stock.h * 0.9}}px;background:{{stock.color}};"></span>
+                        {{ /if }}
+                    {{ /each }}
+                {{ /each }}
+            </div>
+            <div class="diffuse-band stage-diffuse">
+                {{ each sectors sector }}
+                    {{ each sector.stocks stock }}
+                        <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y + 196}}px;width:{{stock.w}}px;height:{{stock.h}}px;background:{{stock.color}};"></span>
+                    {{ /each }}
+                {{ /each }}
+            </div>
+            {{ if sectorNewsList && sectorNewsList.length }}
+                <div class="diffuse-band news-diffuse">
+                    {{ each sectors sector }}
+                        {{ each sector.stocks stock }}
+                            {{ if stock.y > height * 0.38 }}
+                                <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{(stock.y - height * 0.38) * 0.9 + height + 250}}px;width:{{stock.w}}px;height:{{stock.h * 0.95}}px;background:{{stock.color}};"></span>
+                            {{ /if }}
+                        {{ /each }}
+                    {{ /each }}
+                </div>
+            {{ /if }}
+        </div>
+        <div class="panel-inner">
+            <div class="header-band {{ if convention === 'green-up' }}reversed{{ /if }}">
+                <div class="header-identity">
+                    <div class="micro-scene">
+                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="24" cy="24" r="18" fill="#1e3a8a" fill-opacity="0.09" /> <path d="M37 12 l0.9 2.2 2.2 0.9 -2.2 0.9 -0.9 2.2 -0.9 -2.2 -2.2 -0.9 2.2 -0.9 z" fill="#78350f" fill-opacity="0.5" /> <path d="M9 15 l0.7 1.7 1.7 0.7 -1.7 0.7 -0.7 1.7 -0.7 -1.7 -1.7 -0.7 1.7 -0.7 z" fill="#1e3a8a" fill-opacity="0.42" />
+                            <g transform="rotate(-9 9 38)">
+                                <rect x="-4" y="33" width="19" height="9" rx="2.6" fill="#f8fafc" stroke="#1e3a8a" stroke-width="1.6" /> <path d="M0 37.5h2.4M4 37.5h2.4M8 37.5h2.4M12 37.5h2.4" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round" />
+                            </g>
+                            <g transform="rotate(7 38 12)">
+                                <rect x="31" y="4" width="15" height="15" rx="2.8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6" /> <path d="M34.5 15.5v-3.2M37.3 15.5V8.8M40.1 15.5v-4.6M42.9 15.5V6.6" stroke="#f87171" stroke-width="1.5" stroke-linecap="round" />
+                            </g>
+                            <g fill-opacity="0.62">
+                                <rect x="33" y="33" width="4" height="8" rx="1.2" fill="#93c5fd" /> <rect x="38.4" y="28.5" width="4" height="12.5" rx="1.2" fill="#60a5fa" />
+                            </g>
+                            <path d="M24 10.5 L19.6 12.6 L16.2 8.4 L14.8 16.6 C 10.8 18.8 9.6 23 11.8 27.2 C 14 31.6 19 35.6 24 38.6 C 29 35.6 34 31.6 36.2 27.2 C 38.4 23 37.2 18.8 33.2 16.6 L31.8 8.4 L28.4 12.6 Z" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" /> <path d="M18.4 20.6 L22.2 22.4 L18.4 23.6 Z" fill="#1e3a8a" /> <path d="M29.6 20.6 L25.8 22.4 L29.6 23.6 Z" fill="#1e3a8a" /> <path d="M24 26 C 26.1 26 27.8 27.7 27.4 29.6 C 27 31.6 25.5 32.9 24 33.7 C 22.5 32.9 21 31.6 20.6 29.6 C 20.2 27.7 21.9 26 24 26 Z" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" /> <path d="M22.5 27.7 Q 24 26.8 25.5 27.7 Q 24.6 29.5 24 30 Q 23.4 29.5 22.5 27.7 Z" fill="#1e3a8a" /> <path d="M18.2 17.4 C 19.2 15.2 21 14.2 23 13.8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.88" /> <path d="M30 34.8 C 32.2 33.6 34 31.9 35.4 29.9" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.6" />
+                        </svg>
+                    </div>
+                    <div class="identity-copy">
+                        <h1 class="identity-title">{{marketLabel}}大盘</h1>
+                    </div>
+                </div>
+                <div class="header-meta">
+                    <div class="clock-capsule">
+                        <span class="clock-radar"></span>
+                        <span class="clock-zone">{{zoneLabel || (market === 'us' ? '美东时间' : '北京时间')}}</span>
+                        <span class="clock-date">{{tradingDate}}</span>
+                        <span class="clock-divider"></span>
+                        <span class="clock-time">{{asOfText}}</span>
+                    </div>
+                    <div class="phase-pill {{phase}}">
+                        <span class="phase-beacon"></span> <span class="phase-text">{{phaseText}}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="stat-bar {{ if convention === 'green-up' }}reversed{{ /if }}">
+                <div class="stat-cell up-cell">
+                    <span class="stat-label"><i class="stat-beacon up"></i>上涨</span>
+                    <span class="stat-value up">{{stat.up}}</span>
+                </div>
+                <div class="stat-cell down-cell">
+                    <span class="stat-label"><i class="stat-beacon down"></i>下跌</span>
+                    <span class="stat-value down">{{stat.down}}</span>
+                </div>
+                <div class="stat-cell flat-cell">
+                    <span class="stat-label"><i class="stat-beacon flat"></i>平盘</span>
+                    <span class="stat-value flat">{{stat.flat}}</span>
+                </div>
+                <div class="stat-cell turnover-cell">
+                    <span class="stat-label"><i class="stat-beacon"></i>成交额</span>
+                    <span class="stat-value">{{stat.turnoverText}}</span>
+                </div>
+                <div class="stat-cell index-cell">
+                    <span class="stat-label"><i class="stat-beacon {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}up{{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}down{{ else }}flat{{ /if }}"></i>{{stat.indexName}}</span>
+                    <span class="stat-value {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}up{{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}down{{ else }}flat{{ /if }}">
+                        {{stat.indexText}}
+                        {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}
+                            <svg class="stat-arrow up" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 1.5L9.5 8H0.5L5 1.5Z"/></svg>
+                        {{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}
+                            <svg class="stat-arrow down" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 8.5L0.5 2H9.5L5 8.5Z"/></svg>
+                        {{ /if }}
+                    </span>
+                </div>
+            </div>
+            <div class="section-head">
+                <span class="category-title">行业热力图</span>{{ if boardLabel && boardLabel !== marketLabel }} <span class="category-note">{{boardLabel}}</span>{{ /if }} <span class="category-line"></span>
+            </div>
+            <div class="market-stage-wrap">
+                <div class="market-stage" style="height: {{height}}px;">
+                    <div class="stage-diffuse-bed" aria-hidden="true">
+                        {{ each sectors sector }}
+                            {{ each sector.stocks stock }}
+                                <div class="diffuse-tile" style="left:{{stock.x}}px;top:{{stock.y}}px;width:{{stock.w}}px;height:{{stock.h}}px;background:{{stock.color}};"></div>
+                            {{ /each }}
+                        {{ /each }}
+                    </div>
+                    <span class="stage-topline"></span>
+                    {{ each sectors sector }}
+                        <div class="sector-frame" style="left:{{sector.x}}px;top:{{sector.y}}px;width:{{sector.w}}px;height:{{sector.h}}px;">
+                            {{ if sector.showHead }}
+                                <div class="sector-head">
+                                    <span class="sector-name">{{sector.name}}</span>
+                                    {{ if sector.showHeadChg }}
+                                        <span class="sector-chg" style="color:{{sector.color}};">
+                                            {{sector.chgText}}
+                                            {{ if sector.chg > 0 }}
+                                                <svg class="sector-arrow up" viewBox="0 0 8 8" aria-hidden="true" fill="currentColor"><path d="M4 1.2L7.5 6.8H0.5L4 1.2Z"/></svg>
+                                            {{ else if sector.chg < 0 }}
+                                                <svg class="sector-arrow down" viewBox="0 0 8 8" aria-hidden="true" fill="currentColor"><path d="M4 6.8L0.5 1.2H7.5L4 6.8Z"/></svg>
+                                            {{ /if }}
+                                        </span>
+                                    {{ /if }}
+                                </div>
+                            {{ /if }}
+                        </div>
+                    {{ /each }}
+                    {{ each sectors sector }}
+                        {{ each sector.stocks stock }}
+                            <div class="stock-tile" title="{{stock.title}}" style="left:{{stock.x}}px;top:{{stock.y}}px;width:{{stock.w}}px;height:{{stock.h}}px;background:{{stock.color}};font-size:{{stock.fontSize}}px;border-radius:{{stock.radius}}px;">
+                                <span class="stock-label">{{stock.label}}</span>
+                                {{ if stock.pctText }}
+                                    <span class="stock-pct">{{stock.pctText}}</span>
+                                {{ /if }}
+                            </div>
+                        {{ /each }}
+                    {{ /each }}
+                </div>
+            </div>
+            <div class="legend-area">
+                <div class="legend-title">
+                    <span class="legend-text">涨跌幅</span>
+                </div>
+                <div class="legend-ramp">
+                    <div class="legend-bar" style="background: linear-gradient(90deg, {{legend.stops[0].color}} 0%, {{legend.stops[1].color}} 25%, {{legend.stops[2].color}} 50%, {{legend.stops[3].color}} 75%, {{legend.stops[4].color}} 100%);">
+                    </div>
+                    <div class="legend-ticks">
+                        {{each legend.ticks tick}}
+                            <span>{{tick}}</span>
+                        {{/each}}
+                    </div>
+                </div>
+            </div>
+            {{ if sectorNewsList && sectorNewsList.length }}
+                <div class="section-head news-head">
+                    <span class="category-title">行业新闻动态</span> <span class="category-line"></span>
+                </div>
+                <div class="news-list">
+                    {{ each sectorNewsList item }}
+                        <div class="news-item">
+                            <span class="news-date">{{item.dateText}}</span> <span class="news-sector">{{item.sector}}</span>
+                            <div class="news-main">
+                                <span class="news-title">{{item.title}}</span>
+                                {{ if item.originalTitle }}
+                                    <span class="news-orig">{{item.originalTitle}}</span>
+                                {{ /if }}
+                            </div>
+                            <span class="news-source">{{item.source}}</span>
+                        </div>
+                    {{ /each }}
+                </div>
+            {{ /if }}
+            <div class="meta-bar">
+                <div class="meta-left">
+                    数据源: <b>{{sourceText}}</b>
+                    {{ if sectorText }}
+                        <span class="meta-dot">·</span><b>{{sectorText}}</b>
+                    {{ /if }}
+                    <span class="meta-sep">|</span>{{disclaimer}}
+                    {{ if stat.shown < stat.total }}
+                        <span class="meta-sep">|</span>入图 {{stat.shown}} / {{stat.total}} 只
+                    {{ /if }}
+                </div>
+                <div class="meta-right">
+                    <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        window.addEventListener('load', function () {
+            (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+                requestAnimationFrame(function () {
+                    console.log('CowCoo:Morpheus-Ready');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

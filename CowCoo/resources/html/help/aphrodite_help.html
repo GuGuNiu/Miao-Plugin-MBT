@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 图站鉴赏手册</title>
+    <style>
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Medium.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Bold.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Black.ttf') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype');
+        }
+
+        :root {
+            --bg-canvas: #fffafb;
+            --shell-stripe-a: #f9c8e1;
+            --shell-stripe-b: #fdf0f7;
+            --shell-border: #e278aa;
+            --shell-lip: #f5b4d4;
+            --text-main: #2d1b2e;
+            --text-sub: #6b4c5f;
+            --text-muted: #a68b9b;
+            --brand-deep: #831843;
+            --brand-rose: #db2777;
+            --brand-blush: #f472b6;
+            --line-soft: #f5d0e3;
+            --line-tint: #fff1f7;
+            --tone: #db2777;
+            --tone-soft: #fce7f3;
+            --tone-ink: #831843;
+            --tone-lip: #f9a8d4;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        h1,
+        h2,
+        p,
+        span,
+        code,
+        small {
+            margin: 0;
+        }
+
+        body {
+            width: 920px;
+            margin: 0 auto;
+            padding: 14px;
+            overflow-x: hidden;
+            font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent !important;
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .poster-shell {
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: repeating-linear-gradient(
+                -45deg,
+                var(--shell-stripe-a) 0px,
+                var(--shell-stripe-a) 8px,
+                var(--shell-stripe-b) 8px,
+                var(--shell-stripe-b) 16px
+            );
+            border: 2.5px solid var(--shell-border);
+            box-shadow:
+                0 10px 24px rgba(131, 24, 67, 0.08),
+                0 8px 0 var(--shell-lip),
+                inset 0 1px 0 #ffffff;
+        }
+
+        .stage {
+            position: relative;
+            background: var(--bg-canvas);
+            border: 2px solid #ffffff;
+            border-radius: 27px;
+            padding: 24px 26px 20px;
+            overflow: hidden;
+            box-shadow:
+                inset 0 0 0 1.5px var(--line-soft),
+                inset 0 4px 12px rgba(219, 39, 119, 0.05);
+        }
+
+        .masthead {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 2px 2px 14px;
+            margin-bottom: 16px;
+            border-bottom: 1.5px dashed var(--line-soft);
+        }
+
+        .mast-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .mascot {
+            flex: 0 0 auto;
+            width: 44px;
+            height: 44px;
+            filter: drop-shadow(0 3px 0 var(--shell-lip));
+        }
+
+        .brand-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .brand-line {
+            font-size: 27px;
+            font-weight: 900;
+            line-height: 1.12;
+            letter-spacing: 0.5px;
+            color: var(--brand-deep);
+            text-shadow: 0 2px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .badge-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .nameplate {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px 3px 11px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 1.2px;
+            color: #ffffff;
+            background-image: linear-gradient(90deg, #db2777 0%, #f472b6 100%);
+            border: 1.5px solid #831843;
+            border-radius: 6px 10px 10px 2px;
+            box-shadow: 2px 2px 0 #fbcfe8;
+        }
+
+        .nameplate::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
+        }
+
+        .vercap {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px 4px 8px;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 0.3px;
+            font-variant-numeric: tabular-nums;
+            color: #334155;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 1.5px solid #cbd5e1;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .vercap::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+            background: #10b981;
+            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+        }
+
+        .rail-line {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 26px;
+            height: 0;
+            margin-left: 3px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .rail-line::after {
+            content: '/';
+            position: absolute;
+            right: -2px;
+            top: -8px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            color: var(--text-muted);
+        }
+
+        .mast-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+
+        .tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--brand-deep);
+            background: #ffffff;
+            border: 1.5px dashed #f5d0e3;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #fff1f7;
+        }
+
+        .tips svg {
+            width: 16px;
+            height: 11px;
+        }
+
+        .count-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            background: #ffffff;
+            border: 1.5px solid #f5d0e3;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #fff1f7;
+        }
+
+        .count-pill::before {
+            content: 'MIRROR';
+            margin-right: 7px;
+            padding: 2px 6px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #ffffff;
+            background: #db2777;
+            border-radius: 999px;
+        }
+
+        .stage::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(rgba(219, 39, 119, 0.08) 1.15px, transparent 1.15px);
+            background-size: 20px 20px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .hero {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            padding: 20px 24px;
+            border-radius: 22px;
+            background: linear-gradient(135deg, #fff1f7 0%, #ffe4ef 58%, #fdf2f8 100%);
+            border: 2px solid #f472b6;
+            box-shadow:
+                0 5px 0 #fbcfe8,
+                inset 0 1px 0 #ffffff;
+            margin-bottom: 18px;
+        }
+
+        .hero-copy {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1.5px solid #f472b6;
+            color: var(--brand-deep);
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 0 #fbcfe8;
+        }
+
+        .hero-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--brand-rose);
+        }
+
+        .hero-kicker {
+            display: block;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: var(--brand-rose);
+            margin-bottom: 4px;
+        }
+
+        .hero-title {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 24px;
+            font-weight: 900;
+            line-height: 1.2;
+            color: var(--brand-deep);
+            letter-spacing: 0.4px;
+            text-shadow: 0 2px 0 #ffffff;
+            margin-bottom: 10px;
+        }
+
+        .hero-tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 13px 5px 6px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1.5px dashed #f472b6;
+            box-shadow: 0 2px 0 #fdf2f8;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.2;
+            color: var(--brand-deep);
+            white-space: nowrap;
+        }
+
+        .hero-tips::before {
+            content: '';
+            width: 20px;
+            height: 14px;
+            border-radius: 999px;
+            flex-shrink: 0;
+            background-color: var(--brand-rose);
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 12px 11px;
+        }
+
+        .hero-scene {
+            width: 228px;
+            height: 134px;
+            flex-shrink: 0;
+            border-radius: 18px;
+            background: linear-gradient(180deg, #fffafc 0%, #ffe9f3 100%);
+            border: 2px solid #f472b6;
+            box-shadow:
+                0 4px 0 #fbcfe8,
+                inset 0 2px 0 #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .groups {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tone-rose {
+            --tone: #db2777;
+            --tone-soft: #fce7f3;
+            --tone-ink: #831843;
+            --tone-lip: #f9a8d4;
+        }
+
+        .group-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 4px;
+        }
+
+        .group-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--tone-ink);
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+
+        .group-rail {
+            flex: 1;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--tone-lip) 0%, transparent 100%);
+        }
+
+        .group-tag {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--tone-soft);
+            border: 1.5px solid var(--tone-lip);
+            color: var(--tone-ink);
+            letter-spacing: 0.06em;
+        }
+
+        .cmd-card {
+            background: #ffffff;
+            border: 2px solid var(--tone-lip);
+            border-radius: 20px;
+            padding: 16px 18px;
+            box-shadow:
+                0 4px 0 var(--tone-soft),
+                inset 0 1px 0 #ffffff;
+        }
+
+        .command-primary {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .command-caption {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+        }
+
+        .command-caption strong {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--tone-ink);
+        }
+
+        .command-caption small {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.08em;
+        }
+
+        .cmd-line {
+            display: block;
+            padding: 9px 13px;
+            border-radius: 12px;
+            background: var(--tone-soft);
+            border: 1.5px solid var(--tone-lip);
+            font-family: 'Consolas', 'Cascadia Code', monospace;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--tone-ink);
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .slot {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 6px;
+            background: #ffffff;
+            border: 1px solid var(--tone-lip);
+            color: var(--tone);
+            font-size: 12.5px;
+        }
+
+        .command-note {
+            font-size: 12.5px;
+            color: var(--text-sub);
+            line-height: 1.55;
+        }
+
+        .option-list {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .option-item {
+            background: #fff9fb;
+            border: 1.5px solid var(--line-soft);
+            border-radius: 12px;
+            padding: 9px 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .option-label {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--tone-ink);
+        }
+
+        .option-examples {
+            font-size: 11px;
+            color: var(--text-sub);
+            line-height: 1.45;
+        }
+
+        .examples-section {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .examples-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--tone-ink);
+            margin-bottom: 8px;
+        }
+
+        .examples-head small {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            color: var(--text-muted);
+            letter-spacing: 0.08em;
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .example-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 11px;
+            border-radius: 11px;
+            background: #fffafc;
+            border: 1.5px solid var(--line-soft);
+        }
+
+        .example-label {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-sub);
+            white-space: nowrap;
+        }
+
+        .example-code {
+            min-width: 0;
+            font-family: 'Consolas', 'Cascadia Code', monospace;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--tone-ink);
+            text-align: right;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .help-foot {
+            position: relative;
+            z-index: 1;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1.5px dashed var(--line-soft);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .foot-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.4px;
+        }
+
+        .foot-brand svg {
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+        }
+
+        .foot-meta {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--brand-rose);
+            letter-spacing: 0.04em;
+        }
+    </style>
+</head>
+
+<body style="width: {{ width || 920 }}px; {{ RenderMatrix }}">
+    <div class="poster-shell">
+        <div class="stage">
+            <div class="masthead">
+                <div class="mast-left">
+                    <svg class="mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#831843" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fce7f3" stroke="#831843" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fce7f3" stroke="#831843" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#f472b6" />
+                        <circle cx="14" cy="20" r="2" fill="#831843" />
+                        <circle cx="26" cy="20" r="2" fill="#831843" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#fff1f7" stroke="#831843" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#831843" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#831843" />
+                    </svg>
+                    <div class="brand-stack">
+                        <h1 class="brand-line">咕咕牛的秘密基地</h1>
+                        <div class="badge-row">
+                            <span class="nameplate">/APHRODITE TERMINAL/</span>
+                            <span class="vercap">{{ version || 'v1.0' }}</span>
+                            <span class="rail-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mast-right">
+                    <span class="tips">
+                        <svg viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 11h16" stroke="#db2777" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 11V7" stroke="#db2777" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 7h7" stroke="#db2777" stroke-width="1.6" stroke-linecap="round" />
+                            <circle cx="13.5" cy="5.5" r="1.8" fill="#db2777" />
+                            <path d="M17 4c1 1 1 4 0 5" stroke="#f472b6" stroke-width="1.2" stroke-linecap="round" />
+                        </svg>
+                        所有指令前缀均需携带 # 号
+                    </span>
+                    <span class="count-pill">镜像节点 {{ mirrorCount || 0 }} 个</span>
+                </div>
+            </div>
+
+            <div class="hero">
+                <div class="hero-copy">
+                    <span class="hero-kicker">APHRODITE GALLERY · QUICK GUIDE</span>
+                    <h2 class="hero-title">咕咕牛图站鉴赏手册</h2>
+                    <span class="hero-tips">关键词至少两个字，页码加在末尾 · 单页 {{ pageSize || 12 }} 组</span>
+                </div>
+                <div class="hero-scene">
+                    <svg viewBox="0 0 228 134" width="228" height="134" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="38" cy="28" r="14" fill="#fce7f3" stroke="#f472b6" stroke-width="1.8" />
+                        <circle cx="192" cy="108" r="18" fill="#ffe4e6" stroke="#fb7185" stroke-width="1.6" />
+                        <g transform="rotate(-8 68 72)">
+                            <rect x="28" y="34" width="66" height="78" rx="10" fill="#ffffff" stroke="#db2777" stroke-width="2" />
+                            <rect x="35" y="41" width="52" height="52" rx="6" fill="#fbcfe8" />
+                            <circle cx="52" cy="59" r="8" fill="#ffffff" />
+                            <path d="M35 83L52 67L66 78L76 70L87 83V93H35V83Z" fill="#f472b6" />
+                            <rect x="40" y="99" width="32" height="5" rx="2.5" fill="#f472b6" />
+                        </g>
+                        <g transform="rotate(6 154 66)">
+                            <rect x="114" y="24" width="76" height="84" rx="12" fill="#ffffff" stroke="#831843" stroke-width="2.2" />
+                            <rect x="122" y="32" width="60" height="56" rx="7" fill="#f3e8ff" />
+                            <circle cx="152" cy="60" r="16" fill="#ffffff" stroke="#db2777" stroke-width="2.2" />
+                            <circle cx="152" cy="60" r="8" fill="#db2777" />
+                            <circle cx="156" cy="56" r="2.5" fill="#ffffff" />
+                            <rect x="128" y="95" width="48" height="6" rx="3" fill="#831843" />
+                        </g>
+                        <path d="M98 30L101 22L104 30L112 33L104 36L101 44L98 36L90 33L98 30Z" fill="#fbbf24" stroke="#d97706" stroke-width="1.2" />
+                        <path d="M196 28L198 23L200 28L205 30L200 32L198 37L196 32L191 30L196 28Z" fill="#f472b6" />
+                    </svg>
+                </div>
+            </div>
+
+            <div class="groups">
+                <div class="group tone-rose">
+                    <div class="group-head">
+                        <span class="group-title">图集搜索与作品发现</span>
+                        <div class="group-rail"></div>
+                        <span class="group-tag">SEARCH // 01</span>
+                    </div>
+                    <div class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption">
+                                <strong>检索指令</strong>
+                                <small>COMMAND</small>
+                            </span>
+                            <code class="cmd-line">#图站搜索 <span class="slot">&lt;关键词&gt;</span> <span class="slot">[页码]</span></code>
+                            <p class="command-note">自动按健康分挑选最优镜像检索作品列表，返回作品编号、标题、发布日期。</p>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">关键词要求</span>
+                                <span class="option-examples">至少输入 2 个字符，支持中文名与角色名组合</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">列表翻页</span>
+                                <span class="option-examples">尾部可选追加数字页码，缺省从第 1 页起</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">安全过滤</span>
+                                <span class="option-examples">命中屏蔽词库的作品会在结果中自动隐藏</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">
+                                完整指令示例
+                                <small>EXAMPLES</small>
+                            </div>
+                            <div class="examples-grid">
+                                <div class="example-item">
+                                    <span class="example-label">按模特搜索</span>
+                                    <span class="example-code">#图站搜索 小鸟酱</span>
+                                </div>
+                                <div class="example-item">
+                                    <span class="example-label">指定列表页码</span>
+                                    <span class="example-code">#图站搜索白丝 2</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="group tone-rose">
+                    <div class="group-head">
+                        <span class="group-title">随机图包速览</span>
+                        <div class="group-rail"></div>
+                        <span class="group-tag">RANDOM // 02</span>
+                    </div>
+                    <div class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption">
+                                <strong>随机指令</strong>
+                                <small>COMMAND</small>
+                            </span>
+                            <code class="cmd-line">#我要看妹子 <span class="slot">/ #我要看写真 / #来份妹子图</span></code>
+                            <p class="command-note">自动去站点的最新与热门列表里挑一部图包，直接发出画册看板。</p>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">触发说法</span>
+                                <span class="option-examples">我要看妹子、我要看写真、来份妹子图，三种说法任选一句</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">随机范围</span>
+                                <span class="option-examples">最新与热门列表各自抓取，随机挑一部再翻出全部预览图</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">AI 图包过滤</span>
+                                <span class="option-examples">标题、分类或标签带 AI 标记的图包会被跳过，不会发给你</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">
+                                完整指令示例
+                                <small>EXAMPLES</small>
+                            </div>
+                            <div class="examples-grid">
+                                <div class="example-item">
+                                    <span class="example-label">随机来一部</span>
+                                    <span class="example-code">#我要看妹子</span>
+                                </div>
+                                <div class="example-item">
+                                    <span class="example-label">随机来一部写真</span>
+                                    <span class="example-code">#我要看写真</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="help-foot">
+                <div class="foot-brand">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" stroke="#94a3b8" stroke-width="1.8" />
+                        <path d="M12 2C6.48 2 2 6.48 2 12C2 16.42 4.87 20.17 8.84 21.5C9.34 21.58 9.5 21.27 9.5 21C9.5 20.77 9.5 20.14 9.5 19.31C6.73 19.91 6.14 17.97 6.14 17.97C5.68 16.81 5.03 16.5 5.03 16.5C4.12 15.88 5.1 15.9 5.1 15.9C6.1 15.97 6.63 16.93 6.63 16.93C7.5 18.45 8.97 18 9.54 17.76C9.63 17.11 9.89 16.67 10.17 16.42C7.95 16.17 5.62 15.31 5.62 11.5C5.62 10.39 6 9.5 6.65 8.79C6.55 8.54 6.2 7.5 6.75 6.15C6.75 6.15 7.59 5.88 9.5 7.17C10.29 6.95 11.15 6.84 12 6.84C12.85 6.84 13.71 6.95 14.5 7.17C16.41 5.88 17.25 6.15 17.25 6.15C17.8 7.5 17.45 8.54 17.35 8.79C18 9.5 18.38 10.39 18.38 11.5C18.38 15.32 16.04 16.16 13.81 16.41C14.17 16.72 14.5 17.33 14.5 18.26C14.5 19.6 14.5 20.68 14.5 21C14.5 21.27 14.66 21.59 15.17 21.5C19.14 20.16 22 16.42 22 12C22 6.48 17.52 2 12 2Z" fill="#94a3b8" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+                </div>
+                <span class="foot-meta">写真包的鉴赏集</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            requestAnimationFrame(function () {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
+</body>
+
+</html>

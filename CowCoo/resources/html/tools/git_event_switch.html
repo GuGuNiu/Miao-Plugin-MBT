@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咕咕牛 - 仓库的订阅事件</title>
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-SemiBold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 800;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2');
+    }
+
+    :root {
+      --bg-container: #fcfdff;
+      --card-bg: #f8faff;
+      --card-border: #dfe7f4;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --brand-deep: #1e3a8a;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 660px;
+      margin: 0 auto;
+      padding: 10px 12px 16px;
+      color: var(--text-primary);
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      line-height: 1.5;
+      background: transparent !important;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .main-wrapper {
+      position: relative;
+      padding: 5px;
+      border: 2.5px solid #c5d5ef;
+      border-radius: 32px;
+      background: repeating-linear-gradient(-45deg, #dde5f6 0 8px, #eef2fc 8px 16px);
+      box-shadow:
+        0 10px 24px -6px rgba(59, 130, 246, 0.1),
+        0 8px 0 #dbe4f3,
+        inset 0 1px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      background-color: var(--bg-container);
+      border: 2px solid #ffffff;
+      border-radius: 26px;
+      box-shadow:
+        inset 0 0 0 1.5px #e8eef9,
+        inset 0 4px 12px rgba(59, 130, 246, 0.04);
+      overflow: hidden;
+    }
+
+    .header {
+      position: relative;
+      padding: 24px 26px 36px;
+      background: linear-gradient(135deg, #ebf3ff 0%, #f4f3ff 54%, #fbf3ff 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    .header::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 24px;
+      background-image:
+        radial-gradient(ellipse 64% 95% at 50% 100%, rgba(147, 197, 253, 0.2) 0%, transparent 75%),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 612 24' preserveAspectRatio='none' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 15C112 23 214 4 316 14C418 23 516 6 612 14V24H0V15Z' fill='%23fcfdff' fill-opacity='0.78'/%3E%3Cpath d='M0 19C148 7 286 24 426 13C512 6 564 16 612 19V24H0V19Z' fill='%23fcfdff'/%3E%3Cpath d='M24 13C138 22 242 4 352 14C452 22 532 8 590 14' stroke='%23bfdbfe' stroke-width='1.2' stroke-dasharray='5 5' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .header-bg-scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.75;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .header-info {
+      position: relative;
+      z-index: 2;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .header-mini-mascot {
+      width: 40px;
+      height: 40px;
+      flex: 0 0 auto;
+      filter: drop-shadow(0 3px 4px rgba(59, 130, 246, 0.16));
+    }
+
+    .header-info h1 {
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: -0.4px;
+      color: var(--brand-deep);
+      text-shadow: 0 2px 0 #ffffff;
+    }
+
+    .header-subtitle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nameplate {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3.5px 10px;
+      border: 1.5px solid #1e40af;
+      border-radius: 6px 10px 10px 2px;
+      background: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+      box-shadow: 2px 2px 0 #bfdbfe;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: 1.3px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .nameplate::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fde047;
+      box-shadow: 0 0 4px #fde047;
+      flex-shrink: 0;
+    }
+
+    .version-capsule {
+      padding: 3px 9px 2px;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 99px;
+      background: #ffffff;
+      box-shadow: 0 2px 0 rgba(22, 163, 74, 0.08);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: #16a34a;
+      white-space: nowrap;
+    }
+
+    .header-rail {
+      flex: 1 1 auto;
+      max-width: 110px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-rail::before {
+      content: '';
+      flex: 1 1 auto;
+      height: 2px;
+      background: repeating-linear-gradient(90deg, #93c5fd 0, #93c5fd 5px, transparent 5px, transparent 10px);
+    }
+
+    .header-rail::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1;
+      color: #93c5fd;
+    }
+
+    .header-right {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .tips {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3.5px 11px 3.5px 4px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px dashed rgba(126, 179, 247, 0.75);
+      color: #1e40af;
+      box-shadow: 0 2px 0 rgba(191, 219, 254, 0.45);
+    }
+
+    .tips::before {
+      content: '';
+      width: 20px;
+      height: 14px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      background-color: #3b82f6;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 12px 11px;
+    }
+
+    .content {
+      padding: 8px 24px 16px;
+      background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.35'/%3E%3C/svg%3E");
+      background-size: 140px 140px;
+    }
+
+    .switch-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .switch-item {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      min-height: 82px;
+      border: 2px solid var(--card-border);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--card-bloom) 100%);
+      box-shadow:
+        0 4px 0 var(--card-lip),
+        inset 0 2px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .tone-amber {
+      --tone: #f3c862;
+      --tone-ink: #78350f;
+      --card-border: #f2da9c;
+      --card-bloom: #fffcf2;
+      --card-lip: #f6e7bd;
+    }
+
+    .tone-mint {
+      --tone: #6ee7b7;
+      --tone-ink: #065f46;
+      --card-border: #b8ecd6;
+      --card-bloom: #f3fdf8;
+      --card-lip: #d2f3e5;
+    }
+
+    .tone-sky {
+      --tone: #7eb3f7;
+      --tone-ink: #1e3a8a;
+      --card-border: #c6defa;
+      --card-bloom: #f4f9ff;
+      --card-lip: #dceafc;
+    }
+
+    .tone-violet {
+      --tone: #c084fc;
+      --tone-ink: #4c1d95;
+      --card-border: #dec7fb;
+      --card-bloom: #faf6ff;
+      --card-lip: #eadbfa;
+    }
+
+    .tone-cyan {
+      --tone: #67e8f9;
+      --tone-ink: #0e7490;
+      --card-border: #b6e9f8;
+      --card-bloom: #f1fdff;
+      --card-lip: #d0f2fb;
+    }
+
+    .switch-item.is-off {
+      --card-border: color-mix(in srgb, var(--tone) 24%, #dce4f0);
+      --card-bloom: color-mix(in srgb, var(--tone) 6%, #f8fafc);
+      --card-lip: color-mix(in srgb, var(--tone) 15%, #e5ebf4);
+    }
+
+    .item-left-wrap {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 13px 10px 13px 15px;
+      z-index: 2;
+    }
+
+    .micro-scene {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 50px;
+      height: 50px;
+      flex: 0 0 auto;
+      border: 2px solid color-mix(in srgb, var(--tone) 46%, #dbe4f0);
+      border-radius: 15px;
+      background: #ffffff;
+      box-shadow:
+        0 3px 0 color-mix(in srgb, var(--tone) 22%, #e2e8f0),
+        inset 0 2px 0 #ffffff;
+    }
+
+    .micro-scene svg {
+      width: 40px;
+      height: 40px;
+      overflow: visible;
+    }
+
+    .is-off .micro-scene svg {
+      opacity: 0.85;
+    }
+
+    .item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .item-head-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .item-name {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.2;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .item-keycap {
+      flex: 0 0 auto;
+      padding: 1.5px 8px;
+      border: 1.5px solid color-mix(in srgb, var(--tone) 45%, #cbd5e1);
+      border-radius: 7px;
+      background: #ffffff;
+      box-shadow: 0 1.5px 0 color-mix(in srgb, var(--tone) 20%, #e2e8f0);
+      font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--tone-ink);
+      white-space: nowrap;
+    }
+
+    .item-alias {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .item-note {
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
+    .item-right {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 124px;
+      padding: 0 12px 0 24px;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+
+    .is-on .item-right {
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    }
+
+    .is-off .item-right {
+      background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    }
+
+    .wave-divider-svg {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      left: -1px;
+      width: 24px;
+      height: calc(100% + 2px);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .wave-divider-svg .wave-fill {
+      fill: var(--card-bloom);
+    }
+
+    .wave-divider-svg .wave-stroke {
+      fill: none;
+      stroke-width: 1.8;
+      stroke-dasharray: 4 3;
+      stroke-linecap: round;
+    }
+
+    .is-on .wave-divider-svg .wave-stroke {
+      stroke: #86efac;
+    }
+
+    .is-off .wave-divider-svg .wave-stroke {
+      stroke: #fca5a5;
+    }
+
+    .value.status-bottom {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.1;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .value.status-bottom::before {
+      display: none !important;
+      content: none !important;
+    }
+
+    .is-on .value.status-bottom {
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+      border: 1.5px solid #6ee7b7;
+      box-shadow: 0 2px 0 #a7f3d0;
+      color: #059669;
+    }
+
+    .is-off .value.status-bottom {
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+      border: 1.5px solid #fda4af;
+      box-shadow: 0 2px 0 #fecdd3;
+      color: #e11d48;
+    }
+
+    .command-bar {
+      margin-top: 14px;
+      padding: 11px 15px;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 14px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 7px;
+    }
+
+    .command-main {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .command-tag {
+      padding: 2.5px 8px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 6px;
+      background: #eff6ff;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+
+    .command-example {
+      padding: 3px 10px;
+      border: 1.5px solid #dbe4f0;
+      border-radius: 8px;
+      background: #ffffff;
+      box-shadow: 0 1.5px 0 #e2e8f0;
+      font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+
+    .command-sub {
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      text-align: left;
+    }
+
+    .command-sub code {
+      padding: 1px 5px;
+      border: 1px solid #dbe4f0;
+      border-radius: 5px;
+      background: #ffffff;
+      font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+
+    .footer {
+      padding: 4px 24px 18px;
+      text-align: center;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--bg-container);
+    }
+
+    .footer svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="main-wrapper">
+    <div class="container">
+      <header class="header">
+        <svg class="header-bg-scene" viewBox="0 0 612 124" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="488" cy="24" r="50" fill="#dbeafe" opacity="0.55" />
+          <circle cx="556" cy="90" r="36" fill="#f3e8ff" opacity="0.55" />
+          <path d="M366 84h56c7.7 0 14-6.3 14-14 0-6.9-5-12.6-11.5-13.8C422.5 46.5 414 39 403.5 39c-9.6 0-17.6 6.3-20.4 15-1.2-.4-2.5-.6-3.9-.6-7.2 0-13.2 5.8-13.2 13V84z" fill="#ffffff" opacity="0.75" />
+          <path d="M292 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#93c5fd" opacity="0.7" />
+          <path d="M454 88l1.6 3.8 3.8 1.6-3.8 1.6-1.6 3.8-1.6-3.8-3.8-1.6 3.8-1.6z" fill="#c084fc" opacity="0.6" />
+          <circle cx="222" cy="18" r="2.2" fill="#bfdbfe" />
+        </svg>
+
+        <div class="header-info">
+          <div class="header-title-row">
+            <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+              <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+              <path d="M12 8C15 12 11 16 6 15" fill="#93c5fd" />
+              <circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+              <circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+              <rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+              <circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+              <circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+            </svg>
+            <h1>仓库的订阅事件</h1>
+          </div>
+          <div class="header-subtitle">
+            <span class="nameplate">/EVENT SWITCH/</span>
+            {{if version}}<span class="version-capsule">{{version}}</span>{{/if}}
+            <span class="header-rail"></span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <span class="tips">全局生效</span>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="switch-list">
+          {{each events ev}}
+          <div class="switch-item tone-{{ev.tone}}{{if ev.enabled}} is-on{{else}} is-off{{/if}}">
+            <div class="item-left-wrap">
+              <div class="micro-scene">
+                {{if ev.kind === "release"}}
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="18" fill="#fef3c7" opacity="0.72" />
+                  <path d="M10 11l1.3 3.2 3.2 1.3-3.2 1.3-1.3 3.2-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#f59e0b" />
+                  <circle cx="38" cy="36" r="2" fill="#fbbf24" />
+                  <g transform="rotate(-8 24 25)">
+                    <rect x="14" y="12" width="21" height="24" rx="4.5" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+                    <line x1="18" y1="18" x2="29" y2="18" stroke="#fcd34d" stroke-width="2" stroke-linecap="round" />
+                  </g>
+                  <path d="M24 6v6.5" stroke="#78350f" stroke-width="2.1" stroke-linecap="round" />
+                  <circle cx="24" cy="7" r="2.2" fill="#fde047" stroke="#78350f" stroke-width="1.8" />
+                  <rect x="13" y="14" width="22" height="22" rx="6" fill="#ffffff" stroke="#78350f" stroke-width="2.1" />
+                  <path d="M16.5 17.5c2.2-1.1 5.1-1.3 7.4-.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M24 18.8l2 4 4.4.6-3.2 3.1.8 4.4-4-2.1-4 2.1.8-4.4-3.2-3.1 4.4-.6z" fill="#fbbf24" stroke="#78350f" stroke-width="1.8" stroke-linejoin="round" />
+                </svg>
+                {{/if}}
+                {{if ev.kind === "commit"}}
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="18" fill="#d1fae5" opacity="0.68" />
+                  <path d="M38 9.5l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#34d399" />
+                  <circle cx="10" cy="37" r="1.8" fill="#6ee7b7" />
+                  <rect x="18" y="10" width="21" height="26" rx="4.5" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.8" />
+                  <path d="M22 16h12M22 21h9M22 30h11" stroke="#a7f3d0" stroke-width="2" stroke-linecap="round" />
+                  <path d="M14.5 31V15" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M14.5 17.5c7.5 0 6.5 7 17.5 7" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" />
+                  <circle cx="14.5" cy="14" r="4" fill="#ffffff" stroke="#065f46" stroke-width="2.1" />
+                  <circle cx="14.5" cy="33" r="4.2" fill="#a7f3d0" stroke="#065f46" stroke-width="2.1" />
+                  <circle cx="33" cy="24.5" r="4.5" fill="#34d399" stroke="#065f46" stroke-width="2.1" />
+                  <path d="M12.8 31.3a3.6 3.6 0 002.6 2.1M31.3 22.8a3.6 3.6 0 012.5 1.4" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.92" />
+                </svg>
+                {{/if}}
+                {{if ev.kind === "pull_request"}}
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="18" fill="#dbeafe" opacity="0.72" />
+                  <path d="M38.5 10.5l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#60a5fa" />
+                  <circle cx="10" cy="35" r="1.8" fill="#93c5fd" />
+                  <rect x="10" y="9" width="28" height="21" rx="5" fill="#ffffff" stroke="#93c5fd" stroke-width="1.7" />
+                  <path d="M10 15h28" stroke="#dbeafe" stroke-width="1.8" />
+                  <path d="M14.5 19v1.5a6.5 6.5 0 006.5 6.5h3" stroke="#1e3a8a" stroke-width="2.1" stroke-linecap="round" />
+                  <path d="M33.5 19v1.5a6.5 6.5 0 01-6.5 6.5h-3" stroke="#1e3a8a" stroke-width="2.1" stroke-linecap="round" />
+                  <path d="M24 27v10" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M20 33.5l4 4.2 4-4.2" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  <circle cx="14.5" cy="14.5" r="3.8" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.1" />
+                  <circle cx="33.5" cy="14.5" r="3.8" fill="#93c5fd" stroke="#1e3a8a" stroke-width="2.1" />
+                  <path d="M13.5 12.8a3.2 3.2 0 012 1.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.92" />
+                </svg>
+                {{/if}}
+                {{if ev.kind === "build"}}
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="18" fill="#f3e8ff" opacity="0.78" />
+                  <path d="M38 10l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#c084fc" />
+                  <circle cx="10" cy="36" r="1.8" fill="#d8b4fe" />
+                  <rect x="10" y="10" width="25" height="25" rx="5.5" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.7" stroke-dasharray="3 2.5" />
+                  <g stroke="#4c1d95" stroke-width="2.4" stroke-linecap="round">
+                    <path d="M21 11.5v3" />
+                    <path d="M21 29.5v3" />
+                    <path d="M12 22h3" />
+                    <path d="M27 22h3" />
+                    <path d="M14.8 15.8l2.1 2.1" />
+                    <path d="M27.2 15.8l-2.1 2.1" />
+                    <path d="M14.8 28.2l2.1-2.1" />
+                    <path d="M27.2 28.2l-2.1-2.1" />
+                  </g>
+                  <circle cx="21" cy="22" r="6.4" fill="#ffffff" stroke="#4c1d95" stroke-width="2.1" />
+                  <circle cx="21" cy="22" r="2.5" fill="#c084fc" />
+                  <circle cx="33.5" cy="32.5" r="7" fill="#c084fc" stroke="#4c1d95" stroke-width="2" />
+                  <path d="M34.2 28.5l-3.2 4.3h2.6l-.8 3.7 3.2-4.3h-2.6l.8-3.7z" fill="#fde047" />
+                  <path d="M17.2 18.2a5.5 5.5 0 014.6-2" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" opacity="0.9" />
+                </svg>
+                {{/if}}
+                {{if ev.kind === "ci"}}
+                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="24" cy="24" r="18" fill="#cffafe" opacity="0.72" />
+                  <path d="M38 10l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="#22d3ee" />
+                  <circle cx="10" cy="36" r="1.8" fill="#67e8f9" />
+                  <rect x="9" y="11" width="30" height="25" rx="5" fill="#ffffff" stroke="#67e8f9" stroke-width="1.8" />
+                  <path d="M9 17.5h30" stroke="#cffafe" stroke-width="1.8" />
+                  <path d="M14 14.3h6M31 14.3h3" stroke="#a5f3fc" stroke-width="1.8" stroke-linecap="round" />
+                  <path d="M15.5 26.5h17" stroke="#0e7490" stroke-width="2.2" stroke-linecap="round" />
+                  <circle cx="15.5" cy="26.5" r="3.6" fill="#ffffff" stroke="#0e7490" stroke-width="2.1" />
+                  <circle cx="24" cy="26.5" r="3.8" fill="#67e8f9" stroke="#0e7490" stroke-width="2.1" />
+                  <circle cx="32.5" cy="26.5" r="3.6" fill="#22d3ee" stroke="#0e7490" stroke-width="2.1" />
+                  <path d="M14.3 25a2.6 2.6 0 012 .8M22.8 25a2.6 2.6 0 012 .8" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity="0.92" />
+                  <path d="M24 19l-1.8 2.6h1.6l-.5 2.2 1.9-2.6h-1.6l.4-2.2z" fill="#f59e0b" />
+                </svg>
+                {{/if}}
+              </div>
+
+              <div class="item-info">
+                <div class="item-head-row">
+                  <span class="item-name">{{ev.name}}</span>
+                  <span class="item-keycap">{{ev.short}}</span>
+                  <span class="item-alias">{{ev.alias}}</span>
+                </div>
+                <p class="item-note">{{ev.note}}</p>
+              </div>
+            </div>
+
+            <div class="item-right">
+              <svg class="wave-divider-svg" viewBox="0 0 24 100" preserveAspectRatio="none">
+                <path class="wave-fill" d="M0 0 H12 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100 H0 Z" />
+                <path class="wave-stroke" d="M12 0 C22 16, 4 33, 14 50 C24 67, 4 84, 14 100" />
+              </svg>
+              <span class="value status-bottom">{{if ev.enabled}}已开启{{else}}已关闭{{/if}}</span>
+            </div>
+          </div>
+          {{/each}}
+        </div>
+
+        <div class="command-bar">
+          <div class="command-main">
+            <span class="command-tag">改开关</span>
+            <span class="command-example">#咕咕牛订阅事件 &lt;commit / release / pr / build / ci / 全部&gt; &lt;开 / 关&gt;</span>
+          </div>
+          <p class="command-sub">仅主人可改 · 每 {{checkInterval || 5}} 分钟自动巡检 · 关掉只停推送，订阅关系还在 · 例：<code>#咕咕牛订阅事件 build 关闭</code></p>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
+        </svg>
+        <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('load', function () {
+      requestAnimationFrame(function () {
+        console.log('CowCoo:Morpheus-Ready');
+      });
+    });
+  </script>
+</body>
+
+</html>

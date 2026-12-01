@@ -3,12 +3,14 @@ import https from "node:https";
 import http from "node:http";
 import tls from "node:tls";
 import net from "node:net";
+import dns from "node:dns";
+import zlib from "node:zlib";
 import os from "node:os";
 import fsPromises from "node:fs/promises";
 import { statfs } from "node:fs/promises";
 import { EventEmitter } from "node:events";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import yaml from "yaml";
 import crypto from "node:crypto";
@@ -17,27 +19,156 @@ import PuppCow from "puppeteer";
 import common from "../../lib/common/common.js";
 import dgram from "node:dgram";
 import { Worker } from "node:worker_threads";
-const Trap_Symbol = Symbol.for("Yz.CowCoo.MBT.SignalTrap.Lifecycle.v2");
-const Cer_Symbol = Symbol.for("Yz.CowCoo.MBT.Cer.Runtime.v1");
+const Runtime_NS_Symbol = Symbol.for("Yz.CowCoo.MBT.Runtime.v3");
 const Hades_Symbol = Symbol.for("Yz.CowCoo.MBT.Hades.Entry");
-const Moirai_Symbol = Symbol.for("Yz.CowCoo.MBT.Moirai.v2");
-const Dominus_Symbol = Symbol.for("Yz.CowCoo.MBT.SignalTrap.Dominus.v1");
-const Hestia_State_Symbol = Symbol.for("Yz.CowCoo.MBT.Hestia.State.v2");
+const Moirai_Slot = "moirai";
+const Trap_Slot = "signalTrap";
+const Dominus_Slot = "dominus";
+const Hestia_Slot = "hestia";
+const Lethe_Slot = "lethe";
+const Cer_Slot = "cerberus";
+const BotExit_Slot = "botExit";
+const Boot_Slot = "bootCtrl";
+const Spear_State_Slot = "spearState";
+const Spear_Stats_Slot = "spearStats";
 const Charon = "『咕咕牛』";
 const getCore = () => global.logger || console;
+const withResolvers = () => {
+  if (typeof Promise.withResolvers === "function") return Promise.withResolvers();
+  let resolve = () => {};
+  let reject = () => {};
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+const Diskless_Ref_Pat = /(?:\s(?:src|href|poster|data-src)\s*=\s*["']([^"']+)["']|url\(\s*["']?([^"')]+?)["']?\s*\))/g;
+const Diskless_Safe_Pat = /^(?:data:|https?:\/\/|\/\/|file:\/\/|#)/i;
+const isDisklessHtml = (html) => {
+  for (const m of String(html || "").matchAll(Diskless_Ref_Pat)) {
+    const ref = (m[1] || m[2] || "").trim();
+    if (ref && !Diskless_Safe_Pat.test(ref)) return false;
+  }
+  return true;
+};
+
+const Allowed_Render_Option_Keys = new Set([
+  "tplFile",
+  "htmlContent",
+  "tplName",
+  "data",
+  "imgType",
+  "navOpts",
+  "pageBoundingRect",
+  "width",
+  "padding",
+  "Transparent_Background",
+  "MorpheusSignal",
+  "logger",
+  "backend"
+]);
+
+const Width_Fallback_Warned = new Set();
+
+const Parse_Body_Width = (html) => {
+  const text = String(html || "");
+  const bodyTag = text.match(/<body[^>]*style\s*=\s*"([^"]*)"/i);
+  if (bodyTag) {
+    const inline = bodyTag[1].match(/width\s*:\s*(\d+)px/i);
+    if (inline) return Number(inline[1]);
+  }
+  const bodyBlock = text.match(/(^|[^a-zA-Z0-9_.-])body\s*\{([^}]*)\}/i);
+  if (bodyBlock) {
+    const declared = bodyBlock[2].match(/width\s*:\s*(\d+)px/i);
+    if (declared) return Number(declared[1]);
+  }
+  return null;
+};
+
+const Warn_Width_Fallback = (businessName, width, Hades) => {
+  if (Width_Fallback_Warned.has(businessName)) return;
+  Width_Fallback_Warned.add(businessName);
+  Hades.W(`画报「${businessName}」未指定宽度，已按模板声明的 ${width} 像素渲染`);
+};
+
+const isShallowRepo = (cwd) => fs.existsSync(path.join(String(cwd || ""), ".git", "shallow"));
+
+const remoteRelayConfigs = (fromUrl, toUrl) => (fromUrl && toUrl && fromUrl !== "未知" && fromUrl !== toUrl ? [`url.${toUrl}.insteadOf=${fromUrl}`] : []);
+
+const Cgroup_Probe_TTL_Ms = 30000;
+let Cgroup_Mem_Cache = { at: 0, freeBytes: null };
+const probeCgroupMemFree = (probeRoot = "/sys/fs/cgroup") => {
+  const now = Date.now();
+  if (Cgroup_Mem_Cache.freeBytes !== null && now - Cgroup_Mem_Cache.at < Cgroup_Probe_TTL_Ms) return Cgroup_Mem_Cache.freeBytes;
+  let freeBytes = null;
+  try {
+    const maxRaw = fs.readFileSync(path.join(probeRoot, "memory.max"), "utf8").trim();
+    const curRaw = fs.readFileSync(path.join(probeRoot, "memory.current"), "utf8").trim();
+    if (maxRaw !== "max" && Number.isFinite(Number(maxRaw))) freeBytes = Math.max(0, Number(maxRaw) - (Number(curRaw) || 0));
+  } catch {
+    try {
+      const v1Limit = fs.readFileSync(path.join(probeRoot, "memory", "memory.limit_in_bytes"), "utf8").trim();
+      const v1Usage = fs.readFileSync(path.join(probeRoot, "memory", "memory.usage_in_bytes"), "utf8").trim();
+      const limitNum = Number(v1Limit);
+      if (Number.isFinite(limitNum) && limitNum > 0 && limitNum < 0x7ffffffffffff000) {
+        freeBytes = Math.max(0, limitNum - (Number(v1Usage) || 0));
+      }
+    } catch {}
+  }
+  Cgroup_Mem_Cache = { at: now, freeBytes };
+  return freeBytes;
+};
+
+const Win_Eol_Defaults = [["core.autocrlf", "true"], ["core.checkStat", "minimal"], ["core.fscache", "true"]];
+const Win_Eol_Probe_TTL_Ms = 600000;
+let Win_Eol_Cache = { at: 0, keys: [] };
+const probeWinEolKeys = () => {
+  const now = Date.now();
+  if (Win_Eol_Cache.at > 0 && now - Win_Eol_Cache.at < Win_Eol_Probe_TTL_Ms) return Win_Eol_Cache.keys;
+  let keys = [];
+  try {
+    const out = spawnSync("git", ["config", "--get-regexp", "^core\\.(autocrlf|eol|safecrlf|checkstat|fscache)$"], { encoding: "utf8", timeout: 8000, windowsHide: true });
+    if (!out.error && out.stdout) keys = out.stdout.split("\n").map((l) => l.trim().split(/\s+/)[0]?.toLowerCase()).filter(Boolean);
+  } catch {}
+  Win_Eol_Cache = { at: now, keys };
+  return keys;
+};
+
 
 class Moirai {
+  static get _ns() {
+    let wrap = global[Runtime_NS_Symbol];
+    if (!wrap?.value || typeof wrap.value !== "object") {
+      wrap = { __MBT_Gen: 0, __MBT_Created: Date.now(), value: {} };
+      global[Runtime_NS_Symbol] = wrap;
+    }
+    return wrap.value;
+  }
+
   static get _state() {
-    let st = global[Moirai_Symbol];
+    const ns = this._ns;
+    let st = ns[Moirai_Slot];
     if (!st || typeof st !== "object") {
       st = { gen: 0, trace: "init", timestamp: Date.now() };
-      global[Moirai_Symbol] = st;
+      ns[Moirai_Slot] = st;
     }
     return st;
   }
 
   static get currentGen() {
     return this._state.gen;
+  }
+
+  static get owner() {
+    return this._ns.owner ?? null;
+  }
+
+  static claimOwner(pkgRoot) {
+    const ns = this._ns;
+    if (!ns.owner?.pkgRoot) ns.owner = { pkgRoot, pid: process.pid, at: Date.now() };
+    return ns.owner;
   }
 
   static bump(reason = "unknown") {
@@ -47,72 +178,109 @@ class Moirai {
       return st.gen;
     }
     const next = st.gen + 1;
-    global[Moirai_Symbol] = { gen: next, trace: reason, timestamp: now };
+    this._ns[Moirai_Slot] = { gen: next, trace: reason, timestamp: now };
     return next;
   }
 
-  static stamp(symbol, value) {
+  static slot(slot) {
+    return this._ns[slot] ?? null;
+  }
+
+  static setSlot(slot, value) {
+    this._ns[slot] = value;
+    return value;
+  }
+
+  static clearSlot(slot) {
+    delete this._ns[slot];
+  }
+
+  static dropNamespace() {
+    delete global[Runtime_NS_Symbol];
+  }
+
+  static stamp(slot, value) {
     const gen = this.currentGen;
     const wrapper = {
       __MBT_Gen: gen,
       __MBT_Created: Date.now(),
       value
     };
-    global[symbol] = wrapper;
+    this._ns[slot] = wrapper;
     return wrapper;
   }
 
-  static get(symbol, options = {}) {
-    const wrapper = global[symbol];
-    if (!wrapper) return null;
-    if (!wrapper.__MBT_Gen) return wrapper;
 
-    const current = this.currentGen;
-    if (wrapper.__MBT_Gen < current) {
-      if (options.rejectStale) {
-        throw new Error(`${wrapper.__MBT_Gen} < ${current}`);
-      }
-    }
-    return wrapper.value;
+}
+
+class BootRuntime {
+  timer = null;
+  hotswapTimer = null;
+  immediate = null;
+  deferred = null;
+  gen = Moirai.currentGen;
+  enteredGen = null;
+  state = "uninitialized";
+  disposed = false;
+  retired = false;
+  teardown = null;
+  teardownPromise = null;
+
+  get stale() {
+    return this.disposed || this.gen !== Moirai.currentGen;
   }
 
-  static isCurrent(symbol) {
-    const wrapper = global[symbol];
-    if (!wrapper?.__MBT_Gen) return true;
-    return wrapper.__MBT_Gen === this.currentGen;
+  acceptInit(expectedState) {
+    return !this.disposed && !this.retired && this.state === expectedState;
   }
 
-  static cleanup(symbol, validator) {
-    const wrapper = global[symbol];
-    if (!wrapper) return false;
-    if (typeof validator === "function" && !validator(wrapper)) return false;
-    if (wrapper.value && typeof wrapper.value.dispose === "function") {
-      try {
-        wrapper.value.dispose();
-      } catch (e) {}
+  dispose() {
+    this.disposed = true;
+    this.state = "uninitialized";
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
     }
-    delete global[symbol];
-    return true;
+    if (this.hotswapTimer) {
+      clearTimeout(this.hotswapTimer);
+      this.hotswapTimer = null;
+    }
+    if (this.immediate) {
+      clearImmediate(this.immediate);
+      this.immediate = null;
+    }
+    this.enteredGen = null;
+  }
+
+  retire(logger = console) {
+    this.retired = true;
+    this.dispose();
+    if (!this.teardownPromise) {
+      this.teardownPromise =
+        typeof this.teardown === "function"
+          ? Promise.resolve().then(() => this.teardown(logger))
+          : Promise.resolve(false);
+    }
+    return this.teardownPromise;
   }
 }
 
 class Hestia {
   static #g =
-    global[Hestia_State_Symbol] ??
+    Moirai.slot(Hestia_Slot) ??
     (() => {
       const s = {
         registry: new FinalizationRegistry((held) => {
-          if (typeof held?.cleanup === "function") {
-            try {
-              held.cleanup();
-            } catch (e) {}
-          }
+          const cleanup = held.cleanup?.deref?.();
+          Hestia.forceCleanup(held.id, held.owner, cleanup).catch(() => {});
         }),
         activeRes: new Map(),
         strongRes: new Map(),
+        weakCleanups: new WeakMap(),
+        pendingCleanups: new Map(),
         moduleGen: 0
       };
-      global[Hestia_State_Symbol] = s;
+      Moirai.setSlot(Hestia_Slot, s);
       return s;
     })();
 
@@ -120,93 +288,100 @@ class Hestia {
     return Math.max(this.#g.moduleGen, Moirai.currentGen);
   }
 
-  static advance(targetGen = Moirai.currentGen) {
+  static async advance(targetGen = Moirai.currentGen) {
     this.#g.moduleGen = Math.max(this.#g.moduleGen, targetGen);
     for (const [id, res] of this.#g.activeRes) {
       if (res.activeGen < this.#g.moduleGen - 1) {
-        this.forceCleanup(id);
+        await this.forceCleanup(id, res.owner);
       }
     }
     for (const [id, res] of this.#g.strongRes) {
       if (res.activeGen < this.#g.moduleGen - 1) {
-        this.forceCleanup(id);
+        await this.forceCleanup(id, res.owner);
       }
     }
     return this.#g.moduleGen;
   }
 
-  static register(type, id, object, cleanup) {
+  static register(type, id, object, cleanup, owner = {}) {
     const ref = new WeakRef(object);
-    const entry = { type, id, ref, cleanup, activeGen: this.activeGen, createdAt: Date.now() };
+    const entry = { type, id, ref, owner, activeGen: this.activeGen, createdAt: Date.now() };
+    this.#g.weakCleanups ??= new WeakMap();
+    if (typeof cleanup === "function") {
+      const cleanups = this.#g.weakCleanups.get(object) ?? new Map();
+      cleanups.set(owner, cleanup);
+      this.#g.weakCleanups.set(object, cleanups);
+    }
     this.#g.activeRes.set(id, entry);
-    this.#g.registry.register(object, { type, id, cleanup });
+    this.#g.registry.register(object, { id, owner, cleanup: typeof cleanup === "function" ? new WeakRef(cleanup) : null }, owner);
     return id;
   }
 
-  static registerStrong(type, id, object, cleanup) {
-    const entry = { type, id, object, cleanup, activeGen: this.activeGen, createdAt: Date.now() };
+  static registerStrong(type, id, object, cleanup, owner = {}) {
+    const entry = { type, id, object, cleanup, owner, activeGen: this.activeGen, createdAt: Date.now() };
     this.#g.strongRes.set(id, entry);
     return id;
   }
 
-  static unregister(id) {
-    this.#g.activeRes.delete(id);
-    this.#g.strongRes.delete(id);
-  }
-
-  static forceCleanup(id) {
+  static unregister(id, owner) {
     const res = this.#g.activeRes.get(id) ?? this.#g.strongRes.get(id);
-    if (!res) return;
-    try {
-      if (typeof res.cleanup === "function") res.cleanup();
-    } catch (e) {}
-    this.#g.activeRes.delete(id);
-    this.#g.strongRes.delete(id);
-  }
-
-  static reap(targetGen) {
-    const toClean = [];
-    for (const [id, res] of this.#g.activeRes) {
-      if (res.activeGen <= targetGen) toClean.push(id);
-    }
-    for (const [id, res] of this.#g.strongRes) {
-      if (res.activeGen <= targetGen) toClean.push(id);
-    }
-    for (const id of toClean) this.forceCleanup(id);
-  }
-
-  static async reapAsync(targetGen) {
-    const toClean = [];
-    for (const [id, res] of this.#g.activeRes) {
-      if (res.activeGen <= targetGen) toClean.push(id);
-    }
-    for (const [id, res] of this.#g.strongRes) {
-      if (res.activeGen <= targetGen) toClean.push(id);
-    }
-    for (const id of toClean) {
-      const res = this.#g.activeRes.get(id) ?? this.#g.strongRes.get(id);
-      if (!res) continue;
-      try {
-        if (typeof res.cleanup === "function") {
-          await Promise.resolve(res.cleanup());
-        }
-      } catch (e) {}
+    if (!res || (owner && res.owner !== owner)) return false;
+    if (this.#g.activeRes.get(id) === res) {
+      const object = res.ref?.deref?.();
+      const cleanups = object && this.#g.weakCleanups?.get(object);
+      cleanups?.delete(res.owner);
+      if (object && !cleanups?.size) this.#g.weakCleanups?.delete(object);
+      this.#g.registry.unregister(res.owner);
       this.#g.activeRes.delete(id);
-      this.#g.strongRes.delete(id);
     }
+    if (this.#g.strongRes.get(id) === res) this.#g.strongRes.delete(id);
+    return true;
   }
 
-  static snapshot() {
-    const snap = {};
+  static async forceCleanup(id, owner, finalizedCleanup) {
+    this.#g.pendingCleanups ??= new Map();
+    for (;;) {
+      const pending = this.#g.pendingCleanups.get(id);
+      if (!pending) break;
+      await pending.promise;
+      if (owner && pending.owner === owner) return true;
+      if (!owner && !this.#g.activeRes.has(id) && !this.#g.strongRes.has(id)) return true;
+    }
+    const res = this.#g.activeRes.get(id) ?? this.#g.strongRes.get(id);
+    if (!res || (owner && res.owner !== owner)) return false;
+    const object = res.ref?.deref?.() ?? res.object;
+    const cleanups = object && this.#g.weakCleanups?.get(object);
+    const cleanup = cleanups?.get(res.owner) ?? res.cleanup ?? finalizedCleanup;
+    cleanups?.delete(res.owner);
+    if (object && res.ref && !cleanups?.size) this.#g.weakCleanups?.delete(object);
+    if (this.#g.activeRes.get(id) === res) {
+      this.#g.registry.unregister(res.owner);
+      this.#g.activeRes.delete(id);
+    }
+    if (this.#g.strongRes.get(id) === res) this.#g.strongRes.delete(id);
+    const entry = { owner: res.owner, promise: null };
+    entry.promise = Promise.resolve().then(() => cleanup?.call(object)).catch(() => {});
+    this.#g.pendingCleanups.set(id, entry);
+    try {
+      await entry.promise;
+    } finally {
+      if (this.#g.pendingCleanups.get(id)?.promise === entry.promise) this.#g.pendingCleanups.delete(id);
+    }
+    return true;
+  }
+
+  static async reap(targetGen) {
+    const toClean = [];
     for (const [id, res] of this.#g.activeRes) {
-      const obj = res.ref?.deref?.();
-      snap[id] = { type: res.type, activeGen: res.activeGen, alive: !!obj, age: Date.now() - res.createdAt };
+      if (res.activeGen <= targetGen) toClean.push([id, res.owner]);
     }
     for (const [id, res] of this.#g.strongRes) {
-      snap[id] = { type: res.type, activeGen: res.activeGen, alive: !!res.object, age: Date.now() - res.createdAt, strong: true };
+      if (res.activeGen <= targetGen) toClean.push([id, res.owner]);
     }
-    snap.Themis = Themis.stats;
-    return snap;
+    for (const [id, owner] of toClean) await this.forceCleanup(id, owner);
+    while (this.#g.pendingCleanups?.size) {
+      await Promise.allSettled([...this.#g.pendingCleanups.values()].map(entry => entry.promise));
+    }
   }
 
   static get stats() {
@@ -236,23 +411,28 @@ class Themis {
     return this.#ledger.delete(token);
   }
 
-  static async sweep({ maxGen = null, maxAgeMs = null } = {}) {
-    const victims = [];
+  static async sweep({ maxGen = null, maxAgeMs = 0 } = {}) {
+    const now = Date.now();
+    const victimList = [];
     for (const [token, entry] of this.#ledger) {
-      if (entry.path === Morpheus.profileDir) continue;
-      if ((maxGen !== null && entry.gen <= maxGen) || (maxAgeMs !== null && Date.now() - entry.birth > maxAgeMs)) victims.push(token);
+      const genExpired = Number.isFinite(maxGen) && entry.gen <= maxGen;
+      const ageExpired = maxAgeMs > 0 && now - entry.birth >= maxAgeMs;
+      if (genExpired || ageExpired) victimList.push(token);
     }
-    const results = await Promise.allSettled(victims.map((token) => Ananke.obliterate(this.#ledger.get(token).path)));
-    victims.forEach((token, i) => { if (results[i].status === "succeeded") this.#ledger.delete(token); });
+    let cleaned = 0;
+    for (const token of victimList) {
+      const entry = this.#ledger.get(token);
+      this.#ledger.delete(token);
+      if (!entry?.path) continue;
+      if (await Ananke.obliterate(entry.path, 2, 500)) cleaned++;
+    }
+    return cleaned;
   }
 
   static purgeSync() {
-    for (const [, entry] of this.#ledger) {
-      try {
-        fs.rmSync(entry.path, { recursive: true, force: true });
-      } catch {}
-    }
+    const total = this.#ledger.size;
     this.#ledger.clear();
+    return total;
   }
 
   static get stats() {
@@ -261,6 +441,155 @@ class Themis {
       entries.push({ token, path: entry.path, gen: entry.gen, age: Date.now() - entry.birth });
     }
     return { total: entries.length, entries };
+  }
+}
+
+const Janitor_Prefixes = ["Git-", "Comm-"];
+const Janitor_Stale_Ms = 2 * 60 * 60 * 1000;
+const Janitor_Tick_Ms = 10 * 60 * 1000;
+const Task_Sweep_Tick_Ms = 60 * 1000;
+const Task_Sweep_Stale_Ms = 5 * 60 * 1000;
+
+const letheJudge = (entry, options = {}) => {
+  const { root = "", activePaths = new Set(), now = Date.now(), staleMs = Janitor_Stale_Ms, requireStale = true } = options;
+  if (!entry?.isDirectory()) return false;
+  if (!Janitor_Prefixes.some((prefix) => entry.name.startsWith(prefix))) return false;
+  const fullPath = root ? path.join(root, entry.name) : entry.name;
+  if (activePaths.has(fullPath)) return false;
+  if (!requireStale) return true;
+  return Number.isFinite(entry.mtimeMs) ? now - entry.mtimeMs > staleMs : false;
+};
+
+const letheLedgerStringify = (entries) => JSON.stringify({ version: 1, entries });
+
+const letheLedgerParse = (raw) => {
+  try {
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed?.entries;
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((item) => item && typeof item.path === "string" && item.path.trim() !== "")
+      .map((item) => ({ path: item.path, gen: Number.isFinite(item.gen) ? item.gen : 0, at: Number.isFinite(item.at) ? item.at : 0 }));
+  } catch {
+    return [];
+  }
+};
+
+class Lethe {
+  static #g =
+    Moirai.slot(Lethe_Slot) ??
+    (() => {
+      const store = { sessions: new Map(), pending: [], loaded: false, janitor: null };
+      Moirai.setSlot(Lethe_Slot, store);
+      return store;
+    })();
+
+  static get ledgerPath() {
+    return path.join(MiaoPluginMBT.Paths.TempNiuPath, "LethePending.json");
+  }
+
+  static get pendingList() {
+    return [...this.#g.pending];
+  }
+
+  static get sessionCount() {
+    return this.#g.sessions.size;
+  }
+
+  static join(dirPath, gen = Moirai.currentGen) {
+    if (!dirPath) return;
+    this.#g.sessions.set(dirPath, { gen, at: Date.now() });
+  }
+
+  static leave(dirPath) {
+    this.#g.sessions.delete(dirPath);
+  }
+
+  static isActive(dirPath) {
+    return this.#g.sessions.has(dirPath);
+  }
+
+  static async load() {
+    if (this.#g.loaded) return this.#g.pending;
+    const raw = await fsPromises.readFile(this.ledgerPath, "utf8").catch(() => "");
+    this.#g.pending = letheLedgerParse(raw);
+    this.#g.loaded = true;
+    return this.#g.pending;
+  }
+
+  static async #persist() {
+    await Ananke.writeText(this.ledgerPath, letheLedgerStringify(this.#g.pending));
+  }
+
+  static async report(dirPath, gen = Moirai.currentGen) {
+    if (!dirPath) return false;
+    await this.load();
+    if (this.#g.pending.some((item) => item.path === dirPath)) return false;
+    this.#g.pending.push({ path: dirPath, gen, at: Date.now() });
+    this.#g.sessions.delete(dirPath);
+    await this.#persist();
+    return true;
+  }
+
+  static async reap() {
+    await this.load();
+    if (this.#g.pending.length === 0) return 0;
+    const remain = [];
+    let cleaned = 0;
+    for (const item of this.#g.pending) {
+      if (await Ananke.obliterate(item.path, 3, 800)) cleaned++;
+      else remain.push(item);
+    }
+    this.#g.pending = remain;
+    await this.#persist();
+    return cleaned;
+  }
+
+  static async sweepTemp({ requireStale = true } = {}) {
+    const root = MiaoPluginMBT.Paths.TempDownloadPath;
+    if (!(await Ananke.Audit(root))) return 0;
+    const entries = await Ananke.readDir(root);
+    const now = Date.now();
+    const activePaths = new Set(this.#g.sessions.keys());
+    const victims = entries.filter((entry) => letheJudge(entry, { root, activePaths, now, requireStale }));
+    const results = await Promise.allSettled(victims.map((victim) => Ananke.obliterate(path.join(root, victim.name), 2, 500)));
+    return results.filter((result) => result.status === "fulfilled" && result.value === true).length;
+  }
+
+  static async bootSweep() {
+    await this.load();
+    const cleaned = await this.sweepTemp({ requireStale: false });
+    const reaped = await this.reap();
+    this.startJanitor();
+    return { cleaned, reaped };
+  }
+
+  static async reloadSweep() {
+    return this.sweepTemp({ requireStale: false });
+  }
+
+  static async periodicSweep() {
+    const now = Date.now();
+    for (const [dirPath, meta] of this.#g.sessions) {
+      if (now - meta.at > Janitor_Stale_Ms) this.#g.sessions.delete(dirPath);
+    }
+    const reaped = await this.reap();
+    const cleaned = await this.sweepTemp({ requireStale: true });
+    return { reaped, cleaned };
+  }
+
+  static startJanitor(intervalMs = Janitor_Tick_Ms) {
+    if (this.#g.janitor) return;
+    this.#g.janitor = setInterval(() => {
+      this.periodicSweep().catch(() => {});
+    }, intervalMs);
+    if (typeof this.#g.janitor.unref === "function") this.#g.janitor.unref();
+  }
+
+  static stopJanitor() {
+    if (!this.#g.janitor) return;
+    clearInterval(this.#g.janitor);
+    this.#g.janitor = null;
   }
 }
 
@@ -389,6 +718,7 @@ function HadesEntry(options = {}, core = getCore()) {
 
 const getHades = (logger) => HadesEntry({}, logger || getCore());
 const Hades = HadesEntry({});
+const Silent_Hades = { O: () => {}, D: () => {}, W: () => {}, E: () => {} };
 const toPosix = (p) => p?.replace(/\\/g, "/") || "";
 const toFileUrl = (p) => {
   if (!p) return "";
@@ -459,14 +789,14 @@ class Pheme {
     return this.quote(e, "咕咕牛的图库你还没下载呢！");
   }
   static async initFail(e) {
-    return this.quote(e, "咕咕牛管理器初始化失败，请检查后台日志。");
+    return this.quote(e, "咕咕牛管理器没有初始化起来，详情可以看后台日志。");
   }
   static async notReady(e) {
-    return this.quote(e, "咕咕牛插件核心服务未就绪，大部分功能无法使用。");
+    return this.quote(e, "咕咕牛还没启动完，大部分功能现在用不了，过一会儿再试。");
   }
   static async cooldown(e, ttl, tier = "") {
     const tierStr = tier ? ` (Tier ${tier})` : "";
-    return this.quote(e, `指令冷却中${tierStr}，请等待 ${ttl} 秒。`);
+    return this.quote(e, `指令还在冷却${tierStr}，${ttl} 秒后可以再用。`);
   }
   static async emptyResult(e, type, name = "") {
     const map = {
@@ -474,27 +804,27 @@ class Pheme {
       character: `图库数据中没有找到『${name}』的图片信息。`,
       ban: "当前没有任何图片被封禁。",
       folder: `『${name}』的文件夹里没有找到支持的图片文件哦。`,
-      img: `在图库数据里没找到这个图片: ${name}。`,
-      role: `在图库数据里没找到角色: ${name}。`
+      img: `在图库数据里没找到这个图片：${name}。`,
+      role: `在图库数据里没找到角色：${name}。`
     };
-    return this.quote(e, map[type] || "未找到相关结果。");
+    return this.quote(e, map[type] || "没有找到相关结果。");
   }
   static async genFail(e, type = "img") {
     const map = {
-      img: "生成图片失败，请查看后台日志。",
-      report: "生成报告失败，请查看后台日志。",
-      status: "状态图生成失败，请查看后台日志。",
-      search: "生成查看助手图片失败，请查看后台日志。",
+      img: "生成图片失败，详情可以看后台日志。",
+      report: "生成报告失败，详情可以看后台日志。",
+      status: "状态图生成失败，详情可以看后台日志。",
+      search: "生成查看助手图片失败，详情可以看后台日志。",
       speedtest: "测速报告生成失败。",
-      errorReport: "生成详细错误报告失败，请查看控制台日志。"
+      errorReport: "生成详细错误报告失败，详情可以看控制台日志。"
     };
-    return this.quote(e, map[type] || "生成失败，请查看后台日志。");
+    return this.quote(e, map[type] || "生成失败，详情可以看后台日志。");
   }
   static async sendFail(e, opName, err, sendErr) {
-    return this.quote(e, `[${opName}] 发送失败已文本通知。\n原错误: ${err?.message || "未知错误"}\n发送错误码: ${sendErr?.code || "Send_Fail"}`);
+    return this.quote(e, `${opName} 的结果没发出去，下面用文字补上。\n出了点问题，稍后再发一次指令就行。`);
   }
   static async lowMem(e, freeMB) {
-    return this.quote(e, `咕咕牛发现当前系统内存极低 (${freeMB}MB)，已暂时挂起操作。`);
+    return this.quote(e, `咕咕牛发现内存不太够了 (${freeMB}MB)，这次先停下，等内存空出来再试。`);
   }
   static async wait(e, msg) {
     return this.quote(e, msg);
@@ -510,25 +840,38 @@ class MetisError extends Error {
 }
 
 class Metis {
-  constructor(name = "Anonymous", logger = console) {
+  constructor(name = "Anonymous", logger = console, options = {}) {
+    const { perId = false } = options;
     this.name = name;
     this.logger = getHades(logger);
-    this._queue = [];
-    this._holder = null;
-    this._isLocked = false;
-    this._perfStart = 0;
+    this._locks = new Map();
+    this._dead = false;
+    this._deadReason = null;
+    this._perId = perId;
+    this._tokenSeq = 0;
     this._activeGen = Moirai.currentGen;
     this._regId = `Metis:${name}:${this._activeGen}:${Date.now()}`;
     Hestia.register("Metis", this._regId, this, () => {
-      this.emergencyReset(`HMR_Gen${this._activeGen}`);
+      this._retire(`HMR_Gen${this._activeGen}`);
     });
+  }
 
-    this._reloadTrapListener = () => this.emergencyReset(`HMR_Gen${this._activeGen}`);
+  _retire(reason) {
+    this._dead = true;
+    this._deadReason = reason;
+    this.emergencyReset(reason);
+  }
+
+  _GuardAlive() {
+    if (!this._dead) return;
+    throw new MetisError(`锁已失效 (${this._deadReason})`, "Metis_Dead");
   }
 
   syncGen(newGen) {
+    this._dead = false;
+    this._deadReason = null;
     const targetGen = newGen ?? Moirai.currentGen;
-    if (this._activeGen !== targetGen && (this._isLocked || this._queue.length > 0)) {
+    if (this._activeGen !== targetGen && this._locks.size > 0) {
       this.emergencyReset(`GEN_SYNC ${this._activeGen}->${targetGen}`);
     } else if (this._regId) {
       Hestia.unregister(this._regId);
@@ -536,16 +879,18 @@ class Metis {
     this._activeGen = targetGen;
     this._regId = `Metis:${this.name}:${this._activeGen}:${Date.now()}`;
     Hestia.register("Metis", this._regId, this, () => {
-      this.emergencyReset(`HMR_Gen${this._activeGen}`);
+      this._retire(`HMR_Gen${this._activeGen}`);
     });
   }
 
   async run(taskFn, options = {}) {
-    const { ttl = 0, wait = 0, id = "Unknown", instant = false, priority = 0 } = options;
+    this._GuardAlive();
+    const { ttl = 0, wait = 0, id = "Unknown", instant = false } = options;
     const rid = `[Metis:${this.name}:${id}]`;
 
+    let ticket = null;
     try {
-      await this._acquire(id, wait, instant, priority);
+      ticket = await this._acquire(id, wait, instant);
     } catch (err) {
       if (err.code === "Metis_Busy") {
         this.logger.debug(`${rid} 锁被占用`);
@@ -555,106 +900,130 @@ class Metis {
       throw err;
     }
 
-    if (this._holder.reentryCount > 1) {
-      try {
-        return await taskFn(new AbortController().signal);
-      } finally {
-        this._release(id);
-      }
+    const lockKey = ticket.key;
+    const token = ticket.token;
+    const lock = this._locks.get(lockKey);
+    if (!lock || lock.token !== token) {
+      throw new MetisError("锁已失效，任务没有开始", "Metis_Reset");
     }
-
+    const startedAt = performance.now();
     const controller = new AbortController();
+    lock.controller = controller;
     let timeoutTimer = null;
-
-    this._holder.start = performance.now();
-    this._perfStart = this._holder.start;
+    let abortListener = null;
+    const abortError = () => {
+      if (controller.signal.reason === "Metis_TTL_Expired") {
+        return new MetisError(`任务跑了超过 ${ttl}ms 还没结束，本次调用已中止`, "Metis_TTL_Expired");
+      }
+      return new MetisError(`任务随锁重置中止：${lock.resetReason || "锁已失效"}`, "Metis_Reset");
+    };
+    const taskPromise = (async () => taskFn(controller.signal))();
+    const releaseTask = () => {
+      const current = this._locks.get(lockKey);
+      if (current?.token === token && current.controller === controller) {
+        current.controller = null;
+        current.resetReason = null;
+      }
+      this._release(lockKey, token);
+    };
+    taskPromise.then(releaseTask, releaseTask);
+    const cancellation = new Promise((_, reject) => {
+      abortListener = () => reject(abortError());
+      controller.signal.addEventListener("abort", abortListener, { once: true });
+    });
 
     if (ttl > 0) {
       timeoutTimer = setTimeout(() => {
-        const elapsed = performance.now() - this._perfStart;
+        const elapsed = performance.now() - startedAt;
         this.logger.debug(`${rid} 任务超时 (设:${ttl}ms|实:${elapsed.toFixed(1)}ms)`);
         controller.abort("Metis_TTL_Expired");
-        if (this._holder) this._holder.expired = true;
       }, ttl);
     }
 
     try {
-      return await taskFn(controller.signal);
+      return await Promise.race([taskPromise, cancellation]);
     } catch (err) {
-      if (controller.signal.aborted && controller.signal.reason === "Metis_TTL_Expired") {
-        throw new MetisError(`任务超过TTL时间限制 (${ttl}ms)`, "Metis_TTL_Expired");
-      }
+      if (controller.signal.aborted) throw abortError();
       throw err;
     } finally {
       if (timeoutTimer) clearTimeout(timeoutTimer);
-      this._release(id);
+      if (abortListener) controller.signal.removeEventListener("abort", abortListener);
     }
   }
 
-  async _acquire(id, waitTime, instant, priority = 0) {
-    if (this._isLocked && this._holder && this._holder.id === id) {
-      this._holder.reentryCount++;
-      return;
-    }
+  async acquire(id = "Unknown", waitTime = 0, instant = false) {
+    this._GuardAlive();
+    return this._acquire(id, waitTime, instant);
+  }
 
-    if (this._isLocked) {
+  release(key, token) {
+    this._release(key, token);
+  }
+
+  async _acquire(id, waitTime, instant) {
+    const key = this._perId ? id : "";
+    const waitMs = waitTime === true || waitTime === Infinity ? 0 : Math.max(0, Number(waitTime) || 0);
+    const lock = this._locks.get(key);
+    if (lock) {
+      if (lock.resetReason) throw new MetisError(`锁重置后仍在等待旧任务结束：${lock.resetReason}`, "Metis_Reset");
       if (instant) throw new MetisError("锁被占用", "Metis_Busy");
 
-      const { promise, resolve, reject } = Promise.withResolvers();
+      const { promise, resolve, reject } = withResolvers();
       let waitTimer = null;
-      if (waitTime > 0) {
+      if (waitMs > 0) {
         waitTimer = setTimeout(() => {
-          const idx = this._queue.findIndex((item) => item.resolve === resolve);
-          if (idx !== -1) this._queue.splice(idx, 1);
-          reject(new MetisError("等待超时", "Metis_Wait_Timeout"));
-        }, waitTime);
+          const idx = lock.waiters.findIndex((item) => item.resolve === resolve);
+          if (idx !== -1) lock.waiters.splice(idx, 1);
+          reject(new MetisError(`等锁超过 ${waitMs}ms 还没轮到`, "Metis_Wait_Timeout"));
+        }, waitMs);
       }
 
-      this._queue.push({ resolve, reject, timer: waitTimer, id, priority, timestamp: performance.now() });
-      this._queue.sort((a, b) => {
-        if (b.priority !== a.priority) return a.priority - b.priority;
-        return a.timestamp - b.timestamp;
-      });
-
+      lock.waiters.push({ resolve, reject, timer: waitTimer, timestamp: performance.now() });
+      lock.waiters.sort((a, b) => a.timestamp - b.timestamp);
       await promise;
+      lock.start = performance.now();
+      return { key, token: lock.token };
     }
 
-    this._isLocked = true;
-    this._holder = { id, reentryCount: 1 };
+    const fresh = { start: performance.now(), token: ++this._tokenSeq, waiters: [] };
+    this._locks.set(key, fresh);
+    return { key, token: fresh.token };
   }
 
-  _release(releaserId) {
-    if (!this._holder || (this._holder.id !== releaserId && !this._holder.expired)) return;
+  _release(key, token) {
+    const lock = this._locks.get(key);
+    if (!lock || lock.token !== token) return;
 
-    if (this._holder.reentryCount > 1) {
-      this._holder.reentryCount--;
-      return;
-    }
-
-    this._holder = null;
-    if (this._queue.length > 0) {
-      const next = this._queue.shift();
+    if (lock.waiters.length > 0) {
+      const next = lock.waiters.shift();
       if (next.timer) clearTimeout(next.timer);
+      lock.token = ++this._tokenSeq;
       next.resolve();
     } else {
-      this._isLocked = false;
+      this._locks.delete(key);
     }
   }
 
   emergencyReset(reason) {
-    const isHMR = reason.includes("HMR") || reason.includes("热重载") || reason.includes("Gen_Sync");
+    const isHMR = reason.includes("HMR") || reason.includes("热重载") || reason.includes("GEN_SYNC");
     if (isHMR) {
       this.logger.debug(`Metis:${this.name} | ${reason}`);
     } else {
       this.logger.warn(`[Metis:${this.name}] 强制重置: ${reason}`);
     }
-    while (this._queue.length > 0) {
-      const item = this._queue.shift();
-      if (item.timer) clearTimeout(item.timer);
-      item.reject(new MetisError(`锁强制重置: ${reason}`, "Metis_Reset"));
+    for (const [key, lock] of this._locks) {
+      for (const item of lock.waiters) {
+        if (item.timer) clearTimeout(item.timer);
+        item.reject(new MetisError(`锁被重置，等着的任务都停了：${reason}`, "Metis_Reset"));
+      }
+      lock.waiters.length = 0;
+      if (lock.controller) {
+        lock.resetReason = reason;
+        lock.controller.abort("Metis_Reset");
+      } else {
+        this._locks.delete(key);
+      }
     }
-    this._holder = null;
-    this._isLocked = false;
     if (this._regId) {
       Hestia.unregister(this._regId);
       this._regId = null;
@@ -662,12 +1031,22 @@ class Metis {
   }
 
   getStats() {
+    let queueLen = 0;
+    let holder = null;
+    let oldestStart = 0;
+    for (const [key, lock] of this._locks) {
+      queueLen += lock.waiters.length;
+      if (!oldestStart || (lock.start && lock.start < oldestStart)) {
+        holder = key;
+        oldestStart = lock.start || 0;
+      }
+    }
     return {
-      locked: this._isLocked,
-      holder: this._holder ? this._holder.id : null,
-      reentry: this._holder ? this._holder.reentryCount : 0,
-      queueLen: this._queue.length,
-      uptime: this._holder && this._holder.start ? performance.now() - this._holder.start : 0
+      locked: this._locks.size > 0,
+      holder,
+      reentry: 0,
+      queueLen,
+      uptime: oldestStart ? performance.now() - oldestStart : 0
     };
   }
 }
@@ -683,613 +1062,33 @@ const QuantumFlux = (fn, min = 0, max = 3600000) => {
   };
 };
 
-class Nyx {
-  static Proxy_Pro = [
-    ["clash", ["clashverge", "clashforwindows"], ["cfw", "clash-win64", "clash-linux", "clash-meta", "mihomo"], 0.75],
-    ["v2ray", ["v2rayn", "v2ray-core"], ["v2rayn-core", "v2rayng"], 0.75],
-    ["sing-box", ["singbox"], [], 0.8],
-    ["naive", ["naiveproxy"], [], 0.8],
-    ["hysteria", ["hysteria2"], [], 0.8],
-    ["shadowsocks", ["shadowsocksr", "ss-local"], [], 0.75],
-    ["trojan", ["trojan-go"], [], 0.8],
-    ["nekoray", ["nekobox"], [], 0.8],
-    ["tuic", [], [], 0.85],
-    ["proxy", ["vpn"], [], 0.7]
-  ].map(([name, aliases, secondary, threshold]) => {
-    const _nor = (s) => s.toLowerCase().replace(/[\s\-_.]/g, "");
-    return { name, aliases, secondary, threshold, _n: _nor(name), _a: aliases.map(_nor), _s: secondary.map(_nor) };
-  });
-
-  static #_bigramsReady = false;
-
-  static _bigramSet(s) {
-    return new Set(Array.from({ length: s.length - 1 }, (_, i) => (s.charCodeAt(i) << 16) | s.charCodeAt(i + 1)));
-  }
-
-  static _ensureBigrams() {
-    if (this.#_bigramsReady) return;
-    for (const e of this.Proxy_Pro) {
-      e._bg = this._bigramSet(e._n);
-      e._bgLen = e._n.length - 1;
-    }
-    this.#_bigramsReady = true;
-  }
-
-  static _nor(str) {
-    return str.toLowerCase().replace(/[\s\-_.]/g, "");
-  }
-
-  static _diceBigram(s1, entry, threshold) {
-    const { _bg, _bgLen } = entry;
-    if (!_bg) return 0;
-    const s1Len = s1.length;
-    const s1BgTotal = s1Len - 1;
-    if (s1BgTotal <= 0 || _bgLen <= 0) return s1 === entry._n ? 1 : 0;
-
-    const needed = Math.ceil((threshold * (s1BgTotal + _bgLen)) / 2);
-    let overlap = 0,
-      remaining = s1BgTotal;
-
-    for (let i = 0; i < s1BgTotal; i++) {
-      const bg = (s1.charCodeAt(i) << 16) | s1.charCodeAt(i + 1);
-      if (_bg.has(bg)) overlap++;
-      remaining--;
-      if (overlap + remaining < needed) return 0;
-    }
-
-    return (2 * overlap) / (s1BgTotal + _bgLen);
-  }
-
-  static _bitap(text, pattern, k = 1) {
-    const m = pattern.length;
-    if (m === 0) return text.length <= k ? 1 : 0;
-    if (m > 31) return null;
-
-    const mask = {};
-    for (let i = 0; i < m; i++) {
-      const c = pattern[i];
-      mask[c] = (mask[c] || 0) | (1 << i);
-    }
-
-    let R = Array.from({ length: k + 1 }, () => ~1);
-    let best = 0;
-
-    for (let i = 0; i < text.length; i++) {
-      const charMask = mask[text[i]] || 0;
-      let prev = R[0];
-      R[0] = ((R[0] << 1) | 1) & charMask;
-
-      for (let d = 1; d <= k; d++) {
-        const tmp = R[d];
-        R[d] = (((R[d] << 1) | 1) & charMask) | (prev << 1) | prev | (R[d - 1] << 1);
-        prev = tmp;
-      }
-
-      if ((R[k] & (1 << (m - 1))) !== 0) {
-        best = Math.max(best, 1 - k / Math.max(m, text.length));
-      }
-    }
-
-    return best;
-  }
-
-  static _againstMatrix(procName, entry) {
-    const s1 = this._nor(procName);
-    const { _n, _a, _s } = entry;
-
-    if (s1 === _n || s1.includes(_n)) return { matched: true, pattern: entry.name, score: 1.0, level: "primary" };
-
-    for (const alias of _a) {
-      if (s1 === alias || s1.includes(alias)) return { matched: true, pattern: entry.name, score: 0.95, level: "alias" };
-    }
-
-    for (const sec of _s) {
-      if (s1 === sec || s1.includes(sec)) return { matched: true, pattern: entry.name, score: 0.9, level: "secondary" };
-    }
-
-    this._ensureBigrams();
-
-    if (s1.length <= 8) {
-      const bitapScore = this._bitap(s1, _n, 2);
-      if (bitapScore !== null && bitapScore >= entry.threshold) {
-        return { matched: true, pattern: entry.name, score: bitapScore, level: "fuzzy" };
-      }
-    }
-
-    const score = this._diceBigram(s1, entry, entry.threshold);
-    if (score >= entry.threshold) return { matched: true, pattern: entry.name, score, level: "fuzzy" };
-
-    return null;
-  }
-
-  static fuzzyMatch(procName) {
-    for (const entry of this.Proxy_Pro) {
-      const result = this._againstMatrix(procName, entry);
-      if (result) return result;
-    }
-    return { matched: false, pattern: null, score: 0, level: null };
-  }
-
-  static async scan(agentGates = [], nativeIP = null, Hades = console, envData = null) {
-    const candidates = await this._buildDiscoveryPool(agentGates, Hades);
-
-    if (candidates.size === 0) {
-      return [];
-    }
-
-    const sniffPromises = Array.from(candidates.values()).map(async (candidate, idx) => {
-      const result = await this._evaluateCandidate(candidate, nativeIP, Hades, envData);
-      return result;
-    });
-
-    const results = (await Promise.all(sniffPromises)).filter(Boolean);
-
-    if (Hades?.D) {
-      const Protocol_Mode_Map = { socks5_direct: "直连模式", socks5_idle: "仅握手", unknown: "未验证" };
-      const logParts = results.map((r) => {
-        const modeStr = Protocol_Mode_Map[r.protocol] ?? r.modeDesc ?? "未知";
-        return `${r.port}(分:${r.score})[${modeStr}]`;
-      });
-      Hades.D(`代理端口池: ${logParts.length > 0 ? logParts.join(", ") : "无可用端口"}`);
-    }
-
-    results.sort((a, b) => {
-      if (a.verified !== b.verified) return a.verified ? -1 : 1;
-      if (a.protocol === "socks5" && b.protocol !== "socks5") return -1;
-      if (b.protocol === "socks5" && a.protocol !== "socks5") return 1;
-      return b.score - a.score;
-    });
-
-    return results;
-  }
-
-  static async _buildDiscoveryPool(agentGates, Hades) {
-    const pool = new Map();
-
-    const addPort = (port, score, source) => {
-      if (!port || isNaN(port)) return;
-      const p = parseInt(port, 10);
-      if (!pool.has(p)) pool.set(p, { port: p, score: 0, sources: new Set() });
-      const entry = pool.get(p);
-      entry.score = Math.min(100, entry.score + score);
-      entry.sources.add(source);
-    };
-
-    try {
-      const processPorts = await this._scanSystemProcesses();
-      processPorts.forEach((p) => addPort(p, 60, "os_process"));
-    } catch {}
-
-    if (Array.isArray(agentGates)) {
-      agentGates.forEach((p) => addPort(p, 40, "common_port"));
-    }
-
-    return pool;
-  }
-
-  static async _evaluateCandidate(candidate, nativeIP = null, Hades = console, envData = null) {
-    let protocol = null;
-    let verified = false;
-    let tunVerified = false;
-    let isDirectMode = false;
-
-    const s5Handshake = await this._sniffSocks5(candidate.port);
-
-    if (s5Handshake === "handshake" || s5Handshake === true) {
-      protocol = "socks5";
-      tunVerified = await this._probeS5Tun(candidate.port);
-      verified = tunVerified;
-
-      if (tunVerified && nativeIP) {
-        const proxyCheck = await this._probeS5RealIP(candidate.port, nativeIP);
-        if (proxyCheck) {
-          isDirectMode = proxyCheck.isDirect;
-
-          const puppV4 = envData?.network?.browser?.v4?.ip;
-          if (isDirectMode && puppV4 && puppV4 !== nativeIP) {
-            isDirectMode = false;
-          }
-
-          if (isDirectMode) {
-            tunVerified = false;
-            verified = false;
-            protocol = "socks5_direct";
-            candidate.modeDesc = "直连模式";
-          }
-        }
-      }
-
-      if (!tunVerified && protocol !== "socks5_direct") {
-        return candidate.score >= 60
-          ? {
-              host: "127.0.0.1",
-              port: candidate.port,
-              protocol: "socks5_idle",
-              source: "handshake_only",
-              verified: false,
-              tunVerified: false,
-              score: candidate.score,
-              modeDesc: "仅握手"
-            }
-          : null;
-      }
-
-      if (protocol === "socks5_direct") {
-        return candidate.score >= 60
-          ? {
-              host: "127.0.0.1",
-              port: candidate.port,
-              protocol: "socks5_direct",
-              source: "direct_mode_detected",
-              verified: false,
-              tunVerified: false,
-              isDirectMode: true,
-              score: candidate.score,
-              modeDesc: candidate.modeDesc || "直连模式"
-            }
-          : null;
-      }
-    } else {
-      const httpResult = await this._sniffHttp(candidate.port);
-      if (httpResult) {
-        protocol = "http";
-        verified = true;
-        candidate.modeDesc = "HTTP代理";
-      }
-    }
-
-    if (verified) {
-      return {
-        host: "127.0.0.1",
-        port: candidate.port,
-        protocol,
-        source: [...candidate.sources].join("+"),
-        verified: true,
-        tunVerified: true,
-        score: candidate.score,
-        modeDesc: candidate.modeDesc || "代理有效"
-      };
-    }
-
-    if (candidate.score >= 60) {
-      return {
-        host: "127.0.0.1",
-        port: candidate.port,
-        protocol: "unknown",
-        source: "os_process_unverified",
-        verified: false,
-        tunVerified: false,
-        score: candidate.score,
-        modeDesc: "未验证"
-      };
-    }
-
-    return null;
-  }
-
-  static _sniffSocks5(port) {
-    return new Promise((resolve) => {
-      const socket = new net.Socket();
-      socket.setTimeout(1500);
-      let resolved = false;
-      const finish = (res) => {
-        if (!resolved) {
-          resolved = true;
-          socket.destroy();
-          resolve(res);
-        }
-      };
-
-      socket.on("connect", () => socket.write(Buffer.from([0x05, 0x01, 0x00])));
-      socket.on("data", (data) => {
-        if (data.length >= 2 && data[0] === 0x05 && [0x00, 0x02, 0xff].includes(data[1])) {
-          finish("handshake");
-        } else {
-          finish(false);
-        }
-      });
-      socket.on("error", () => finish(false));
-      socket.on("timeout", () => finish(false));
-      socket.on("close", () => finish(false));
-      socket.connect(port, "127.0.0.1");
-    });
-  }
-
-  static _probeS5Tun(port, probeHost = "1.1.1.1", probePort = 80, timeout = 3000) {
-    return new Promise((resolve) => {
-      const socket = new net.Socket();
-      socket.setTimeout(timeout);
-      let step = 0;
-      let resolved = false;
-      const finish = (res) => {
-        if (!resolved) {
-          resolved = true;
-          socket.destroy();
-          resolve(res);
-        }
-      };
-
-      const hostBuf = Buffer.from(probeHost);
-      socket.on("connect", () => {
-        socket.write(Buffer.from([0x05, 0x01, 0x00]));
-      });
-
-      socket.on("data", (data) => {
-        if (step === 0) {
-          if (data[0] === 0x05 && data[1] === 0x00) {
-            step = 1;
-            const ipParts = probeHost.split(".").map(Number);
-            const connectReq = Buffer.from([0x05, 0x01, 0x00, 0x01, ...ipParts, (probePort >> 8) & 0xff, probePort & 0xff]);
-            socket.write(connectReq);
-          } else {
-            finish(false);
-          }
-        } else if (step === 1) {
-          if (data[0] === 0x05 && data[1] === 0x00) {
-            finish(true);
-          } else {
-            finish(false);
-          }
-        }
-      });
-
-      socket.on("error", () => finish(false));
-      socket.on("timeout", () => finish(false));
-      socket.connect(port, "127.0.0.1");
-    });
-  }
-
-  static async _probeS5RealIP(port, nativeIP, timeout = 5000) {
-    const ipCheckServices = [
-      { host: "api.ipify.org", path: "/?format=json", field: "ip" },
-      { host: "ipapi.co", path: "/json/", field: "ip" },
-      { host: "free.freeipapi.com", path: "/api/json/", field: "ipAddress" }
-    ];
-
-    for (const service of ipCheckServices) {
-      try {
-        const proxyIP = await this._getIPViaSocks5(port, service.host, service.path, timeout);
-        if (proxyIP) {
-          const isDirect = proxyIP === nativeIP;
-          return {
-            proxyIP,
-            nativeIP,
-            isDirect,
-            service: service.host
-          };
-        }
-      } catch {}
-    }
-    return null;
-  }
-
-  static _getIPViaSocks5(proxyPort, targetHost, targetPath, timeout = 5000) {
-    return new Promise((resolve, reject) => {
-      const socket = new net.Socket();
-      socket.setTimeout(timeout);
-      let step = 0;
-      let resolved = false;
-      let responseBuffer = Buffer.alloc(0);
-
-      const finish = (res) => {
-        if (!resolved) {
-          resolved = true;
-          socket.destroy();
-          resolve(res);
-        }
-      };
-
-      const fail = (err) => {
-        if (!resolved) {
-          resolved = true;
-          socket.destroy();
-          reject(err);
-        }
-      };
-
-      socket.on("connect", () => {
-        socket.write(Buffer.from([0x05, 0x01, 0x00]));
-      });
-
-      socket.on("data", (data) => {
-        if (step === 0) {
-          if (data[0] === 0x05 && data[1] === 0x00) {
-            step = 1;
-            const hostBuf = Buffer.from(targetHost);
-            const connectReq = Buffer.concat([Buffer.from([0x05, 0x01, 0x00, 0x03, hostBuf.length]), hostBuf, Buffer.from([(443 >> 8) & 0xff, 443 & 0xff])]);
-            socket.write(connectReq);
-          } else {
-            fail(new Error("SOCKS5认证失败"));
-          }
-        } else if (step === 1) {
-          if (data[0] === 0x05 && data[1] === 0x00) {
-            step = 2;
-            const tlsSocket = tls.connect(
-              {
-                socket: socket,
-                servername: targetHost,
-                rejectUnauthorized: false
-              },
-              () => {
-                tlsSocket.write(`GET ${targetPath} HTTP/1.1\r\nHost: ${targetHost}\r\nUser-Agent: CowCoo/1.0\r\nConnection: close\r\n\r\n`);
-              }
-            );
-
-            tlsSocket.on("data", (chunk) => {
-              responseBuffer = Buffer.concat([responseBuffer, chunk]);
-            });
-
-            tlsSocket.on("end", () => {
-              try {
-                const response = responseBuffer.toString();
-                const bodyMatch = response.match(/\r\n\r\n([\s\S]+)/);
-                if (bodyMatch) {
-                  const body = JSON.parse(bodyMatch[1]);
-                  const ip = body.ip || body.ipAddress;
-                  if (ip) finish(ip);
-                  else fail(new Error("响应中未找到IP"));
-                } else {
-                  fail(new Error("HTTP响应格式无效"));
-                }
-              } catch (e) {
-                fail(e);
-              }
-            });
-
-            tlsSocket.on("error", fail);
-          } else {
-            fail(new Error("SOCKS5连接失败"));
-          }
-        }
-      });
-
-      socket.on("error", fail);
-      socket.on("timeout", () => fail(new Error("连接超时")));
-      socket.connect(proxyPort, "127.0.0.1");
-    });
-  }
-
-  static _sniffHttp(port) {
-    return new Promise((resolve) => {
-      const socket = new net.Socket();
-      socket.setTimeout(1500);
-      let resolved = false;
-      const finish = (res) => {
-        if (!resolved) {
-          resolved = true;
-          socket.destroy();
-          resolve(res);
-        }
-      };
-
-      socket.on("connect", () => {
-        socket.write("CONNECT www.google.com:80 HTTP/1.1\r\nHost: www.google.com:80\r\n\r\n");
-      });
-      socket.on("data", (data) => {
-        const str = data.toString();
-        if (/HTTP\/1\.[01] (200|403|407|502|503)/.test(str)) {
-          finish(true);
-        } else {
-          finish(false);
-        }
-      });
-      socket.on("error", () => finish(false));
-      socket.on("timeout", () => finish(false));
-      socket.on("close", () => finish(false));
-      socket.connect(port, "127.0.0.1");
-    });
-  }
-
-  static async _scanSystemProcesses() {
-    const platform = os.platform();
-    const ports = new Set();
-
-    if (platform === "win32") {
-      try {
-        const netstatOut = await this._execFile("netstat", ["-ano", "-p", "tcp"]);
-        const lines = netstatOut.split("\n");
-        const pidMap = new Map();
-
-        for (const line of lines) {
-          const parts = line.trim().split(/\s+/);
-          if (parts.length > 4 && parts[3] === "LISTENING") {
-            const localAddr = parts[1];
-            const pid = parts[4];
-            const port = parseInt(localAddr.split(":").pop());
-            if (localAddr.includes("127.0.0.1") || localAddr.includes("0.0.0.0") || localAddr.startsWith("[")) {
-              pidMap.set(pid, port);
-            }
-          }
-        }
-
-        if (pidMap.size > 0) {
-          const tasklistOut = await this._execFile("tasklist", ["/FO", "CSV", "/NH"]);
-          const taskLines = tasklistOut.split("\r\n");
-          for (const line of taskLines) {
-            const parts = line.split(",");
-            if (parts.length < 2) continue;
-            const procName = parts[0].replace(/"/g, "").toLowerCase();
-            const pid = parts[1].replace(/"/g, "");
-
-            const matchResult = this.fuzzyMatch(procName, 0.75);
-            if (matchResult.matched) {
-              if (pidMap.has(pid)) ports.add(pidMap.get(pid));
-            }
-          }
-        }
-      } catch (e) {}
-    } else if (platform === "linux") {
-      try {
-        const tcpContent = await fsPromises.readFile("/proc/net/tcp", "utf-8");
-        const inodes = new Map();
-        const lines = tcpContent.split("\n").slice(1);
-        for (const line of lines) {
-          const parts = line.trim().split(/\s+/);
-          if (parts.length < 10) continue;
-          if (parts[3] !== "0A") continue;
-          const port = parseInt(parts[1].split(":")[1], 16);
-          const inode = parts[9];
-          inodes.set(inode, port);
-        }
-
-        const pids = await fsPromises.readdir("/proc");
-        let loopCount = 0;
-
-        for (const pid of pids) {
-          if (!/^\d+$/.test(pid)) continue;
-
-          if (++loopCount % 50 === 0) await new Promise((r) => setImmediate(r));
-
-          try {
-            const commPath = `/proc/${pid}/comm`;
-            const comm = (await fsPromises.readFile(commPath, "utf-8")).trim().toLowerCase();
-            const matchResult = this.fuzzyMatch(comm, 0.75);
-            if (!matchResult.matched) continue;
-            const fdDir = `/proc/${pid}/fd`;
-            const fds = await fsPromises.readdir(fdDir);
-            for (const fd of fds) {
-              try {
-                const link = await fsPromises.readlink(path.join(fdDir, fd));
-                const match = link.match(/socket:\[(\d+)\]/);
-                if (match) {
-                  const inode = match[1];
-                  if (inodes.has(inode)) ports.add(inodes.get(inode));
-                }
-              } catch {}
-            }
-          } catch {}
-        }
-      } catch (e) {}
-    }
-    return ports;
-  }
-
-  static _execFile(cmd, args) {
-    return new Promise((resolve, reject) => {
-      const cp = spawn(cmd, args, { windowsHide: true });
-      let out = "";
-      cp.stdout.on("data", (d) => (out += d));
-      cp.on("close", () => resolve(out));
-      cp.on("error", reject);
-    });
-  }
-}
-
 class Hermes {
   static #cache = new Map();
   static #envCache = null;
   static #envCacheTime = 0;
   static #ENV_TTL = 10 * 60 * 1000;
-  static #TTL_POOL = 1209600;
   static #senseDepth = 0;
   static #senseCache = null;
   static #senseCacheTime = 0;
   static #SENSE_TTL = 15000;
   static #CACHE_PATH = path.join(process.cwd(), "temp", "CowCoo", "NetWork", "ipconfig.json");
   static #IP_CACHE_TTL = 600 * 1000;
-  static #Default_Max_Body_Bytes = 1024 * 1024;
-  static #Default_Max_Handshake_Bytes = 64 * 1024;
-  static #agents = new Set();
+  static #pools = (() => {
+    const slot = Symbol.for("Yz.CowCoo.MBT.Hermes.Pool.v1");
+    if (!global[slot]) global[slot] = new Map();
+    return global[slot];
+  })();
+  static #proxyCache = { value: undefined, at: 0, pending: null };
+  static #PROXY_TTL = 30 * 1000;
+  static #PROXY_TTL_HARD = 5 * 60 * 1000;
+
+  static _getPools() {
+    return this.#pools;
+  }
+
+  static _getCachedEnv() {
+    return this.#envCache && Date.now() - this.#envCacheTime < this.#ENV_TTL ? this.#envCache : null;
+  }
 
   static async #ensureDir(filePath) {
     try {
@@ -1320,12 +1119,18 @@ class Hermes {
   static cleanup() {
     this.#cache.clear();
     this.#envCache = null;
-    for (const agent of this.#agents) {
+    this.#envCacheTime = 0;
+    this.#proxyCache.value = undefined;
+    this.#proxyCache.at = 0;
+    this.#proxyCache.pending = null;
+    HermesClientMod?.cleanup?.();
+    for (const [key, pool] of Array.from(this.#pools.entries())) {
+      this.#pools.delete(key);
       try {
-        agent.destroy();
-      } catch (e) {}
+        pool?.agent?.destroy?.();
+      } catch {}
     }
-    this.#agents.clear();
+    this.#pools.clear();
   }
 
   static enterSense() {
@@ -1353,6 +1158,26 @@ class Hermes {
   }
 
   static async getSystemProxy(Hades = console) {
+    const cache = this.#proxyCache;
+    const now = Date.now();
+    if (cache.value !== undefined && now - cache.at < this.#PROXY_TTL) return cache.value;
+    if (!cache.pending) {
+      cache.pending = this.#Probe_SystemProxy(Hades)
+        .then((value) => {
+          cache.value = value ?? null;
+          cache.at = Date.now();
+          return cache.value;
+        })
+        .catch(() => (cache.value === undefined ? null : cache.value))
+        .finally(() => {
+          cache.pending = null;
+        });
+    }
+    if (cache.value !== undefined && now - cache.at < this.#PROXY_TTL_HARD) return cache.value;
+    return cache.pending;
+  }
+
+  static async #Probe_SystemProxy(Hades = console) {
     const normalizeEntry = (scheme, host, port, raw) => {
       const parsed = parseInt(port, 10);
       if (!host || !Number.isFinite(parsed)) return null;
@@ -1482,7 +1307,7 @@ class Hermes {
       if (pacMatch) {
         const pacUrl = pacMatch[1].trim();
         try {
-          const res = await this.request(pacUrl, { timeout: 3000 });
+          const res = await this.request(pacUrl, { timeout: 3000, allowPrivate: true, skipRoute: true, skipSense: true, retries: 0 });
           if (res.success && res.body) {
             const match = res.body.match(/(?:PROXY|SOCKS5?|HTTP)s?\s+([a-zA-Z0-9.-]+:\d+)/i);
             if (match && match[1]) {
@@ -1559,11 +1384,7 @@ class Hermes {
     if (useCache && cacheKey) {
       if (this.#cache.has(cacheKey)) {
         const { val, exp } = this.#cache.get(cacheKey);
-        if (Date.now() < exp) {
-          const v4Ok = !val.v4Ip || val.v4Ip === "N/A" || net.isIPv4(val.v4Ip);
-          const v6Ok = !val.v6Ip || val.v6Ip === "N/A" || net.isIPv6(val.v6Ip);
-          if (v4Ok && v6Ok) return val;
-        }
+        if (Date.now() < exp) return val;
         this.#cache.delete(cacheKey);
       }
     }
@@ -1580,8 +1401,8 @@ class Hermes {
     return result;
   }
 
-  static async getHostProfile(Hades = console) {
-    if (DockerMod?.getHostProfile) return DockerMod.getHostProfile(Hades);
+  static async getHostProfile() {
+    if (DockerMod?.getHostProfile) return DockerMod.getHostProfile();
     const platform = os.platform();
     const release = os.release();
     return { platform, release, isDocker: false, container: { dockerenv: false, containerenv: false, cgroup: null, kubernetes: false, hint: null } };
@@ -1696,13 +1517,12 @@ class Hermes {
     try {
       return await fn();
     } catch (e) {
-      if (Hades) Hades.D(`${tag}${e?.message ? `: ${e.message}` : ""}`);
       return fallback;
     }
   }
   static async getRandomRawTarget(logger = null) {
-    const Hades = logger ? getHades(logger) : { O: () => {}, D: () => {}, W: () => {}, E: () => {} };
-    await Nomos.CleanDataPool("UAPool", Hades);
+    const Hades = logger ? getHades(logger) : Silent_Hades;
+    await Nomos.CleanDataPool("UA_Pool", Hades);
     const repoPool = await Nomos.CleanDataPool("RepoPool", Hades);
     if (!Array.isArray(repoPool) || repoPool.length === 0) return null;
     const repo = repoPool[MBTMath.Range(0, repoPool.length - 1)];
@@ -1727,479 +1547,46 @@ class Hermes {
     return `${cleanPrefix}/${cleanURL.replace(/^\/+/, "")}`;
   }
 
-  static #Build_Limit_Error(code, message) {
-    const error_item = new Error(message);
-    error_item.code = code;
-    return error_item;
-  }
-
-  static #Resolve_Byte_Limit(value, fallback) {
-    const numeric_value = Number(value);
-    if (Number.isFinite(numeric_value) && numeric_value > 0) return Math.floor(numeric_value);
-    return fallback;
-  }
-
-  static #Collect_Body_Limit(stream, max_body_bytes) {
-    const body_limit = this.#Resolve_Byte_Limit(max_body_bytes, this.#Default_Max_Body_Bytes);
-    return new Promise((resolve, reject) => {
-      const chunks = [];
-      let total_bytes = 0;
-      let settled = false;
-
-      const cleanup = () => {
-        stream.off("data", on_data);
-        stream.off("end", on_end);
-        stream.off("error", on_error);
-      };
-
-      const fail = (err) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(err);
-      };
-
-      const on_error = (err) => fail(err);
-      const on_data = (chunk) => {
-        total_bytes += chunk.length;
-        if (total_bytes > body_limit) {
-          const limit_error = this.#Build_Limit_Error("E_Http_Body_Limit", `HTTP响应体超限(${total_bytes}/${body_limit})`);
-          if (typeof stream.destroy === "function") stream.destroy(limit_error);
-          return fail(limit_error);
-        }
-        chunks.push(chunk);
-      };
-      const on_end = () => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        try {
-          resolve(Buffer.concat(chunks).toString("utf-8"));
-        } catch (err) {
-          reject(err);
-        }
-      };
-
-      stream.on("data", on_data);
-      stream.on("end", on_end);
-      stream.on("error", on_error);
+  static async #Fallback_Request(url, options = {}) {
+    return new Promise((resolve) => {
+      let target;
+      try {
+        target = new URL(url);
+      } catch {
+        return resolve({ success: false, status: 0, headers: null, body: null, error: { code: "E_Http_Url_Invalid", message: "请求地址无法解析", phase: "parse", retriable: false } });
+      }
+      const lib = target.protocol === "http:" ? http : https;
+      const req = lib.request(url, { method: String(options.method || "GET").toUpperCase(), timeout: Number(options.timeout) || 5000, headers: options.headers || {} }, (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve({ success: true, status: res.statusCode, headers: res.headers, body: options.buffer ? Buffer.concat(chunks) : Buffer.concat(chunks).toString("utf8") }));
+      });
+      req.on("error", (err) => resolve({ success: false, status: 0, headers: null, body: null, error: { code: err?.code || "E_Http_Network", message: err?.message || "网络请求失败", phase: "connect", retriable: true } }));
+      req.on("timeout", () => req.destroy(new Error("请求超时")));
+      req.end();
     });
   }
 
   static async request(url, options = {}, redirects = 0) {
-    if (redirects > 3) return { success: false, error: new Error("重定向次数过多") };
-    const { timeout = 10000, method = "GET", headers = {}, signal, skipUAPool = false, family = 0, skipSense = false, proxy = null, forceProxy = false } = options;
-    const max_body_bytes = this.#Resolve_Byte_Limit(options.max_body_bytes ?? options.maxBodyBytes, this.#Default_Max_Body_Bytes);
-    const max_handshake_bytes = this.#Resolve_Byte_Limit(options.max_handshake_bytes ?? options.maxHandshakeBytes, this.#Default_Max_Handshake_Bytes);
-    const isGitcode = url.includes("gitcode.com");
-    const effSkipSense = skipSense || (isGitcode && !forceProxy);
-    const isHttp = url.startsWith("http:");
-
-    let agent = null;
-    let useProxy = false;
-    let proxyHost = null;
-    let proxyPort = null;
-    let proxyScheme = null;
-    let shuffledCiphers = undefined;
-    let finalFamily = family;
-
-    if (!isHttp) {
-      const defaultCiphers = tls.DEFAULT_CIPHERS.split(":");
-      shuffledCiphers = MBTMath.Shuffle(defaultCiphers).join(":");
-    }
-
-    try {
-      const target = new URL(url);
-      const noProxy = this.#isNoProxy(target.hostname);
-      if (proxy && proxy.host && Number.isFinite(proxy.port)) {
-        if (!noProxy || forceProxy) {
-          useProxy = true;
-          proxyHost = proxy.host;
-          proxyPort = proxy.port;
-          proxyScheme = proxy.scheme || "http";
-        }
-      } else if (!effSkipSense) {
-        const envData = this.#envCache && Date.now() - this.#envCacheTime < this.#ENV_TTL ? this.#envCache : null;
-        const sense = await this.getSenseSnapshot(envData);
-        const mode = sense?.mode;
-        if (mode === Proteus.State.V6_TURBO) finalFamily = 6;
-        const sysProxy = await this.getSystemProxy();
-        const proxyContext = sense?.vector?.proxyContext || null;
-        const entry = (() => {
-          if (sysProxy && Array.isArray(sysProxy.entries) && sysProxy.entries.length > 0) {
-            const pick = (schemes) => sysProxy.entries.find((e) => schemes.includes(e.scheme));
-            return pick(["http"]) || pick(["https"]) || pick(["socks5", "socks"]) || sysProxy.entries[0];
-          }
-          if (sysProxy && sysProxy.host && Number.isFinite(sysProxy.port)) {
-            return { host: sysProxy.host, port: sysProxy.port, scheme: sysProxy.scheme || "http" };
-          }
-          if (proxyContext && proxyContext.host && proxyContext.port) {
-            return { host: proxyContext.host, port: proxyContext.port, scheme: proxyContext.protocol || "http" };
-          }
-          return null;
-        })();
-        if (entry && mode !== Proteus.State.AIRLOCK && !noProxy) {
-          useProxy = true;
-          proxyHost = entry.host;
-          proxyPort = entry.port;
-          proxyScheme = entry.scheme || "http";
-        }
-      }
-    } catch {}
-
-    if (!useProxy) {
-      const baseOpts = { keepAlive: true, maxSockets: 10, maxFreeSockets: 5, timeout: 30000 };
-      agent = isHttp ? new http.Agent(baseOpts) : new https.Agent({ ciphers: shuffledCiphers, minVersion: "TLSv1.2", ...baseOpts });
-      this.#agents.add(agent);
-      const agentId = `HttpAgent:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
-      Hestia.register("HttpAgent", agentId, agent, () => {
-        try {
-          agent.destroy();
-        } catch (e) {}
-      });
-    }
-
-    const ua = skipUAPool ? null : await Nomos.CleanDataPool("UAPool", Hades, { randomUA: true });
-    const requestModule = isHttp ? http : https;
-    const baseHeaders = { Connection: "keep-alive", ...headers };
-    if (ua) baseHeaders["User-Agent"] = ua;
-
-    if (useProxy) {
-      return this.#proxyRequest(
-        url,
-        { method, timeout, signal, headers: baseHeaders, family: finalFamily, ciphers: shuffledCiphers, max_body_bytes, max_handshake_bytes },
-        { host: proxyHost, port: proxyPort, scheme: proxyScheme },
-        { ...options, max_body_bytes, max_handshake_bytes, maxBodyBytes: max_body_bytes, maxHandshakeBytes: max_handshake_bytes },
-        redirects
-      );
-    }
-
-    return new Promise((resolve) => {
-      const req = requestModule.request(url, { method, agent, timeout, signal, family: finalFamily, headers: baseHeaders }, (res) => {
-        if (res.statusCode === 418 && isGitcode) {
-          req.destroy();
-          resolve({ success: false, status: 418, body: null, error: new Error("请求失败") });
-          return;
-        }
-
-        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-          let nextUrl = res.headers.location;
-          if (!nextUrl.startsWith("http")) nextUrl = new URL(nextUrl, url).href;
-          return resolve(this.request(nextUrl, options, redirects + 1));
-        }
-
-        this.#Collect_Body_Limit(res, max_body_bytes)
-          .then((body) => {
-            resolve({ success: true, status: res.statusCode, body });
-          })
-          .catch((err) => {
-            req.destroy();
-            resolve({ success: false, status: res.statusCode || 0, body: null, error: err });
-          });
-      });
-      const fail = (err) => {
-        if (!req.destroyed) req.destroy();
-        resolve({ success: false, status: 0, body: null, error: err });
-      };
-      req.on("error", (err) => {
-        if (err.name !== "AbortError") fail(err);
-      });
-      req.on("timeout", () => fail(new Error("请求超时")));
-      if (signal?.aborted) req.destroy();
-      req.end();
-    });
+    const client = HermesClientMod ?? (await HermesClientModule());
+    if (client?.request) return client.request(url, options, redirects);
+    return this.#Fallback_Request(url, options);
   }
 
-  static #isNoProxy(hostname) {
-    const val = process.env.NO_PROXY || process.env.no_proxy || "";
-    if (!val) return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-    if (val === "*") return true;
-    const list = val
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .filter(Boolean)
-      .map((entry) => entry.split(":")[0]);
-    const hn = String(hostname || "").toLowerCase();
-    if (!hn) return false;
-    if (hn === "localhost" || hn === "127.0.0.1" || hn === "::1") return true;
-    return list.some((entry) => {
-      if (entry.startsWith(".")) return hn.endsWith(entry);
-      return hn === entry;
-    });
+  static createCookieJar() {
+    if (HermesClientMod?.createCookieJar) return HermesClientMod.createCookieJar();
+    throw new MetisError("网络客户端还没加载完成，Cookie 罐暂时用不了", "E_Hermes_Not_Ready");
   }
 
-  static #proxyRequest(url, reqOptions, proxy, options, redirects) {
-    const scheme = String(proxy.scheme || "http").toLowerCase();
-    const isHttp = url.startsWith("http:");
-    if (scheme.startsWith("socks")) {
-      return isHttp ? this.#httpViaSocks(url, reqOptions, proxy, options, redirects) : this.#httpsViaSocks(url, reqOptions, proxy, options, redirects);
-    }
-    return isHttp ? this.#httpViaProxy(url, reqOptions, proxy, options, redirects) : this.#httpsViaProxy(url, reqOptions, proxy, options, redirects);
-  }
-
-  static #httpViaProxy(url, opts, proxy, options, redirects) {
-    return new Promise((resolve) => {
-      const target = new URL(url);
-      const headers = { ...opts.headers, Host: target.hostname };
-      const req = http.request({ host: proxy.host, port: proxy.port, method: opts.method, timeout: opts.timeout, headers, path: url, family: opts.family }, (res) => {
-        if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-          let nextUrl = res.headers.location;
-          if (!nextUrl.startsWith("http")) nextUrl = new URL(nextUrl, url).href;
-          return resolve(this.request(nextUrl, options, redirects + 1));
-        }
-        this.#Collect_Body_Limit(res, opts.max_body_bytes)
-          .then((body) => resolve({ success: true, status: res.statusCode, body }))
-          .catch((err) => resolve({ success: false, status: res.statusCode || 0, body: null, error: err }));
-      });
-      req.on("error", (err) => resolve({ success: false, status: 0, body: null, error: err }));
-      req.on("timeout", () => resolve({ success: false, status: 0, body: null, error: new Error("请求超时") }));
-      if (opts.signal?.aborted) req.destroy();
-      req.end();
-    });
-  }
-
-  static #httpsViaProxy(url, opts, proxy, options, redirects) {
-    return new Promise((resolve) => {
-      const target = new URL(url);
-      const targetPort = target.port ? Number(target.port) : 443;
-      const connectReq = http.request({
-        host: proxy.host,
-        port: proxy.port,
-        method: "CONNECT",
-        path: `${target.hostname}:${targetPort}`,
-        timeout: opts.timeout,
-        headers: { Host: `${target.hostname}:${targetPort}`, Connection: "keep-alive", "Proxy-Connection": "keep-alive" }
-      });
-      const onFail = (err) => resolve({ success: false, status: 0, body: null, error: err });
-      connectReq.on("connect", (res, socket) => {
-        if (res.statusCode !== 200) {
-          socket.destroy();
-          return onFail(new Error(`代理连接失败: ${res.statusCode}`));
-        }
-        const tlsSocket = tls.connect({
-          socket,
-          servername: target.hostname,
-          minVersion: "TLSv1.2",
-          ciphers: opts.ciphers
-        });
-        tlsSocket.on("error", (err) => onFail(err));
-        const req = https.request(
-          {
-            host: target.hostname,
-            method: opts.method,
-            path: target.pathname + (target.search || ""),
-            headers: opts.headers,
-            createConnection: () => tlsSocket,
-            agent: false,
-            timeout: opts.timeout
-          },
-          (res) => {
-            if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-              let nextUrl = res.headers.location;
-              if (!nextUrl.startsWith("http")) nextUrl = new URL(nextUrl, url).href;
-              return resolve(this.request(nextUrl, options, redirects + 1));
-            }
-            this.#Collect_Body_Limit(res, opts.max_body_bytes)
-              .then((body) => resolve({ success: true, status: res.statusCode, body }))
-              .catch((err) => onFail(err));
-          }
-        );
-        req.on("error", onFail);
-        req.on("timeout", () => onFail(new Error("请求超时")));
-        if (opts.signal?.aborted) req.destroy();
-        req.end();
-      });
-      connectReq.on("error", onFail);
-      connectReq.on("timeout", () => onFail(new Error("请求超时")));
-      if (opts.signal?.aborted) connectReq.destroy();
-      connectReq.end();
-    });
-  }
-
-  static #readExact(socket, size, timeout, signal, max_handshake_bytes) {
-    return new Promise((resolve, reject) => {
-      let buffer = Buffer.alloc(0);
-      let timer = null;
-      const max_bytes = this.#Resolve_Byte_Limit(max_handshake_bytes, this.#Default_Max_Handshake_Bytes);
-      const cleanup = () => {
-        if (timer) clearTimeout(timer);
-        socket.off("data", onData);
-        socket.off("error", onError);
-        socket.off("close", onClose);
-        if (signal) signal.removeEventListener("abort", onAbort);
-      };
-      const onAbort = () => {
-        cleanup();
-        reject(new Error("请求中止"));
-      };
-      const onError = (err) => {
-        cleanup();
-        reject(err);
-      };
-      const onClose = () => {
-        cleanup();
-        reject(new Error("连接已关闭"));
-      };
-      const onData = (chunk) => {
-        if (buffer.length + chunk.length > max_bytes) {
-          cleanup();
-          return reject(this.#Build_Limit_Error("E_Socks_Handshake_Limit", `SOCKS握手数据超限(${buffer.length + chunk.length}/${max_bytes})`));
-        }
-        try {
-          buffer = Buffer.concat([buffer, chunk]);
-        } catch (err) {
-          cleanup();
-          return reject(this.#Build_Limit_Error("E_Socks_Buffer_Concat", err?.message || "SOCKS握手缓冲拼接失败"));
-        }
-        if (buffer.length >= size) {
-          const out = buffer.slice(0, size);
-          const rest = buffer.slice(size);
-          if (rest.length) socket.unshift(rest);
-          cleanup();
-          resolve(out);
-        }
-      };
-      if (size > max_bytes) {
-        return reject(this.#Build_Limit_Error("E_Socks_Handshake_Limit", `SOCKS读取长度超限(${size}/${max_bytes})`));
-      }
-      if (timeout) timer = setTimeout(() => onError(new Error("请求超时")), timeout);
-      if (signal) signal.addEventListener("abort", onAbort, { once: true });
-      socket.on("data", onData);
-      socket.on("error", onError);
-      socket.on("close", onClose);
-    });
-  }
-
-  static async #socksConnect(targetHost, targetPort, proxy, timeout, signal, max_handshake_bytes) {
-    return new Promise((resolve, reject) => {
-      const socket = net.connect({ host: proxy.host, port: proxy.port }, async () => {
-        try {
-          socket.write(Buffer.from([0x05, 0x01, 0x00]));
-          const greet = await this.#readExact(socket, 2, timeout, signal, max_handshake_bytes);
-          if (greet[1] !== 0x00) throw new Error("SOCKS 认证失败");
-          const addrType = net.isIPv4(targetHost) ? 0x01 : 0x03;
-          let addrBuf;
-          if (addrType === 0x01) addrBuf = Buffer.from(targetHost.split(".").map((n) => parseInt(n, 10)));
-          else {
-            const hostBuf = Buffer.from(targetHost, "utf8");
-            addrBuf = Buffer.concat([Buffer.from([hostBuf.length]), hostBuf]);
-          }
-          const portBuf = Buffer.from([(targetPort >> 8) & 0xff, targetPort & 0xff]);
-          const req = Buffer.concat([Buffer.from([0x05, 0x01, 0x00, addrType]), addrBuf, portBuf]);
-          socket.write(req);
-          const head = await this.#readExact(socket, 4, timeout, signal, max_handshake_bytes);
-          if (head[1] !== 0x00) throw new Error("SOCKS 连接失败");
-          const repType = head[3];
-          if (repType === 0x01) await this.#readExact(socket, 6, timeout, signal, max_handshake_bytes);
-          else if (repType === 0x04) await this.#readExact(socket, 18, timeout, signal, max_handshake_bytes);
-          else if (repType === 0x03) {
-            const lenBuf = await this.#readExact(socket, 1, timeout, signal, max_handshake_bytes);
-            await this.#readExact(socket, lenBuf[0] + 2, timeout, signal, max_handshake_bytes);
-          }
-          resolve(socket);
-        } catch (e) {
-          socket.destroy();
-          reject(e);
-        }
-      });
-      socket.on("error", reject);
-    });
-  }
-
-  static #httpViaSocks(url, opts, proxy, options, redirects) {
-    return new Promise(async (resolve) => {
-      try {
-        const target = new URL(url);
-        const port = target.port ? Number(target.port) : 80;
-        const socket = await this.#socksConnect(target.hostname, port, proxy, opts.timeout, opts.signal, opts.max_handshake_bytes);
-        const req = http.request(
-          {
-            host: target.hostname,
-            port,
-            method: opts.method,
-            path: target.pathname + (target.search || ""),
-            headers: opts.headers,
-            createConnection: () => socket,
-            agent: false,
-            timeout: opts.timeout
-          },
-          (res) => {
-            if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-              let nextUrl = res.headers.location;
-              if (!nextUrl.startsWith("http")) nextUrl = new URL(nextUrl, url).href;
-              return resolve(this.request(nextUrl, options, redirects + 1));
-            }
-            this.#Collect_Body_Limit(res, opts.max_body_bytes)
-              .then((body) => resolve({ success: true, status: res.statusCode, body }))
-              .catch((err) => resolve({ success: false, status: res.statusCode || 0, body: null, error: err }));
-          }
-        );
-        req.on("error", (err) => resolve({ success: false, status: 0, body: null, error: err }));
-        req.on("timeout", () => resolve({ success: false, status: 0, body: null, error: new Error("请求超时") }));
-        if (opts.signal?.aborted) req.destroy();
-        req.end();
-      } catch (err) {
-        resolve({ success: false, status: 0, body: null, error: err });
-      }
-    });
-  }
-
-  static #httpsViaSocks(url, opts, proxy, options, redirects) {
-    return new Promise(async (resolve) => {
-      try {
-        const target = new URL(url);
-        const port = target.port ? Number(target.port) : 443;
-        const socket = await this.#socksConnect(target.hostname, port, proxy, opts.timeout, opts.signal, opts.max_handshake_bytes);
-        const tlsSocket = tls.connect({ socket, servername: target.hostname, minVersion: "TLSv1.2", ciphers: opts.ciphers });
-        tlsSocket.on("error", (err) => resolve({ success: false, status: 0, body: null, error: err }));
-        const req = https.request(
-          {
-            host: target.hostname,
-            port,
-            method: opts.method,
-            path: target.pathname + (target.search || ""),
-            headers: opts.headers,
-            createConnection: () => tlsSocket,
-            agent: false,
-            timeout: opts.timeout
-          },
-          (res) => {
-            if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
-              let nextUrl = res.headers.location;
-              if (!nextUrl.startsWith("http")) nextUrl = new URL(nextUrl, url).href;
-              return resolve(this.request(nextUrl, options, redirects + 1));
-            }
-            this.#Collect_Body_Limit(res, opts.max_body_bytes)
-              .then((body) => resolve({ success: true, status: res.statusCode, body }))
-              .catch((err) => resolve({ success: false, status: res.statusCode || 0, body: null, error: err }));
-          }
-        );
-        req.on("error", (err) => resolve({ success: false, status: 0, body: null, error: err }));
-        req.on("timeout", () => resolve({ success: false, status: 0, body: null, error: new Error("请求超时") }));
-        if (opts.signal?.aborted) req.destroy();
-        req.end();
-      } catch (err) {
-        resolve({ success: false, status: 0, body: null, error: err });
-      }
-    });
-  }
-
-  static #getCache(key) {
-    const entry = this.#cache.get(key);
-    if (entry && Date.now() < entry.exp) return entry.val;
-    this.#cache.delete(key);
-    return null;
-  }
-
-  static #setCache(key, val, ttlSeconds) {
-    this.#cache.set(key, { val, exp: Date.now() + ttlSeconds * 1000 });
+  static buildStealthHeaders(targetUrl, options = {}) {
+    if (HermesClientMod?.buildStealthHeaders) return HermesClientMod.buildStealthHeaders(targetUrl, options);
+    throw new MetisError("网络客户端还没加载完成，请求头生成器暂时用不了", "E_Hermes_Not_Ready");
   }
 
   static async getEnvSnapshot(Hades = console) {
     try {
-      if (Hades && typeof Hades.D === "function") Hades.D(`网络态势感知启动中...`);
 
-      const randomUA = await Nomos.CleanDataPool("UAPool", Hades, { randomUA: true });
+      const randomUA = await Nomos.CleanDataPool("UA_Pool", Hades, { randomUA: true, platform: "windows" });
       const userAgent = randomUA || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36";
       const { v4, v6 } = await Morpheus.withPage(async (page) => {
         page.setDefaultNavigationTimeout(10000);
@@ -2239,18 +1626,9 @@ class Hermes {
         return { v4: v4Result, v6: v6Result };
       }, Hades);
 
-      const formatPuppResult = (result, family) => {
-        if (!result) return "N/A";
-        const via = result.src ? new URL(result.src).hostname : "unknown";
-        const { data } = result;
-        const country = result.country ?? data?.country_code ?? data?.countryCode ?? data?.country ?? data?.country_name ?? "N/A";
-        return `${result.ip}(${country})[${via}]`;
-      };
-      const v4Log = formatPuppResult(v4, 4);
-      const v6Log = formatPuppResult(v6, 6);
       return { v4, v6 };
     } catch (e) {
-      if (Hades && typeof Hades.W === "function") Hades.W(`Pupp感知失败: ${e.message}`);
+      if (Hades && typeof Hades.W === "function") Hades.W(`Pupp 感知失败: ${e.message}`);
       return { v4: null, v6: null };
     }
   }
@@ -2280,7 +1658,7 @@ class Hermes {
                 try {
                   const json = JSON.parse(data);
                   const ip = json[src.field];
-                  if (!ip) throw new Error("无IP");
+                  if (!ip) throw new Error(`接口 ${src.url} 的返回里没有 ${src.field} 字段`);
                   resolve({ ip, data: json, src });
                 } catch (e) {
                   reject(e);
@@ -2314,19 +1692,6 @@ class Hermes {
     return HermesMatrix.Synthesize(v4Result, v6Result, Hades, "Hermes:Native");
   }
 
-  static async ActiveProxyPort(ports = null, Hades = console) {
-    try {
-      const results = await Nyx.scan(ports, null, Hades, null);
-      if (results && results.length > 0) {
-        const best = results[0];
-        return best;
-      }
-    } catch (e) {
-      if (Hades?.D) Hades.D(`扫描异常: ${e.message}`);
-    }
-    return null;
-  }
-
   static async getEnvInfo(Hades = console) {
     if (this.#envCache && Date.now() - this.#envCacheTime < this.#ENV_TTL) {
       return this.#envCache;
@@ -2349,7 +1714,7 @@ class Hermes {
     const [browserSnapshot, nativeSnapshot, hostProfile, sysProxy] = await Promise.all([
       this.getEnvSnapshot(Hades),
       this.getNativeIPStack(Hades),
-      this.getHostProfile(Hades),
+      this.getHostProfile(),
       this.getSystemProxy(Hades)
     ]);
 
@@ -2434,15 +1799,11 @@ class HermesMatrix {
   static async race(sources, family, requestFn, Hades = null, timeout = 3000) {
     const promises = sources.map((src) =>
       requestFn(src.url, { timeout, family }).then((res) => {
-        if (!res.success || res.status !== 200) throw new Error("响应状态错误");
-        try {
-          const data = JSON.parse(res.body);
-          const ip = data[src.field];
-          if (!ip) throw new Error("未找到IP字段");
-          return { ip, data, src };
-        } catch (e) {
-          throw e;
-        }
+        if (!res.success || res.status !== 200) throw new Error(`IP 接口 ${src.url} 返回 HTTP ${res.status}`);
+        const data = JSON.parse(res.body);
+        const ip = data[src.field];
+        if (!ip) throw new Error(`IP 接口 ${src.url} 的返回里没有 ${src.field} 字段`);
+        return { ip, data, src };
       })
     );
 
@@ -2617,7 +1978,7 @@ class Proteus {
 
     const scanNyx = async () => {
       try {
-        const result = await Nyx.scan(this._setup.agentGates, nativeIP, Hades, envData);
+        const result = await Nyx.scan(this._setup.agentGates, nativeIP, envData);
         return result;
       } catch (err) {
         return [];
@@ -2783,7 +2144,7 @@ class ProteusMatrix {
         if (!browserCN && hasValidProxy) {
           decision.mode = Proteus.State.USER_AGENT;
           decision.reason = "nativeCN_withProxy";
-        } else if (nativeCN && browserCN && !hasValidProxy) {
+        } else if (browserCN && !hasValidProxy) {
           decision.mode = Proteus.State.NATIVE;
           decision.reason = "nativeCN_noValidProxy";
         }
@@ -2887,37 +2248,49 @@ class MBTProcPool {
     DEAD: 2
   };
 
+  static Kill_Timeout_Ms = 5000;
+
+  static #Registry = new Set();
+
+  static get instanceCount() {
+    let liveCount = 0;
+    for (const poolRef of MBTProcPool.#Registry) {
+      if (poolRef.deref()) liveCount++;
+      else MBTProcPool.#Registry.delete(poolRef);
+    }
+    return liveCount;
+  }
+
   constructor(Hades) {
+    MBTProcPool.#Registry.add(new WeakRef(this));
     this.pool = new Map();
+    this.preserved = new Set();
     this.logger = HadesEntry({}, Hades || console);
     this._activeGen = Moirai.currentGen;
     this._trap = null;
 
-    this._shutdownTrapListener = async (newGen) => {
-      await this.killAll("SIGTERM", `HMR Gen${this._activeGen}->Gen${newGen ?? "shutdown"}`);
+    this._shutdownTrapListener = async () => {
+      await this.killAll("SIGTERM", "shutdown", { preserveReload: false });
     };
   }
 
   _bindTrapListeners(trap) {
     if (this._trap && this._trap !== trap) {
       this._trap.off("shutdown", this._shutdownTrapListener);
-      this._trap.off("reload", this._shutdownTrapListener);
     }
     if (!trap || trap._isShuttingDown) {
       this._trap = null;
       return;
     }
     trap.off("shutdown", this._shutdownTrapListener);
-    trap.off("reload", this._shutdownTrapListener);
     trap.once("shutdown", this._shutdownTrapListener);
-    trap.once("reload", this._shutdownTrapListener);
     this._trap = trap;
   }
 
   syncGen(newGen, trap = MBTSignalTrap.getInstance()) {
     const targetGen = newGen ?? Moirai.currentGen;
     if (this._activeGen !== targetGen && this.pool.size > 0) {
-      this.killAll("SIGTERM", `GenSync ${this._activeGen}->${targetGen}`).catch(() => {});
+      this.killAll("SIGTERM", `GenSync ${this._activeGen}->${targetGen}`, { preserveReload: true }).catch(() => {});
     }
     this._activeGen = targetGen;
     this._bindTrapListeners(trap);
@@ -2925,6 +2298,7 @@ class MBTProcPool {
 
   register(p) {
     if (p?.pid && !this.pool.has(p)) {
+      this.preserved.delete(p);
       this.pool.set(p, {
         state: MBTProcPool.STATE.ACTIVE,
         pid: p.pid,
@@ -2937,28 +2311,41 @@ class MBTProcPool {
     }
   }
 
+  preserve(p) {
+    if (p) this.preserved.add(p);
+  }
+
+  release(p) {
+    if (p) this.preserved.delete(p);
+  }
+
   unregister(p) {
     if (this.pool.has(p)) {
       const meta = this.pool.get(p);
       meta.state = MBTProcPool.STATE.DEAD;
       this.pool.delete(p);
     }
+    this.preserved.delete(p);
   }
 
-  async killAll(sig = "SIGTERM", reason = "shutdown") {
+  async killAll(sig = "SIGTERM", reason = "shutdown", options = {}) {
     if (!this.pool.size) return;
 
     this.logger.warn(`进程池正在终止 ${this.pool.size} 个进程 (${reason})`);
 
     const ops = [];
     for (const [p, meta] of this.pool) {
+      if (options.preserveReload && this.preserved.has(p)) continue;
       if (meta.state === MBTProcPool.STATE.ACTIVE) {
         ops.push(this.kill(p, sig));
       }
     }
 
-    await Promise.allSettled(ops);
-    this.pool.clear();
+    const settled = await Promise.allSettled(ops);
+    const failed = settled.filter((r) => r.status === "rejected" || r.value !== true).length;
+    if (failed > 0) {
+      this.logger.warn(`进程池终止完成，但 ${failed}/${ops.length} 个进程终止失败 (${reason})`);
+    }
   }
 
   async kill(proc, signal = "SIGTERM") {
@@ -2979,57 +2366,100 @@ class MBTProcPool {
     const pid = proc.pid;
 
     return new Promise((resolve) => {
-      let KillTimer = null;
-      const safetyTimer = setTimeout(() => {
-        if (meta) meta.state = MBTProcPool.STATE.DEAD;
-        resolve(true);
-      }, 5000);
-
+      let killTimer = null;
+      let safetyTimer = null;
+      let settled = false;
+      let killer = null;
       const cleanup = () => {
-        clearTimeout(safetyTimer);
-        if (KillTimer) {
-          clearTimeout(KillTimer);
-          KillTimer = null;
+        if (safetyTimer) clearTimeout(safetyTimer);
+        if (killTimer) clearTimeout(killTimer);
+        proc.removeListener("exit", onExit);
+        proc.removeListener("error", onError);
+        if (killer) {
+          killer.removeListener("error", onKillerError);
+          killer.removeListener("exit", onKillerExit);
         }
-        if (meta) meta.state = MBTProcPool.STATE.DEAD;
-        resolve(true);
       };
-
-      proc.once("exit", cleanup);
-      proc.once("error", cleanup);
+      const settle = (confirmed = false) => {
+        if (settled) return;
+        const exited = confirmed || proc.exitCode !== null || proc.signalCode !== null;
+        settled = true;
+        cleanup();
+        if (meta) meta.state = exited ? MBTProcPool.STATE.DEAD : MBTProcPool.STATE.ACTIVE;
+        resolve(exited);
+      };
+      const onExit = () => settle(true);
+      const onError = () => settle(false);
+      const armSafety = () => {
+        if (settled || safetyTimer) return;
+        safetyTimer = setTimeout(() => settle(false), MBTProcPool.Kill_Timeout_Ms);
+      };
+      const onKillerError = () => settle(false);
+      const onKillerExit = (code) => {
+        if (code !== 0) {
+          settle(false);
+          return;
+        }
+        if (safetyTimer) {
+          clearTimeout(safetyTimer);
+          safetyTimer = null;
+        }
+        armSafety();
+      };
+      proc.once("exit", onExit);
+      proc.once("error", onError);
+      armSafety();
 
       if (process.platform === "win32") {
-        spawn("taskkill", ["/pid", pid, "/f", "/t"], { windowsHide: true, stdio: "ignore" })
-          .on("error", () => {})
-          .on("exit", cleanup);
+        try {
+          killer = spawn("taskkill", ["/pid", pid, "/f", "/t"], { windowsHide: true, stdio: "ignore" });
+        } catch {
+          settle(false);
+          return;
+        }
+        killer.once("error", onKillerError);
+        killer.once("exit", onKillerExit);
         return;
       }
 
-      const ProcPid = proc.spawnargs?.includes("detached") || proc.detached ? -pid : pid;
+      armSafety();
+      const targetPid = proc.spawnargs?.includes("detached") || proc.detached ? -pid : pid;
       try {
-        process.kill(ProcPid, signal);
+        process.kill(targetPid, signal);
       } catch (e) {
         if (e.code === "ESRCH") {
-          cleanup();
+          settle(true);
           return;
         }
-        if (ProcPid < 0) {
+        if (targetPid < 0) {
           try {
             process.kill(pid, signal);
-          } catch {}
+          } catch (fallbackError) {
+            if (fallbackError.code === "ESRCH") {
+              settle(true);
+              return;
+            }
+          }
         }
       }
 
       if (signal !== "SIGKILL") {
-        KillTimer = setTimeout(() => {
+        killTimer = setTimeout(() => {
           if (proc.exitCode === null && proc.signalCode === null) {
             try {
-              process.kill(ProcPid, "SIGKILL");
+              process.kill(targetPid, "SIGKILL");
             } catch (e) {
-              if (ProcPid < 0)
+              if (e.code === "ESRCH") {
+                settle(true);
+                return;
+              }
+              if (targetPid < 0) {
                 try {
                   process.kill(pid, "SIGKILL");
-                } catch {}
+                } catch (fallbackError) {
+                  if (fallbackError.code === "ESRCH") settle(true);
+                }
+              }
             }
           }
         }, 2000);
@@ -3059,7 +2489,8 @@ class MBTQuoCRS {
     this._graceErr = null;
     this._activeGen = Moirai.currentGen;
     this._cerSessionId = cerSessionId;
-    ({ promise: this.promise, resolve: this.resolve, reject: this.reject } = Promise.withResolvers());
+    ({ promise: this.promise, resolve: this.resolve, reject: this.reject } = withResolvers());
+    this.promise.catch(() => {});
     this._shutdownTrapListener = () => this.stop();
     this._parentSignal = null;
     this._onParentAbort = null;
@@ -3067,7 +2498,6 @@ class MBTQuoCRS {
     this._trap = trap;
     if (trap && !trap._isShuttingDown) {
       trap.once("shutdown", this._shutdownTrapListener);
-      trap.once("reload", this._shutdownTrapListener);
     }
 
     if (!parentSignal) return;
@@ -3079,7 +2509,6 @@ class MBTQuoCRS {
 
     this._parentSignal = parentSignal;
     this._onParentAbort = () => {
-      this.logger.warn(`${this.uiRid} 收到上游中断信号正在终止任务...`);
       this.stop();
     };
     parentSignal.addEventListener("abort", this._onParentAbort, { once: true });
@@ -3102,7 +2531,6 @@ class MBTQuoCRS {
       return;
     }
 
-    this.logger.debug(`${this.uiRid} | [Quo] 任务节点 ${id} 将在 ${(delay / 1000).toFixed(1)}s 后挂载...`);
     const timerId = setTimeout(() => {
       this.pendingTimers.delete(timerId);
       this._activate(id, factory, BPP);
@@ -3155,8 +2583,6 @@ class MBTQuoCRS {
     };
 
     this.tasks.set(id, task);
-    const roleText = BPP ? " (备用)" : "";
-    this.logger.debug(`${this.uiRid} | [Quo] 节点挂载: [${name}]${roleText}`);
     promise.then(
       (res) => this._done(id, res),
       (err) => this._fail(id, err)
@@ -3174,12 +2600,15 @@ class MBTQuoCRS {
   }
 
   _monitor() {
+    if (this._activeGen !== Moirai.currentGen) {
+      this.stop(new Error("代际已更替"));
+      return;
+    }
     if (this.tasks.size === 0) return;
     const now = Date.now();
 
     if (this._cerSessionId) {
       const cerberus = Cerberus.getInstance();
-      const oldest = Math.min(...Array.from(this.tasks.values()).map((t) => t.start));
       const tObj = Math.max(...Array.from(this.tasks.values()).map((t) => t.context?.telemetry?.git_objects || 0));
       const baseGrace = tObj > 10000 ? 180000 : tObj > 1000 ? 120000 : 90000;
       const allHandshaking = Array.from(this.tasks.values()).every((t) => (t.context?.telemetry?.payload_bytes ?? 0) === 0);
@@ -3192,7 +2621,6 @@ class MBTQuoCRS {
       const maxByteIdle = allHandshaking ? 180000 : _maxProg > 90 ? 240000 : _maxProg > 75 ? 180000 : _maxProg > 50 ? 135000 : _maxProg > 25 ? 120000 : _anyStage ? 180000 : 90000;
       const guardErr = cerberus.guard(this._cerSessionId, { maxPulseIdle: 90000, maxByteIdle, grace: baseGrace });
       if (guardErr) {
-        this.logger.warn(`${this.uiRid} | [Quo] 触发: ${guardErr.message}，强制终止所有任务`);
         for (const task of Array.from(this.tasks.values())) {
           this._kill(task, `CerberusGuard: ${guardErr.message}`);
         }
@@ -3213,7 +2641,7 @@ class MBTQuoCRS {
         if (_ts > 100 * 1024 && _tActive && taskRuntime < 50 * 60 * 1000) {
         } else {
           this.logger.warn(`${this.uiRid} | [Quo] 任务 [${task.name}] 超过最大运行时限`);
-          this._kill(task, "全局运行时限已超");
+          this._kill(task, "Quo_Runtime_Limit_Exceeded");
           continue;
         }
       }
@@ -3252,7 +2680,7 @@ class MBTQuoCRS {
       this.lastHB = now;
     }
 
-    if (this.tasks.size === 1 && now - leader.active < 60000) return;
+    if (!leader || (this.tasks.size === 1 && now - leader.active < 60000)) return;
 
     for (const task of snapshot) {
       this._judge(task, leader, now);
@@ -3280,7 +2708,6 @@ class MBTQuoCRS {
 
       let reason = `起步失败(15s无进度, 状态:${t.connection_state || "UNKNOWN"})`;
       if (runtime > grace * 0.55 && (t.payload_bytes ?? 0) < 102400 && (task.name.includes("GitHub") || task.name.includes("Direct"))) {
-        this.logger.debug(`${this.uiRid} | [Quo] 检测TCP流量握手成功但无有效载荷: [${task.name}]`);
         reason = "流量欺诈 (虚假连接)";
       }
       this._kill(task, reason);
@@ -3304,7 +2731,6 @@ class MBTQuoCRS {
         if (leader.curr - task.curr <= lagTh + 20 * ratio) return;
       }
 
-      this.logger.debug(`${this.uiRid} | [Quo] 裁决: [${task.name}](${task.curr}%) 落后于 [${leader.name}](${leader.curr}%)`);
       this._kill(task, "严重落后");
       return;
     }
@@ -3320,7 +2746,6 @@ class MBTQuoCRS {
       if (task.curr > 75 && now - task.active < 180000) {
         return;
       }
-      this.logger.debug(`${this.uiRid} | [Quo] 节点: [${task.name}] 疑似假死，回收任务中... | 状态:${t.connection_state || "UNKNOWN"}`);
       this._kill(task, "速度过慢且无物理流量");
     }
 
@@ -3347,7 +2772,6 @@ class MBTQuoCRS {
   _done(id, result) {
     const task = this.tasks.get(id);
     if (!task) return;
-    this.logger.info(`${this.uiRid} | [Quo] [${task.name}] 完成下载`);
     this._finalize(result, null);
   }
 
@@ -3360,10 +2784,6 @@ class MBTQuoCRS {
     if (!isAborted) {
       if (err.isMelting) {
         task.state = MBTQuoCRS.Task_State.Melting;
-        this.logger.debug(`${this.uiRid} | [Quo] [${task.name}] ${err.message}`);
-      } else {
-        const msg = err.message?.split("\n")[0] || "未知错误";
-        this.logger.debug(`${this.uiRid} | [Quo] [${task.name}] ${msg}`);
       }
       const errType = err.code || err.message?.split("\n")[0]?.slice(0, 60) || "UNKNOWN";
       PoseidonSpear.recordResult(task.name, false, 0, errType);
@@ -3371,7 +2791,6 @@ class MBTQuoCRS {
       if (task.state < MBTQuoCRS.Task_State.Aborting) {
         task.state = MBTQuoCRS.Task_State.Aborting;
       }
-      this.logger.debug(`${this.uiRid} | [Quo] 任务中止: [${task.name}]`);
     }
 
     this.tasks.delete(id);
@@ -3410,7 +2829,6 @@ class MBTQuoCRS {
 
     if (this._trap) {
       this._trap.off("shutdown", this._shutdownTrapListener);
-      this._trap.off("reload", this._shutdownTrapListener);
       this._trap = null;
     }
     if (this._parentSignal && this._onParentAbort) {
@@ -3482,10 +2900,12 @@ class MBTQuoCRS {
     return { count: this.tasks.size + this.pendingTimers.size, maxProgress, activeCount, leaderBytes };
   }
 
-  stop() {
-    this.closed || this._finalize(null, new Error("已被信号捕获器停止"));
+  stop(reason) {
+    this.closed || this._finalize(null, reason ?? new Error("已被信号捕获器停止"));
   }
 }
+
+const Shutdown_Exit_Delay_Ms = 5000;
 
 class MBTSignalTrap extends EventEmitter {
   constructor(activeGen) {
@@ -3507,7 +2927,7 @@ class MBTSignalTrap extends EventEmitter {
 
   static getInstance(logger) {
     const currentGen = Moirai.currentGen;
-    const wrapper = global[Trap_Symbol];
+    const wrapper = Moirai.slot(Trap_Slot);
 
     if (wrapper?.__MBT_Gen && wrapper.__MBT_Gen < currentGen) {
       if (wrapper.value && !wrapper.value._isShuttingDown) {
@@ -3517,7 +2937,7 @@ class MBTSignalTrap extends EventEmitter {
 
     if (!wrapper || wrapper.__MBT_Gen < currentGen) {
       const instance = new MBTSignalTrap(currentGen);
-      Moirai.stamp(Trap_Symbol, instance);
+      Moirai.stamp(Trap_Slot, instance);
       return instance;
     }
 
@@ -3528,7 +2948,7 @@ class MBTSignalTrap extends EventEmitter {
 
   static async HMR_Entry(logger) {
     const Hades = getHades(logger);
-    const oldWrapper = global[Trap_Symbol];
+    const oldWrapper = Moirai.slot(Trap_Slot);
     const newGen = Moirai.bump("HMR_Entry");
 
     if (oldWrapper?.value) {
@@ -3540,21 +2960,19 @@ class MBTSignalTrap extends EventEmitter {
     }
 
     const instance = new MBTSignalTrap(newGen);
-    Moirai.stamp(Trap_Symbol, instance);
+    Moirai.stamp(Trap_Slot, instance);
     return instance;
   }
 
   async _emitAdvance(newGen) {
     const listeners = this.listeners("reload");
-    await Promise.allSettled(
-      listeners.map((fn) => {
-        try {
-          return Promise.resolve(fn(newGen));
-        } catch (e) {
-          return Promise.resolve();
-        }
-      })
-    );
+    for (const fn of listeners) {
+      try {
+        await Promise.resolve(fn(newGen));
+      } catch (err) {
+        this.logger?.E?.(`reload 监听器执行失败:`, err);
+      }
+    }
   }
 
   _forceCleanup() {
@@ -3564,27 +2982,31 @@ class MBTSignalTrap extends EventEmitter {
   }
 
   _onShutdownSignal(signal) {
-    if (this._isShuttingDown) return;
+    if (this._isShuttingDown) {
+      this.logger?.W?.(`退出流程进行中，忽略重复的 ${signal} 信号`);
+      return;
+    }
     this._isShuttingDown = true;
     this.emit("shutdown", signal);
-    setTimeout(() => process.exit(0), 5000).unref?.();
+    const exitDelayMs = Number(MiaoPluginMBT.MBTConfig?.ShutdownExitDelayMs ?? Shutdown_Exit_Delay_Ms);
+    if (Number.isFinite(exitDelayMs) && exitDelayMs > 0) setTimeout(() => process.exit(1), exitDelayMs).unref?.();
   }
 
   _bindSysEvents() {
     if (this._bound) return;
-    const shared = global[Dominus_Symbol];
+    const shared = Moirai.slot(Dominus_Slot);
     if (shared?.sigint) process.removeListener("SIGINT", shared.sigint);
     if (shared?.sigterm) process.removeListener("SIGTERM", shared.sigterm);
     process.removeListener("SIGINT", this._onShutdownSignal);
     process.removeListener("SIGTERM", this._onShutdownSignal);
     process.on("SIGINT", this._onShutdownSignal);
     process.on("SIGTERM", this._onShutdownSignal);
-    global[Dominus_Symbol] = {
+    Moirai.setSlot(Dominus_Slot, {
       owner: this._ownerToken,
       activeGen: this._activeGen,
       sigint: this._onShutdownSignal,
       sigterm: this._onShutdownSignal
-    };
+    });
     this._bound = true;
   }
 
@@ -3597,9 +3019,9 @@ class MBTSignalTrap extends EventEmitter {
     if (!this._bound) return;
     process.removeListener("SIGINT", this._onShutdownSignal);
     process.removeListener("SIGTERM", this._onShutdownSignal);
-    const shared = global[Dominus_Symbol];
+    const shared = Moirai.slot(Dominus_Slot);
     if (shared?.owner === this._ownerToken) {
-      delete global[Dominus_Symbol];
+      Moirai.clearSlot(Dominus_Slot);
     }
     this._bound = false;
     this._isShuttingDown = true;
@@ -3608,13 +3030,16 @@ class MBTSignalTrap extends EventEmitter {
 
 const Git_Timeout_Err_Codes = new Set(["ETIMEDOUT", "Eslownet", "E_Git_Io_Stall", "E_Git_Byte_Idle_Timeout", "E_Git_Zombie_Idle", "E_Git_Speed_Floor"]);
 
+const Clone_Est_Large_Bytes = Math.round(3 * 1024 ** 3);
+const Clone_Est_Small_Bytes = Math.round(768 * 1024 ** 2);
+
 const Git_Strike_Strategies = new Map([
   [/Suspended due to abuse|abuse report/i, { time: 24 * 60 * 60 * 1000, type: "服务封禁" }],
-  [/Invalid input|502|522|504|index-pack|expected flush after ref listing|bad\/illegal format|missing URL|RPC failed|url cannot be parsed|credential url cannot be parsed/i, { time: 60 * 60 * 1000, type: "协议/服务端故障" }],
-  [/403|429|redirection|too many requests/i, { time: 15 * 60 * 1000, type: "限流/拒绝" }],
-  [/ESLOWNET|E_GIT_IO_STALL|E_GIT_BYTE_IDLE_TIMEOUT|E_GIT_ZOMBIE_IDLE|E_GIT_SPEED_FLOOR|龟速|假死|LowSpeed|stall threshold/i, { time: 10 * 60 * 1000, type: "性能降级" }],
-  [/schannel|SSL\/TLS connection failed|SSL connect error|gnutls_handshake|handshake failed/i, { time: 15 * 60 * 1000, type: "TLS握手异常" }],
-  [/timed out|timeout|命令执行超时|Connection refused|resolve host|Could not resolve|Connection was reset|Recv failure|Failed to connect|unable to access/i, { time: 5 * 60 * 1000, type: "网络波动" }],
+  [/Invalid input|\b5\d\d\b|HTTP_STATUS_5\d\d|E_Http_Breaker_Open|传输中断|index-pack|expected flush after ref listing|bad\/illegal format|missing URL|RPC failed|url cannot be parsed|credential url cannot be parsed/i, { time: 60 * 60 * 1000, type: "协议/服务端故障" }],
+  [/403|429|HTTP_STATUS_4(?:03|29)|E_Http_Gitcode_Gate|节点限流|redirection|too many requests/i, { time: 15 * 60 * 1000, type: "限流/拒绝" }],
+  [/ESLOWNET|E_GIT_IO_STALL|E_GIT_BYTE_IDLE_TIMEOUT|E_GIT_ZOMBIE_IDLE|E_GIT_SPEED_FLOOR|龟速|假死|LowSpeed|stall threshold|命令执行超时/i, { time: 10 * 60 * 1000, type: "网速太慢" }],
+  [/schannel|SSL\/TLS connection failed|SSL connect error|gnutls_handshake|handshake failed|E_Http_Tls|TLS 握手失败/i, { time: 15 * 60 * 1000, type: "TLS握手异常" }],
+  [/timed out|timeout|Connection refused|resolve host|Could not resolve|Connection was reset|Recv failure|Failed to connect|unable to access|打不开目标仓库|等待超时|E_Http_(?:Dns|Network|Proxy_Tunnel|Total_Timeout|Connect_Timeout|Header_Timeout|Idle_Timeout)/i, { time: 5 * 60 * 1000, type: "网络波动" }],
   [/early EOF|index-pack failed|unpack-objects|write error|No space left|磁盘已满|out of memory|memory exhausted/i, { time: 3 * 60 * 1000, type: "本地资源不足" }],
   [/repository.*not found|Authentication failed|403 Forbidden|401 Unauthorized/i, { time: 30 * 60 * 1000, type: "仓库/认证异常" }]
 ]);
@@ -3632,23 +3057,6 @@ const Git_Log_Whitelist =
   "fatal:|error:|remote:|warning:|Could not resolve|timed out|Connection refused|Connection was reset|Recv failure|SSL|certificate|HTTP/2|stream|ESLOWNET|E_GIT_IO_STALL|E_GIT_BYTE_IDLE_TIMEOUT|E_GIT_ZOMBIE_IDLE|E_GIT_SPEED_FLOOR|龟速|假死|early EOF|index-pack|unpack-objects|write error|No space left|out of memory|memory exhausted|repository not found|Authentication failed|unexpected disconnect|RPC failed|curl|flush after ref|bad/illegal format|missing URL|unable to access|unable to update".split(
     "|"
   );
-
-const Git_Diag128_Patterns = [
-  { regex: /early EOF/i, label: "early EOF (服务端提前断开/数据不完整)" },
-  { regex: /index-pack failed/i, label: "index-pack failed (索引包损坏或内存不足)" },
-  { regex: /unpack-objects failed/i, label: "unpack-objects failed (解包失败)" },
-  { regex: /write error|No space left|磁盘已满/i, label: "磁盘空间不足" },
-  { regex: /out of memory|memory exhausted/i, label: "内存不足" },
-  { regex: /Authentication failed|401 Unauthorized/i, label: "认证失败 (Token/权限不足)" },
-  { regex: /403 Forbidden/i, label: "403 拒绝访问" },
-  { regex: /RPC failed; curl \d+/i, label: "RPC/cURL 传输层错误" },
-  { regex: /unexpected disconnect while reading sideband packet/i, label: "HTTP/2 侧带包断开 (尝试降级HTTP/1.1)" },
-  { regex: /schannel|gnutls|SSL\/TLS connection failed|SSL connect error/i, label: "TLS握手失败 (schannel/gnutls/节点不可达)" },
-  { regex: /SSL certificate problem/i, label: "SSL证书验证失败" },
-  { regex: /Could not resolve host/i, label: "DNS解析失败" },
-  { regex: /Connection refused/i, label: "连接被拒绝" },
-  { regex: /timed out/i, label: "连接/读取超时" }
-];
 
 const Commit_Prefix_Map = {
   修复: "fix",
@@ -3675,64 +3083,46 @@ const Commit_Game_Prefixes = [
   key
 }));
 
-const Help_Fallback_Lines = [
-  "『咕咕牛帮助手册』",
-  "--------------------",
-  "【图库安装】",
-  "  #下载咕咕牛: 自动测速下载",
-  "  #更新咕咕牛: 手动更新",
-  "",
-  "【图库操作】",
-  "  #启/禁用咕咕牛: 管理同步",
-  "  #咕咕牛状态: 查看状态",
-  "  #咕咕牛查看[角色名]: 查看图片",
-  "  #咕咕牛导出[角色名+编号]: 导出图片",
-  "  #可视化[角色名]: 显示面板图",
-  "  #重置咕咕牛: 清理图库文件",
-  "",
-  "【封禁与设置】",
-  "  #咕咕牛封/解禁[角色名+编号]: 管理图片",
-  "  #咕咕牛封禁列表: 显示封禁图片",
-  "  #咕咕牛设置净化等级[0-2]: 过滤敏感图",
-  "  #咕咕牛面板: 查看设置",
-  "  #咕咕牛设置[xx][开启/关闭]: Ai/彩蛋/横屏/原图拦截/官方立绘",
-  "--------------------"
-];
-
 class PoseidonSpear {
   static STRATEGIES = Git_Strike_Strategies;
   static H2_ERRORS = Git_H2_Errors;
   static LOG_WHITELIST = Git_Log_Whitelist;
+  static get FaultRows() {
+    return FaultRulesMod?.Fault_Diag_Rows ?? [];
+  }
 
   static get _state() {
-    const Pose_Symbol = Symbol.for("Yz.CowCoo.MBT.PoseidonSpear.State.v2");
-    const wrapper = global[Pose_Symbol];
+    const wrapper = Moirai.slot(Spear_State_Slot);
     if (!wrapper) {
       const state = new Map();
-      Moirai.stamp(Pose_Symbol, state);
+      Moirai.stamp(Spear_State_Slot, state);
       return state;
     }
     return wrapper.value ?? wrapper;
   }
 
   static get _stats() {
-    const Stat_Symbol = Symbol.for("Yz.CowCoo.MBT.PoseidonSpear.Stats.v1");
-    const wrapper = global[Stat_Symbol];
+    const wrapper = Moirai.slot(Spear_Stats_Slot);
     if (!wrapper) {
       const stats = new Map();
-      Moirai.stamp(Stat_Symbol, stats);
+      Moirai.stamp(Spear_Stats_Slot, stats);
       return stats;
     }
     return wrapper.value ?? wrapper;
   }
 
+  static _statKey(nodeName) {
+    return nodeName.replace(/(?:\([^)]*\))+$/, "");
+  }
+
   static recordResult(nodeName, success, speed = 0, errorType = null) {
     if (!nodeName) return;
     const stats = this._stats;
-    let ns = stats.get(nodeName);
+    const statKey = this._statKey(nodeName);
+    let ns = stats.get(statKey);
     if (!ns) {
       ns = { sc: 0, fc: 0, spd: 0, errs: {}, ts: Date.now() };
-      stats.set(nodeName, ns);
+      stats.set(statKey, ns);
     }
     const alpha = 0.3;
     if (success) {
@@ -3750,14 +3140,14 @@ class PoseidonSpear {
   }
 
   static getSuccessRate(nodeName) {
-    const ns = this._stats.get(nodeName);
+    const ns = this._stats.get(this._statKey(nodeName));
     if (!ns) return 0.5;
     const total = ns.sc + ns.fc;
     return total > 0 ? ns.sc / total : 0.5;
   }
 
   static getAvgSpeed(nodeName) {
-    const ns = this._stats.get(nodeName);
+    const ns = this._stats.get(this._statKey(nodeName));
     return ns?.spd || 0;
   }
 
@@ -3777,19 +3167,11 @@ class PoseidonSpear {
     return true;
   }
 
-  static revive(logger) {
-    const Hades = logger ? getHades(logger) : null;
-    let count = 0;
-    const revived = [];
+  static revive() {
     for (const [name, record] of this._state) {
-      if (["网络波动", "限流/拒绝", "性能降级"].includes(record.reason)) {
+      if (["网络波动", "限流/拒绝", "网速太慢"].includes(record.reason)) {
         this._state.delete(name);
-        revived.push(name);
-        count++;
       }
-    }
-    if (count > 0 && Hades) {
-      Hades.D(`[PoseidonSpear] 紧急复活 ${count} 个节点以应对节点枯竭: [${revived.join(", ")}]`);
     }
   }
 
@@ -3803,7 +3185,7 @@ class PoseidonSpear {
 
   static diagnose128(rawLog) {
     if (!rawLog) return null;
-    for (const p of Git_Diag128_Patterns) {
+    for (const p of this.FaultRows) {
       if (p.regex.test(rawLog)) return p.label;
     }
     return null;
@@ -3812,10 +3194,12 @@ class PoseidonSpear {
   static sanitize(rawLog) {
     if (!rawLog) return "";
     const lines = rawLog.split("\n");
-    const cleanLines = lines.filter((line) => {
-      if (/@/.test(line) && /:\/\//.test(line)) return false;
-      return this.LOG_WHITELIST.some((keyword) => line.includes(keyword));
-    });
+    const cleanLines = lines
+      .map((line) => line.replace(/127\.0\.0\.1(?::\d+)?/g, "[本地隧道]"))
+      .filter((line) => {
+        if (/@/.test(line) && /:\/\//.test(line)) return false;
+        return this.LOG_WHITELIST.some((keyword) => line.includes(keyword));
+      });
 
     if (cleanLines.length === 0) return "未知Git错误 (日志已清理)";
     return cleanLines.join("\n").trim();
@@ -3855,7 +3239,7 @@ class Cerberus {
 
   static getInstance() {
     const currentGen = Moirai.currentGen;
-    const wrapper = global[Cer_Symbol];
+    const wrapper = Moirai.slot(Cer_Slot);
 
     if (wrapper?.__MBT_Gen && wrapper.__MBT_Gen < currentGen) {
       if (wrapper.value) {
@@ -3865,7 +3249,7 @@ class Cerberus {
 
     if (!wrapper || wrapper.__MBT_Gen < currentGen) {
       const instance = new Cerberus();
-      Moirai.stamp(Cer_Symbol, instance);
+      Moirai.stamp(Cer_Slot, instance);
       return instance;
     }
 
@@ -3881,15 +3265,16 @@ class Cerberus {
   }
 
   static reset() {
-    const wrapper = global[Cer_Symbol];
+    const wrapper = Moirai.slot(Cer_Slot);
     if (wrapper?.value) {
       wrapper.value.stop();
     }
-    global[Cer_Symbol] = null;
+    Moirai.clearSlot(Cer_Slot);
   }
 
   _monitor() {
-    this.freeMemMB = os.freemem() / 1024 / 1024;
+    const cgroupFreeBytes = probeCgroupMemFree();
+    this.freeMemMB = cgroupFreeBytes !== null ? cgroupFreeBytes / 1024 / 1024 : os.freemem() / 1024 / 1024;
     this.tier = this.freeMemMB < 400 ? 1 : this.freeMemMB < 800 ? 2 : 3;
     const now = Date.now();
     for (const [sid, sess] of this.#sessions.entries()) {
@@ -3911,9 +3296,15 @@ class Cerberus {
       progress: 0,
       repo: meta.repo ?? null,
       repoName: meta.repoName ?? "",
-      source: meta.source ?? "Provision"
+      source: meta.source ?? "Provision",
+      bound: meta.bound ?? "unbounded",
+      executionBound: meta.executionBound ?? null
     });
     return sid;
+  }
+
+  getSession(sessionId) {
+    return this.#sessions.get(sessionId) || null;
   }
 
   pulse(sessionId, patch = {}) {
@@ -3992,7 +3383,32 @@ class Cerberus {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const YzPath = path.resolve(__dirname, "..", "..");
-const Version = `5.2.9-${crypto.createHash("md5").update(fs.readFileSync(__filename)).digest("hex").substring(0, 6).toUpperCase()}`;
+const Version = "5.3.0";
+const Capability_Map = {
+  Aphrodite: { Enabled: false, Hot_Modules: ["aphrodite"] }
+};
+const isCapabilityOn = capabilityName => Capability_Map[capabilityName]?.Enabled === true;
+const Disabled_Hot_Module_Set = new Set(
+  Object.values(Capability_Map)
+    .filter(capability => capability.Enabled !== true)
+    .flatMap(capability => capability.Hot_Modules)
+);
+const Version_Parts = value => {
+  const text = typeof value === "string" ? value.trim().replace(/^v/i, "") : "";
+  if (!/^\d+(?:\.\d+)*$/.test(text)) return null;
+  return text.split(".").map(Number);
+};
+const Version_At_Least = (hostVersion, minVersion) => {
+  const host = Version_Parts(hostVersion);
+  const min = Version_Parts(minVersion);
+  if (!host || !min) return false;
+  for (let i = 0; i < Math.max(host.length, min.length); i++) {
+    const a = host[i] ?? 0,
+      b = min[i] ?? 0;
+    if (a !== b) return a > b;
+  }
+  return true;
+};
 const PFL = {
   NONE: 0, RX18_ONLY: 1, PX18_PLUS: 2,
   getDescription: (level) => ["不过滤", "过滤R18", "全部敏感项"][level] ?? "未知"
@@ -4017,6 +3433,7 @@ const DFC = {
   Ass5_Github_URL: "https://github.com/Siluluna/StarRail-CR-Repos/",
   RepoBranch: "main",
   F2Pool: [],
+  RawProbeRepos: [],
   ProxyRepoFile: "README.md",
   ProxyRepoTimeout: 5000,
   GitTimeout: 900000,
@@ -4035,18 +3452,110 @@ const DFC = {
   layout: true,
   SR18_Ops: false,
   Preempt: true,
+  PreemptKeys: ["miao:original-picture:{msgId}", "ZZZ:PANEL:IMAGE:{msgId}", "Yunzai:waves:originpic:{msgId}"],
   MihoyoSplash: true,
+  VideoParse_Ops: true,
   logPrefix: Charon,
   logDateFormat: "format:%m-%d %H:%M",
   DockerMode: false,
   DSProcess: false,
   RRThreshold: 0,
+  MorpheusBackend: "shotium",
+  MorpheusFallback: true,
+  MorpheusWaitUntil: "load",
+  MorpheusTimeout: 30000,
+  MorpheusCacheDir: "",
   IRMs: -1,
   FileUrl_Threshold: 2097152,
-  Worker_IdleMs: 300000,
-  Worker_Concurrency: 32,
-  Worker_SyncTimeout: 60000,
-  Worker_ScanTimeout: 120000
+  Harma_IdleMs: 300000,
+  Harma_Concurrency: 32,
+  Harma_SyncTimeout: 60000,
+  Harma_ScanTimeout: 120000,
+  Harma_MeasureTimeout: 180000,
+  Robot_Size_TTL: 1800000,
+  GitInsecureTls: false,
+  GitCaBundle: "",
+  PanelMode: "M1",
+  PanelQuota: 0,
+  PanelApiRatioRepo: 7,
+  PanelApiEnabled: true,
+  PanelApiHost: "127.0.0.1",
+  PanelApiPort: 3323,
+  PanelApiMax: 10,
+  PanelApiToken: "",
+  PanelApiDebug: false,
+  PanelApiGames: ["gs", "sr"],
+  PanelPatchEnabled: true,
+  ShutdownExitDelayMs: 5000,
+  PanelAntiRepeatPerImage: 2,
+  PanelAntiRepeatMin: 10,
+  PanelAntiRepeatMax: 600,
+  Takeover_Ops: false,
+  Takeover_Stall_Ms: 120000,
+  Takeover_ByteIdle_Ms: 45000,
+  Stock_Enabled: true,
+  Stock_Default_Market: "all",
+  Stock_Markets: ["cn", "us"],
+  Stock_Size_By: "amount",
+  Stock_Top_N: 800,
+  Stock_Clamp_Pct: 10,
+  Stock_Us_Clamp_Pct: 5,
+  Stock_Us_Universe: "ndx100",
+  Stock_Us_Top_N: 200,
+  Stock_Color_Convention: "auto",
+  Stock_Refresh_Ms: 120000,
+  Stock_Quote_Batch: 200,
+  Stock_Quote_Concurrency: 4,
+  Stock_Hermes_Timeout: 8000,
+  Stock_Atlas_TTL_S: 86400,
+  Stock_Index_Code: "sh000002",
+  Stock_Index_Codes_Us: "usIXIC,usNDX,usDJI,usINX",
+  Stock_Render_Width: 1048,
+  Stock_Notify_Master_On_Fail: true,
+  Stock_Show_Stopped: false,
+  Stock_Show_Unclassified: false,
+  Stock_Session_Fallback: true,
+  Stock_Cmd_Cooldown_S: 15,
+  Stock_Watch_Cmd_Cooldown_S: 5,
+  Stock_Watch_List_Cooldown_S: 10,
+  Stock_Watch_Cap: 50,
+  Stock_Watch_Add_Per_Call: 10,
+  Stock_Watch_Text_Limit: 15,
+  Stock_Db_Mode: "auto",
+  Stock_Db_File: "",
+  Stock_Quote_Daily_Keep_D: 60,
+  Stock_Layout_Keep_D: 7,
+  Stock_Calendar_Keep_Y: 2,
+  CowStore_Enabled: true,
+  CowStore_Dir: "",
+  CowStore_Wal_Limit_MB: 32,
+  CowStore_Prune_Hour: 9,
+  Stock_Push_Enabled: true,
+  Stock_Push_Markets: ["cn", "us"],
+  Stock_Push_Delay_Min: 3,
+  Stock_Push_Window_Min: 30,
+  Stock_Push_Tick_Ms: 60000,
+  Stock_Push_Group_Max: 40
+};
+
+const Legacy_Data_File_Map = {
+  "UAPool.json": "UA_Pool.json"
+};
+
+const Legacy_Config_Map = {
+  Worker_IdleMs: "Harma_IdleMs",
+  Worker_Concurrency: "Harma_Concurrency",
+  Worker_SyncTimeout: "Harma_SyncTimeout",
+  Worker_ScanTimeout: "Harma_ScanTimeout"
+};
+
+const Migrate_Legacy_Config = (merged, parsed) => {
+  for (const [legacyKey, nextKey] of Object.entries(Legacy_Config_Map)) {
+    if (parsed[nextKey] !== undefined) continue;
+    if (merged[legacyKey] === undefined) continue;
+    merged[nextKey] = merged[legacyKey];
+  }
+  return merged;
 };
 
 const [Repo1, Repo2, Repo3, Repo4, Repo5, Repo6] = ["一号仓库", "二号仓库", "三号仓库", "四号仓库", "五号仓库", "六号仓库"];
@@ -4162,10 +3671,25 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
   };
 
   if (command === "git" && Array.isArray(options.gitConfigs)) {
-    args = [...options.gitConfigs.flatMap((cfg) => ["-c", cfg]), ...args];
+    const allowInsecureTls = options.insecureTls === true;
+    const safeConfigs = [];
+    for (const cfg of options.gitConfigs) {
+      if (typeof cfg !== "string" || !/^[^\s=]+=[^\r\n]*$/.test(cfg)) continue;
+      if (!allowInsecureTls && /^http\.sslverify\s*=\s*(false|0|no|off)?\s*$/i.test(cfg)) continue;
+      safeConfigs.push(cfg);
+    }
+    args = [...safeConfigs.flatMap((cfg) => ["-c", cfg]), ...args];
   }
 
-  const isSilentOp = args.some((a) => ["rev-parse", "log", "ls-remote", "status", "diff"].includes(a));
+  if (command === "git" && process.platform === "win32" && options.noEolDefaults !== true) {
+    const hasExplicitEol = Array.isArray(options.gitConfigs) && options.gitConfigs.some((cfg) => /^core\.(autocrlf|eol|safecrlf)\s*=/i.test(cfg));
+    if (!hasExplicitEol) {
+      const probedKeys = new Set(probeWinEolKeys());
+      const eolDefaults = Win_Eol_Defaults.filter(([key]) => !probedKeys.has(key.toLowerCase())).map(([key, val]) => `${key}=${val}`);
+      if (eolDefaults.length > 0) args = [...eolDefaults.flatMap((cfg) => ["-c", cfg]), ...args];
+    }
+  }
+
   const proxyVars = ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy"];
   const stripProxyVars = (env, keep = null) =>
     proxyVars.forEach((v) => {
@@ -4174,10 +3698,10 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
   const explicitProxyKeys = new Set();
   proxyVars.forEach((v) => options.env?.[v] && explicitProxyKeys.add(v));
   let runEnv = { ...process.env, ...(options.env || {}) };
+  if (options.insecureTls !== true) delete runEnv.GIT_SSL_NO_VERIFY;
 
   if (options.preferV6 && process.platform === "linux") {
     runEnv.RES_OPTIONS = "inet6 attempts:2";
-    !isSilentOp && Hades.D(`${RidTag} IPv6`);
   }
 
   runEnv.LC_ALL = "C";
@@ -4190,10 +3714,6 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
     stripProxyVars(runEnv);
   } else {
     stripProxyVars(runEnv, explicitProxyKeys);
-    const inherited = proxyVars.filter((v) => runEnv[v]);
-    if (inherited.length > 0 && !isSilentOp) {
-      Hades.D(`${RidTag} 警告：进程流将使用任务环境配置！(参数: ${inherited.join(", ")})`);
-    }
   }
 
   if (command === "git") {
@@ -4365,7 +3885,7 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
       proc = spawn(command, args, spawnOptions);
       MBTProcc?.register?.(proc);
     } catch (spawnError) {
-      Hades.E(`${RidTag} 启动失败: ${command}`, spawnError);
+      Hades.E(`${RidTag} 启动失败 [${command}${args?.[0] ? ` ${args[0]}` : ""}]:`, spawnError);
       return reject(spawnError);
     }
 
@@ -4444,7 +3964,6 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
       const now = Date.now();
       const perfNow = performance.now();
 
-      const intervalBytes = telemetry.io_bytes - telemetry.last_tick_io_bytes;
       const intervalPayload = telemetry.payload_bytes - telemetry.last_tick_payload_bytes;
       telemetry.last_tick_io_bytes = telemetry.io_bytes;
       telemetry.last_tick_payload_bytes = telemetry.payload_bytes;
@@ -4602,7 +4121,8 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
 
       for (const line of parts) {
         if (!line.trim()) continue;
-        if (["127.0.0.1", "Connection established", "SOCKS5", "Proxy replied", "gnutls_handshake"].some((s) => line.includes(s))) continue;
+        const _isErrLine = /^(?:fatal|error|remote|warning):/i.test(line);
+        if (!_isErrLine && ["127.0.0.1", "Connection established", "SOCKS5", "Proxy replied", "gnutls_handshake"].some((s) => line.includes(s))) continue;
         const _isTrace = TRACE_LINE.test(line);
         if (_isTrace) {
           telemetry.ctrl_bytes += line.length + 1;
@@ -4733,7 +4253,7 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
       _removeListeners();
       _settle(() => {
         err.stdout = stdoutChunks.join("");
-        err.stderr = stderrChunks.join("");
+        err.stderr = PoseidonSpear.sanitize(stderrChunks.join(""));
         err.rawStderr = stderrChunks.join("");
         err.metrics = _finalizeMetrics();
         err.traceId = traceId;
@@ -4773,7 +4293,7 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
           if (code === 128) {
             const d128 = PoseidonSpear.diagnose128(stderr);
             if (d128) diagHint = ` [诊断: ${d128}]`;
-            else if (!tailLine || tailLine.includes("未知Git错误")) diagHint = " [诊断: Git返回128但未输出可识别错误, 可能为网络层静默断开或进程被外部终止]";
+            else if (!tailLine || tailLine.includes("未知Git错误")) diagHint = " [诊断: Git 返回 128 但没输出能认出来的错误, 可能是网络那头没给回应就断了, 或者进程被外部杀掉]";
           }
           const err = new Error(`命令执行失败 (退出码 ${code}): ${simpleCmd}${tailLine ? ` | ${tailLine}` : ""}${diagHint}`);
           err.code = code ?? "UNKNOWN";
@@ -4790,19 +4310,78 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
   });
 }
 
+const _NyxStub = {
+  scan: async () => [],
+  fuzzyMatch: () => ({ matched: false, name: null, score: 0 })
+};
+
+const _TianshuStub = {
+  _gkOrd: [],
+  _indexByGid: new Map(),
+  _indexByCRE: new Map(),
+  _indexByTag: new Map(),
+  _aliasReverseIndex: new Map(),
+  _aliasGameIndex: new Map(),
+  _aliasGameList: new Map(),
+  ResetAliasIndex() {},
+  ResetIndexes() {},
+  BuildIndexes() {},
+  async BuildAliasIndex() {},
+  async NormalizeName(inputName) {
+    return { mainName: inputName?.trim() || null, exists: false };
+  },
+  async UpdateStats() {},
+  async ResolveGitNode() {
+    return null;
+  },
+  async ScanSplashes() {
+    return [];
+  },
+  ParseID() {
+    return null;
+  },
+  async FsQuery() {
+    return null;
+  },
+  GetStrategy() {
+    return null;
+  },
+  async Dashboard() {
+    return null;
+  },
+  async Search() {
+    return { type: "empty", msg: "索引模块未加载" };
+  }
+};
+
 let DocHub = null;
 let ErrDoc = null;
 let DockerMod = null;
 let ProtocolMod = null;
 let Sentinel = null;
 let MasterMsg = null;
-let ExportMod = null;
+let NoticeMod = null;
 let CreFaceMod = null;
-let CommunityMBT = null;
-let CommunityRules = [];
 let FetcherMBT = null;
 let FetcherRules = [];
+let FaultRulesMod = null;
 let MBTMapTileAss = null;
+let MBTCapsuleAss = null;
+let PanelMod = null;
+let PanelApiMod = null;
+let SettingsMod = null;
+let DepsMod = null;
+let TakeoverMod = null;
+let GitNoticeMod = null;
+let IrisMod = null;
+let TycheMod = null;
+let AphroditeMod = null;
+let FilterMod = null;
+let ShowcaseMod = null;
+let HermesClientMod = null;
+let IrisMounted = false;
+let Nyx = _NyxStub;
+let Tianshu = _TianshuStub;
 
 const _DocHubStub = {
   async report() {},
@@ -4839,17 +4418,17 @@ class MBTPagination {
 
   static #normalize(size) {
     const value = Number(size);
-    if (!Number.isInteger(value) || value <= 0) throw new Error("分页数量必须是正整数");
+    if (!Number.isInteger(value) || value <= 0) throw new Error(`分页数量要给正整数，收到的是 ${size}`);
     return value;
   }
 
   static getPageSize(key) {
-    if (this.#sizes[key] === undefined) throw new Error(`无效的分页键: ${key}`);
+    if (this.#sizes[key] === undefined) throw new Error(`没有 ${key} 这个分页键，能用的有 ${Object.keys(this.#sizes).join("、")}`);
     return this.#sizes[key];
   }
 
   static setPageSize(key, size) {
-    if (this.#sizes[key] === undefined) throw new Error(`无效的分页键: ${key}`);
+    if (this.#sizes[key] === undefined) throw new Error(`没有 ${key} 这个分页键，能用的有 ${Object.keys(this.#sizes).join("、")}`);
     this.#sizes[key] = this.#normalize(size);
     return this.#sizes[key];
   }
@@ -4875,12 +4454,144 @@ const _CreFaceStub = {
 const _MapTileStub = {
   render: async () => null
 };
+const _CapsuleStub = {
+  group: (parts) => [parts]
+};
+const _PanelFallback = {
+  detect: async () => false,
+  sync: async () => ({ ok: false, ready: false, reason: "panel 未部署" }),
+  rebuild: async () => new Map(),
+  arbitrate: () => ({ hit: false, entries: null, mode: "D" }),
+  snapshot: () => ({ ready: false, status: "missing", mode: DFC.PanelMode, roles: 0, entries: 0 }),
+  selfCheck: async () => ["panel 未部署"],
+  terminate: async () => {},
+  register: () => [],
+  registry: () => [],
+  guardDeployMode: async () => ({ ok: false, switched: false, freeBytes: null, isDocker: false })
+};
+const _DepsFallback = {
+  install: async () => ({ success: false, manager: null, skipped: false, reason: "deps 未部署", attempts: [] }),
+  ensure: async () => ({ ok: false, skipped: false, manager: null, reason: "deps 未部署" }),
+  Has_PkgJson: async () => false,
+  hasPackageJson: async () => false,
+  chain: ["pnpm", "npx", "cnpm", "npm", "ynpm"],
+  markerFile: ".mbt-deps.json",
+  lockOf: () => ({ file: null, name: null, hash: "no-lock" }),
+  snapshot: () => ({ installed: false, manager: null, chain: [] }),
+  terminate: async () => {}
+};
+const _FilterStub = {
+  async init() {},
+  Compute: () => new Set(),
+  async ApplyBans() {},
+  reset() {},
+  isPurified: () => false,
+  RevertFile: async () => false,
+  secTagsCache: [],
+  get userBanSet() {
+    return new Set();
+  },
+  get activeBanSet() {
+    return new Set();
+  },
+  userBanCount: 0,
+  activeBanCount: 0,
+  remoteBanCount: 0
+};
 
 const modPath = (category, file) =>
   Nomos.isDeployed
     ? path.join(MiaoPluginMBT.Paths.OpsPath, "modules", category, file)
     : path.join(Nomos.ResPoolDir, "modules", category, file);
 const getFactory = (mod, name) => mod?.[name] ?? mod?.default?.[name];
+
+const PanelPatch = {
+  installed: false,
+  provider: null,
+  targets: ["readdirSync", "readdir"],
+  promiseHolder: null,
+  warnedAt: 0,
+  install(provider) {
+    if (typeof provider !== "function") return false;
+    this.provider = provider;
+    if (this.installed && this.provider === provider && fs.readdirSync?.__MBTPatched) return true;
+    this.installed = false;
+    for (const name of this.targets) {
+      const origin = fs[name];
+      if (typeof origin !== "function" || origin.__MBTPatched) continue;
+      const patched = this.wrap(name, origin);
+      patched.__MBTPatched = true;
+      patched.__MBTOrig = origin;
+      fs[name] = patched;
+    }
+    const holder = fs.promises;
+    if (holder && typeof holder.readdir === "function") {
+      this.promiseHolder = holder;
+      const origin = holder.readdir;
+      if (!origin.__MBTPatched) {
+        const patched = this.wrapPromise(origin);
+        patched.__MBTPatched = true;
+        patched.__MBTOrig = origin;
+        holder.readdir = patched;
+      }
+    }
+    this.installed = true;
+    return true;
+  },
+  wrap(name, origin) {
+    const self = this;
+    if (name === "readdirSync") {
+      return function (dir, options) {
+        const decision = self.arbitrateSync(dir, options);
+        return decision?.hit ? decision.entries : origin.apply(fs, arguments);
+      };
+    }
+    return function (dir, options, callback) {
+      const cb = typeof options === "function" ? options : callback;
+      if (typeof cb !== "function") return origin.apply(fs, arguments);
+      const decision = self.arbitrateSync(dir, typeof options === "function" ? {} : options);
+      return decision?.hit ? process.nextTick(() => cb(null, decision.entries)) : origin.apply(fs, arguments);
+    };
+  },
+  wrapPromise(origin) {
+    const self = this;
+    return function (dir, options) {
+      const decision = self.arbitrateSync(dir, options);
+      return decision?.hit ? Promise.resolve(decision.entries) : origin.apply(fs.promises, arguments);
+    };
+  },
+  arbitrateSync(dir, options) {
+    if (!this.provider) return null;
+    try {
+      const mod = this.provider();
+      if (!mod?.arbitrate) return null;
+      return mod.arbitrate(dir, options ?? {});
+    } catch (err) {
+      if (!this.warnedAt || Date.now() - this.warnedAt > 60000) {
+        this.warnedAt = Date.now();
+        getCore().warn?.(`目录仲裁 provider 异常，回落原始 readdir: ${err?.message ?? err}`);
+      }
+      return null;
+    }
+  },
+  uninstall() {
+    if (!this.installed) return false;
+    for (const name of this.targets) {
+      const current = fs[name];
+      if (current?.__MBTPatched && current.__MBTOrig) fs[name] = current.__MBTOrig;
+      else if (current?.__MBTPatched) getCore().debug?.(`目录仲裁补丁已被外层包装，暂不还原: ${name}`);
+    }
+    if (this.promiseHolder) {
+      const current = this.promiseHolder.readdir;
+      if (current?.__MBTPatched && current.__MBTOrig) this.promiseHolder.readdir = current.__MBTOrig;
+      else if (current?.__MBTPatched) getCore().debug?.(`目录仲裁补丁已被外层包装，暂不还原: promises.readdir`);
+      this.promiseHolder = null;
+    }
+    this.installed = false;
+    this.provider = null;
+    return true;
+  }
+};
 
 class HotModule {
   static #entries = new Map();
@@ -4890,7 +4601,8 @@ class HotModule {
     this.#entries.set(name, {
       label: label || name, resolvePath, factory,
       workerData, instance: null, path: null,
-      gen: 0, moiraiGen: 0, hestiaToken: null
+      gen: 0, moiraiGen: 0, hestiaToken: null, hestiaOwner: null,
+      pending: null, operation: null, epoch: 0
     });
     fallback && this.#fallbacks.set(name, fallback);
   }
@@ -4912,20 +4624,42 @@ class HotModule {
     );
   }
 
-  static #cleanupInstance(spec) {
-    if (spec.hestiaToken) {
-      Hestia.forceCleanup(spec.hestiaToken);
-      spec.hestiaToken = null;
-    } else if (typeof spec.instance?.terminate === "function")
+  static #operate(spec, task) {
+    const previous = spec.operation;
+    const operation = (previous ? previous.catch(() => {}) : Promise.resolve()).then(task);
+    spec.operation = operation;
+    operation.finally(() => {
+      if (spec.operation === operation) spec.operation = null;
+    }).catch(() => {});
+    return operation;
+  }
+
+  static async #disposeInstance(inst) {
+    const cleaner = inst?.terminate ?? inst?.dispose ?? inst?.default?.terminate ?? inst?.default?.dispose;
+    if (typeof cleaner === "function")
       try {
-        spec.instance.terminate();
+        await cleaner.call(inst?.default ?? inst);
       } catch {}
   }
 
-  static #reset(spec) {
+  static async #cleanupInstance(spec, instance = spec.instance, token = spec.hestiaToken, owner = spec.hestiaOwner) {
+    if (spec.hestiaToken === token && spec.hestiaOwner === owner) {
+      spec.hestiaToken = null;
+      spec.hestiaOwner = null;
+    }
+    if (token) {
+      await Hestia.forceCleanup(token, owner);
+      return;
+    }
+    await this.#disposeInstance(instance);
+  }
+
+  static #reset(spec, instance = spec.instance) {
+    if (spec.instance !== instance) return false;
     spec.instance = null;
     spec.mtime = 0;
     spec.moiraiGen = 0;
+    return true;
   }
 
   static #commit(spec, inst, modulePath, mtime, gen) {
@@ -4938,72 +4672,78 @@ class HotModule {
 
   static async load(name, ctx = {}) {
     const spec = this.#entries.get(name);
-    if (!spec) throw new Error(`未注册模块 "${name}"`);
-    const curGen = Moirai.currentGen;
-    const modulePath = spec.resolvePath ? await this.#resolve(spec) : null;
-    let mtime = 0;
-    if (modulePath)
-      try {
-        mtime = fs.statSync(modulePath).mtimeMs;
-      } catch {}
+    if (!spec) throw new Error(`没有登记过名为 ${name} 的模块，先登记再加载`);
+    if (spec.pending) return spec.pending;
+    const epoch = spec.epoch;
+    const pending = this.#operate(spec, async () => {
+      const curGen = Moirai.currentGen;
+      const modulePath = spec.resolvePath ? await this.#resolve(spec) : null;
+      let mtime = 0;
+      if (modulePath)
+        try {
+          mtime = fs.statSync(modulePath).mtimeMs;
+        } catch {}
 
-    if (spec.instance && spec.path === modulePath && spec.mtime === mtime && spec.moiraiGen === curGen) return spec.instance;
+      if (spec.instance && spec.path === modulePath && spec.mtime === mtime && spec.moiraiGen === curGen) return spec.instance;
 
-    this.#cleanupInstance(spec);
+      const previous = spec.instance;
+      await this.#cleanupInstance(spec, previous);
+      if (epoch !== spec.epoch || curGen !== Moirai.currentGen || spec.instance !== previous) return null;
 
-    if (spec.factory) {
-      const inst = spec.factory({ ...ctx, modulePath });
+      if (spec.factory) {
+        const inst = spec.factory({ ...ctx, modulePath });
+        this.#commit(spec, inst, modulePath, mtime, curGen);
+        const terminator = inst?.terminate ?? inst?.dispose;
+        if (typeof terminator === "function") {
+          const token = `HotModule_${name}_${curGen}_${Date.now().toString(36)}`;
+          const owner = {};
+          spec.hestiaToken = token;
+          spec.hestiaOwner = owner;
+          Hestia.register("HotModule", token, inst, terminator, owner);
+        }
+        return inst;
+      }
+
+      if (!modulePath) return null;
+      const mod = await import(`${toFileUrl(modulePath)}?v=${curGen}_${Math.floor(mtime)}`);
+      const inst = mod.default || mod;
+      if (epoch !== spec.epoch || curGen !== Moirai.currentGen || spec.instance !== previous) {
+        await this.#disposeInstance(inst);
+        return null;
+      }
       this.#commit(spec, inst, modulePath, mtime, curGen);
-      if (typeof inst?.terminate === "function") {
+      const terminator = mod.default?.terminate ?? mod.default?.dispose;
+      if (typeof terminator === "function") {
         const token = `HotModule_${name}_${curGen}_${Date.now().toString(36)}`;
+        const owner = {};
         spec.hestiaToken = token;
-        Hestia.register("HotModule", token, inst, () => {
-          try {
-            inst.terminate();
-          } catch {}
-        });
+        spec.hestiaOwner = owner;
+        Hestia.register("HotModule", token, inst, terminator, owner);
       }
       return inst;
-    }
-
-    if (!modulePath) {
-      Hades.D(`"${spec.label}" 模块未部署`);
-      return null;
-    }
-    const mod = await import(`${toFileUrl(modulePath)}?v=${curGen}_${Math.floor(mtime)}`);
-    const inst = mod.default || mod;
-    this.#commit(spec, inst, modulePath, mtime, curGen);
-    return inst;
-  }
-
-  static async invoke(name, method, ...args) {
-    if (!this.#entries.has(name)) throw new Error(`未注册模块 "${name}"`);
+    });
+    spec.pending = pending;
     try {
-      const inst = await this.load(name);
-      return await (typeof inst?.[method] === "function"
-        ? inst[method](...args)
-        : typeof inst === "function"
-          ? inst(method, ...args)
-          : Promise.reject(new Error(`模块 "${name}" 不支持方法 "${method}"`)));
-    } catch (err) {
-      const fb = this.#fallbacks.get(name);
-      return fb && typeof fb[method] === "function" ? fb[method](...args) : Promise.reject(err);
+      return await pending;
+    } finally {
+      if (spec.pending === pending) spec.pending = null;
     }
   }
 
   static async reload(name) {
     const spec = this.#entries.get(name);
     if (!spec) return false;
-    this.#cleanupInstance(spec);
-    this.#reset(spec);
-    return true;
+    spec.epoch++;
+    return this.#operate(spec, async () => {
+      const instance = spec.instance;
+      await this.#cleanupInstance(spec, instance);
+      this.#reset(spec, instance);
+      return true;
+    });
   }
 
-  static reloadAll() {
-    for (const [, spec] of this.#entries) {
-      this.#cleanupInstance(spec);
-      this.#reset(spec);
-    }
+  static async reloadAll() {
+    for (const [name] of this.#entries) await this.reload(name);
   }
 
   static snapshot() {
@@ -5012,12 +4752,42 @@ class HotModule {
     return snap;
   }
 
-  static terminate(name) {
+  static async terminate(name) {
     const spec = this.#entries.get(name);
-    if (!spec?.instance) return;
-    this.#cleanupInstance(spec);
-    spec.instance = null;
+    if (!spec) return;
+    spec.epoch++;
+    return this.#operate(spec, async () => {
+      if (!spec.instance && !spec.hestiaToken) return;
+      const instance = spec.instance;
+      await this.#cleanupInstance(spec, instance);
+      this.#reset(spec, instance);
+    });
   }
+}
+
+const Log_Bundle = () => ({ Hades, HadesEntry, getCore, getHades });
+
+async function HermesClientModule() {
+  if (HermesClientMod) return HermesClientMod;
+  try {
+    const fn = getFactory(await HotModule.load("hermes_client"), "HermesClient");
+    HermesClientMod = fn
+      ? fn({
+          ...Log_Bundle(),
+          Hestia,
+          Proteus,
+          Nomos,
+          getPools: () => Hermes._getPools(),
+          getCachedEnv: () => Hermes._getCachedEnv(),
+          getSenseSnapshot: (env) => Hermes.getSenseSnapshot(env),
+          getSystemProxy: () => Hermes.getSystemProxy()
+        })
+      : null;
+  } catch (err) {
+    HermesClientMod = null;
+    Hades.E("网络客户端模块加载失败:", err);
+  }
+  return HermesClientMod;
 }
 
 async function DocHubModule() {
@@ -5029,7 +4799,7 @@ async function DocHubModule() {
       return;
     }
     const fn = getFactory(mod, "DocHub");
-    const result = fn?.({ Ananke, Nomos, HadesEntry, getCore, getHades, MiaoPluginMBT, Morpheus, Pheme, Version, HotModule });
+    const result = fn?.({ ...Log_Bundle(), Ananke, Nomos, MiaoPluginMBT, Morpheus, Pheme, Version, HotModule, PoseidonSpear, Hermes });
     if (result) {
       DocHub = result.DocHub;
       ErrDoc = result.ErrDoc;
@@ -5041,10 +4811,35 @@ async function DocHubModule() {
   }
 }
 
+async function NyxModule() {
+  try {
+    const fn = getFactory(await HotModule.load("nyx"), "Nyx");
+    if (fn) Nyx = fn({ ...Log_Bundle() });
+  } catch (err) {
+    Hades.E("端口探测模块加载失败:", err);
+  }
+}
+
+async function TianshuModule() {
+  try {
+    const fn = getFactory(await HotModule.load("tianshu"), "Tianshu");
+    if (fn) {
+      Tianshu = fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, DFC, Valid_Tags, toPosix, toFileUrl, HotModule });
+      if (MiaoPluginMBT._MetaCache?.length) Tianshu.BuildIndexes(MiaoPluginMBT._MetaCache);
+      if (MiaoPluginMBT._AliasData) Tianshu.BuildAliasIndex(MiaoPluginMBT._AliasData).catch(() => {});
+    }
+  } catch (err) {
+    Hades.E("索引搜索模块加载失败:", err);
+  }
+}
+
 async function DockerModule() {
   try {
     const fn = getFactory(await HotModule.load("docker"), "Docker");
-    if (fn) DockerMod = fn({});
+    if (fn) {
+      DockerMod = fn({ ...Log_Bundle() });
+      DockerMod.applyRuntimeTunings?.();
+    }
   } catch (err) {
     Hades.E("Docker检测模块加载失败:", err);
   }
@@ -5053,7 +4848,7 @@ async function DockerModule() {
 async function ProtocolModule() {
   try {
     const fn = getFactory(await HotModule.load("protocol"), "Protocol");
-    if (fn) ProtocolMod = fn({ DockerMod });
+    if (fn) ProtocolMod = fn({ ...Log_Bundle(), DockerMod });
   } catch (err) {
     Hades.E("协议适配模块加载失败:", err);
   }
@@ -5062,25 +4857,30 @@ async function ProtocolModule() {
 async function MasterMsgModule() {
   try {
     const fn = getFactory(await HotModule.load("mastermsg"), "MasterMsg");
-    if (fn) MasterMsg = fn({ common, yaml, getYzPath: () => MiaoPluginMBT.Paths.YzPath });
+    if (fn) MasterMsg = fn({ ...Log_Bundle(), common, yaml, getYzPath: () => MiaoPluginMBT.Paths.YzPath });
   } catch (err) {
     Hades.E("通知主人模块加载失败:", err);
   }
 }
 
-async function ExportModule() {
-  try {
-    const fn = getFactory(await HotModule.load("export"), "Export");
-    if (fn) ExportMod = fn({ Ananke, Pheme, MiaoPluginMBT, Tianshu, getHades, DocHub, toPosix, common, segment });
-  } catch (err) {
-    Hades.E("图片导出模块加载失败:", err);
-  }
+async function NoticeModule() {
+  if (NoticeMod || !Nomos.isDeployed) return NoticeMod;
+  return ModuleFlight("notice", async () => {
+    if (NoticeMod || !Nomos.isDeployed) return NoticeMod;
+    try {
+      const fn = getFactory(await HotModule.load("notice"), "Notice");
+      if (fn) NoticeMod = fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, common, Hestia, Moirai, oshirase: (msg, options) => MasterMsg?.oshirase?.(msg, null, 0, options) });
+    } catch (err) {
+      Hades.E("公告通知模块加载失败:", err);
+    }
+    return NoticeMod;
+  });
 }
 
 async function CreFaceModule() {
   try {
     const fn = getFactory(await HotModule.load("creface"), "CreFace");
-    CreFaceMod = fn ? fn({ MiaoPluginMBT, Nomos, Ananke, toFileUrl }) : _CreFaceStub;
+    CreFaceMod = fn ? fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, toFileUrl }) : _CreFaceStub;
   } catch (err) {
     Hades.E("角色头像模块加载失败:", err);
     CreFaceMod = _CreFaceStub;
@@ -5090,105 +4890,655 @@ async function CreFaceModule() {
 async function MapTileModule() {
   try {
     const fn = getFactory(await HotModule.load("maptile"), "MapTile");
-    MBTMapTileAss = fn ? fn({ getHades, Tianshu, Cerberus, MBTSignalTrap, Morpheus, Nomos, MiaoPluginMBT, Ananke }) : _MapTileStub;
+    MBTMapTileAss = fn ? fn({ ...Log_Bundle(), Tianshu, Cerberus, MBTSignalTrap, Morpheus, Nomos, MiaoPluginMBT, Ananke }) : _MapTileStub;
   } catch (err) {
     Hades.E("图库游戏地图模块加载失败:", err);
     MBTMapTileAss = _MapTileStub;
   }
 }
 
-async function CommunityModule() {
+async function CapsuleModule() {
   try {
-    const fn = getFactory(await HotModule.load("ops"), "Community");
-    const result = fn?.({ 
-      MiaoPluginMBT, Ananke, Metis, Tianshu, Morpheus, DocHub, MBTPipeControl, 
-      DFC, YzPath, Pheme, HadesEntry, getCore, getHades, MBTProcPool, Cerberus, common, 
-      Proteus, Hermes, PoseidonSpear, RuntimeCtx 
-    });
-    if (result) {
-      CommunityMBT = result.PluginClass;
-      CommunityRules = result.rules;
-    }
+    const fn = getFactory(await HotModule.load("capsule"), "Capsule");
+    MBTCapsuleAss = fn ? fn({ ...Log_Bundle() }) : _CapsuleStub;
   } catch (err) {
-    Hades.E("社区图库模块加载失败:", err);
+    Hades.E("胶囊算法模块加载失败:", err);
+    MBTCapsuleAss = _CapsuleStub;
   }
 }
 
-async function FetcherModule() {
+const Module_Flights = new Map();
+
+async function ModuleFlight(name, task) {
+  const existing = Module_Flights.get(name);
+  if (existing) return existing;
+  const pending = (async () => task())();
+  Module_Flights.set(name, pending);
   try {
-    const fn = getFactory(await HotModule.load("queues"), "Fetcher");
-    const result = fn?.({ 
-      MiaoPluginMBT, Ananke, Metis, Morpheus, DocHub, MBTPipeControl, DFC, 
-      YzPath, Pheme, HadesEntry, getCore, getHades, MBTProcPool, Cerberus, common, Hermes 
+    return await pending;
+  } finally {
+    if (Module_Flights.get(name) === pending) Module_Flights.delete(name);
+  }
+}
+
+async function ModuleDispose(candidate) {
+  const cleaner = candidate?.terminate ?? candidate?.dispose;
+  if (typeof cleaner !== "function") return;
+  try {
+    await cleaner.call(candidate);
+  } catch {}
+}
+
+async function PanelModule() {
+  return ModuleFlight("panel", async () => {
+    const gen = Moirai.currentGen;
+    try {
+      const fn = getFactory(await HotModule.load("panel"), "Panel");
+      const candidate = fn
+        ? fn({
+            MiaoPluginMBT,
+            Nomos,
+            Ananke,
+            MBTCF: FilterMod ?? _FilterStub,
+            DFC,
+            Moirai,
+            Hestia,
+            Themis,
+            Tianshu,
+            Cerberus,
+            HotModule,
+            ...Log_Bundle(),
+            toPosix,
+            toFileUrl,
+            Pheme,
+            DockerMod,
+            DocHub
+          })
+        : _PanelFallback;
+      if (gen !== Moirai.currentGen) {
+        await ModuleDispose(candidate);
+        return PanelMod;
+      }
+      PanelMod = candidate;
+    } catch (err) {
+      Hades.E("图库供给模块加载失败:", err);
+      if (gen === Moirai.currentGen) PanelMod = _PanelFallback;
+    }
+    return PanelMod;
+  });
+}
+
+async function PanelApiModule() {
+  return ModuleFlight("panelapi", async () => {
+    if (PanelApiMod) return PanelApiMod;
+    const gen = Moirai.currentGen;
+    let candidate = null;
+    try {
+      const fn = getFactory(await HotModule.load("panelapi"), "PanelApi");
+      if (!fn) return null;
+      candidate = fn({
+        MiaoPluginMBT,
+        Nomos,
+        Ananke,
+        DFC,
+        Moirai,
+        Hestia,
+        ...Log_Bundle(),
+        PanelSource: () => PanelMod,
+        DockerMod,
+        DocHub
+      });
+      await candidate?.start?.();
+      if (gen !== Moirai.currentGen) {
+        await ModuleDispose(candidate);
+        return PanelApiMod;
+      }
+      PanelApiMod = candidate;
+    } catch (err) {
+      Hades.E("面板图API模块加载失败:", err);
+      await ModuleDispose(candidate);
+      if (gen === Moirai.currentGen && PanelApiMod === candidate) PanelApiMod = null;
+    }
+    return PanelApiMod;
+  });
+}
+
+async function stopPanelApi() {
+  const pending = Module_Flights.get("panelapi");
+  if (pending) await pending.catch(() => {});
+  const target = PanelApiMod;
+  PanelApiMod = null;
+  await target?.dispose?.();
+}
+
+async function FetcherModule() {
+  if (FetcherMBT) return FetcherMBT;
+  try {
+    const factory = getFactory(await HotModule.load("queues"), "Fetcher");
+    const result = factory?.({
+      MiaoPluginMBT, Ananke, Metis, Morpheus, DocHub, MBTPipeControl,
+      DFC, YzPath, Pheme, HadesEntry, getCore, getHades, MBTProcPool,
+      Cerberus, common, Hermes
     });
-    if (result) {
-      FetcherMBT = result.PluginClass;
-      FetcherRules = result.rules;
+    if (!result?.PluginClass) return null;
+    FetcherMBT = result.PluginClass;
+    FetcherRules = result.rules || [];
+    await Mount_Plugin(FetcherMBT, { replace: true });
+    return FetcherMBT;
+  } catch (err) {
+    FetcherMBT = null;
+    FetcherRules = [];
+    getHades().E("通用下载器装配失败:", err);
+    return null;
+  }
+}
+
+async function GitNoticeModule() {
+  if (GitNoticeMod || !Nomos.isDeployed) return GitNoticeMod;
+  try {
+    const fn = getFactory(await HotModule.load("gitnotice"), "GitNotice");
+    if (!fn) return null;
+    GitNoticeMod = fn({
+      MiaoPluginMBT,
+      Nomos,
+      Ananke,
+      ...Log_Bundle(),
+      Hermes,
+      DFC,
+      Morpheus,
+      MasterMsg,
+      Pheme,
+      common,
+      yzPath: MiaoPluginMBT.Paths.YzPath,
+      opsPath: MiaoPluginMBT.Paths.OpsPath,
+      segment,
+      Metis,
+      Hestia,
+      Moirai,
+      DocHub,
+      ErrDoc,
+      HotModule,
+      PoseidonSpear,
+      Proteus
+    });
+    await Mount_Plugin(GitNoticeMod?.PluginClass);
+    await GitNoticeMod?.start?.();
+  } catch (err) {
+    Hades.E("仓库推送模块加载失败:", err);
+    GitNoticeMod = null;
+  }
+  return GitNoticeMod;
+}
+
+async function TycheModule() {
+  if (TycheMod || !Nomos.isDeployed) return TycheMod;
+  const enabled = MiaoPluginMBT?.MBTConfig?.Stock_Enabled ?? DFC?.Stock_Enabled ?? true;
+  if (enabled === false) return null;
+  try {
+    const fn = getFactory(await HotModule.load("tyche"), "Tyche");
+    if (!fn) return null;
+    TycheMod = fn({
+      MiaoPluginMBT,
+      Nomos,
+      Ananke,
+      ...Log_Bundle(),
+      Hermes,
+      DFC,
+      Morpheus,
+      MasterMsg,
+      Pheme,
+      common,
+      yzPath: MiaoPluginMBT.Paths.YzPath,
+      opsPath: MiaoPluginMBT.Paths.OpsPath,
+      segment,
+      Metis,
+      Hestia,
+      Moirai,
+      Cerberus,
+      DocHub,
+      ErrDoc,
+      HotModule
+    });
+    await Mount_Plugin(TycheMod?.PluginClass);
+    await TycheMod?.start?.();
+  } catch (err) {
+    Hades.E("股票大盘模块加载失败:", err);
+    TycheMod = null;
+  }
+  return TycheMod;
+}
+
+async function AphroditeModule() {
+  if (AphroditeMod || !Nomos.isDeployed) return AphroditeMod;
+  if (!isCapabilityOn("Aphrodite")) return null;
+  try {
+    const fn = getFactory(await HotModule.load("aphrodite"), "Aphrodite");
+    if (!fn) return null;
+    AphroditeMod = fn({
+      MiaoPluginMBT,
+      Nomos,
+      Ananke,
+      ...Log_Bundle(),
+      Hermes,
+      DFC,
+      Morpheus,
+      MasterMsg,
+      Pheme,
+      common,
+      yzPath: MiaoPluginMBT.Paths.YzPath,
+      opsPath: MiaoPluginMBT.Paths.OpsPath,
+      segment,
+      Metis,
+      Hestia,
+      Moirai,
+      Cerberus,
+      DocHub,
+      ErrDoc
+    });
+    await Mount_Plugin(AphroditeMod?.PluginClass);
+    await AphroditeMod?.start?.();
+  } catch (err) {
+    Hades.E("图站鉴赏模块加载失败:", err);
+    AphroditeMod = null;
+  }
+  return AphroditeMod;
+}
+
+async function IrisModule() {
+  if (IrisMod) return IrisMod;
+  try {
+    const fn = getFactory(await HotModule.load("iris"), "Iris");
+    if (!fn) return null;
+    IrisMod = fn({
+      MiaoPluginMBT,
+      DFC,
+      Pheme,
+      ...Log_Bundle(),
+      Hermes,
+      UA_Pool: (platform) => Nomos.CleanDataPool("UA_Pool", Hades, { randomUA: true, platform })
+    });
+    if (!IrisMounted && IrisMod?.PluginClass) {
+      IrisMounted = (await Mount_Plugin(IrisMod.PluginClass)) === true;
     }
   } catch (err) {
-    Hades.E("下载器模块加载失败:", err);
+    Hades.E("视频解析模块加载失败:", err);
+    IrisMod = null;
   }
+  return IrisMod;
+}
+
+async function DepsModule() {
+  if (DepsMod) return DepsMod;
+  try {
+    const fn = getFactory(await HotModule.load("deps"), "EnsureDeps");
+    DepsMod = fn
+      ? fn({
+          MBTPipeControl,
+          Ananke,
+          Cerberus,
+          ...Log_Bundle()
+        })
+      : _DepsFallback;
+  } catch (err) {
+    Hades.E("依赖安装模块加载失败:", err);
+    DepsMod = _DepsFallback;
+  }
+  return DepsMod;
+}
+
+const Extension_Names = new Set();
+
+const Extension_Root = () => (Nomos.isDeployed ? path.join(MiaoPluginMBT.Paths.OpsPath, "modules") : path.join(Nomos.ResPoolDir, "modules"));
+
+const Unmount_Plugin = async (loader, cls) => {
+  const entries = loader.priority.filter((entry) => entry.class === cls);
+  if (!entries.length) return;
+  const names = new Set(entries.map((entry) => entry.name));
+  const keys = new Set(entries.map((entry) => entry.key));
+  for (const entry of entries) {
+    const cleanup = entry.plugin?.terminate ?? entry.plugin?.dispose ?? entry.class?.terminate ?? entry.class?.dispose;
+    if (typeof cleanup === "function") {
+      try {
+        await cleanup.call(entry.plugin?.terminate || entry.plugin?.dispose ? entry.plugin : entry.class);
+      } catch {}
+    }
+  }
+  loader.priority = loader.priority.filter((entry) => entry.class !== cls);
+  const removed = new Set();
+  for (const [key, tasks] of loader.taskMap ?? []) {
+    if (!keys.has(key)) continue;
+    for (const task of tasks ?? []) {
+      if (!names.has(task.name)) continue;
+      task.job?.cancel?.();
+      tasks.delete(task);
+      removed.add(task);
+    }
+    if (!tasks?.size) loader.taskMap.delete(key);
+  }
+  if (Array.isArray(loader.task)) loader.task = loader.task.filter((task) => !removed.has(task) && !(keys.has(task.key) && names.has(task.name)));
+};
+
+const Mount_Plugin = async (cls, { createTask = false, replace = false } = {}) => {
+  if (!cls) return false;
+  const loader = (await import("../../lib/plugins/loader.js")).default;
+  if (replace) {
+    const stale = new Set(loader.priority.filter((entry) => entry.class !== cls && entry.class?.name === cls.name).map((entry) => entry.class));
+    for (const previous of stale) await Unmount_Plugin(loader, previous);
+  }
+  if (!loader.priority.some((entry) => entry.class === cls)) {
+    await loader.loadPlugin({ name: "example/咕咕牛图库管理器.js" }, cls);
+    const mounted = loader.priority.pop();
+    if (mounted) {
+      for (let i = loader.priority.length - 1; i >= 0; i--) {
+        if (loader.priority[i].name === mounted.name) loader.priority.splice(i, 1);
+      }
+      loader.priority.push(mounted);
+    }
+    loader.priority.sort((a, b) => a.priority - b.priority);
+    if (createTask) loader.createTask();
+  }
+  return true;
+};
+
+const Extension_Mount = (cls) => Mount_Plugin(cls, { createTask: true, replace: true });
+
+async function ExtensionModule(Hades) {
+  const root = Extension_Root();
+  const entries = await fsPromises.readdir(root, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const extensionPath = path.join(root, entry.name, "Extension.js");
+    const stat = await fsPromises.stat(extensionPath).catch(() => null);
+    if (!stat?.isFile()) continue;
+    const name = `ext:${entry.name}`;
+    if (!Extension_Names.has(name)) {
+      HotModule.register({ name, label: entry.name, resolvePath: () => extensionPath });
+      Extension_Names.add(name);
+    }
+    const inst = await HotModule.load(name, {}).catch(() => null);
+    if (!inst || typeof inst.Mount !== "function") continue;
+    try {
+      await inst.Mount({
+        MiaoPluginMBT, Ananke, Metis, Tianshu, Morpheus, DocHub, MBTPipeControl,
+        DFC, YzPath, Pheme, ...Log_Bundle(), MBTProcPool, Cerberus, common,
+        Proteus, Hermes, PoseidonSpear, RuntimeCtx, HotModule, Nomos, Moirai,
+        mountPlugin: Extension_Mount, extensionPath
+      });
+    } catch (err) {
+      Hades?.E?.(`扩展挂载失败: ${name}`, err);
+    }
+  }
+  return true;
+}
+
+async function reloadExtensions() {
+  for (const name of Extension_Names) {
+    const ok = await HotModule.reload(name).catch(() => false);
+    if (!ok) Hades?.W?.(`扩展重载失败: ${name}`);
+  }
+  return Extension_Names.size > 0;
 }
 
 async function SentinelModule() {
   try {
     const fn = getFactory(await HotModule.load("sentinel"), "Sentinel");
-    if (fn) Sentinel = fn({ 
-      HotModule, DocHub, ErrDoc, Ananke, Nomos, HadesEntry, getCore, 
-      getHades, MiaoPluginMBT, Pheme, CommunityMBT 
+    if (fn) Sentinel = fn({
+      HotModule, DocHub, ErrDoc, Ananke, Nomos, ...Log_Bundle(),
+      MiaoPluginMBT, Pheme
     });
   } catch (err) {
     Hades.E("哨兵监控模块加载失败:", err);
   }
 }
 
+async function FaultRulesModule() {
+  try {
+    FaultRulesMod = await HotModule.load("fault_rules");
+  } catch {
+    FaultRulesMod = null;
+  }
+}
+
+async function TakeoverModule() {
+  try {
+    const fn = getFactory(await HotModule.load("takeover"), "Takeover");
+    if (fn) TakeoverMod = fn({ ...Log_Bundle(), MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, DocHub });
+  } catch (err) {
+    TakeoverMod = null;
+    Hades.E("更新接管模块加载失败:", err);
+  }
+}
+
+async function SettingsModule() {
+  try {
+    const fn = getFactory(await HotModule.load("settings"), "Settings");
+    SettingsMod = fn
+      ? fn({
+          MiaoPluginMBT,
+          DFC,
+          PFL,
+          Nomos,
+          Ananke,
+          Pheme,
+          Morpheus,
+          ...Log_Bundle(),
+          getCreTargets,
+          getPanel: () => PanelMod,
+          loadPanel: () => PanelModule(),
+          getPanelApi: () => PanelApiMod,
+          loadPanelApi: () => PanelApiModule(),
+          getTakeover: () => TakeoverMod,
+          getDocHub: () => DocHub
+        })
+      : null;
+  } catch (err) {
+    SettingsMod = null;
+    Hades.E("设置面板模块加载失败:", err);
+  }
+  return SettingsMod;
+}
+
+async function FilterModule() {
+  if (FilterMod) return FilterMod;
+  try {
+    const fn = getFactory(await HotModule.load("filter"), "Filter");
+    FilterMod = fn
+      ? fn({
+          MiaoPluginMBT,
+          Nomos,
+          Ananke,
+          Pheme,
+          Morpheus,
+          DFC,
+          MBTPagination,
+          Version,
+          MetisError,
+          common,
+          toPosix,
+          toFileUrl,
+          ...Log_Bundle(),
+          getDocHub: () => DocHub,
+          getTianshu: () => Tianshu
+        })
+      : null;
+  } catch (err) {
+    FilterMod = null;
+    Hades.E("封禁净化模块加载失败:", err);
+  }
+  return FilterMod;
+}
+
+async function ShowcaseModule() {
+  if (ShowcaseMod) return ShowcaseMod;
+  try {
+    const fn = getFactory(await HotModule.load("showcase"), "Showcase");
+    ShowcaseMod = fn
+      ? fn({
+          MiaoPluginMBT,
+          Nomos,
+          Ananke,
+          Pheme,
+          Morpheus,
+          Cerberus,
+          MBTAdapterEnv,
+          MBTPagination,
+          DFC,
+          PFL,
+          Valid_Tags,
+          Commit_Prefix_Map,
+          Commit_Game_Prefixes,
+          Img_Re,
+          Repo1,
+          Repo2,
+          Repo3,
+          Repo4,
+          common,
+          getCreTargets,
+          toPosix,
+          toFileUrl,
+          toBase64Url,
+          ...Log_Bundle(),
+          loadHarma: () => HotModule.load("harma", { dirNames: Nomos.DirNames }),
+          getDocHub: () => DocHub,
+          getTianshu: () => Tianshu,
+          getCreFace: () => CreFaceMod,
+          getMapTile: () => MBTMapTileAss,
+          getFilter: () => FilterMod,
+          getCapsule: () => MBTCapsuleAss
+        })
+      : null;
+  } catch (err) {
+    ShowcaseMod = null;
+    Hades.E("状态看板模块加载失败:", err);
+  }
+  return ShowcaseMod;
+}
+
 async function reloadModules() {
+  await HotModule.reload("hermes_client");
+  await HotModule.reload("nyx");
+  await HotModule.reload("tianshu");
+  await HotModule.reload("fault_rules");
+  await FaultRulesModule();
   await HotModule.reload("docker");
   await HotModule.reload("protocol");
   await HotModule.reload("agents");
   await HotModule.reload("dochub");
+  const Old_Notice = NoticeMod;
+  NoticeMod = null;
+  await Old_Notice?.dispose?.().catch?.(() => {});
   await HotModule.reload("mastermsg");
-  await HotModule.reload("export");
+  await HotModule.reload("notice");
   await HotModule.reload("creface");
   await HotModule.reload("maptile");
-  await HotModule.reload("ops");
-  // await HotModule.reload("queues");
+  await HotModule.reload("capsule");
+  await HotModule.reload("filter");
+  await HotModule.reload("panel");
+  await HotModule.reload("panelapi");
+  await HotModule.reload("settings");
+  await HotModule.reload("showcase");
+  await HotModule.reload("deps");
+  await reloadExtensions();
+  await HotModule.reload("queues");
+  FetcherMBT = null;
+  FetcherRules = [];
+  await FetcherModule();
   await HotModule.reload("sentinel");
+  await HotModule.reload("harma");
+  await HotModule.reload("takeover");
+  await HotModule.reload("gitnotice");
+  await HotModule.reload("tyche");
+  await HotModule.reload("aphrodite");
+  await HotModule.reload("iris");
+  PanelMod = null;
+  MasterMsg = null;
+  FilterMod = null;
+  ShowcaseMod = null;
+  HermesClientMod = null;
+  await HermesClientModule();
+  await MasterMsgModule();
+  await NoticeModule();
+  await CapsuleModule();
+  await FilterModule();
+  await PanelModule();
+  await MiaoPluginMBT._syncPanelSource(Hades);
+  await stopPanelApi();
+  await PanelApiModule();
+  await SettingsModule();
+  await ShowcaseModule();
+  TakeoverMod = null;
+  await TakeoverModule();
+  const Old_GitNotice = GitNoticeMod;
+  GitNoticeMod = null;
+  await Old_GitNotice?.terminate?.().catch?.(() => {});
+  await GitNoticeModule();
+  GitNoticeMod?.syncGen?.(Moirai.currentGen);
+  const Old_Tyche = TycheMod;
+  TycheMod = null;
+  await Old_Tyche?.terminate?.().catch?.(() => {});
+  await TycheModule();
+  TycheMod?.syncGen?.(Moirai.currentGen);
+  const Old_Aphrodite = AphroditeMod;
+  AphroditeMod = null;
+  await Old_Aphrodite?.terminate?.().catch?.(() => {});
+  await AphroditeModule();
+  AphroditeMod?.syncGen?.(Moirai.currentGen);
+  IrisMod = null;
+  await IrisModule();
+  await ExtensionModule(Hades);
   return true;
 }
 
-async function postDeployMount(Hades) {
-  const pending = [];
-  if (!CommunityMBT) {
-    await CommunityModule();
-    if (CommunityMBT) pending.push(CommunityMBT);
-  }
-  if (pending.length === 0) return;
+async function Post_Deploy_Mount(Hades) {
   try {
-    const loader = (await import("../../lib/plugins/loader.js")).default;
-    const fileKey = "example/咕咕牛图库管理器.js";
-    for (const cls of pending) {
-      if (loader.priority.some((p) => p.class === cls)) continue;
-      await loader.loadPlugin({ name: fileKey }, cls);
-    }
-    loader.createTask();
-    loader.priority.sort((a, b) => a.priority - b.priority);
+    await FaultRulesModule();
+    await HermesClientModule();
+    await FilterModule();
+    await ShowcaseModule();
+    await ExtensionModule(Hades);
+    await FetcherModule();
+    await GitNoticeModule();
+    await TycheModule();
+    await AphroditeModule();
+    await NoticeModule();
   } catch (err) {
     Hades?.E?.("动态注册模块失败:", err);
   }
 }
 
 async function initModules() {
-  await DockerModule();
-  await ProtocolModule();
-  await DocHubModule();
-  await MasterMsgModule();
-  await ExportModule();
-  await CreFaceModule();
-  await MapTileModule();
-  await CommunityModule();
-  // await FetcherModule();
-  await SentinelModule();
+  return ModuleFlight("init", async () => {
+    const gen = Moirai.currentGen;
+    const steps = [
+      HermesClientModule,
+      NyxModule,
+      TianshuModule,
+      FaultRulesModule,
+      DockerModule,
+      ProtocolModule,
+      DocHubModule,
+      MasterMsgModule,
+      CreFaceModule,
+      MapTileModule,
+      CapsuleModule,
+      FilterModule,
+      PanelModule,
+      PanelApiModule,
+      SettingsModule,
+      ShowcaseModule,
+      DepsModule
+    ];
+    steps.push(IrisModule);
+    steps.push(async () => {
+      await ExtensionModule(Hades);
+    });
+    steps.push(FetcherModule, SentinelModule, TakeoverModule, GitNoticeModule, TycheModule, AphroditeModule);
+    for (const step of steps) {
+      await step();
+      if (gen !== Moirai.currentGen) return false;
+    }
+    return true;
+  });
 }
 
 const _wFallback = {
@@ -5199,6 +5549,11 @@ const _wFallback = {
     const executing = [];
     for (const { src, dest } of payload) {
       const p = Promise.resolve().then(async () => {
+        const [srcStat, destStat] = await Promise.all([Ananke.stat(src), Ananke.stat(dest)]);
+        if (srcStat?.isFile() && destStat?.isFile() && srcStat.size === destStat.size) {
+          success++;
+          return;
+        }
         if (await Ananke.syncCoreFile(src, dest)) success++;
         else fail++;
       });
@@ -5210,8 +5565,8 @@ const _wFallback = {
   },
   async SCAN_STATS(payload) {
     const results = {};
-    const dirNames = payload._dirNames || [];
-    for (const repo of payload.repos || payload) {
+    const dirNames = payload?._dirNames || [];
+    for (const repo of payload?.repos || payload || []) {
       const targetDirs = dirNames.length > 0 ? dirNames : ["gs-character", "sr-character", "zzz-character", "waves-character"];
       const result = { summary: { size: 0, gitSize: 0, filesSize: 0 }, games: {} };
       const gamePromises = targetDirs.map(async (dirName) => {
@@ -5245,6 +5600,23 @@ const _wFallback = {
       results[repo.name] = result;
     }
     return results;
+  },
+  async MEASURE_DIR(payload) {
+    const targets = Array.isArray(payload) ? payload : Array.isArray(payload?.targets) ? payload.targets : [];
+    const results = {};
+    await Promise.all(targets.map(async ({ key, dir }) => {
+      results[key] = { size: await Ananke.measure(dir), files: 0, dirs: 0 };
+    }));
+    return results;
+  },
+  async HASH_BATCH(payload) {
+    const files = Array.isArray(payload) ? payload : Array.isArray(payload?.files) ? payload.files : [];
+    const hashes = {};
+    await Promise.all(files.map(async (file) => {
+      const digest = await Ananke.fileMD5(file).catch(() => "");
+      if (digest) hashes[file] = digest;
+    }));
+    return { hashes };
   }
 };
 
@@ -5254,19 +5626,24 @@ const _wFactory = (ctx = {}) => {
   let _pending = 0;
   let _chain = Promise.resolve();
 
-  const _wPath = ctx.modulePath || path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "worker.js");
+  const _wPath = ctx.modulePath || path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Harma.js");
   const dirNames = ctx.dirNames ?? Nomos.DirNames ?? [];
 
-  const _idleMs = () => DFC.Worker_IdleMs;
-  const _concurrency = () => DFC.Worker_Concurrency;
-  const _timeoutOf = (type) => (type === "SCAN_STATS" ? DFC.Worker_ScanTimeout : DFC.Worker_SyncTimeout);
+  const _cfgNum = key => {
+    const raw = MiaoPluginMBT?.MBTConfig?.[key] ?? DFC[key];
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : DFC[key];
+  };
+  const _idleMs = () => _cfgNum("Harma_IdleMs");
+  const _concurrency = () => _cfgNum("Harma_Concurrency");
+  const _timeoutOf = (type) => (type === "SCAN_STATS" ? _cfgNum("Harma_ScanTimeout") : type === "MEASURE_DIR" ? _cfgNum("Harma_MeasureTimeout") : _cfgNum("Harma_SyncTimeout"));
 
   const _clearIdle = () => { _idleTimer && clearTimeout(_idleTimer); _idleTimer = null; };
 
   const _spawn = () => {
     if (_w) return _w;
     const w = new Worker(_wPath, { type: "module", workerData: { dirNames, concurrency: _concurrency() } });
-    w.on("error", (err) => { Hades?.D?.("Worker线程错误:", err?.message); if (_w === w) _w = null; });
+    w.on("error", () => { if (_w === w) _w = null; });
     w.on("exit", () => { if (_w === w) _w = null; });
     w.unref?.();
     return (_w = w);
@@ -5301,10 +5678,21 @@ const _wFactory = (ctx = {}) => {
         w.off("message", onMsg); w.off("error", onErr); w.off("exit", onExit);
         fn(arg);
       };
-      const onMsg = (msg) => { if (msg.id !== id) return; msg.type === "ERROR" ? _done(reject, new Error(msg.error)) : _done(resolve, msg.result); };
+      const onMsg = (msg) => {
+        if (msg.id !== id) return;
+        if (msg.type === "PROGRESS") {
+          _arm();
+          return;
+        }
+        msg.type === "ERROR" ? _done(reject, new Error(msg.error)) : _done(resolve, msg.result);
+      };
       const onErr = (err) => _done(reject, err);
-      const onExit = (code) => _done(reject, new Error(`Worker线程异常退出，退出码: ${code}`));
-      timer = setTimeout(() => { _kill(); _done(reject, new Error(`Worker ${type} 超时(${timeoutMs}ms)，已硬重置`)); }, timeoutMs);
+      const onExit = (code) => _done(reject, new Error(`Harma 线程异常退出，退出码: ${code}`));
+      const _arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { _kill(); _done(reject, new Error(`Harma ${type} 超时(${timeoutMs}ms 无进度)，已硬重置`)); }, timeoutMs);
+      };
+      _arm();
       w.on("message", onMsg);
       w.once("error", onErr);
       w.once("exit", onExit);
@@ -5319,7 +5707,7 @@ const _wFactory = (ctx = {}) => {
         try {
           return await _rawRun(type, payload);
         } catch (err) {
-          Hades?.W?.(`Worker ${type} 失败: ${err?.message}`);
+          Hades?.W?.(`Harma ${type} 失败: ${err?.message}`);
           const fn = _wFallback[type];
           return fn ? fn(payload) : Promise.reject(new Error(`未知任务类型: ${type}`));
         } finally {
@@ -5334,39 +5722,56 @@ const _wFactory = (ctx = {}) => {
   };
 };
 
-HotModule.registerAll([
-  { name: "docker", label: "Docker", resolvePath: () => modPath("adapter", "docker.js") },
-  { name: "protocol", label: "协议适配", resolvePath: () => modPath("adapter", "protocol.js") },
+const Hot_Module_Spec_List = [
+  { name: "hermes_client", label: "网络客户端", resolvePath: () => modPath("infra", "Hermes_Client.js") },
+  { name: "nyx", label: "端口探测", resolvePath: () => modPath("infra", "Nyx.js") },
+  { name: "tianshu", label: "索引搜索", resolvePath: () => modPath("infra", "Tianshu.js") },
+  { name: "fault_rules", label: "故障规则", resolvePath: () => modPath("infra", "Fault_Rules.js") },
+  { name: "docker", label: "Docker", resolvePath: () => modPath("adapter", "Docker.js") },
+  { name: "protocol", label: "协议适配", resolvePath: () => modPath("adapter", "Protocol.js") },
   {
-    name: "worker",
-    label: "Worker线程",
-    resolvePath: () => modPath("infra", "worker.js"),
+    name: "harma",
+    label: "Harma 线程",
+    resolvePath: () => modPath("infra", "Harma.js"),
     fallback: _wFallback,
     factory: _wFactory
   },
-  { name: "ops", label: "社区图库", resolvePath: () => modPath("community", "index.js") },
-  { name: "ops-reload", label: "模块重载", resolvePath: () => null, factory: () => ({ reload: reloadModules }) },
-  { name: "agents", label: "智能体诊断", resolvePath: () => modPath("agents", "agents.js") },
-  { name: "dochub", label: "错误报告", resolvePath: () => modPath("agents/diagnostic", "dochub.js") },
-  { name: "sentinel", label: "哨兵监控", resolvePath: () => modPath("agents", "sentinel.js") },
-  { name: "mastermsg", label: "通知主人", resolvePath: () => modPath("feature", "mastermsg.js") },
-  { name: "export", label: "图片导出", resolvePath: () => modPath("feature", "export.js") },
-  { name: "creface", label: "角色头像解析", resolvePath: () => modPath("feature", "creface.js") },
-  { name: "maptile", label: "图库游戏地图", resolvePath: () => modPath("feature", "maptile.js") },
-  { name: "queues", label: "通用下载器", resolvePath: () => modPath("queue", "queues.js") }
-]);
+  { name: "agents", label: "智能体诊断", resolvePath: () => modPath("agents", "Agents.js") },
+  { name: "dochub", label: "错误报告", resolvePath: () => modPath("agents/diagnostic", "DocHub.js") },
+  { name: "sentinel", label: "哨兵监控", resolvePath: () => modPath("agents", "Sentinel.js") },
+  { name: "mastermsg", label: "通知主人", resolvePath: () => modPath("feature", "MasterMsg.js") },
+  { name: "notice", label: "公告通知", resolvePath: () => modPath("feature", "Notice.js") },
+  { name: "creface", label: "角色头像解析", resolvePath: () => modPath("feature", "CreFace.js") },
+  { name: "maptile", label: "图库游戏地图", resolvePath: () => modPath("feature", "MapTile.js") },
+  { name: "iris", label: "视频解析", resolvePath: () => modPath("feature", "Iris.js") },
+  { name: "capsule", label: "胶囊算法", resolvePath: () => modPath("feature", "Capsule.js") },
+  { name: "panel", label: "面板图供给", resolvePath: () => modPath("feature", "Panel.js") },
+  { name: "filter", label: "封禁净化", resolvePath: () => modPath("feature", "Filter.js") },
+  { name: "showcase", label: "状态看板", resolvePath: () => modPath("feature", "Showcase.js") },
+  { name: "queues", label: "通用下载器", resolvePath: () => modPath("queue", "Queues.js") },
+  { name: "panelapi", label: "面板图API", resolvePath: () => modPath("feature", "PanelApi.js") },
+  { name: "settings", label: "设置面板", resolvePath: () => modPath("feature", "Settings.js") },
+  { name: "deps", label: "依赖安装", resolvePath: () => modPath("queue", "Deps.js"), fallback: _DepsFallback },
+  { name: "takeover", label: "更新接管", resolvePath: () => modPath("feature", "Takeover.js") },
+  { name: "gitnotice", label: "仓库推送", resolvePath: () => modPath("gitnotice", "GitNotice.js") },
+  { name: "tyche", label: "坐吃山空之我是天才交易员", resolvePath: () => modPath("tyche", "Tyche.js") },
+  { name: "aphrodite", label: "图站鉴赏", resolvePath: () => modPath("aphrodite", "Aphrodite.js") }
+];
+HotModule.registerAll(Hot_Module_Spec_List.filter(spec => !Disabled_Hot_Module_Set.has(spec.name)));
 
 class Morpheus {
   static #initDone = false;
   static #browserInstance = null;
   static #cleanupBindings = new Set();
-  static #profileId = null;
   static #regToken = null;
   static #shotCount = 0;
   static #browserInitLock = false;
   static #recovering = null;
   static #lastShotAt = 0;
   static #envThreshold = null;
+  static #shotiumEngine = null;
+  static #shotiumLoading = null;
+  static #shotiumUnavailable = false;
 
   static get RenderDir() {
     return path.join(MiaoPluginMBT.Paths.TempNiuPath, "Render");
@@ -5431,8 +5836,12 @@ class Morpheus {
     }
   }
 
-  static get profileDir() {
-    return this.#profileId ? path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile", this.#profileId) : null;
+  static get BrowserPath() {
+    return this.#FindBrowserPath() ?? null;
+  }
+
+  static get browserAlive() {
+    return this.#isBrowserHealthy();
   }
 
   static get idleAge() {
@@ -5442,6 +5851,109 @@ class Morpheus {
   static #threshold() {
     const v = Number(MiaoPluginMBT.MBTConfig?.RRThreshold ?? 0);
     return v > 0 ? v : (this.#envThreshold ??= (DockerMod?.isDockerEnv?.() ? 50 : 200));
+  }
+
+  static #rendererConfig() {
+    const cfg = MiaoPluginMBT.MBTConfig || {};
+    const backend = String(cfg.MorpheusBackend ?? "shotium").trim().toLowerCase();
+    const waitUntil = ["load", "networkidle"].includes(String(cfg.MorpheusWaitUntil ?? "").trim()) ? String(cfg.MorpheusWaitUntil).trim() : "load";
+    return {
+      backend: backend === "shotium" ? "shotium" : "puppeteer",
+      fallback: cfg.MorpheusFallback !== false,
+      waitUntil,
+      timeout: Number(cfg.MorpheusTimeout) > 0 ? Number(cfg.MorpheusTimeout) : 30000,
+      cacheDir: String(cfg.MorpheusCacheDir ?? "").trim()
+    };
+  }
+
+  static #resolveBackend(options = {}) {
+    const requested = String(options.backend ?? "").trim().toLowerCase();
+    if (requested === "shotium" || requested === "puppeteer") return requested;
+    return this.#rendererConfig().backend;
+  }
+
+  static async #getShotium(Hades) {
+    if (this.#shotiumEngine) return this.#shotiumEngine;
+    if (this.#shotiumUnavailable) return null;
+    if (!this.#shotiumLoading) {
+      this.#shotiumLoading = (async () => {
+        let mod = null;
+        for (const specifier of ["shotium", "@pixel.js/shotium"]) {
+          try {
+            mod = await import(specifier);
+            break;
+          } catch {}
+        }
+        if (!mod) {
+          this.#shotiumUnavailable = true;
+          return null;
+        }
+        const engine = mod.default ?? mod;
+        if (typeof engine?.start !== "function" || typeof engine?.screenshot !== "function") {
+          this.#shotiumUnavailable = true;
+          return null;
+        }
+        const cfg = this.#rendererConfig();
+        const cacheDir = cfg.cacheDir || path.join(MiaoPluginMBT.Paths.TempNiuPath, "shotium-cache");
+        try {
+          await Ananke.mkdirs(cacheDir);
+          engine.start({ cacheDir, cacheMaxBytes: 256 * 1024 * 1024 });
+        } catch (err) {
+          this.#shotiumUnavailable = true;
+          Hades.W(`shotium 引擎启动失败: ${err.message}`);
+          return null;
+        }
+        this.#shotiumEngine = engine;
+        return engine;
+      })().finally(() => {
+        this.#shotiumLoading = null;
+      });
+    }
+    return this.#shotiumLoading;
+  }
+
+  static async #shotiumShot(businessName, htmlPath, options) {
+    const { imgType, Transparent_Background, pageBoundingRect, width, Hades } = options;
+    const engine = await this.#getShotium(Hades);
+    if (!engine) return null;
+    const cfg = this.#rendererConfig();
+    const type = imgType === "jpeg" ? "jpeg" : imgType === "webp" ? "webp" : "png";
+    const shotOptions = {
+      file: toFileUrl(htmlPath),
+      type,
+      viewport: Number(width) > 0 ? { width: Number(width), height: 1000 } : { width: 800, height: 600 },
+      scale: 1,
+      pageGotoParams: { waitUntil: cfg.waitUntil, timeout: cfg.timeout },
+      allowFileAccess: true
+    };
+    if (type !== "png") shotOptions.quality = type === "webp" ? 90 : 80;
+    if (Transparent_Background && type !== "jpeg") shotOptions.omitBackground = true;
+    let result = null;
+    try {
+      if (pageBoundingRect?.selector) {
+        result = await engine.screenshot({ ...shotOptions, selector: pageBoundingRect.selector });
+      } else if (pageBoundingRect) {
+        result = await engine.screenshot({ ...shotOptions, clip: pageBoundingRect });
+      } else {
+        result = await engine.screenshot({ ...shotOptions, fullPage: true });
+      }
+    } catch (err) {
+      Hades.W(`[${businessName}] shotium 截图失败: ${err.message}`);
+      return null;
+    }
+    const image = result?.image;
+    if (!image) return null;
+    return Buffer.isBuffer(image) ? image : Buffer.from(image);
+  }
+
+  static async stopShotium() {
+    const engine = this.#shotiumEngine;
+    this.#shotiumEngine = null;
+    this.#shotiumUnavailable = false;
+    if (!engine || typeof engine.stop !== "function") return;
+    try {
+      await engine.stop();
+    } catch {}
   }
 
   static async #sweepProfiles() {
@@ -5454,7 +5966,7 @@ class Morpheus {
     }
     const staleMs = 2 * 60 * 60 * 1000;
     for (const entry of entries) {
-      if (!entry.isDirectory() || (this.#profileId && entry.name === this.#profileId)) continue;
+      if (!entry.isDirectory()) continue;
       const fullPath = path.join(root, entry.name);
       try {
         if (Date.now() - (await fsPromises.stat(fullPath)).mtimeMs > staleMs) await Ananke.obliterate(fullPath);
@@ -5477,8 +5989,7 @@ class Morpheus {
       return null;
     }
     this.#browserInstance = browser;
-    this.#profileId = null;
-    browser.on("disconnected", () => { this.#browserInstance = null; this.#profileId = null; });
+    browser.on("disconnected", () => { this.#browserInstance = null; });
     this.#bindExitHooks();
     return browser;
   }
@@ -5517,7 +6028,7 @@ class Morpheus {
     register("SIGINT");
     register("SIGTERM");
     this.#regToken = `Morpheus:Browser:${Date.now()}`;
-    Hestia.register("Puppeteer", this.#regToken, this.#browserInstance, () => { this.reset(); });
+    Hestia.register("Puppeteer", this.#regToken, this.#browserInstance, () => this.reset());
     this.#hasBoundExit = true;
   }
 
@@ -5532,7 +6043,6 @@ class Morpheus {
         await this.closeBrowser();
       } catch {
         this.#browserInstance = null;
-        this.#profileId = null;
       }
     }
 
@@ -5544,10 +6054,6 @@ class Morpheus {
         if (waited > 30000) {
           this.#browserInitLock = false;
           this.#browserInstance = null;
-          if (this.#profileId) {
-            Themis.register(`Profile:${this.#profileId}`, path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile", this.#profileId));
-          }
-          this.#profileId = null;
           return null;
         }
         if (this.#isBrowserHealthy()) {
@@ -5562,14 +6068,13 @@ class Morpheus {
     try {
       const reused = await this.#reuseBrowser();
       if (reused) return reused;
-      this.#profileId = `${Date.now()}-${crypto.randomBytes(2).toString("hex")}`;
-      const userDataDir = path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile", this.#profileId);
+      const disableDevShm = DockerMod?.needsDisableDevShm ? DockerMod.needsDisableDevShm() : true;
       const launchOptions = {
         headless: "new",
         detached: process.platform !== "win32",
         args: [
           "--disable-gpu",
-          "--disable-dev-shm-usage",
+          ...(disableDevShm ? ["--disable-dev-shm-usage"] : []),
           "--disable-setuid-sandbox",
           "--no-first-run",
           "--no-sandbox",
@@ -5577,47 +6082,49 @@ class Morpheus {
           "--disable-features=site-per-process",
           "--allow-file-access-from-files",
           "--disable-crash-reporter",
-          "--disable-crashpad"
-        ],
-        userDataDir
+          "--disable-crashpad",
+          "--disable-background-networking",
+          "--disable-background-timer-throttling",
+          "--disable-renderer-backgrounding",
+          "--disable-backgrounding-occluded-windows",
+          "--disable-ipc-flooding-protection"
+        ]
       };
 
       DockerMod?.applyBrowserArgs?.(launchOptions.args, { DSProcess: MiaoPluginMBT.MBTConfig?.DSProcess === true });
-      Themis.register(`Profile:${this.#profileId}`, userDataDir);
+      if (!process.env.HTTP_PROXY && !process.env.HTTPS_PROXY && !process.env.ALL_PROXY && typeof Hermes?.getSystemProxy === "function") {
+        const sysProxy = await Promise.race([
+          Hermes.getSystemProxy(Hades).catch(() => null),
+          new Promise((resolve) => setTimeout(() => resolve(null), 300))
+        ]);
+        const proxyEntry = sysProxy?.entries?.[0] || (sysProxy?.host && sysProxy?.port ? sysProxy : null);
+        if (proxyEntry?.host && Number.isFinite(Number(proxyEntry.port))) {
+          const scheme = String(proxyEntry.scheme || "http").toLowerCase();
+          launchOptions.args.push(`--proxy-server=${scheme}://${proxyEntry.host}:${proxyEntry.port}`);
+        }
+      }
 
       const sysBrowser = this.#FindBrowserPath();
       if (sysBrowser) {
         launchOptions.executablePath = sysBrowser;
-        Hades.D(`渲染器已定位浏览器: ${sysBrowser}`);
       } else {
-        Hades.D(`渲染器未找到任何浏览器`);
+        Hades.W(`渲染器未找到任何浏览器`);
       }
 
       this.#browserInstance = await PuppCow.launch(launchOptions);
       if (typeof redis !== "undefined") redis.set(this.#redisKey(), this.#browserInstance.wsEndpoint(), { EX: 60 * 60 * 24 * 30 }).catch(() => {});
 
-      const Launched_Profile_id = this.#profileId;
-      const Launched_Profile_dir = userDataDir;
-      this.#browserInstance.on("disconnected", () => {
-        if (this.#profileId !== Launched_Profile_id) return;
+      const Launched_Browser = this.#browserInstance;
+      Launched_Browser.on("disconnected", () => {
+        if (this.#browserInstance !== Launched_Browser) return;
         this.#browserInstance = null;
-        this.#profileId = null;
-        this.#recovering = Ananke.obliterate(Launched_Profile_dir)
-          .then(() => Themis.unregister(`Profile:${Launched_Profile_id}`))
-          .catch(() => {})
-          .finally(() => { this.#recovering = null; });
       });
 
       this.#bindExitHooks();
 
       return this.#browserInstance;
     } catch (err) {
-      if (this.#profileId) {
-        Themis.unregister(`Profile:${this.#profileId}`);
-        Ananke.obliterate(path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile", this.#profileId)).catch(() => {});
-      }
       this.#browserInstance = null;
-      this.#profileId = null;
       throw err;
     } finally {
       this.#browserInitLock = false;
@@ -5638,14 +6145,21 @@ class Morpheus {
       this.#regToken = null;
     }
     await this.closeBrowser();
+    await this.stopShotium();
   }
 
   static async withPage(task, logger = console) {
     const Hades = getHades(logger);
+    let context = null;
     let page = null;
     try {
       const browser = await this.#getBrowser(Hades);
-      page = await browser.newPage();
+      if (typeof browser.createBrowserContext === "function") {
+        context = await browser.createBrowserContext();
+        page = await context.newPage();
+      } else {
+        page = await browser.newPage();
+      }
       return await task(page);
     } finally {
       if (page) {
@@ -5653,11 +6167,23 @@ class Morpheus {
           await page.close();
         } catch {}
       }
+      if (context) {
+        try {
+          await context.close();
+        } catch {}
+      }
     }
   }
 
   static async shot(businessName, options = {}) {
     const Hades = getHades(options.logger);
+    if (typeof businessName !== "string" || !businessName.trim()) {
+      throw new Error("渲染图片得给个业务名，前端按它分目录，例如 Status");
+    }
+    const Unknown_Option_Keys = Object.keys(options).filter((key) => !Allowed_Render_Option_Keys.has(key) && !key.startsWith("__"));
+    if (Unknown_Option_Keys.length > 0) {
+      throw new Error(`渲染参数里有不认识的：${Unknown_Option_Keys.join("、")}；能用的有 ${Array.from(Allowed_Render_Option_Keys).join("、")}`);
+    }
     this.#lastShotAt = Date.now();
     await this.#ensureDir(Hades);
 
@@ -5670,24 +6196,28 @@ class Morpheus {
     const renderLock = MiaoPluginMBT?.RenderMutex;
     if (renderLock?.run && !options.__renderLocked) {
       return await renderLock.run(() => this.shot(businessName, { ...options, __renderLocked: true }), {
-        id: `Morpheus_lock:${businessName}:${Date.now()}`,
+        id: `Morpheus_lock:${businessName}`,
         ttl: 120000,
-        wait: 0
+        wait: 120000
       });
     }
 
     const {
       tplFile,
       htmlContent,
+      tplName,
       data = {},
       imgType: _imgType = "png",
       navOpts = { waitUntil: "load", timeout: 30000 },
-      pageBoundingRect,
-      width,
-      padding = 0 /*20*/,
+      pageBoundingRect: _pageBoundingRect,
+      width: _width,
+      padding = 0,
       Transparent_Background = false,
       MorpheusSignal = false
     } = options;
+
+    let width = _width;
+    let pageBoundingRect = _pageBoundingRect;
 
     let imgType = _imgType || "png";
     imgType = MBTAdapterEnv.adaptImgType(imgType);
@@ -5701,9 +6231,9 @@ class Morpheus {
       headerImg: await Morpheus.pickHeader(),
       ...data
     };
-    let categoryFolder = "";
-    const Category_Map = { "Vis-": "Vis", "visualize-": "Vis", "Map-": "Map", "BanList-": "BanList" };
-    categoryFolder = Category_Map[Object.keys(Category_Map).find((k) => businessName.startsWith(k))] || "";
+    const Category_Map = { "Vis-": "Vis", "visualize-": "Vis", "Map-": "Map", "Ban-P": "BanList", "PFL-P": "PrefList", "Comm-": "Comm", "Git-": "Notice" };
+    const matchedPrefix = Object.keys(Category_Map).filter((prefix) => businessName.startsWith(prefix)).sort((a, b) => b.length - a.length)[0] ?? "";
+    const categoryFolder = matchedPrefix ? Category_Map[matchedPrefix] : "";
     const subDir = categoryFolder ? path.join(categoryFolder, businessName) : businessName;
     const targetDir = path.join(this.RenderDir, subDir);
 
@@ -5716,127 +6246,173 @@ class Morpheus {
     const RenderFileName = this.#generateFileId(businessName);
     const htmlPath = path.join(targetDir, `${RenderFileName}.html`);
     let renderHtml = "";
+    let Need_Disk = true;
     try {
+      let tplSource = "";
       if (htmlContent) {
-        renderHtml = template.render(htmlContent, DataMaps);
+        tplSource = htmlContent;
       } else if (tplFile) {
-        const tplSource = await Ananke.readFile(tplFile, "utf-8");
-        renderHtml = template.render(tplSource, DataMaps);
+        tplSource = (await Ananke.readFile(tplFile, "utf-8")) || "";
+        if (!tplSource) throw new Error(`没读到模板文件，确认这个路径对不对，例如 ${tplFile}`);
+      } else if (tplName) {
+        const tplResolved = await Nomos.resolveTemplatePath(tplName);
+        if (!tplResolved.success) throw new Error(tplResolved.error.message);
+        tplSource = tplResolved.data;
       } else {
-        throw new Error("渲染器缺少模板文件或HTML内容");
+        throw new Error("模板文件和 HTML 内容总得给一个，现在两个都是空的");
       }
-      await Ananke.writeText(htmlPath, renderHtml);
+      if (!width) {
+        const declaredWidth = Parse_Body_Width(tplSource);
+        if (declaredWidth) {
+          width = declaredWidth;
+          Warn_Width_Fallback(businessName, declaredWidth, Hades);
+        }
+      }
+      if (!pageBoundingRect) pageBoundingRect = { selector: "body" };
+      renderHtml = template.render(tplSource, DataMaps);
+      Need_Disk = this.#resolveBackend(options) === "shotium" || !isDisklessHtml(renderHtml);
+      if (Need_Disk) await Ananke.writeText(htmlPath, renderHtml);
     } catch (err) {
-      Hades.E(`渲染器HTML生成失败: ${err.message}`);
+      Hades.W(`渲染器 HTML 生成失败: ${err.message}`);
       return null;
     }
 
-    let page = null;
     try {
-      const browser = await this.#getBrowser(Hades);
-      page = await browser.newPage();
-
-      let signalPromise = null;
-      if (MorpheusSignal) {
-        const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
-        signalPromise = new Promise((resolve) => {
-          const Console_SignalListener = (msg) => {
-            const text = msg.text();
-            if (text && text.includes(signalName)) {
-              page.off("console", Console_SignalListener);
-              resolve(true);
-            }
-          };
-          page.on("console", Console_SignalListener);
+      if (this.#resolveBackend(options) === "shotium") {
+        const shotiumBuffer = await this.#shotiumShot(businessName, htmlPath, {
+          imgType,
+          Transparent_Background,
+          pageBoundingRect,
+          width,
+          Hades
         });
-      }
-
-      if (width) {
-        await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
-      }
-
-      await page.goto(toFileUrl(htmlPath), { waitUntil: "load", timeout: 30000, ...navOpts });
-
-      if (MorpheusSignal && signalPromise) {
-        const signalResult = await new Promise((resolve) => {
-          signalPromise.then(() => resolve(true));
-          setTimeout(() => resolve(false), 60000);
-        });
-        if (!signalResult) {
-          Hades.W(`[${businessName}] 渲染信号超时`);
+        if (shotiumBuffer) return shotiumBuffer;
+        if (!this.#rendererConfig().fallback) {
+          return null;
         }
-      } else {
-        await page
-          .waitForFunction(
-            () => {
-              const images = Array.from(document.images);
-              if (images.length === 0) return true;
-              return images.every((img) => img.complete && img.naturalHeight > 0);
-            },
-            { timeout: 15000 }
-          )
-          .catch(() => false);
-
-        try {
-          await Promise.race([page.evaluate(() => document.fonts.ready), new Promise((_, reject) => setTimeout(() => reject(new Error("font wait timeout")), 15000))]);
-        } catch (e) {}
       }
 
-      if (Transparent_Background) {
-        await page.evaluate(() => {
-          document.documentElement.style.background = "transparent";
-          document.body.style.background = "transparent";
-        });
-      }
+      let context = null;
+      let page = null;
+      try {
+        const browser = await this.#getBrowser(Hades);
+        if (typeof browser.createBrowserContext === "function") {
+          context = await browser.createBrowserContext();
+          page = await context.newPage();
+        } else {
+          page = await browser.newPage();
+        }
 
-      const screenshotConfig = {
-        type: imgType,
-        encoding: "binary",
-        fullPage: !pageBoundingRect,
-        omitBackground: Transparent_Background,
-        ...(imgType === "webp" ? { quality: 90 } : {}),
-        ...(imgType === "jpeg" ? { quality: 80 } : {})
-      };
-      if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
-
-      let imgBuffer;
-      if (pageBoundingRect && pageBoundingRect.selector) {
-        const element = await page.$(pageBoundingRect.selector);
-        if (element) {
-          const box = await element.boundingBox();
-          if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-            imgBuffer = await page.screenshot({
-              type: imgType,
-              encoding: "binary",
-              omitBackground: Transparent_Background,
-              clip: {
-                x: Math.max(0, box.x - padding),
-                y: Math.max(0, box.y - padding),
-                width: box.width + padding * 2,
-                height: box.height + padding * 2
+        let signalPromise = null;
+        if (MorpheusSignal) {
+          const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
+          signalPromise = new Promise((resolve) => {
+            const Console_SignalListener = (msg) => {
+              const text = msg.text();
+              if (text && text.includes(signalName)) {
+                page.off("console", Console_SignalListener);
+                resolve(true);
               }
-            });
+            };
+            page.on("console", Console_SignalListener);
+          });
+        }
+
+        if (width) {
+          await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
+        }
+
+        if (Need_Disk) {
+          await page.goto(toFileUrl(htmlPath), { waitUntil: "load", timeout: 30000, ...navOpts });
+        } else {
+          await page.setContent(renderHtml, { waitUntil: "load", timeout: 30000, ...navOpts });
+        }
+
+        if (MorpheusSignal && signalPromise) {
+          const signalResult = await new Promise((resolve) => {
+            signalPromise.then(() => resolve(true));
+            setTimeout(() => resolve(false), 60000);
+          });
+          if (!signalResult) {
+            Hades.W(`[${businessName}] 渲染信号超时`);
+          }
+        } else {
+          await Promise.allSettled([
+            page
+              .waitForFunction(
+                () => {
+                  const images = Array.from(document.images);
+                  if (images.length === 0) return true;
+                  return images.every((img) => img.complete && img.naturalHeight > 0);
+                },
+                { timeout: 3000 }
+              )
+              .catch(() => false),
+            Promise.race([page.evaluate(() => document.fonts.ready), new Promise((_, reject) => setTimeout(() => reject(new Error("font wait timeout")), 3000))]).catch(() => {})
+          ]);
+        }
+
+        if (Transparent_Background) {
+          await page.evaluate(() => {
+            document.documentElement.style.background = "transparent";
+            document.body.style.background = "transparent";
+          });
+        }
+
+        const screenshotConfig = {
+          type: imgType,
+          encoding: "binary",
+          fullPage: !pageBoundingRect,
+          omitBackground: Transparent_Background,
+          optimizeForSpeed: true,
+          ...(imgType === "webp" ? { quality: 90 } : {}),
+          ...(imgType === "jpeg" ? { quality: 80 } : {})
+        };
+        if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
+
+        let imgBuffer;
+        if (pageBoundingRect && pageBoundingRect.selector) {
+          const element = await page.$(pageBoundingRect.selector);
+          if (element) {
+            const box = await element.boundingBox();
+            if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
+              imgBuffer = await page.screenshot({
+                type: imgType,
+                encoding: "binary",
+                omitBackground: Transparent_Background,
+                optimizeForSpeed: true,
+                clip: {
+                  x: Math.max(0, box.x - padding),
+                  y: Math.max(0, box.y - padding),
+                  width: box.width + padding * 2,
+                  height: box.height + padding * 2
+                }
+              });
+            }
           }
         }
-      }
 
-      if (!imgBuffer) {
-        imgBuffer = await page.screenshot(screenshotConfig);
+        if (!imgBuffer) {
+          imgBuffer = await page.screenshot(screenshotConfig);
+        }
+        return imgBuffer;
+      } finally {
+        if (page) {
+          try {
+            await page.close();
+          } catch (e) {}
+        }
+        if (context) {
+          try {
+            await context.close();
+          } catch (e) {}
+        }
       }
-
-      if (imgBuffer && !Buffer.isBuffer(imgBuffer)) {
-        imgBuffer = Buffer.from(imgBuffer);
-      }
-      return imgBuffer;
     } catch (err) {
       Hades.E(`渲染器截图失败 [${businessName}]:`, err);
       return null;
     } finally {
-      if (page) {
-        try {
-          await page.close();
-        } catch (e) {}
-      }
+      if (Need_Disk) fsPromises.unlink(htmlPath).catch(() => {});
     }
   }
 
@@ -5877,7 +6453,6 @@ class Morpheus {
 
     try {
       await cleanDir(this.RenderDir);
-      if (cleaned > 0) Hades.D(`渲染器清理了 ${cleaned} 个过期渲染文件。`);
     } catch (err) {}
   }
 
@@ -5886,9 +6461,9 @@ class Morpheus {
 
   static #resolveImgBase() {
     if (Nomos.isDeployed) {
-      return path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "img");
+      return path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "picture");
     }
-    return path.join(Nomos.ResPoolDir, "resources", "img");
+    return path.join(Nomos.ResPoolDir, "resources", "picture");
   }
 
   static async pickBg() {
@@ -5900,28 +6475,40 @@ class Morpheus {
 
   static async pickHeader() {
     const imgBase = this.#resolveImgBase();
-    const files = await this.#scanDir(this.#headerCache, "picture", imgBase);
+    const { dir, files } = await this.#scanHeader(imgBase);
     const selected = MBTMath.Sample(files);
-    return selected ? toFileUrl(path.join(imgBase, "picture", selected)) : "";
+    return selected ? toFileUrl(path.join(imgBase, dir, selected)) : "";
   }
 
-  static async pickHeaderSet(count = 20) {
-    const imgBase = this.#resolveImgBase();
-    const files = await this.#scanDir(this.#headerCache, "picture", imgBase);
-    if (files.length === 0) return [];
-    const base = path.join(imgBase, "picture");
-    return MBTMath.Shuffle(Array.from({ length: count }, (_, i) => toFileUrl(path.join(base, files[i % files.length]))));
+  static #headerDir = "";
+
+  static async #scanHeader(imgBase) {
+    const dir = await this.#resolveHeaderDir(imgBase);
+    if (dir !== this.#headerDir) {
+      this.#headerCache.files = [];
+      this.#headerCache.lastScan = 0;
+      this.#headerDir = dir;
+    }
+    return { dir, files: await this.#scanDir(this.#headerCache, dir, imgBase) };
+  }
+
+  static async #resolveHeaderDir(imgBase) {
+    try {
+      const entries = await Ananke.readDir(path.join(imgBase, "tun"));
+      if (entries.some((e) => e.isFile() && /\.(webp|png|jpg|jpeg)$/i.test(e.name))) return "tun";
+    } catch {}
+    return "picture";
   }
 
   static getStaticImg(filename, subDir = "") {
-    const targetPath = subDir ? path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "img", subDir, filename) : path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "img", filename);
+    const targetPath = subDir ? path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "picture", subDir, filename) : path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "picture", filename);
     return toFileUrl(targetPath);
   }
 
   static async #scanDir(cacheObj, subDirName, imgBase = null) {
     const now = Date.now();
     if (now - cacheObj.lastScan < cacheObj.ttl && cacheObj.files.length > 0) return cacheObj.files;
-    const base = imgBase || path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "img");
+    const base = imgBase || path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "picture");
     const targetDir = path.join(base, subDirName);
     try {
       const entries = await Ananke.readDir(targetDir);
@@ -5941,6 +6528,7 @@ class Morpheus {
       try {
         await this.#browserInstance.close();
       } catch (e) {
+        const Close_Fallback = getHades(getCore());
         try {
           const proc = this.#browserInstance.process();
           if (proc && proc.pid) {
@@ -5949,7 +6537,9 @@ class Morpheus {
             } else {
               try {
                 process.kill(proc.pid, "SIGTERM");
-              } catch {}
+              } catch (killErr) {
+                Close_Fallback.D(`浏览器 SIGTERM 失败: ${killErr?.message ?? killErr}`);
+              }
               const killPid = proc.pid;
               const escalation = setTimeout(() => {
                 try {
@@ -5964,19 +6554,6 @@ class Morpheus {
       this.#browserInstance = null;
     }
     if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
-    if (this.#profileId) {
-      const profileDir = path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile", this.#profileId);
-      try {
-        fs.rmSync(profileDir, { recursive: true, force: true });
-        Themis.unregister(`Profile:${this.#profileId}`);
-      } catch {}
-      try {
-        const parentDir = path.join(MiaoPluginMBT.Paths.TempNiuPath, "Chromium-Profile");
-        const remaining = fs.readdirSync(parentDir);
-        if (remaining.length === 0) fs.rmdirSync(parentDir);
-      } catch {}
-      this.#profileId = null;
-    }
   }
 }
 
@@ -6049,9 +6626,7 @@ class Ananke {
       });
       return true;
     } catch (err) {
-      if (err.code !== "ENOENT") {
-        Hades.D(`删除失败: ${targetPath} (${err.code})`);
-      }
+      Hades.E(`删除文件失败 [${targetPath}] (${err.code}):`, err);
       return false;
     }
   }
@@ -6088,7 +6663,7 @@ class Ananke {
     } catch (error) {
       if (error.code === "ENOENT") return false;
       if (!["EEXIST", "EACCES", "EPERM"].includes(error.code)) {
-        Hades.D(`树复制失败 ${source} -> ${dest}:`, error.message);
+        getCore().warn?.(`目录复制中断 (${source} -> ${dest}): ${error?.message ?? error}`);
       }
       return false;
     }
@@ -6177,7 +6752,9 @@ class Ananke {
               try {
                 await fsPromises.mkdir(path.dirname(dest), { recursive: true });
                 await fsPromises.copyFile(src, dest);
-              } catch (e) {}
+              } catch (e) {
+                getCore().warn?.(`延迟拷贝失败: ${src} -> ${dest} (${e?.message ?? e})`);
+              }
             },
             defer.min || 0,
             defer.max
@@ -6192,7 +6769,7 @@ class Ananke {
       }
       return false;
     } catch (err) {
-      Hades.D(`同步文件失败 ${src} -> ${dest}: ${err.message}`);
+      Hades.E(`同步文件失败 ${src} -> ${dest}:`, err);
       return false;
     }
   }
@@ -6232,8 +6809,35 @@ class Ananke {
   }
 
   static #FilterCfg(data) {
-    const allowedKeys = ["Repo_Ops", "PFL_Ops", "RenderScale", "Ai", "EasterEgg", "layout", "SR18_Ops", "Preempt", "MihoyoSplash"];
-    return Object.fromEntries(allowedKeys.filter((k) => Object.hasOwn(data, k) || Object.hasOwn(DFC ?? {}, k)).map((k) => [k, data[k] ?? DFC[k]]));
+    const allowedKeys = [
+      "Repo_Ops",
+      "PFL_Ops",
+      "RenderScale",
+      "Ai",
+      "EasterEgg",
+      "layout",
+      "SR18_Ops",
+      "Preempt",
+      "PreemptKeys",
+      "MihoyoSplash",
+      "PanelMode",
+      "PanelQuota",
+      "PanelApiEnabled",
+      "PanelApiHost",
+      "PanelApiPort",
+      "PanelApiMax",
+      "PanelApiToken",
+      "PanelApiGames",
+      "PanelPatchEnabled",
+      "PanelAntiRepeatPerImage",
+      "PanelAntiRepeatMin",
+      "PanelAntiRepeatMax",
+      "PanelApiRatioRepo",
+      "PanelApiRatioCommunity",
+      "PanelApiRatioRepository",
+      "Takeover_Ops"
+    ];
+    return Object.fromEntries(allowedKeys.filter((k) => Object.hasOwn(data ?? {}, k) || Object.hasOwn(DFC ?? {}, k)).map((k) => [k, data?.[k] ?? DFC[k]]));
   }
 
   static async #PersistCfg(configPath, data) {
@@ -6256,9 +6860,9 @@ class Ananke {
         const content = await fsPromises.readFile(configPath, "utf8");
         const parsed = yaml.parse(content);
         if (parsed && typeof parsed === "object") {
-          return { ...defaultConfig, ...parsed };
+          return Migrate_Legacy_Config({ ...defaultConfig, ...parsed }, parsed);
         }
-        throw new Error("无效的YAML内容");
+        throw new Error(`配置文件 ${path.basename(configPath)} 不是合法的 YAML，读不出键值`);
       } catch (error) {
         if (error.code === "ENOENT") {
           try {
@@ -6300,48 +6904,91 @@ class Ananke {
     });
   }
 
-  static async purge(targetDir, logger = console) {
-    if (!targetDir) return;
+  static #SnapshotLocks = new Metis("SyncSnapshot", getCore());
+
+  static get SyncSnapshotPath() {
+    return path.join(MiaoPluginMBT.Paths.OpsPath, "data", "sync_snapshot.json");
+  }
+
+  static async readSnapshot(logger = console) {
     const Hades = getHades(logger);
-    let cleanedCount = 0;
-    const cerberus = Cerberus.getInstance();
     try {
-      const entries = await fsPromises.readdir(targetDir, { withFileTypes: true });
-
-      for (const entry of entries) {
-        await cerberus.breath(cleanedCount);
-        const entryPath = path.join(targetDir, entry.name);
-        const isTargetFile = (name) => (name.toLowerCase().includes("gu") || name.toLowerCase().startsWith("splash")) && name.toLowerCase().endsWith(".webp");
-
-        if (entry.isDirectory()) {
-          try {
-            const files = await fsPromises.readdir(entryPath);
-            const delFiles = files.filter(isTargetFile);
-            for (const f of delFiles) {
-              await fsPromises.unlink(path.join(entryPath, f));
-              cleanedCount++;
-            }
-          } catch (e) {}
-        } else if (entry.isFile() && isTargetFile(entry.name)) {
-          await fsPromises.unlink(entryPath);
-          cleanedCount++;
-        }
-      }
+      const raw = await fsPromises.readFile(this.SyncSnapshotPath, "utf8");
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed?.entries) ? parsed : { gen: 0, writtenAt: 0, entries: [] };
     } catch (err) {
-      if (err.code !== "ENOENT") Hades.D(`清理目录异常 ${targetDir}: ${err.message}`);
+      if (err.code !== "ENOENT") Hades.E(`同步快照读取失败:`, err);
+      return { gen: 0, writtenAt: 0, entries: [] };
     }
+  }
+
+  static async writeSnapshot(entries, logger = console) {
+    const Hades = getHades(logger);
+    return this.#SnapshotLocks.run(async () => {
+      const payload = { gen: Moirai.currentGen, writtenAt: Date.now(), entries };
+      try {
+        await Ananke.mkdirs(path.dirname(this.SyncSnapshotPath));
+        const tempPath = `${this.SyncSnapshotPath}.tmp`;
+        await fsPromises.writeFile(tempPath, JSON.stringify(payload), "utf8");
+        await fsPromises.rename(tempPath, this.SyncSnapshotPath);
+        return true;
+      } catch (err) {
+        Hades.W(`同步快照写入失败: ${err.message}`);
+        return false;
+      }
+    });
+  }
+
+  static async revokeSnapshot(logger = console) {
+    return await Ananke.obliterate(this.SyncSnapshotPath).catch(() => false);
+  }
+
+  static async expungeSnapshot(entries, logger = console) {
+    if (!Array.isArray(entries) || entries.length === 0) return 0;
+
+    const roots = getCreTargets().map((dir) => path.resolve(dir).toLowerCase());
+    const cerberus = Cerberus.getInstance();
+    let cleanedCount = 0;
+
+    for (const item of entries) {
+      await cerberus.breath(cleanedCount);
+      const absolute = item?.target;
+      if (!absolute) continue;
+      const normalized = path.resolve(absolute).toLowerCase();
+      if (!roots.some((root) => normalized === root || normalized.startsWith(`${root}${path.sep}`))) continue;
+      try {
+        await fsPromises.unlink(absolute);
+        cleanedCount++;
+      } catch {}
+    }
+    return cleanedCount;
+  }
+
+  static async purge(targetDir, logger = console) {
+    if (!targetDir) return 0;
+    const Hades = getHades(logger);
+    const snapshot = await this.readSnapshot(Hades);
+    const normalizedRoot = path.resolve(targetDir).toLowerCase();
+    const scoped = snapshot.entries.filter((item) => {
+      const absolute = item?.target;
+      if (!absolute) return false;
+      const resolved = path.resolve(absolute).toLowerCase();
+      return resolved === normalizedRoot || resolved.startsWith(`${normalizedRoot}${path.sep}`);
+    });
+    const cleaned = await this.expungeSnapshot(scoped, Hades);
+    return cleaned;
   }
 
   static async dispatchSync(tasks, logger = console) {
     if (!tasks || tasks.length === 0) return { success: 0, fail: 0 };
     const Hades = getHades(logger);
-    const worker = await HotModule.load("worker", { dirNames: Nomos.DirNames });
+    const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
     try {
       const result = await worker.run("SYNC_BATCH", tasks);
       return result;
     } catch (err) {
-      Hades?.E?.("Worker SYNC_BATCH 失败，启用回退:", err?.message);
-      DocHub?.report?.(null, "Worker同步", err, `任务数: ${tasks?.length || 0}`, Hades).catch(() => {});
+      Hades?.E?.("Harma SYNC_BATCH 失败，启用回退:", err?.message);
+      DocHub?.report?.(null, "Harma同步", err, `任务数: ${tasks?.length || 0}`, Hades).catch(() => {});
       return { success: 0, fail: tasks.length, error: err };
     }
   }
@@ -6473,13 +7120,6 @@ class Nomos {
     return scope;
   }
 
-  static PurgeTargets(pathsMap) {
-    const repoPaths = this.#REGISTRY.map((r) => pathsMap[r.pathKey]).filter(Boolean);
-    const commonPaths = [pathsMap.ComResPath, pathsMap.GsPath, pathsMap.ProvisionPath, pathsMap.TempHtmlPath].filter(Boolean);
-
-    return [...repoPaths, ...commonPaths];
-  }
-
   static MetaNum(id) {
     return this.#REGISTRY.find((r) => r.id === id);
   }
@@ -6589,7 +7229,7 @@ class Nomos {
 
     const ok = shouldEnable ? await this.PackOps(repoPath, [normalized], null) : await this.PackOps(repoPath, null, [normalized]);
 
-    if (!ok) Hades.D(`可选游戏管理失败: ${action || "check"} ${gameKey} @ ${repoPath}`);
+    if (!ok) Hades.W(`可选游戏管理未生效 [${gameKey}] (${action || "check"})`);
     return ok;
   }
 
@@ -6641,6 +7281,14 @@ class Nomos {
     return null;
   }
 
+  static IsMiaoTarget(targetPath, pathsMap) {
+    const miaoBase = pathsMap?.Target?.MiaoCRE;
+    if (!targetPath || !miaoBase) return false;
+    const normalized = path.resolve(targetPath).toLowerCase();
+    const base = path.resolve(miaoBase).toLowerCase();
+    return normalized === base || normalized.startsWith(`${base}${path.sep}`);
+  }
+
   static get Universe() {
     return Object.fromEntries(
       Nomos_Universe_Rows.map(([key, name, dirName, plugin, sortOrders, elemMap]) => [
@@ -6659,34 +7307,67 @@ class Nomos {
 
   static TemplateRoutes = Object.fromEntries(
     [
-      ["speedtest.html", "sync"],
-      ["help.html", ""],
+      ["comm_list.html", "community"],
+      ["comm_ops.html", "community"],
       ["error_report.html", ""],
+      ["help.html", "help"],
+      ["core_repo_download.html", "sync"],
       ["download.html", "sync"],
-      ["core_repo_download.html", "sync"]
+      ["speedtest.html", "sync"],
+      ["update.html", "sync"],
+      ["banlist.html", "filter"],
+      ["visualize.html", "filter"],
+      ["galleryrmap.html", "tools"],
+      ["git_notice.html", "tools"],
+      ["search_helper.html", "tools"],
+      ["setpanel.html", "tools"],
+      ["status.html", "tools"],
+      ["stock_detail.html", "tools"],
+      ["stock_help.html", "help"],
+      ["stock_market.html", "tools"],
+      ["aphrodite_help.html", "help"],
+      ["aphrodite_gallery.html", "tools"]
     ].map(([name, localSubPath]) => [name, { localSubPath }])
   );
+
+  static async resolveTemplatePath(tplName) {
+    const normalized = String(tplName || "")
+      .replace(/\\/g, "/")
+      .trim()
+      .replace(/^\/+/, "");
+    if (!normalized) {
+      return { success: false, data: null, error: new Error("模板名称为空，请填写形如 tools/status.html 的模板路径") };
+    }
+    const baseName = normalized.split("/").pop();
+    if (!this.TemplateRoutes[baseName]) {
+      return { success: false, data: null, error: new Error(`未知模板：${normalized}；可用模板为 ${Object.keys(this.TemplateRoutes).join("、")}`) };
+    }
+
+    const searchRoots = [];
+    if (this.isDeployed) searchRoots.push(path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html"));
+    searchRoots.push(path.join(__dirname, "CowCoo", "resources", "html"));
+    searchRoots.push(path.join(this.ResPoolDir, "resources", "html"));
+
+    for (const root of searchRoots) {
+      const candidate = path.join(root, ...normalized.split("/"));
+      try {
+        const content = await Ananke.readFile(candidate, "utf-8");
+        if (content) return { success: true, data: content, path: candidate };
+      } catch (err) {}
+    }
+
+    return {
+      success: false,
+      data: null,
+      error: new Error(`模板未找到：${normalized}；已查找的目录为 ${searchRoots.join("、")}`)
+    };
+  }
 
   static async getTemplate(filename) {
     const route = this.TemplateRoutes[filename];
     if (!route) return { success: false, data: null, error: new Error("未知模板") };
-
-    const subDir = route.localSubPath || "";
-
-    let basePath;
-    if (this.isDeployed) {
-      basePath = MiaoPluginMBT.Paths.OpsPath;
-    } else {
-      basePath = (await this.ensureCRP({ useLocal: true, logger: console })) || this.ResPoolDir;
-    }
-    const localPath = path.join(basePath, "resources", "html", subDir, filename);
-
-    try {
-      const content = await Ananke.readFile(localPath, "utf-8");
-      return { success: true, data: content };
-    } catch (err) {
-      return { success: false, data: null, error: err };
-    }
+    const tplName = route.localSubPath ? `${route.localSubPath}/${filename}` : filename;
+    return await this.resolveTemplatePath(tplName);
   }
 
   static #_poolCache = new Map();
@@ -6706,41 +7387,79 @@ class Nomos {
   }
 
   static #Pool_Config = {
-    UAPool: { path: "uaPool", cacheKey: "Pool:UAPool" },
+    UA_Pool: { path: "uaPool", cacheKey: "Pool:UA_Pool" },
     RepoPool: { path: "voiceRepos", cacheKey: "Pool:RepoPool" }
   };
 
+  static #UA_Platform_Alias = {
+    windows: "windows",
+    win: "windows",
+    win32: "windows",
+    win64: "windows",
+    linux: "linux",
+    ubuntu: "linux",
+    debian: "linux",
+    mac: "macos",
+    macos: "macos",
+    osx: "macos",
+    darwin: "macos",
+    android: "android",
+    ios: "ios",
+    iphone: "ios",
+    ipad: "ios",
+    ipados: "ios"
+  };
+
+  static #Resolve_Platform(name) {
+    const key = String(name ?? "").trim().toLowerCase();
+    return key ? this.#UA_Platform_Alias[key] || "" : "";
+  }
+
+  static #Clean_List(value) {
+    const items = Array.isArray(value) ? value : [];
+    const list = items.map((item) => (typeof item === "string" ? item.trim().replace(/^`+|`+$/g, "") : String(item?.repo ?? "").trim())).filter((item) => !!item);
+    return Array.from(new Set(list));
+  }
+
+  static #Build_Pool(parsed) {
+    const source = Array.isArray(parsed) ? { shared: parsed } : parsed || {};
+    const platforms = {};
+    const bucket = source.platforms && typeof source.platforms === "object" ? source.platforms : {};
+    for (const [name, value] of Object.entries(bucket)) {
+      const key = this.#Resolve_Platform(name);
+      const list = this.#Clean_List(value);
+      if (key && list.length > 0) platforms[key] = list;
+    }
+    let list = this.#Clean_List(source.shared);
+    if (list.length === 0) {
+      for (const value of Object.values(platforms)) list = list.concat(value);
+      list = Array.from(new Set(list));
+    }
+    return { list, platforms };
+  }
+
   static async CleanDataPool(type, Hades = null, options = {}) {
-    const { randomUA = false } = options;
+    const { randomUA = false, platform = "" } = options;
     const config = this.#Pool_Config[type];
     if (!config) return randomUA ? null : [];
-    const H = Hades || { O: () => {}, D: () => {}, W: () => {}, E: () => {} };
-    const cached = this.#_cacheGet(this.#_poolCache, config.cacheKey);
-    if (Array.isArray(cached) && cached.length > 0) {
-      return randomUA ? cached[MBTMath.Range(0, cached.length - 1)].replace(/(\d+)\.0/, `$1.${MBTMath.Range(1, 100)}`) : cached;
+    const H = Hades || Silent_Hades;
+    let pool = this.#_cacheGet(this.#_poolCache, config.cacheKey);
+    if (!pool || !Array.isArray(pool.list) || pool.list.length === 0) {
+      const raw = await this.getCRPData(config.path, Hades || console);
+      if (!raw) return randomUA ? null : [];
+      let parsed = null;
+      try {
+        parsed = JSON.parse(typeof raw === "string" ? raw.trim() : raw);
+      } catch (e) {
+        H.E(`JSON解析失败:`, e);
+      }
+      pool = this.#Build_Pool(parsed);
+      if (pool.list.length === 0) return randomUA ? null : [];
+      this.#_cacheSet(this.#_poolCache, config.cacheKey, pool, this.#_POOL_TTL);
     }
-
-    const raw = await this.getCRPData(config.path, Hades || console);
-    if (!raw) {
-      if (!randomUA) H.D(`前置库暂不可用: ${config.path}`);
-      return randomUA ? null : [];
-    }
-
-    let parsed = null;
-    try {
-      parsed = JSON.parse(typeof raw === "string" ? raw.trim() : raw);
-    } catch (e) {
-      H.D(`JSON解析失败: ${e.message}`);
-    }
-
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const cleaned = parsed.map((v) => (typeof v === "string" ? v.trim().replace(/^`+|`+$/g, "") : v)).filter((v) => !!v);
-      const deduped = Array.from(new Set(cleaned));
-      this.#_cacheSet(this.#_poolCache, config.cacheKey, deduped, this.#_POOL_TTL);
-      return randomUA ? deduped[MBTMath.Range(0, deduped.length - 1)].replace(/(\d+)\.0/, `$1.${MBTMath.Range(1, 100)}`) : deduped;
-    }
-
-    return randomUA ? null : [];
+    const bucket = pool.platforms[this.#Resolve_Platform(platform)];
+    const list = Array.isArray(bucket) && bucket.length > 0 ? bucket : pool.list;
+    return randomUA ? list[MBTMath.Range(0, list.length - 1)] : list;
   }
 
   static async getOracleConfig(Hades = null) {
@@ -6756,7 +7475,7 @@ class Nomos {
         this.#_cacheSet(this.#_configCache, cacheKey, raw, this.#_CONFIG_TTL);
         return config;
       } catch (e) {
-        if (Hades?.W) Hades.W("Prompt解析失败");
+        if (Hades?.W) Hades.W("Prompt 解析失败");
       }
     }
 
@@ -6803,8 +7522,61 @@ class Nomos {
     return path.join(MiaoPluginMBT.Paths.YzPath, "temp", "CowCoo", "Network", "CowCooResPool");
   }
 
+  static #Runtime_Required_Files = [
+    "modules/infra/Hades.js",
+    "modules/infra/Nyx.js",
+    "modules/infra/Tianshu.js",
+    "modules/infra/Fault_Rules.js",
+    "modules/adapter/Docker.js",
+    "modules/adapter/Protocol.js",
+    "modules/agents/Agents.js",
+    "modules/agents/Providers.js",
+    "modules/agents/Sentinel.js",
+    "modules/agents/diagnostic/DocHub.js",
+    "modules/agents/diagnostic/ErrDoc.js",
+    "modules/agents/diagnostic/Diagnosis.json",
+    "modules/agents/rule/Prompt.json",
+    "modules/agents/rule/Spark.json",
+    "modules/agents/rule/GLM_4.json",
+    "modules/agents/rule/GLM_4.6v.json",
+    "modules/agents/rule/GLM_4.7.json",
+    "data/CA-MBT.json",
+    "data/UA_Pool.json",
+    "data/Voice_Repos.json"
+  ];
+
   static get isDeployed() {
-    return fs.existsSync(path.join(MiaoPluginMBT.Paths.OpsPath, "modules"));
+    return this.isRuntimeReady(MiaoPluginMBT.Paths.OpsPath);
+  }
+
+  static isRuntimeReady(targetDir = this.ResPoolDir) {
+    return this.#Runtime_Required_Files.every((relativePath) => {
+      try {
+        return fs.statSync(path.join(targetDir, relativePath)).isFile();
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  static get PanelMode() {
+    return MiaoPluginMBT.PanelMode;
+  }
+
+  static LDF() {
+    const dataDir = path.join(MiaoPluginMBT.Paths.OpsPath, "data");
+    let moved = 0;
+    for (const [legacyName, nextName] of Object.entries(Legacy_Data_File_Map)) {
+      const legacyPath = path.join(dataDir, legacyName);
+      const nextPath = path.join(dataDir, nextName);
+      if (!fs.existsSync(legacyPath)) continue;
+      if (fs.existsSync(nextPath)) continue;
+      try {
+        fs.renameSync(legacyPath, nextPath);
+        moved++;
+      } catch {}
+    }
+    return moved;
   }
 
   static get ResPoolGitDir() {
@@ -6841,14 +7613,13 @@ class Nomos {
   }
 
   static warmupResPool(logger = console) {
-    this.#queueResPool({ force: true, logger }).catch((err) => {
-      getHades(logger).D(`前置库预热失败: ${err.message}`);
-    });
+    this.#queueResPool({ force: true, logger }).catch(() => {});
   }
 
   static async ensureCRP(options = {}) {
     const { force = false, logger = console, useLocal = false, busyWaitMs = 30000, onProgress = null } = options;
     const targetDir = this.ResPoolDir;
+    if (this.isDeployed) return targetDir;
     const Hades = getHades(logger);
 
     this.#emitProgress(onProgress, "init", 0, "开始初始化前置库");
@@ -6881,10 +7652,10 @@ class Nomos {
   }
 
   static #File_Map = {
-    prompt: "modules/agents/rule/prompt.json",
-    diagnosis: "modules/agents/diagnostic/diagnosis.json",
+    prompt: "modules/agents/rule/Prompt.json",
+    diagnosis: "modules/agents/diagnostic/Diagnosis.json",
     proxyNodes: "data/CA-MBT.json",
-    uaPool: "data/UAPool.json",
+    uaPool: "data/UA_Pool.json",
     voiceRepos: "data/Voice_Repos.json"
   };
 
@@ -6894,13 +7665,9 @@ class Nomos {
       if (!this.isDeployed) {
         const repoDir = await this.ensureCRP({ force: false, useLocal: true, logger, busyWaitMs });
         if (!repoDir) return null;
-        const filePath = path.join(repoDir, relativePath);
-        if (!fs.existsSync(filePath)) return null;
-        return Ananke.readFile(filePath, encoding);
+        return Ananke.readFile(path.join(repoDir, relativePath), encoding);
       }
-      const localPath = path.join(MiaoPluginMBT.Paths.OpsPath, relativePath);
-      if (!fs.existsSync(localPath)) return null;
-      return Ananke.readFile(localPath, encoding);
+      return Ananke.readFile(path.join(MiaoPluginMBT.Paths.OpsPath, relativePath), encoding);
     } catch (err) {
       return null;
     }
@@ -6932,8 +7699,16 @@ class Nomos {
 
     if (this.#_crppJob) return this.#_crppJob;
 
-    const job = Promise.race([this.syncResPool({ force, logger, onProgress }), new Promise((_, reject) => setTimeout(() => reject(new Error("前置库同步超时")), timeout))]).finally(
+    let timeoutTimer = null;
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutTimer = setTimeout(() => reject(new Error("前置库同步超时")), timeout);
+    });
+    const job = Promise.race([this.syncResPool({ force, logger, onProgress }), timeoutPromise]).finally(
       () => {
+        if (timeoutTimer) {
+          clearTimeout(timeoutTimer);
+          timeoutTimer = null;
+        }
         if (this.#_crppJob === originalJob) this.#_crppJob = null;
       }
     );
@@ -6999,7 +7774,7 @@ class Nomos {
               return;
             }
             if (!dropDir()) {
-              throw new Error(`前置库目录清理失败: ${targetDir}`);
+              throw new Error(`前置库目录删不掉，还有东西占着：${targetDir}`);
             }
             const clearLocks = () => {
               ["index.lock", "shallow.lock", "HEAD.lock"].forEach((lock) => {
@@ -7012,7 +7787,7 @@ class Nomos {
             clearLocks();
             await doClone(signal);
           },
-          { id: "CRP:Clone", ttl: 70000, wait: 0 }
+          { id: "CRP:Clone", ttl: 70000, wait: 70000 }
         );
         this.#_crppLastPull = Date.now();
         return targetDir;
@@ -7039,13 +7814,14 @@ class Nomos {
             });
 
           if (!clrLock()) {
-            throw new Error("前置库索引锁残留无法清除");
+            throw new Error(`前置库的 Git 锁文件删不掉：${lockPath}`);
           }
 
           const syncByReset = async () => {
             this.#emitProgress(onProgress, "update_fetch", 40, "获取远程更新");
-            if (!clrLock()) throw new Error("重置前无法清除锁文件");
-            await MBTPipeControl("git", ["fetch", "origin"], { cwd: targetDir, Rid: "CRP", caDisabled: true, signal, gitConfigs: ["gc.auto=0"] }, 30_000);
+            if (!clrLock()) throw new Error(`重置前 Git 锁文件还是删不掉：${lockPath}`);
+            const fetchArgs = isShallowRepo(targetDir) ? ["fetch", "--depth=1", "origin"] : ["fetch", "origin"];
+            await MBTPipeControl("git", fetchArgs, { cwd: targetDir, Rid: "CRP", caDisabled: true, signal, gitConfigs: ["gc.auto=0"] }, 30_000);
             this.#emitProgress(onProgress, "update_reset", 60, "重置到最新版本");
             await MBTPipeControl("git", ["reset", "--hard", "origin/master"], { cwd: targetDir, Rid: "CRP", caDisabled: true, signal, gitConfigs: ["gc.auto=0"] }, 10000);
           };
@@ -7060,7 +7836,7 @@ class Nomos {
             this.#emitProgress(onProgress, "update_done", 80, "强制重置完成");
           }
         },
-        { id: "CRP:Pull", ttl: 60000, wait: 0 }
+        { id: "CRP:Pull", ttl: 60000, wait: 60000 }
       );
       this.#_crppLastPull = Date.now();
     } catch {
@@ -7071,1086 +7847,101 @@ class Nomos {
   }
 }
 
-class Tianshu {
-  static async NormalizeName(inputName, options = {}) {
-    const raw = inputName?.trim();
-    if (!raw) return { mainName: null, exists: false };
-
-    if (!MiaoPluginMBT._AliasData) await MiaoPluginMBT.MetaHub.AC(false);
-    if (this._aliasReverseIndex.size === 0) await this.BuildAliasIndex(MiaoPluginMBT._AliasData);
-
-    const q = this._norNm(raw);
-    if (!q) return { mainName: raw, exists: false };
-
-    const { gameKey = null } = options;
-    const gkList = gameKey ? [gameKey] : this._gkOrd;
-
-    if (gameKey) {
-      const gm = this._aliasGameIndex.get(gameKey);
-      if (gm?.has(q)) return { mainName: gm.get(q), exists: true };
-    } else if (this._aliasReverseIndex.has(q)) {
-      const mainName = this._aliasReverseIndex.get(q);
-      let foundGk = null;
-      for (const gk of this._gkOrd) {
-        if (this._aliasGameIndex.get(gk)?.has(q)) { foundGk = gk; break; }
-      }
-      return { mainName, exists: true, gameKey: foundGk };
-    }
-
-    const best = this._pickNm(q, gkList);
-    if (best && best.sc >= this._minSc(q)) {
-      return { mainName: best.mn, exists: true, gameKey: best.gk };
-    }
-
-    return { mainName: raw, exists: false };
-  }
-
-  static _gkOrd = ["gs", "sr", "waves", "zzz"];
-  static _gkSrc = Object.freeze({
-    gs: "GSAlias",
-    sr: "SRAlias",
-    waves: "WavesAlias",
-    zzz: "ZZZAlias"
-  });
-
-  static _norNm(v) {
-    return String(v || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_\-.·・'":`~!?,/\\()[\]{}]/g, "");
-  }
-
-  static _mkTermList(mainName, aliases) {
-    const set = new Set();
-    const push = (v) => {
-      const t = this._norNm(v);
-      if (t) set.add(t);
-    };
-    push(mainName);
-    [...(Array.isArray(aliases) ? aliases : String(aliases ?? "").split(","))].forEach(push);
-    return [...set];
-  }
-
-  static _seqHit(a, b) {
-    let ai = 0;
-    let cnt = 0;
-    for (let bi = 0; bi < b.length && ai < a.length; bi++) {
-      if (a[ai] === b[bi]) {
-        ai++;
-        cnt++;
-      }
-    }
-    return cnt;
-  }
-
-  static _blkHit(a, b) {
-    if (!a || !b) return 0;
-    const dp = Array(b.length + 1).fill(0);
-    let best = 0;
-    for (let i = 1; i <= a.length; i++) {
-      for (let j = b.length; j >= 1; j--) {
-        if (a[i - 1] === b[j - 1]) {
-          dp[j] = dp[j - 1] + 1;
-          if (dp[j] > best) best = dp[j];
-        } else {
-          dp[j] = 0;
-        }
-      }
-    }
-    return best;
-  }
-
-  static _dpCost(a, b) {
-    const al = a.length;
-    const bl = b.length;
-    if (!al || !bl) return Math.max(al, bl) * 3.2;
-    let prev = Array(bl + 1).fill(0);
-    let curr = Array(bl + 1).fill(0);
-    for (let j = 0; j <= bl; j++) prev[j] = j * 2.8;
-    for (let i = 1; i <= al; i++) {
-      curr[0] = i * 2.8;
-      for (let j = 1; j <= bl; j++) {
-        const hd = i <= 2 || j <= 2 ? 1.4 : 1;
-        const tl = i >= al - 1 || j >= bl - 1 ? 1.15 : 1;
-        const wt = hd * tl;
-        const same = a[i - 1] === b[j - 1];
-        const sub = same ? 0 : 3.6 * wt;
-        curr[j] = Math.min(prev[j] + 2.7 * wt, curr[j - 1] + 2.7 * wt, prev[j - 1] + sub);
-      }
-      [prev, curr] = [curr, prev];
-    }
-    return prev[bl];
-  }
-
-  static _calcSc(q, t) {
-    if (!q || !t) return 0;
-    if (q === t) return 999;
-    const minLen = Math.min(q.length, t.length);
-    const maxLen = Math.max(q.length, t.length);
-    if (minLen / maxLen < 0.34) return 0;
-
-    let sc = 0;
-    const gap = maxLen - minLen;
-    if (t.includes(q) || q.includes(t)) sc += 54 - gap * 4;
-    if (t.startsWith(q) || q.startsWith(t)) sc += 22;
-    if (t.endsWith(q) || q.endsWith(t)) sc += 12;
-    if (q[0] === t[0]) sc += 9;
-    if (q[q.length - 1] === t[t.length - 1]) sc += 6;
-
-    const seq = Math.max(this._seqHit(q, t), this._seqHit(t, q));
-    const blk = this._blkHit(q, t);
-    sc += Math.floor((seq / minLen) * 20);
-    sc += Math.floor((blk / minLen) * 28);
-
-    const dp = this._dpCost(q, t);
-    sc += Math.max(0, 92 - (dp * 8) / Math.max(1, maxLen));
-
-    if (gap > 2) sc -= gap * 4;
-    if (minLen <= 2 && q[0] !== t[0]) sc -= 24;
-
-    if (t.includes(q) === false && q.includes(t) && t.length < q.length) {
-      sc -= (q.length - t.length) * 60;
-    }
-    return sc;
-  }
-
-  static _minSc(q) {
-    const len = q.length;
-    if (len <= 2) return 118;
-    if (len === 3) return 108;
-    if (len <= 5) return 99;
-    return 93;
-  }
-
-  static _pickNm(q, gkList) {
-    let best = null;
-    for (const gk of gkList) {
-      const rows = this._aliasGameList.get(gk) || [];
-      for (const row of rows) {
-        let top = 0;
-        for (const term of row.terms) {
-          if (term === q) return { mn: row.mn, sc: 999, gk };
-          const sc = this._calcSc(q, term);
-          if (sc > top) top = sc;
-        }
-        if (!best || top > best.sc) best = { mn: row.mn, sc: top, gk };
-      }
-    }
-    return best;
-  }
-
-  static async ResolveGitNode(repoPath) {
-    const configPath = path.join(repoPath, ".git", "config");
-    const content = await Ananke.readFile(configPath, "utf-8");
-    if (!content) return "未知";
-    const urlMatch = content.match(/\[remote\s+"origin"\][^\[]*url\s*=\s*([^\n]+)/);
-    const remoteUrl = urlMatch?.[1]?.trim();
-    if (!remoteUrl) return "未知";
-    const matchedProxy = DFC.F2Pool.find((p) => p.ClonePrefix && remoteUrl.startsWith(p.ClonePrefix));
-    if (matchedProxy) return matchedProxy.name;
-    return remoteUrl.includes("github.com") ? "GitHub" : "未知";
-  }
-
-  static async ScanSplashes(sourceDir) {
-    if (!sourceDir) return [];
-
-    try {
-      const charDirs = (await Ananke.readDir(sourceDir)).filter((d) => d.isDirectory());
-      const results = await this.parallel(
-        charDirs,
-        async (charDir) => {
-          const CREName = charDir.name;
-          const imgsPath = path.join(sourceDir, CREName, "imgs");
-          try {
-            return (await Ananke.readDir(imgsPath))
-              .filter((e) => e.name.toLowerCase().startsWith("splash") && e.name.toLowerCase().endsWith(".webp"))
-              .map((e) => ({ src: path.join(imgsPath, e.name), CREName, fileName: e.name }));
-          } catch {
-            return [];
-          }
-        },
-        10
-      );
-
-      return results.flat();
-    } catch {
-      return [];
-    }
-  }
-
-  static _indexByGid = new Map();
-  static _indexByCRE = new Map();
-  static _indexByTag = new Map();
-  static _aliasReverseIndex = new Map();
-  static _aliasGameIndex = new Map();
-  static _aliasGameList = new Map();
-  static _pinyinModule = null;
-  static _pinyinLoading = null;
-
-  static async _loadPinyin() {
-    if (this._pinyinModule) return this._pinyinModule;
-    if (this._pinyinLoading) return this._pinyinLoading;
-    this._pinyinLoading = (async () => {
-      try {
-        const candidates = [
-          path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "pinyin.mjs"),
-          MiaoPluginMBT.Paths.PinyinPath
-        ];
-        let pinyinPath = null;
-        for (const p of candidates) {
-          if (p && fs.existsSync(p)) { pinyinPath = p; break; }
-        }
-        if (!pinyinPath) { this._pinyinModule = false; return false; }
-        const mod = await import(toFileUrl(pinyinPath));
-        this._pinyinModule = mod?.pinyin || false;
-        return this._pinyinModule;
-      } catch {
-        this._pinyinModule = false;
-        return false;
-      } finally {
-        this._pinyinLoading = null;
-      }
-    })();
-    return this._pinyinLoading;
-  }
-
-  static BuildIndexes(imageData) {
-    this._indexByGid.clear();
-    this._indexByCRE.clear();
-    this._indexByTag.clear();
-
-    for (const item of imageData) {
-      if (!item?.path) continue;
-      const gid = toPosix(item.path);
-
-      this._indexByGid.set(gid, item);
-
-      if (item.CREName) {
-        const arr = this._indexByCRE.get(item.CREName) ?? this._indexByCRE.set(item.CREName, []).get(item.CREName);
-        arr.push(item);
-      }
-
-      if (item.attributes) {
-        for (const tag of Object.values(Valid_Tags)) {
-          const attrVal = item.attributes[tag.key];
-          if (Array.isArray(attrVal) ? attrVal.includes(tag.value) : attrVal === tag.value) {
-            const tagName = tag.key === "other" ? tag.value : tag.key;
-            const tArr = this._indexByTag.get(tagName) ?? this._indexByTag.set(tagName, []).get(tagName);
-            tArr.push(item);
-          }
-        }
-      }
-    }
-  }
-
-  static async BuildAliasIndex(aliasData) {
-    if (this._aliasReverseIndex.size > 0) return;
-    const pinyinFn = await this._loadPinyin();
-    const exact = new Map();
-    const gmIdx = new Map();
-    const gmList = new Map();
-
-    for (const gk of this._gkOrd) {
-      const src = aliasData?.[this._gkSrc[gk]] || {};
-      const em = new Map();
-      const rows = [];
-      for (const [mainName, aliases] of Object.entries(src)) {
-        const terms = this._mkTermList(mainName, aliases);
-        if (terms.length === 0) continue;
-        const allTerms = [...terms];
-        if (pinyinFn) {
-          for (const term of terms) {
-            if (/[\u4e00-\u9fff]/.test(term)) {
-              try {
-                const fullPy = pinyinFn(term, { toneType: "none", type: "array" }).join("").toLowerCase();
-                if (fullPy) allTerms.push(fullPy);
-                const initials = pinyinFn(term, { pattern: "first" }).replace(/\s/g, "").toLowerCase();
-                if (initials) allTerms.push(initials);
-              } catch {}
-            }
-          }
-        }
-        rows.push({ mn: mainName, terms: allTerms });
-        for (const term of allTerms) {
-          em.has(term) || em.set(term, mainName);
-          exact.has(term) || exact.set(term, mainName);
-        }
-      }
-      gmIdx.set(gk, em);
-      gmList.set(gk, rows);
-    }
-    this._aliasReverseIndex = exact;
-    this._aliasGameIndex = gmIdx;
-    this._aliasGameList = gmList;
-  }
-
-  static ResetAliasIndex() {
-    this._aliasReverseIndex = new Map();
-    this._aliasGameIndex = new Map();
-    this._aliasGameList = new Map();
-  }
-
-  static ParseID(identifier) {
-    if (!identifier) return null;
-    const match = identifier.trim().match(/^(.*?)(?:Gu)?(\d+)$/i);
-    if (match && match[1] && match[2]) {
-      const mainName = match[1].trim();
-      if (mainName) return { mainName: mainName, imgNum: match[2] };
-    }
-    return null;
-  }
-
-  static async FsQuery(relativePath) {
-    if (!relativePath) return null;
-    const normalizedPath = toPosix(relativePath);
-    const imgData = this._indexByGid.get(normalizedPath);
-    const context = await Nomos.getContext();
-    const preferredPath = imgData?.storagebox ? Nomos.PathKey(imgData.storagebox, MiaoPluginMBT.Paths) : null;
-
-    if (preferredPath) {
-      const absPath = path.join(preferredPath, normalizedPath);
-      if (await Ananke.Audit(absPath, false)) {
-        return absPath;
-      }
-    }
-
-    const ReliefScope = Nomos.ReliefScope(imgData?.storagebox, MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
-
-    for (const repo of ReliefScope) {
-      if (repo.path === preferredPath) continue;
-      const absPath = path.join(repo.path, normalizedPath);
-      if (await Ananke.Audit(absPath, false)) {
-        return absPath;
-      }
-    }
-    return null;
-  }
-
-  static async UpdateStats(logger = getCore()) {
-    const Hades = getHades(logger);
-    const context = await Nomos.getContext();
-    const config = await Ananke.loadingConfig(MiaoPluginMBT.Paths.ConfigFilePath, MiaoPluginMBT.MBTConfig);
-    const repos = Nomos.ModuleRepoAC(MiaoPluginMBT.Paths, config, context);
-    const timestamp = new Date().toISOString();
-    const scanRepos = repos.filter((r) => r.path).map((r) => ({ name: r.name, path: r.path }));
-    let scanResults = {};
-    if (scanRepos.length > 0) {
-      try {
-        const worker = await HotModule.load("worker", { dirNames: Nomos.DirNames });
-        scanResults = await worker.run("SCAN_STATS", { repos: scanRepos, _dirNames: Nomos.DirNames });
-      } catch (err) {
-        Hades?.E?.("Worker SCAN_STATS 失败:", err?.message);
-      }
-    }
-    const results = await Promise.all(
-      repos.map(async (repo) => {
-        if (!repo.path) return [repo.num, {}];
-        const gitStatus = await Nomos.getRepoStatus(repo.path);
-        let fsCounts = { roles: 0, images: 0 };
-        for (const gameStats of Object.values(scanResults[repo.name]?.games || {})) {
-          fsCounts.roles += gameStats.roles;
-          fsCounts.images += gameStats.images;
-        }
-        const size = await Ananke.measure(repo.path);
-        const gitSize = await Ananke.measure(repo.gitPath);
-        const nodeName = await Tianshu.ResolveGitNode(repo.path);
-        return [
-          repo.num,
-          {
-            ...fsCounts,
-            size,
-            gitSize,
-            filesSize: Math.max(0, size - gitSize),
-            ...gitStatus,
-            lastUpdate: gitStatus.sha,
-            nodeName,
-            timestamp
-          }
-        ];
-      })
-    );
-
-    const statsCache = {
-      lastUpdated: timestamp,
-      ...Object.fromEntries(results)
-    };
-    await Ananke.writeText(MiaoPluginMBT.Paths.RTCPath, JSON.stringify(statsCache, null, 2)).catch((err) => Hades.E(`索引写入仓库统计缓存失败:`, err));
-  }
-
-  static GetStrategy(gameKey) {
-    const meta = Nomos.Universe[gameKey];
-    if (!meta) return null;
-
-    return {
-      name: meta.name,
-      folder: meta.dirName,
-      resolveElem: async (charName) => {
-        try {
-          if (gameKey === "zzz") return { key: "unknown", label: "未知" };
-          if (gameKey === "waves") {
-            const role = MiaoPluginMBT._wavesRoleDataMap?.get(charName);
-            const raw = role?.elem || "unknown";
-            return { key: meta.elemMap[raw] || raw, label: raw };
-          }
-
-          const dataPath = path.join(MiaoPluginMBT.Paths.Target[gameKey === "gs" ? "Miao_GSAliasDir" : "Miao_SRAliasDir"], charName, "data.json");
-          const data = await Ananke.HydrateJson(dataPath);
-          const raw = data?.elem || "unknown";
-
-          if (gameKey === "sr") {
-            const srMap = {
-              Fire: "fire", 火: "fire",
-              Ice: "ice", 冰: "ice",
-              Wind: "wind", 风: "wind",
-              Lightning: "elec", 雷: "elec",
-              Physical: "phy", 物理: "phy",
-              Quantum: "quantum", 量子: "quantum",
-              Imaginary: "imaginary", 虚数: "imaginary"
-            };
-            const key = srMap[raw] || meta.elemMap[raw] || "unknown";
-            return { key, label: meta.elemMap[key] || raw };
-          }
-
-          return { key: raw, label: meta.elemMap[raw] || raw };
-        } catch {
-          return { key: "unknown", label: "未知" };
-        }
-      },
-      resolveIcon: async (charName) => {
-        if (gameKey === "gs" || gameKey === "sr") return CreFaceMod.ResolveFace(gameKey, charName);
-        if (gameKey === "waves") return CreFaceMod.ResolveWavesFace(charName);
-        return null;
-      },
-      resolveBanner: async (elemKey) => {
-        if (gameKey === "gs") {
-          const p = path.join(MiaoPluginMBT.Paths.Target.Miao_GSAliasDir, "旅行者", elemKey, "imgs", "banner.webp");
-          return `file://${p.replace(/\\/g, "/")}`;
-        }
-        return null;
-      },
-      getSortKeys: () => meta.sortOrders
-    };
-  }
-
-  static async Dashboard(index) {
-    const universe = Nomos.Universe;
-    const GameData = {};
-    const gameKeyMapping = {};
-
-    for (const [key, meta] of Object.entries(universe)) {
-      GameData[key] = { name: meta.name, elements: new Set(), exists: false };
-      gameKeyMapping[meta.dirName] = key;
-    }
-
-    for (const [charName, images] of index.entries()) {
-      const storageType = images[0]?.storagebox_type;
-      const gameKey = storageType ? gameKeyMapping[storageType] : null;
-
-      if (!gameKey || !GameData[gameKey]) continue;
-
-      GameData[gameKey].exists = true;
-
-      const strategy = this.GetStrategy(gameKey);
-      if (strategy) {
-        const { key, label } = await strategy.resolveElem(charName);
-        if (key !== "unknown" && key !== "multi") {
-          GameData[gameKey].elements.add(label);
-        }
-      }
-    }
-
-    const stats = {};
-    for (const [key, data] of Object.entries(GameData)) {
-      if (data.exists) {
-        stats[key] = {
-          name: data.name,
-          elements: Array.from(data.elements).sort((a, b) => a.localeCompare(b, "zh-Hans-CN"))
-        };
-      }
-    }
-    return stats;
-  }
-
-  static async Search(inputMsg) {
-    const msg = inputMsg.trim();
-    if (!msg) {
-      const stats = await this.Dashboard(Tianshu._indexByCRE);
-      return { type: "dashboard", stats };
-    }
-
-    const parts = msg.split(/\s+/).filter(Boolean);
-    const inputName = parts[0];
-    const secInput = parts[1] || null;
-    const lowerInput = inputName.toLowerCase();
-
-    if (Valid_Tags[lowerInput]) {
-      const tagKey = Valid_Tags[lowerInput].key;
-      const items = Tianshu._indexByTag.get(tagKey) || [];
-      return { type: "tag", title: `[${inputName.toUpperCase()}] 标签图库`, items };
-    }
-
-    if (MiaoPluginMBT._SecTagsCache.includes(inputName)) {
-      const items = MiaoPluginMBT._MetaCache.filter((item) => item.attributes?.SecTags?.includes(inputName));
-      return { type: "tag", title: `[${inputName}] 标签图库`, items };
-    }
-
-    const gameMeta = Nomos.MatchGame(inputName);
-    if (gameMeta) {
-      if (!secInput && (gameMeta.key === "gs" || gameMeta.key === "sr")) {
-        const stats = await this.Dashboard(Tianshu._indexByCRE);
-        return { type: "dashboard", stats };
-      }
-
-      if (gameMeta.pluginPath && !(await Ananke.Audit(gameMeta.pluginPath))) return null;
-
-      const strategy = this.GetStrategy(gameMeta.key);
-      const context = await Nomos.getContext();
-      const ScanQueue = Nomos.ScanQueue(MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
-      const charSet = new Set();
-
-      for (const repo of ScanQueue) {
-        if (!(await Ananke.Audit(repo.gitPath))) continue;
-        const repoGamePath = path.join(repo.path, gameMeta.dirName);
-        try {
-          const dirs = await Ananke.readDir(repoGamePath);
-          for (const dir of dirs) {
-            if (dir.isDirectory()) charSet.add(dir.name);
-          }
-        } catch {}
-      }
-
-      let targetChars = Array.from(charSet);
-      let title = `『${gameMeta.name}』全角色`;
-
-      if (secInput && strategy) {
-        title = `『${gameMeta.name}』【${secInput}】属性`;
-        const filtered = [];
-        for (const char of targetChars) {
-          const { label } = await strategy.resolveElem(char);
-          if (label === secInput) filtered.push(char);
-        }
-        targetChars = filtered;
-      }
-
-      if (targetChars.length === 0) return { type: "empty", msg: `未找到 ${title} 的角色` };
-      return { type: "game_group", title, items: targetChars.sort((a, b) => a.localeCompare(b, "zh-Hans-CN")), gameKey: gameMeta.key };
-    }
-
-    const aliasRes = await this.NormalizeName(inputName);
-    const primaryName = aliasRes.exists ? aliasRes.mainName : inputName;
-    const items = Tianshu._indexByCRE.get(primaryName) || [];
-
-    if (items.length > 0) {
-      const storageType = items[0].storagebox_type;
-      let gameKey = null;
-      for (const [key, meta] of Object.entries(Nomos.Universe)) {
-        if (storageType === meta.dirName) {
-          gameKey = key;
-          break;
-        }
-      }
-
-      if (gameKey) {
-        const meta = Nomos.Universe[gameKey];
-        if (meta?.pluginPath && !(await Ananke.Audit(meta.pluginPath))) return null;
-      }
-
-      return { type: "character", title: `『${primaryName}』图库详情`, items, primaryName, gameKey };
-    }
-
-    return { type: "empty", msg: `图库中未找到『${inputName}』` };
-  }
-}
-
-class Presenter {
-  static async RenderDashboard(e, stats) {
-    const Hades = getHades(e?.logger);
-    const ViewProps = {
-      gameData: stats,
-      tags: Object.keys(Valid_Tags).sort(),
-      secTags: MiaoPluginMBT._SecTagsCache
-    };
-
-    const imgBuffer = await Morpheus.shot("Search", {
-      tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "tools", "search_helper.html"),
-      data: ViewProps,
-      logger: Hades,
-      pageBoundingRect: { selector: ".container" },
-      padding: 25,
-      Transparent_Background: true
-    });
-
-    if (imgBuffer) await Pheme.img(e, imgBuffer, "查询面板图片发送失败，已切换文本模式。", Hades);
-    else await Pheme.genFail(e, "search");
-    return true;
-  }
-
-  static async _PaginateFM(e, data) {
-    const Hades = getHades(e?.logger);
-    const cerberus = Cerberus.getInstance();
-
-    if (data.type === "tag") {
-      const filteredImg = Array.isArray(data.items) ? data.items : [];
-      if (filteredImg.length === 0) return Pheme.emptyResult(e, "tag", data.title);
-
-      const isOneBot = MBTAdapterEnv.isOneBotFamily(e);
-      const Items_Per_Batch = isOneBot ? 8 : 28;
-      const sleepInterval = isOneBot ? 2000 : 1000;
-      const itemCount = filteredImg.length;
-      const pageCount = Math.ceil(itemCount / Items_Per_Batch);
-      let waitMsg = `收到！正在查找 ${data.title} 的图片，共 ${itemCount} 张...`;
-      if (pageCount > 1) waitMsg = `${data.title} (共 ${itemCount} 张)，将分 ${pageCount} 批发送，请稍候...`;
-      await Pheme.wait(e, waitMsg);
-
-      for (let batchNum = 1; batchNum <= pageCount; batchNum++) {
-        await cerberus.breath(batchNum);
-        const startIndex = (batchNum - 1) * Items_Per_Batch;
-        const activeBatch = filteredImg.slice(startIndex, startIndex + Items_Per_Batch);
-        const makeForwardMsgTitle = `${data.title} (${batchNum}/${pageCount})`;
-        const forwardList = [];
-        const firstNodeText =
-          batchNum === 1
-            ? `${data.title} (${startIndex + 1}-${Math.min(startIndex + activeBatch.length, itemCount)} / ${itemCount} 张)`
-            : `${data.title}(续) (${startIndex + 1}-${Math.min(startIndex + activeBatch.length, itemCount)} / ${itemCount} 张)`;
-        forwardList.push(firstNodeText);
-
-        for (const item of activeBatch) {
-          const relativePath = toPosix(item.path);
-          const fileName = path.basename(relativePath);
-          const absolutePath = await MiaoPluginMBT.FsQuery(relativePath);
-          const MsgNode = [];
-          if (absolutePath) {
-            const imgSeg = MiaoPluginMBT.ToImgSeg(absolutePath, {
-              audit: true,
-              fallbackText: `[图片无法加载: ${fileName}]`
-            });
-            if (imgSeg) MsgNode.push(imgSeg);
-          } else {
-            MsgNode.push(`[图片文件丢失: ${fileName}]`);
-          }
-          MsgNode.push(`${item.CREName} - ${fileName}`);
-          forwardList.push(MsgNode);
-        }
-
-        if (forwardList.length > 1) {
-          const ok = await Pheme.forward(e, forwardList, makeForwardMsgTitle);
-          if (!ok) Hades.W(`第 ${batchNum}/${pageCount} 批合并转发发送失败。`);
-          await common.sleep(sleepInterval);
-        }
-      }
-      return true;
-    }
-
-    if (data.type === "character") {
-      const primaryName = data.primaryName;
-      const RawRoleMeta = Array.isArray(data.items) ? data.items : [];
-      if (RawRoleMeta.length === 0) return Pheme.emptyResult(e, "character", primaryName);
-
-      const isOneBot = MBTAdapterEnv.isOneBotFamily(e);
-      const Items_Per_Batch = isOneBot ? 8 : 28;
-      const sleepInterval = isOneBot ? 2000 : 1000;
-      const itemCount = RawRoleMeta.length;
-      const pageCount = Math.ceil(itemCount / Items_Per_Batch);
-      let waitMsg = `正在为『${primaryName}』整理 ${itemCount} 张图片...`;
-      if (pageCount > 1) waitMsg = `正在为『${primaryName}』整理 ${itemCount} 张图片，将分 ${pageCount} 批发送，请稍候...`;
-      await Pheme.wait(e, waitMsg);
-
-      for (let batchNum = 1; batchNum <= pageCount; batchNum++) {
-        await cerberus.breath(batchNum);
-        const startIndex = (batchNum - 1) * Items_Per_Batch;
-        const activeBatch = RawRoleMeta.slice(startIndex, startIndex + Items_Per_Batch);
-
-        const titleFaceUrl = data.gameKey === "zzz" ? await CreFaceMod.FindZZZIcon(primaryName) : null;
-
-        let titleSeg = null;
-        if (titleFaceUrl) {
-          if (titleFaceUrl.startsWith("http://") || titleFaceUrl.startsWith("https://") || titleFaceUrl.startsWith("base64://")) {
-            titleSeg = segment.image(titleFaceUrl);
-          } else {
-            try {
-              const titlePath = titleFaceUrl.replace(/^file:\/\//, "");
-              const titleBuffer = fs.readFileSync(titlePath);
-              titleSeg = segment.image(toBase64Url(titleBuffer));
-            } catch {
-              titleSeg = segment.image(titleFaceUrl);
-            }
-          }
-        }
-        const makeForwardMsgTitle = titleSeg ? [titleSeg, ` [${primaryName}] 图库详情 (${batchNum}/${pageCount})`] : `[${primaryName}] 图库详情 (${batchNum}/${pageCount})`;
-
-        const forwardList = [];
-        const firstNodeText =
-          batchNum === 1
-            ? `查看『${primaryName}』 (${startIndex + 1}-${Math.min(startIndex + activeBatch.length, itemCount)} / ${itemCount} 张)\n想导出图片？试试: #咕咕牛导出${primaryName}1`
-            : `查看『${primaryName}』(续) (${startIndex + 1}-${Math.min(startIndex + activeBatch.length, itemCount)} / ${itemCount} 张)`;
-        forwardList.push(firstNodeText);
-
-        for (let i = 0; i < activeBatch.length; i++) {
-          const item = activeBatch[i];
-          const itemGlobalIndex = startIndex + i + 1;
-          const relativePath = toPosix(item.path);
-          const fileName = path.basename(relativePath);
-          const absolutePath = await MiaoPluginMBT.FsQuery(relativePath);
-          const MsgNode = [];
-          if (absolutePath) {
-            const imgSeg = MiaoPluginMBT.ToImgSeg(absolutePath, {
-              audit: true,
-              fallbackText: `[图片无法加载: ${fileName}]`
-            });
-            if (imgSeg) MsgNode.push(imgSeg);
-          } else {
-            MsgNode.push(`[图片文件丢失: ${fileName}]`);
-          }
-
-          const textInfoLines = [];
-          textInfoLines.push(`${itemGlobalIndex}. ${fileName}`);
-          const Tags = [];
-          if (item.attributes?.rated === "r18") Tags.push("R18");
-          if (item.attributes?.rated === "p18") Tags.push("P18");
-          const other = item.attributes?.other || [];
-          if (other.includes("LLMCanvas")) Tags.push("Ai");
-          if (other.includes("Egg")) Tags.push("彩蛋");
-          if (Tags.length > 0) textInfoLines.push(`Tag：${Tags.join(" / ")}`);
-
-          let fileSizeFormatted = "";
-          if (absolutePath) {
-            try {
-              const stats = await Ananke.stat(absolutePath);
-              if (stats) fileSizeFormatted = await Ananke.measure(stats.size, true);
-            } catch {}
-          }
-          if (fileSizeFormatted) textInfoLines.push(`占用：${fileSizeFormatted}`);
-
-          const constraints = [];
-          const isUserBanned = MiaoPluginMBT._userBanSet.has(relativePath);
-          const isPurified = await MiaoPluginMBT.QueryBanState(relativePath, Hades);
-          if (isUserBanned) constraints.push("❌封禁");
-          if (isPurified && !isUserBanned) constraints.push("🌱净化");
-          if (constraints.length > 0) textInfoLines.push(`约束:  ${constraints.join("     ")}`);
-
-          MsgNode.push(textInfoLines.join("\n"));
-          forwardList.push(MsgNode);
-        }
-
-        if (forwardList.length > 1) {
-          const ok = await Pheme.forward(e, forwardList, makeForwardMsgTitle);
-          if (!ok) Hades.W(`第 ${batchNum}/${pageCount} 批合并转发发送失败。`);
-          await common.sleep(sleepInterval);
-        }
-      }
-      return true;
-    }
-
-    return true;
-  }
-}
-
-class MBTCF {
-  static #BanGidMap = new Map();
-  static #activeBans = new Set();
-  static #userKilled = new Set();
-  static #secTags = [];
-  static #remoteBanCount = 0;
-  static #bus = new EventEmitter();
-  static {
-    this.#bus.setMaxListeners(20);
-  }
-
-  static get bus() {
-    return this.#bus;
-  }
-
-  static async init(logger = console) {
-    const Hades = getHades(logger);
-    try {
-      const [banList, tagData] = await Promise.all([Ananke.HydrateJson(MiaoPluginMBT.Paths.BanListPath, []), Ananke.HydrateJson(MiaoPluginMBT.Paths.SecTagsPath, {})]);
-
-      this.#BanGidMap.clear();
-
-      (Array.isArray(banList) ? banList : [])
-        .forEach((item) => {
-          const gid = String(item?.gid ?? "").trim();
-          if (!gid) return;
-          this.#BanGidMap.set(gid, { timestamp: item.timestamp });
-        });
-
-      this.#secTags = Object.values(tagData ?? {})
-        .filter(Array.isArray)
-        .flat();
-
-      this.#bus.emit("ready", {
-        banCount: this.#BanGidMap.size,
-        tagCount: this.#secTags.length
-      });
-    } catch (err) {
-      this.#BanGidMap.clear();
-      this.#secTags = [];
-      this.#bus.emit("error", err);
-    }
-  }
-
-  static Compute(imageData, config, logger = console) {
-    const killList = new Set();
-    const userKilled = new Set();
-    const pflLevel = config.PFL_Ops ?? DFC.PFL_Ops;
-
-    const policy = {
-      filterAi: config.Ai === false,
-      filterEgg: config.EasterEgg === false,
-      filterLayout: config.layout === false,
-      pflLevel
-    };
-
-    let remoteCount = 0;
-
-    if (Array.isArray(imageData)) {
-      for (const item of imageData) {
-        if (!item?.path) continue;
-
-        if (item.attributes?.isBan === true) {
-          remoteCount++;
-          continue;
-        }
-
-        const normPath = this.#normalize(item.path);
-
-        if (item.gid && this.#BanGidMap.has(String(item.gid))) {
-          killList.add(normPath);
-          userKilled.add(normPath);
-          continue;
-        }
-
-        if (this._checkPFL(item, policy.pflLevel)) {
-          killList.add(normPath);
-          continue;
-        }
-
-        if (item.attributes) {
-          const { other = [], PicType } = item.attributes;
-          if ((policy.filterAi && other.includes("LLMCanvas")) || (policy.filterEgg && other.includes("Egg")) || (policy.filterLayout && PicType === "fs")) {
-            killList.add(normPath);
-          }
-        }
-      }
-    }
-
-    this.#activeBans = killList;
-    this.#userKilled = userKilled;
-    this.#remoteBanCount = remoteCount;
-
-    return this.#activeBans;
-  }
-
-  static async ApplyBans() {
-    if (this.#activeBans.size === 0) return;
-
-    const tasks = [];
-    for (const relPath of this.#activeBans) {
-      const targetPath = Nomos.ResolveCharTarget(relPath, MiaoPluginMBT.Paths);
-      if (targetPath) {
-        tasks.push(Ananke.obliterate(targetPath).then((success) => ({ path: relPath, success })));
-      }
-    }
-
-    if (tasks.length > 0) {
-      const results = await Promise.allSettled(tasks);
-      const deletedCount = results.filter((r) => r.status === "fulfilled" && r.value.success).length;
-      if (deletedCount > 0) {
-        this.#bus.emit("ban-apply-complete", deletedCount);
-      }
-    }
-  }
-
-  static async AddManualBan(gid, relativePath, logger = console) {
-    const Hades = getHades(logger);
-    const key = String(gid ?? "").trim();
-
-    if (!key) throw new Error("该图片缺少 gid，无法封禁");
-    if (this.isPurified(relativePath)) throw new Error("TARGET_PURIFIED");
-    if (this.#BanGidMap.has(key)) throw new Error("ALREADY_BANNED");
-
-    this.#BanGidMap.set(key, { timestamp: new Date().toISOString() });
-
-    try {
-      await this.#persist(Hades);
-      this.#bus.emit("ban", key);
-      return true;
-    } catch {
-      this.#BanGidMap.delete(key);
-      throw new Error("保存封禁配置失败，操作已撤销");
-    }
-  }
-
-  static async RemoveManualBan(gid, logger = console) {
-    const Hades = getHades(logger);
-    const key = String(gid ?? "").trim();
-
-    if (!this.#BanGidMap.has(key)) throw new Error("NOT_FOUND");
-
-    const record = this.#BanGidMap.get(key);
-    this.#BanGidMap.delete(key);
-
-    try {
-      await this.#persist(Hades);
-      this.#bus.emit("unban", key);
-      return true;
-    } catch (err) {
-      this.#BanGidMap.set(key, record);
-      throw new Error("保存封禁配置失败，操作已撤销");
-    }
-  }
-
-  static async TagsBanMan(tagName, metaCache, logger = console) {
-    if (!Array.isArray(metaCache)) return { count: 0, already: 0 };
-
-    const targets = metaCache.filter((item) => item.gid && item.attributes?.SecTags?.includes(tagName));
-    if (targets.length === 0) return { count: 0, already: 0 };
-
-    let added = 0;
-    let exist = 0;
-
-    const snapshot = new Map(this.#BanGidMap);
-
-    try {
-      for (const item of targets) {
-        const key = String(item.gid);
-        if (this.#BanGidMap.has(key)) {
-          exist++;
-        } else {
-          this.#BanGidMap.set(key, { timestamp: new Date().toISOString() });
-          added++;
-        }
-      }
-
-      if (added > 0) {
-        await this.#persist(logger);
-        this.#bus.emit("batch-ban", { tagName, count: added });
-      }
-    } catch (err) {
-      this.#BanGidMap.clear();
-      snapshot.forEach((value, key) => this.#BanGidMap.set(key, value));
-      throw new Error("批量封禁保存失败，操作已全部撤销");
-    }
-
-    return { count: added, already: exist };
-  }
-
-  static reset() {
-    this.#BanGidMap.clear();
-    this.#activeBans.clear();
-    this.#userKilled.clear();
-    this.#secTags = [];
-    this.#remoteBanCount = 0;
-    this.#bus.emit("reset");
-  }
-
-  static #normalize(p) {
-    return toPosix(p);
-  }
-
-  static _checkPFL(item, level) {
-    if (!item?.attributes || level <= 0) return false;
-    const r = item.attributes.rated;
-    return (level === 1 && r === "r18") || (level === 2 && (r === "r18" || r === "p18"));
-  }
-
-  static async #persist(logger) {
-    const payload = [...this.#BanGidMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([gid, { timestamp }]) => ({ gid, timestamp }));
-
-    if (!(await Ananke.UpBanList(MiaoPluginMBT.Paths.BanListPath, payload, logger))) throw new Error("IO写入失败");
-  }
-  static isPurified(relativePath) {
-    const p = this.#normalize(relativePath);
-    return this.#activeBans.has(p) && !this.#userKilled.has(p);
-  }
-  static get userBanCount() {
-    return this.#userKilled.size;
-  }
-  static get activeBanCount() {
-    return this.#activeBans.size;
-  }
-  static get secTagsCache() {
-    return [...this.#secTags];
-  }
-  static get remoteBanCount() {
-    return this.#remoteBanCount;
-  }
-  static get userBanSet() {
-    return new Set(this.#userKilled);
-  }
-  static get activeBanSet() {
-    return new Set(this.#activeBans);
-  }
-}
-
 class MiaoPluginMBT extends plugin {
   static InitPromise = null;
+  static _bootCtrl = null;
+  static _trap = null;
   static #pendingInit = null;
   static #pendingTeardown = null;
-  static #botExitBound = false;
+  static #teardownDone = false;
+  static #lifecycleFallback = "uninitialized";
+  static #lifecycleListeners = { shutdown: null, reload: null };
   static MBTProcc = new MBTProcPool(HadesEntry());
-  static BootStrap = false;
+
   static MBTConfig = {};
+  static Version = Version;
+  static get ConfigView() {
+    if (!MiaoPluginMBT.#configView || MiaoPluginMBT.#configViewSource !== MiaoPluginMBT.MBTConfig) {
+      MiaoPluginMBT.#configViewSource = MiaoPluginMBT.MBTConfig;
+      MiaoPluginMBT.#configView = new Proxy(MiaoPluginMBT.MBTConfig, {
+        set() {
+          return false;
+        },
+        deleteProperty() {
+          return false;
+        }
+      });
+    }
+    return MiaoPluginMBT.#configView;
+  }
+  static #configView = null;
+  static #configViewSource = null;
   static _MetaCache = Object.freeze([]);
   static _AliasData = null;
   static _wavesRoleDataMap = null;
   static HousekeepingDone = false;
-  static BootLock = false;
   static LifecycleStates = Object.freeze({
     UNINITIALIZED: "uninitialized",
     INITIALIZING: "initializing",
     READY: "ready",
     TEARING_DOWN: "tearing_down"
   });
-  static LifecycleState = "uninitialized";
+  static get LifecycleState() {
+    return MiaoPluginMBT._getLifecycleState();
+  }
+  static get BootStrap() {
+    return MiaoPluginMBT._getLifecycleState() === MiaoPluginMBT.LifecycleStates.READY;
+  }
+  static get BootLock() {
+    const state = MiaoPluginMBT._getLifecycleState();
+    return state === MiaoPluginMBT.LifecycleStates.INITIALIZING || state === MiaoPluginMBT.LifecycleStates.TEARING_DOWN;
+  }
+  static get _isInitializing() {
+    return MiaoPluginMBT._getLifecycleState() === MiaoPluginMBT.LifecycleStates.INITIALIZING;
+  }
   static MetaMutex = new Metis("Meta", getCore());
-  static GitMutex = new Metis("GitOps", getCore());
+  static GitMutex = new Metis("GitOps", getCore(), { perId: true });
   static InstallMutex = new Metis("NPM", getCore());
-  static RenderMutex = new Metis("PPTR", getCore());
+  static RenderMutex = new Metis("PPTR", getCore(), { perId: true });
   static CleanMutex = new Metis("Clean", getCore());
-  static _indexByGid = new Map();
-  static _indexByCRE = new Map();
-  static _indexByTag = new Map();
   static get _SecTagsCache() {
-    return MBTCF.secTagsCache;
+    return (FilterMod ?? _FilterStub).secTagsCache;
   }
   static get _userBanSet() {
-    return MBTCF.userBanSet;
+    return (FilterMod ?? _FilterStub).userBanSet;
   }
   static get _activeBanSet() {
-    return MBTCF.activeBanSet;
+    return (FilterMod ?? _FilterStub).activeBanSet;
   }
 
   static _getBootCtrl() {
-    return global[Boot_Ctrl]?.value || null;
+    return MiaoPluginMBT._bootCtrl;
   }
 
   static _getLifecycleState() {
-    return MiaoPluginMBT._getBootCtrl()?.state || MiaoPluginMBT.LifecycleState;
+    return MiaoPluginMBT._getBootCtrl()?.state ?? MiaoPluginMBT.#lifecycleFallback;
   }
 
   static _applyLifecycleState(nextState) {
     const bootCtrl = MiaoPluginMBT._getBootCtrl();
     if (bootCtrl) bootCtrl.state = nextState;
-    MiaoPluginMBT.LifecycleState = nextState;
-    MiaoPluginMBT._isInitializing = nextState === MiaoPluginMBT.LifecycleStates.INITIALIZING;
-    MiaoPluginMBT.BootLock = nextState === MiaoPluginMBT.LifecycleStates.INITIALIZING || nextState === MiaoPluginMBT.LifecycleStates.TEARING_DOWN;
-    MiaoPluginMBT.BootStrap = nextState === MiaoPluginMBT.LifecycleStates.READY;
+    else MiaoPluginMBT.#lifecycleFallback = nextState;
   }
 
   static _transitionState(nextState, allowedFrom, reason = "") {
     const currentState = MiaoPluginMBT._getLifecycleState();
     if (!allowedFrom.includes(currentState)) {
-      throw new Error(`非法生命周期流转: ${currentState} -> ${nextState}${reason ? ` (${reason})` : ""}`);
+      throw new Error(`状态接不上：${currentState} 不能直接走到 ${nextState}${reason ? `（${reason}）` : ""}`);
     }
     MiaoPluginMBT._applyLifecycleState(nextState);
     return nextState;
   }
 
   static async GenerateList(data, logger = console) {
+    const mod = FilterMod ?? (await FilterModule()) ?? _FilterStub;
     const config = MiaoPluginMBT.MBTConfig || DFC;
-    MBTCF.Compute(data ?? MiaoPluginMBT._MetaCache ?? [], config, logger);
-    await MBTCF.ApplyBans();
+    mod.Compute(data ?? MiaoPluginMBT._MetaCache ?? [], config, logger);
+    await mod.ApplyBans();
   }
 
   static _FatigueMap = new Map();
@@ -8176,15 +7967,6 @@ class MiaoPluginMBT extends plugin {
     const freshNodes = allNodes.filter((n) => !this._FatigueMap.has(n.name));
     if (freshNodes.length === 0) return allNodes;
     return freshNodes;
-  }
-
-  static _MintToken(length = 6) {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    let token = "";
-    for (let i = 0; i < length; i++) {
-      token += chars.charAt(MBTMath.Range(0, chars.length - 1));
-    }
-    return token;
   }
 
   static ToImgSeg(input, options = {}) {
@@ -8232,7 +8014,7 @@ class MiaoPluginMBT extends plugin {
       }
       if (fallbackText) {
         try {
-          await Pheme.quote(e, `${fallbackText}\n(Code: ${sendErr?.code || "Send_Fail"})`);
+          await Pheme.quote(e, fallbackText);
         } catch {}
       }
       return false;
@@ -8242,6 +8024,7 @@ class MiaoPluginMBT extends plugin {
   static async _CtxPrep(logger = console) {
     const Hades = getHades(logger);
     try {
+      DFC.RawProbeRepos = await MiaoPluginMBT.RawProbePool(Hades);
       const raw = await Nomos.getCRPData("proxyNodes", Hades);
       if (!raw) return false;
 
@@ -8322,6 +8105,17 @@ class MiaoPluginMBT extends plugin {
 
   static _pathsCache = null;
 
+  static get PanelMode() {
+    const raw = String(MiaoPluginMBT.MBTConfig?.PanelMode ?? DFC.PanelMode ?? "").toUpperCase();
+    const migrated = { L0: "M0", L1: "M1", L2: "M2" }[raw] ?? raw;
+    const mode = ["M0", "M1", "M2"].includes(migrated) ? migrated : DFC.PanelMode;
+    const miaoPath = MiaoPluginMBT?.Paths?.MiaoPluginPath;
+    if (!miaoPath || !fs.existsSync(miaoPath)) {
+      if (mode === "M1" || mode === "M2") return "M0";
+    }
+    return mode;
+  }
+
   static get CowCooRepoRoot() {
     const base = typeof YzPath !== "undefined" ? YzPath : process.cwd();
     return path.join(base, "resources", "CowCoos");
@@ -8358,6 +8152,8 @@ class MiaoPluginMBT extends plugin {
       OpsPath: ops,
       oldOpsPath: path.join(yz, "resources", "Miao-Plugin-MBT", "GuGuNiu-Gallery"),
       SecTagsPath: opsJoin("data", "SecTags.json"),
+      ToastDataDir: path.join(yz, "data", "CowCoo", "Toast"),
+      ToastStatePath: path.join(yz, "data", "CowCoo", "Toast", "state.json"),
       ComResPath: cow,
       ConfigFilePath: cowJoin("CowSet.yaml"),
       BanListPath: cowJoin("banlist.json"),
@@ -8371,8 +8167,8 @@ class MiaoPluginMBT extends plugin {
       TempNiuPath: tempJoin("CowCoo"),
       TempDownloadPath: tempJoin("CowCoo", "Tasks"),
       NetworkDir: tempJoin("CowCoo", "Network"),
-      WorkerPath: cowJoin("modules", "infra", "worker.js"),
-      PinyinPath: cowJoin("modules", "infra", "pinyin.mjs"),
+      HarmaPath: opsJoin("modules", "infra", "Harma.js"),
+      PinyinPath: opsJoin("modules", "infra", "Pinyin.mjs"),
       Target: {
         MiaoCRE: pluginJoin("miao-plugin", "resources", "profile", "normal-character"),
         ZZZCRE: pluginJoin("ZZZ-Plugin", "resources", "images", "panel"),
@@ -8395,6 +8191,10 @@ class MiaoPluginMBT extends plugin {
       })(),
       LinkFiles: [{ sourceSubPath: "咕咕牛图库管理器.js", destDir: pluginJoin("example"), destFileName: "咕咕牛图库管理器.js" }]
     };
+    for (const value of Object.values(this._pathsCache)) {
+      if (value && typeof value === "object" && !Object.isFrozen(value)) Object.freeze(value);
+    }
+    Object.freeze(this._pathsCache);
     return this._pathsCache;
   }
 
@@ -8467,7 +8267,7 @@ class MiaoPluginMBT extends plugin {
         Object.assign(MiaoPluginMBT._AliasData.combined, WavesAlias);
       } catch (e) {}
 
-      await MBTCF.init(Hades);
+      await (FilterMod ?? (await FilterModule()) ?? _FilterStub).init(Hades);
 
       const wavesRoleMap = new Map();
       try {
@@ -8521,7 +8321,13 @@ class MiaoPluginMBT extends plugin {
         log: true
       }
     ];
-    // MiaoPluginMBT.ResPool.warmup(this.logger);
+  }
+
+  async accept() {
+    try {
+      await TakeoverMod?.Ensure?.();
+    } catch {}
+    return false;
   }
 
   static async _RecoverState(logger) {
@@ -8541,46 +8347,68 @@ class MiaoPluginMBT extends plugin {
             cleanedCount++;
           }
         }
-      } catch (err) {
-        Hades.E(`清理 ${dir} 时出错:`, err);
-      }
+      } catch {}
     };
 
     await sweepDir(MiaoPluginMBT.Paths.TempDownloadPath);
     for (const repoPath of repoPaths) {
       await sweepDir(path.dirname(repoPath));
     }
+    await Lethe.bootSweep().catch(() => {});
   }
 
-  static _isInitializing = false;
   static _bindLifecycle(bus, logger) {
+    MiaoPluginMBT._trap = bus;
     const shutdownListener = async () => await MiaoPluginMBT._teardown(false, logger);
     const reloadListener = async () => await MiaoPluginMBT._teardown(true, logger);
-    const moduleReloadListener = async () => {
-      await reloadModules();
-    };
+    MiaoPluginMBT.#lifecycleListeners = { shutdown: shutdownListener, reload: reloadListener };
     if (bus.listenerCount("shutdown") === 0 && bus.listenerCount("reload") === 0) {
       bus.on("shutdown", shutdownListener);
       bus.on("reload", reloadListener);
     }
-    bus.off("reload", moduleReloadListener);
-    bus.on("reload", moduleReloadListener);
-    if (!MiaoPluginMBT.#botExitBound && typeof Bot !== "undefined" && Bot && typeof Bot.once === "function") {
-      MiaoPluginMBT.#botExitBound = true;
-      Bot.once("exit", async () => {
+    if (typeof Bot !== "undefined" && Bot) {
+      const entry =
+        Moirai.slot(BotExit_Slot) ??
+        Moirai.setSlot(BotExit_Slot, { bot: null, listener: null, owner: null, onExit: null });
+      entry.owner = MiaoPluginMBT._bootCtrl;
+      entry.onExit = async () => {
         await MiaoPluginMBT._teardown(false, logger).catch(() => {});
-      });
+      };
+      if (entry.bot !== Bot) {
+        if (entry.bot && entry.listener && typeof entry.bot.removeListener === "function") {
+          try {
+            entry.bot.removeListener("exit", entry.listener);
+          } catch {}
+        }
+        entry.bot = Bot;
+        entry.listener = null;
+      }
+      if (!entry.listener && typeof Bot.once === "function") {
+        entry.listener = async () => {
+          try {
+            await entry.onExit?.();
+          } catch {}
+        };
+        Bot.once("exit", entry.listener);
+      }
     }
   }
 
   static async init(logger = getCore()) {
     const Hades = getHades(logger);
     const states = MiaoPluginMBT.LifecycleStates;
+    const runtime = MiaoPluginMBT._bootCtrl;
+    if (!runtime || runtime.disposed) {
+      return false;
+    }
     const lifecycleState = MiaoPluginMBT._getLifecycleState();
 
     if (lifecycleState === states.TEARING_DOWN) {
       if (MiaoPluginMBT.#pendingTeardown) {
         await MiaoPluginMBT.#pendingTeardown.catch(() => {});
+      }
+      if (MiaoPluginMBT._bootCtrl !== runtime || runtime.disposed) {
+        return false;
       }
     }
 
@@ -8599,31 +8427,36 @@ class MiaoPluginMBT extends plugin {
 
     if (MiaoPluginMBT.InitPromise) return MiaoPluginMBT.InitPromise;
     if (MiaoPluginMBT.#pendingInit) return MiaoPluginMBT.#pendingInit;
+    MiaoPluginMBT.#teardownDone = false;
     MiaoPluginMBT._transitionState(states.INITIALIZING, [states.UNINITIALIZED], "init");
 
     MiaoPluginMBT.#pendingInit = (async () => {
+      const busRef = { bus: null };
+      const activeGenRef = { gen: null };
       const initTask = async () => {
-        const BootWrapper = global[Boot_Ctrl];
-        const BootCtrl = BootWrapper?.value;
-        const shouldEnterHMR = !BootCtrl?.enteredGen;
+        const BootCtrl = MiaoPluginMBT._bootCtrl;
+        if (!BootCtrl || BootCtrl.disposed) throw new Error("这次初始化作废了：启动控制已经被回收");
+        const shouldEnterHMR = !BootCtrl.enteredGen && BootCtrl.resumed;
         const bus = shouldEnterHMR ? await MBTSignalTrap.HMR_Entry(Hades) : MBTSignalTrap.getInstance(Hades);
         const activeGen = Moirai.currentGen;
+        busRef.bus = bus;
+        activeGenRef.gen = activeGen;
 
-        if (BootCtrl && !BootCtrl.enteredGen) {
-          BootCtrl.enteredGen = activeGen;
+        if (MiaoPluginMBT._bootCtrl !== BootCtrl) throw new Error("这次初始化作废了：启动控制已经换成新的了");
+        if (BootCtrl.disposed) {
+          if (BootCtrl.retired) throw new Error("这次初始化作废了：启动控制已经被回收");
+          BootCtrl.disposed = false;
+          BootCtrl.state = states.INITIALIZING;
+          if (Moirai.slot(Boot_Slot)?.value !== BootCtrl) Moirai.stamp(Boot_Slot, BootCtrl);
         }
+        BootCtrl.enteredGen = activeGen;
+        BootCtrl.gen = activeGen;
 
         MiaoPluginMBT._bindLifecycle(bus, Hades);
 
         for (const mutex of [MiaoPluginMBT.MetaMutex, MiaoPluginMBT.GitMutex, MiaoPluginMBT.InstallMutex, MiaoPluginMBT.RenderMutex, MiaoPluginMBT.CleanMutex, Nomos.ResPoolLock]) {
-          if (mutex) {
-            if (typeof mutex.syncGen === "function") {
-              mutex.syncGen(activeGen);
-            }
-            if (mutex._reloadTrapListener) {
-              bus.off("reload", mutex._reloadTrapListener);
-              bus.once("reload", mutex._reloadTrapListener);
-            }
+          if (mutex && typeof mutex.syncGen === "function") {
+            mutex.syncGen(activeGen);
           }
         }
 
@@ -8651,11 +8484,14 @@ class MiaoPluginMBT extends plugin {
               logger: Hades,
               busyWaitMs: 15000
             });
+            await FaultRulesModule();
             Nomos.warmupResPool(Hades);
-          } catch (resPoolErr) {}
+          } catch (resPoolErr) {
+            Hades.W(`前置库准备失败，继续使用现有内容: ${resPoolErr?.message ?? resPoolErr}`);
+          }
 
           await MiaoPluginMBT._CtxPrep(Hades);
-          await Nomos.CleanDataPool("UAPool", Hades);
+          await Nomos.CleanDataPool("UA_Pool", Hades);
           await Nomos.CleanDataPool("RepoPool", Hades);
 
           const [localCacheData] = await Promise.all([MiaoPluginMBT.ImgMetaAC(true, Hades), MiaoPluginMBT.MetaHub.AC(true)]);
@@ -8676,27 +8512,47 @@ class MiaoPluginMBT extends plugin {
           Hades.O(padCenter(`版本号：${vColor}`));
           Hades.O(`╚══════════════════════════════╝`);
 
-          setImmediate(() => {
-            Tianshu.UpdateStats(Hades).catch(() => {});
+          runtime.immediate = setImmediate(() => {
+            runtime.immediate = null;
+            runtime.deferred = (async () => {
+              const steps = [
+                () => Tianshu.UpdateStats(Hades),
+                () => NoticeModule(),
+                () => MiaoPluginMBT._syncPanelSource(Hades)
+              ];
+              for (const step of steps) {
+                if (runtime.stale || MiaoPluginMBT._bootCtrl !== runtime) return;
+                await step().catch(() => {});
+              }
+            })().catch(() => {});
           });
 
           return true;
         } catch (error) {
-          Hades.E(`初始化失败:`, error);
           throw error;
         }
       };
 
       try {
         const res = await initTask();
-        if (MiaoPluginMBT._getLifecycleState() !== states.INITIALIZING) {
-          throw new Error(`初始化提交被拒绝: 状态=${MiaoPluginMBT._getLifecycleState()}`);
+        if (!runtime.acceptInit(states.INITIALIZING)) {
+          throw new Error(`初始化结果没提交上，当前生命周期状态是 ${runtime.state}`);
         }
         MiaoPluginMBT._transitionState(states.READY, [states.INITIALIZING], "init success");
         MiaoPluginMBT.InitPromise = Promise.resolve(res);
         return MiaoPluginMBT.InitPromise;
       } catch (e) {
-        MiaoPluginMBT._applyLifecycleState(states.UNINITIALIZED);
+        const failState = MiaoPluginMBT._getLifecycleState();
+        Hades.E(`初始化失败，开始回滚半初始化产物 (生命周期状态 ${failState}):`, e);
+        if (runtime.immediate) {
+          clearImmediate(runtime.immediate);
+          runtime.immediate = null;
+        }
+        if (runtime.deferred) await runtime.deferred.catch(() => {});
+        await MiaoPluginMBT._InitRollback(busRef, activeGenRef, failState);
+        if (failState === states.INITIALIZING || failState === states.UNINITIALIZED) {
+          MiaoPluginMBT._applyLifecycleState(states.UNINITIALIZED);
+        }
         MiaoPluginMBT.InitPromise = null;
         throw e;
       } finally {
@@ -8707,85 +8563,324 @@ class MiaoPluginMBT extends plugin {
     return MiaoPluginMBT.#pendingInit;
   }
 
+  static async _InitRollback(busRef, genRef, failState) {
+    const Hades = getHades();
+    const states = MiaoPluginMBT.LifecycleStates;
+    const notes = [];
+    const step = async (label, fn) => {
+      try {
+        const out = await fn();
+        if (out) notes.push(label);
+      } catch (err) {
+        notes.push(`${label}失败(${err.message})`);
+      }
+    };
+    const bus = busRef?.bus ?? MiaoPluginMBT._trap;
+    if (bus && typeof bus.off === "function") {
+      await step("卸载总线监听", () => {
+        let removed = false;
+        const { shutdown, reload } = MiaoPluginMBT.#lifecycleListeners;
+        if (shutdown && bus.listenerCount?.("shutdown") > 0) {
+          bus.off("shutdown", shutdown);
+          removed = true;
+        }
+        if (reload && bus.listenerCount?.("reload") > 0) {
+          bus.off("reload", reload);
+          removed = true;
+        }
+        if (removed) MiaoPluginMBT.#lifecycleListeners = { shutdown: null, reload: null };
+        return removed;
+      });
+    }
+    await step("复位锁代际", () => {
+      let synced = false;
+      for (const mutex of [MiaoPluginMBT.MetaMutex, MiaoPluginMBT.GitMutex, MiaoPluginMBT.InstallMutex, MiaoPluginMBT.RenderMutex, MiaoPluginMBT.CleanMutex, Nomos.ResPoolLock]) {
+        if (mutex && typeof mutex.syncGen === "function") {
+          mutex.syncGen(genRef?.gen ?? Moirai.currentGen);
+          synced = true;
+        }
+      }
+      if (typeof Ananke.syncLocksGen === "function") {
+        Ananke.syncLocksGen(genRef?.gen ?? Moirai.currentGen);
+        synced = true;
+      }
+      if (GitNoticeMod && typeof GitNoticeMod.syncGen === "function") {
+        GitNoticeMod.syncGen(genRef?.gen ?? Moirai.currentGen);
+        synced = true;
+      }
+      return synced;
+    });
+    await step("清空半加载配置", () => {
+      if (MiaoPluginMBT.MBTConfig && Object.keys(MiaoPluginMBT.MBTConfig).length > 0) {
+        MiaoPluginMBT.MBTConfig = {};
+        return true;
+      }
+      return false;
+    });
+    await step("复位运行时缓存", () => {
+      MiaoPluginMBT._MetaCache = Object.freeze([]);
+      return true;
+    });
+    await step("停止公告通知", async () => {
+      if (!NoticeMod) return false;
+      const target = NoticeMod;
+      NoticeMod = null;
+      await target.dispose?.();
+      return true;
+    });
+    await step("停止更新接管", async () => {
+      if (!TakeoverMod) return false;
+      const target = TakeoverMod;
+      TakeoverMod = null;
+      await target.dispose?.();
+      return true;
+    });
+    await step("卸载面板补丁", () => PanelPatch.uninstall());
+    await step("关闭面板图API", () => stopPanelApi());
+    await step("停止仓库推送", async () => {
+      if (!GitNoticeMod) return false;
+      const target = GitNoticeMod;
+      GitNoticeMod = null;
+      await target.terminate?.();
+      return true;
+    });
+    await step("停止仓库图库", async () => {
+      if (!TycheMod) return false;
+      const target = TycheMod;
+      TycheMod = null;
+      await target.terminate?.();
+      return true;
+    });
+    await step("停止图站鉴赏", async () => {
+      if (!AphroditeMod) return false;
+      const target = AphroditeMod;
+      AphroditeMod = null;
+      await target.terminate?.();
+      return true;
+    });
+    await step("回收进程池", () => MiaoPluginMBT.MBTProcc?.killAll("SIGTERM", "Init_Rollback", { preserveReload: failState === states.TEARING_DOWN }));
+    await step("复位渲染器", () => Morpheus.reset?.());
+    await step("清理网络连接", () => Hermes.cleanup());
+    await step("复位请求矩阵", () => ProteusMatrix.reset());
+    FilterMod = null;
+    ShowcaseMod = null;
+    HermesClientMod = null;
+    if (failState === states.TEARING_DOWN) {
+      notes.push("回收进行中，跳过状态覆写");
+    }
+    if (notes.length) {
+      Hades?.W?.(`初始化回滚完成: ${notes.join(" / ")}`);
+    }
+  }
+
   static _resetRuntimeState() {
-    MiaoPluginMBT.BootStrap = false;
     MiaoPluginMBT._MetaCache = Object.freeze([]);
-    if (MiaoPluginMBT._indexByGid) MiaoPluginMBT._indexByGid.clear();
-    if (MiaoPluginMBT._indexByCRE) MiaoPluginMBT._indexByCRE.clear();
-    if (MiaoPluginMBT._indexByTag) MiaoPluginMBT._indexByTag.clear();
-    Tianshu.ResetAliasIndex();
-    MBTCF.reset();
+    Tianshu.ResetIndexes();
+    (FilterMod ?? _FilterStub).reset();
     PoseidonSpear.reset();
     Ananke.reset();
     Cerberus.reset();
-    Morpheus.reset().catch(() => {});
+    return Morpheus.reset();
   }
 
   static async _teardown(isReload = false, logger) {
     const Hades = getHades(logger);
     const states = MiaoPluginMBT.LifecycleStates;
+    const BootCtrl = MiaoPluginMBT._bootCtrl;
     if (MiaoPluginMBT.#pendingTeardown) return MiaoPluginMBT.#pendingTeardown;
+    if (MiaoPluginMBT.#teardownDone) return;
 
     MiaoPluginMBT.#pendingTeardown = (async () => {
-      MiaoPluginMBT._transitionState(states.TEARING_DOWN, [states.UNINITIALIZED, states.INITIALIZING, states.READY], isReload ? "reload teardown" : "shutdown teardown");
+      MiaoPluginMBT._transitionState(states.TEARING_DOWN, [states.UNINITIALIZED, states.INITIALIZING, states.READY, states.TEARING_DOWN], isReload ? "reload teardown" : "shutdown teardown");
 
       if (isReload) {
-        Hestia.advance();
+        await Hestia.advance();
       }
 
+      const teardownFailures = [];
+      const guard = async (label, fn) => {
+        try {
+          await fn();
+        } catch (err) {
+          teardownFailures.push(label);
+          Hades.W(`清理步骤 [${label}] 失败: ${err?.message ?? err}`);
+        }
+      };
+
+      const pendingInit = MiaoPluginMBT.#pendingInit;
       MiaoPluginMBT.#pendingInit = null;
       MiaoPluginMBT.InitPromise = null;
+      if (pendingInit) await pendingInit.catch(() => {});
+      if (BootCtrl?.immediate) {
+        clearImmediate(BootCtrl.immediate);
+        BootCtrl.immediate = null;
+      }
+      if (BootCtrl?.deferred) await BootCtrl.deferred.catch(() => {});
+
+      await guard("公告通知", async () => {
+        await NoticeMod?.dispose?.();
+        NoticeMod = null;
+      });
+      await guard("更新接管", () => TakeoverMod?.dispose?.());
+      await guard("面板补丁", () => PanelPatch.uninstall());
+      await guard("面板图API", () => stopPanelApi());
+      await guard("仓库推送", async () => {
+        await GitNoticeMod?.terminate?.();
+        GitNoticeMod = null;
+      });
+      await guard("仓库图库", async () => {
+        await TycheMod?.terminate?.();
+        TycheMod = null;
+      });
+      await guard("图站鉴赏", async () => {
+        await AphroditeMod?.terminate?.();
+        AphroditeMod = null;
+      });
+      if (isReload) {
+        try {
+          await DepsMod?.terminate?.();
+        } catch {}
+        DepsMod = null;
+        PanelMod = null;
+        PanelApiMod = null;
+        TakeoverMod = null;
+        FilterMod = null;
+        ShowcaseMod = null;
+        HermesClientMod = null;
+      }
 
       if (MiaoPluginMBT.MBTProcc) {
-        await MiaoPluginMBT.MBTProcc.killAll("SIGTERM", isReload ? `HMR_Gen${MiaoPluginMBT._gen || 1}` : "Shutdown");
+        await guard("进程池", () => MiaoPluginMBT.MBTProcc.killAll("SIGTERM", isReload ? `HMR_Gen${Moirai.currentGen}` : "Shutdown", { preserveReload: isReload }));
+        if (MBTProcPool.instanceCount > 1) {
+          Hades.W(`进程池实例数超出预期: (共 ${MBTProcPool.instanceCount} 个)`);
+        }
       }
 
-      if (Morpheus.reset) {
-        await Morpheus.reset();
+      await guard("渲染器", () => Morpheus.reset?.());
+      await guard("Hermes", () => Hermes.cleanup());
+      await guard("ProteusMatrix", () => ProteusMatrix.reset());
+
+      const BootWrapper = Moirai.slot(Boot_Slot);
+      const OwnBootCtrl = MiaoPluginMBT._bootCtrl;
+      const botExit = Moirai.slot(BotExit_Slot);
+      if (botExit && OwnBootCtrl && botExit.owner === OwnBootCtrl) {
+        botExit.onExit = null;
+        botExit.owner = null;
+        if (!isReload && botExit.listener && typeof Bot !== "undefined" && Bot && typeof Bot.removeListener === "function") {
+          try {
+            Bot.removeListener("exit", botExit.listener);
+          } catch {}
+          botExit.listener = null;
+          Moirai.clearSlot(BotExit_Slot);
+        }
       }
-
-      Hermes.cleanup();
-      ProteusMatrix.reset();
-
-      const BootWrapper = global[Boot_Ctrl];
-      if (BootWrapper?.value?.dispose) {
+      if (OwnBootCtrl) {
         try {
-          BootWrapper.value.dispose();
+          OwnBootCtrl.dispose?.();
         } catch (e) {}
-      } else if (BootWrapper?.value?.timer) {
-        clearTimeout(BootWrapper.value.timer);
-        BootWrapper.value.timer = null;
       }
-      delete global[Boot_Ctrl];
+      if (OwnBootCtrl && BootWrapper?.value === OwnBootCtrl) Moirai.clearSlot(Boot_Slot);
+      MiaoPluginMBT._bootCtrl = null;
 
       if (isReload) {
-        MiaoPluginMBT._resetRuntimeState();
-        Hestia.reap(Hestia.activeGen - 1);
-        await Themis.sweep({ maxGen: Hestia.activeGen - 1 });
+        await guard("运行时状态", () => MiaoPluginMBT._resetRuntimeState());
+        await guard("Hestia回收", () => Hestia.reap(Hestia.activeGen - 1));
+        await guard("Themis清扫", () => Themis.sweep({ maxGen: Hestia.activeGen - 1 }));
+        await guard("Git临时目录", async () => {
+          Lethe.stopJanitor();
+          await Lethe.reloadSweep();
+        });
+      } else {
+        await guard("运行时状态", () => MiaoPluginMBT._resetRuntimeState());
+        await guard("Hestia全量回收", () => Hestia.reap(Hestia.activeGen));
+        await guard("Themis全量清扫", () => Themis.sweep({ maxGen: Hestia.activeGen }));
+        await guard("Git临时目录", () => Lethe.stopJanitor());
       }
 
       if (global.gc) {
         try {
           global.gc();
-        } catch (e) {}
+        } catch {}
       }
 
-      const TrapWrapper = global[Trap_Symbol];
-      if (TrapWrapper?.value) {
-        try {
-          TrapWrapper.value._isShuttingDown = true;
-          TrapWrapper.value.removeAllListeners();
-          TrapWrapper.value.dispose();
-        } catch (e) {}
+      const TrapWrapper = Moirai.slot(Trap_Slot);
+      const OwnTrap = MiaoPluginMBT._trap;
+      if (!OwnTrap || TrapWrapper?.value === OwnTrap) {
+        if (TrapWrapper?.value) {
+          try {
+            TrapWrapper.value._isShuttingDown = true;
+            TrapWrapper.value.removeAllListeners();
+            TrapWrapper.value.dispose();
+          } catch {
+            Hades.W(`信号销毁失败`);
+          }
+        }
+        Moirai.clearSlot(Trap_Slot);
       }
-      delete global[Trap_Symbol];
+      MiaoPluginMBT._trap = null;
+      if (!isReload) {
+        await guard("全局命名空间", () => {
+          Moirai.clearSlot(Hestia_Slot);
+          Moirai.clearSlot(Lethe_Slot);
+          Moirai.dropNamespace();
+        });
+      }
       MiaoPluginMBT._applyLifecycleState(states.UNINITIALIZED);
+      MiaoPluginMBT.#teardownDone = true;
+      if (teardownFailures.length > 0) {
+        Hades.W(`回收完成，但 [${teardownFailures.join(", ")}] 清理失败，可能存在残留资源`);
+      }
+      return teardownFailures;
     })();
 
     try {
       return await MiaoPluginMBT.#pendingTeardown;
     } finally {
       MiaoPluginMBT.#pendingTeardown = null;
+    }
+  }
+
+  static async _refreshPanelSource(logger = getCore(), force = true) {
+    try {
+      const mod = PanelMod;
+      if (!mod?.refresh) return false;
+      return await mod.refresh(getHades(logger), force);
+    } catch {
+      return false;
+    }
+  }
+
+  static async _syncPanelSource(logger = getCore()) {
+    const Hades = getHades(logger);
+    try {
+      const mod = PanelMod ?? (await PanelModule());
+      if (!mod) return { ok: false, reason: "panel 未加载" };
+      const result = await mod.sync(Hades);
+      if (result?.ready && result?.mode === "M2" && MiaoPluginMBT.MBTConfig?.PanelPatchEnabled !== false) {
+        PanelPatch.install(() => PanelMod);
+      } else {
+        PanelPatch.uninstall();
+      }
+      return result;
+    } catch (err) {
+      PanelPatch.uninstall();
+      return { ok: false, reason: err?.message ?? String(err) };
+    }
+  }
+
+  static async EnsureDeps(targetPath, options = {}) {
+    const mod = DepsMod ?? (await DepsModule());
+    if (!mod?.ensure) return { ok: false, skipped: false, manager: null, reason: "依赖安装子模块未加载" };
+    const runner = async signal => await mod.ensure(targetPath, { ...options, signal });
+    if (options.skipMutex) return await runner(options.signal);
+    try {
+      return await MiaoPluginMBT.InstallMutex.run(runner, {
+        id: `Deps:${path.basename(String(targetPath ?? ""))}`,
+        ttl: options.ttl ?? 600000,
+        wait: options.wait ?? 60000
+      });
+    } catch (err) {
+      return { ok: false, skipped: false, manager: null, reason: `依赖安装排队失败: ${err?.message ?? err}` };
     }
   }
 
@@ -8827,8 +8922,6 @@ class MiaoPluginMBT extends plugin {
           item.storagebox.trim() !== "";
 
         if (!isBasicValid) return false;
-        // const pathRegex = /^[a-z]+-character\/[^/]+\/[^/]+Gu\d+\.webp$/i;
-        // return pathRegex.test(item.path.replace(/\\/g, "/"));
         return true;
       })
       .map((item) => ({
@@ -8873,7 +8966,7 @@ class MiaoPluginMBT extends plugin {
           }
         }
       } catch (redisError) {
-        Hades.E(`[CD:${commandName}] Redis 操作失败:`, redisError);
+        Hades.W(`指令冷却状态读写失败 [${commandName}]: ${redisError?.message ?? redisError}`);
       }
     }
 
@@ -8892,50 +8985,58 @@ class MiaoPluginMBT extends plugin {
     redis.del(redisKey).catch(() => {});
   }
 
-  static async TestGitVoice(repoUrl, ClonePrefix, nodeName) {
-    const extractUrp = (url) => url?.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/i)?.[1];
-    const defaultRepo = "GuGuNiu/Miao-Plugin-MBT";
-    let targetUrp = extractUrp(repoUrl) || defaultRepo;
-    let isDisguised = false;
-    if (ClonePrefix && nodeName !== "GitHub") {
-      const repoPool = await Nomos.CleanDataPool("RepoPool", Hades);
-      if (repoPool.length === 0) {
-        return {
-          success: false,
-          duration: Infinity,
-          error: new Error("远端仓库池为空"),
-          isDisguised: false,
-          metrics: null
-        };
-      }
-      const randomRepoUrl = repoPool[MBTMath.Range(0, repoPool.length - 1)];
-      const disguisedUrp = extractUrp(randomRepoUrl);
-      if (disguisedUrp) {
-        targetUrp = disguisedUrp;
-        isDisguised = true;
-      }
-    }
+  static _robotSizeCache = null;
 
-    const cleanPrefix = ClonePrefix ? ClonePrefix.replace(/\/$/, "") : "";
-    const actualRepoUrl = !ClonePrefix || nodeName === "GitHub" ? `https://github.com/${targetUrp}.git` : `${cleanPrefix}/github.com/${targetUrp}.git`;
-
-    const startTime = Date.now();
-    const timeout = 20000;
-
-    return MBTPipeControl("git", ["ls-remote", "--heads", actualRepoUrl], {}, timeout)
-      .then((res) => ({
-        success: true,
-        duration: Date.now() - startTime,
-        isDisguised: isDisguised,
-        metrics: res.metrics
-      }))
-      .catch((err) => ({
-        success: false,
-        duration: Infinity,
-        error: err,
-        isDisguised: isDisguised,
-        metrics: err.metrics
+  static async MeasureDirs(targets, logger = console) {
+    const Hades = getHades(logger);
+    const list = (Array.isArray(targets) ? targets : [targets]).filter((t) => t?.key && t?.dir);
+    if (list.length === 0) return {};
+    try {
+      const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
+      return await worker.run("MEASURE_DIR", { targets: list });
+    } catch (err) {
+      Hades?.W?.(`Harma MEASURE_DIR 加载失败，主线程回退: ${err?.message}`);
+      const results = {};
+      await Promise.all(list.map(async ({ key, dir }) => {
+        results[key] = { size: await Ananke.measure(dir), files: 0, dirs: 0 };
       }));
+      return results;
+    }
+  }
+
+  static async HashFiles(files, logger = console) {
+    const Hades = getHades(logger);
+    const list = (Array.isArray(files) ? files : [files]).filter((item) => typeof item === "string" && item);
+    if (list.length === 0) return new Map();
+    try {
+      const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
+      const result = await worker.run("HASH_BATCH", { files: list });
+      return new Map(Object.entries(result?.hashes ?? {}));
+    } catch (err) {
+      Hades?.W?.(`Harma HASH_BATCH 加载失败，主线程回退: ${err?.message}`);
+      const hashes = new Map();
+      await Promise.all(list.map(async (file) => {
+        const digest = await Ananke.fileMD5(file).catch(() => "");
+        if (digest) hashes.set(file, digest);
+      }));
+      return hashes;
+    }
+  }
+
+  static async RefreshRobotSize(logger = console) {
+    const results = await MiaoPluginMBT.MeasureDirs([{ key: "yz", dir: MiaoPluginMBT.Paths.YzPath }], logger);
+    const size = results?.yz?.size || 0;
+    if (size > 0) MiaoPluginMBT._robotSizeCache = { size, at: Date.now() };
+    return size;
+  }
+
+  static async CachedRobotSize(logger = console) {
+    const cache = MiaoPluginMBT._robotSizeCache;
+    if (cache?.size > 0) {
+      if (Date.now() - cache.at > DFC.Robot_Size_TTL) MiaoPluginMBT.RefreshRobotSize(logger).catch(() => {});
+      return cache.size;
+    }
+    return await MiaoPluginMBT.RefreshRobotSize(logger).catch(() => 0);
   }
 
   static async FsQuery(relativePath) {
@@ -8962,12 +9063,11 @@ class MiaoPluginMBT extends plugin {
     const context = await Nomos.getContext();
     const activeRepos = Nomos.ActiveScope(MiaoPluginMBT.MBTConfig, context);
     const activeKeys = new Set(activeRepos.map((r) => r.key));
-    const Purge_Paths = getCreTargets();
-    await Promise.all(Purge_Paths.map((dir) => Ananke.purge(dir, Hades)));
-
     const SyncManifest = MiaoPluginMBT._MetaCache;
     const syncTasks = [];
-    let skippedCount = 0;
+
+    const PanelMode = Nomos.PanelMode;
+    const skipMiaoCopy = PanelMode === "M0" || PanelMode === "M2";
 
     if (SyncManifest && SyncManifest.length > 0) {
       for (const imgData of SyncManifest) {
@@ -8975,58 +9075,55 @@ class MiaoPluginMBT extends plugin {
         const storageBox = imgData.storagebox;
         if (!relativePath || !storageBox) continue;
         if (!activeKeys.has(storageBox)) continue;
-        if (MiaoPluginMBT._activeBanSet.has(relativePath)) {
-          skippedCount++;
-          continue;
-        }
+        if (MiaoPluginMBT._activeBanSet.has(relativePath)) continue;
         const sourceVisPath = Nomos.PathKey(storageBox, MiaoPluginMBT.Paths);
         if (!sourceVisPath) continue;
         const targetPath = Nomos.ResolveCharTarget(relativePath, MiaoPluginMBT.Paths);
-        if (targetPath) {
+        if (!targetPath) continue;
+        if (skipMiaoCopy && Nomos.IsMiaoTarget(targetPath, MiaoPluginMBT.Paths)) continue;
+        syncTasks.push({
+          src: path.join(sourceVisPath, relativePath),
+          dest: targetPath
+        });
+      }
+    }
+    if (MiaoPluginMBT.MBTConfig.MihoyoSplash && !skipMiaoCopy) {
+      const sourceBaseDir = MiaoPluginMBT.Paths.Target.Miao_GSAliasDir;
+      const targetBaseDir = MiaoPluginMBT.Paths.Target.MiaoCRE;
+      if (sourceBaseDir && targetBaseDir && fs.existsSync(sourceBaseDir)) {
+        const splashes = await Tianshu.ScanSplashes(sourceBaseDir);
+        for (const splash of splashes) {
+          const destDir = path.join(targetBaseDir, splash.CREName);
+          const destFile = path.join(destDir, splash.fileName);
           syncTasks.push({
-            src: path.join(sourceVisPath, relativePath),
-            dest: targetPath
+            src: splash.src,
+            dest: destFile
           });
         }
       }
     }
-    if (MiaoPluginMBT.MBTConfig.MihoyoSplash) {
-      const sourceBaseDir = MiaoPluginMBT.Paths.Target.Miao_GSAliasDir;
-      const targetBaseDir = MiaoPluginMBT.Paths.Target.MiaoCRE;
-      const splashes = await Tianshu.ScanSplashes(sourceBaseDir);
-      for (const splash of splashes) {
-        const destDir = path.join(targetBaseDir, splash.CREName);
-        const destFile = path.join(destDir, splash.fileName);
-        syncTasks.push({
-          src: splash.src,
-          dest: destFile
-        });
-      }
+
+    const prevSnapshot = await Ananke.readSnapshot(Hades);
+    const metaReady = Array.isArray(SyncManifest) && SyncManifest.length > 0;
+    const desired = new Set(syncTasks.map((task) => path.resolve(task.dest).toLowerCase()));
+    const stale = metaReady ? prevSnapshot.entries.filter((item) => item?.target && !desired.has(path.resolve(item.target).toLowerCase())) : [];
+    await Ananke.expungeSnapshot(stale, Hades);
+
+    if (syncTasks.length > 0) {
+      await Ananke.dispatchSync(syncTasks, Hades);
     }
 
-    if (syncTasks.length === 0) {
-      return;
+    if (metaReady) {
+      await Ananke.writeSnapshot(
+        syncTasks.map((task) => ({ target: task.dest, src: task.src })),
+        Hades
+      );
     }
-
-    const startTime = Date.now();
-    const result = await Ananke.dispatchSync(syncTasks, Hades);
-    const duration = ((Date.now() - startTime) / 1000).toFixed(1);
   }
 
   static async RevertFile(relativePath, logger = getCore()) {
-    const Hades = getHades(logger);
-    const sourcePath = await MiaoPluginMBT.FsQuery(relativePath);
-    if (!sourcePath) return false;
-    const targetPath = Nomos.ResolveCharTarget(relativePath, MiaoPluginMBT.Paths);
-    if (!targetPath) return false;
-    try {
-      await Ananke.mkdirs(path.dirname(targetPath));
-      await Ananke.copyFile(sourcePath, targetPath);
-      return true;
-    } catch (copyError) {
-      Hades.E(`${relativePath} 失败:`, copyError);
-      return false;
-    }
+    const mod = FilterMod ?? (await FilterModule()) ?? _FilterStub;
+    return mod.RevertFile(relativePath, logger);
   }
 
   static RenderMatrix(baseScale = 1) {
@@ -9051,7 +9148,7 @@ class MiaoPluginMBT extends plugin {
       .replace(/\.git$/, "");
     const logTag = `[${repoRealName}]`;
     const targetBranch = branch || "main";
-    const commitLockId = lockId || `SmartTask:Commit:${crypto.randomBytes(2).toString("hex")}`;
+    const commitLockId = lockId || `RepoWrite:${repoNum}`;
     const SignalTrap = MBTSignalTrap.getInstance();
     const cerberus = Cerberus.getInstance();
     let isShuttingDown = false;
@@ -9060,46 +9157,40 @@ class MiaoPluginMBT extends plugin {
     let booked = [];
     const UL = dlConstraints?.active ? dlConstraints : null;
     const activeTempPaths = new Set();
-    let forceCleanupTimer = null;
-    if (UL) {
-      forceCleanupTimer = setInterval(async () => {
-        if (isShuttingDown) return;
-        try {
-          const entries = await Ananke.readDir(MiaoPluginMBT.Paths.TempDownloadPath).catch(() => []);
-          const now = Date.now();
-          for (const entry of entries) {
-            if (!entry.isDirectory() || !entry.name.startsWith(`Git-${repoNum}-`)) continue;
-            const fullPath = path.join(MiaoPluginMBT.Paths.TempDownloadPath, entry.name);
-            if (activeTempPaths.has(fullPath)) continue;
-            try {
-              const st = await fsPromises.stat(fullPath);
-              if (now - st.mtimeMs < UL.forceCleanupMs) continue;
-            } catch { continue; }
-            await Ananke.obliterate(fullPath, 2, 500).catch(() => {});
-            Hades.D(`${RidColored} 强制清理废弃临时文件夹: ${entry.name}`);
-          }
-          for (const [proc, meta] of MBTProcc.pool) {
-            if (meta.state === MBTProcPool.STATE.ACTIVE && now - meta.startTime > UL.forceCleanupMs * 3) {
-              const tempPath = [...activeTempPaths].find((p) => p.includes(proc.spawnargs?.join("") || "\0"));
-              if (!tempPath) {
-                Hades.D(`${RidColored} 强制终止历史进程: PID=${meta.pid}`);
-                await MBTProcc.kill(proc, "SIGKILL").catch(() => {});
-              }
+    const sweepStaleMs = UL ? UL.forceCleanupMs : Task_Sweep_Stale_Ms;
+    const forceCleanupTimer = setInterval(async () => {
+      if (isShuttingDown) return;
+      try {
+        const entries = await Ananke.readDir(MiaoPluginMBT.Paths.TempDownloadPath).catch(() => []);
+        const now = Date.now();
+        for (const entry of entries) {
+          if (!entry.isDirectory() || !entry.name.startsWith(`Git-${repoNum}-`)) continue;
+          const fullPath = path.join(MiaoPluginMBT.Paths.TempDownloadPath, entry.name);
+          if (activeTempPaths.has(fullPath) || Lethe.isActive(fullPath)) continue;
+          try {
+            const st = await fsPromises.stat(fullPath);
+            if (now - st.mtimeMs < sweepStaleMs) continue;
+          } catch { continue; }
+          await Ananke.obliterate(fullPath, 2, 500).catch(() => {});
+        }
+        for (const [proc, meta] of MBTProcc.pool) {
+          if (meta.state === MBTProcPool.STATE.ACTIVE && now - meta.startTime > sweepStaleMs * 3) {
+            const tempPath = [...activeTempPaths].find((p) => p.includes(proc.spawnargs?.join("") || "\0"));
+            if (!tempPath) {
+              await MBTProcc.kill(proc, "SIGKILL").catch(() => {});
             }
           }
-        } catch {}
-      }, UL.forceCleanupMs);
-    }
+        }
+      } catch {}
+    }, Task_Sweep_Tick_Ms);
     const onShutdown = () => {
       if (isShuttingDown) return;
       isShuttingDown = true;
-      Hades.W(`${RidColored} 系统收到停机信号正在中止任务`);
       if (Cer_SessionId) cerberus.pulse(Cer_SessionId, { event: "shutdown", state: "running" });
       if (activeCRS) activeCRS.stop();
     };
     SignalTrap.once("shutdown", onShutdown);
-    SignalTrap.once("reload", onShutdown);
-    if (signal?.aborted) throw new Error("开始前已中止");
+    if (signal?.aborted) throw new Error("还没开始就收到取消，这次不做了");
     let MODE = "AIRLOCK_PROXY";
     let logModeMsg = "";
     let useAirlock = true;
@@ -9119,7 +9210,7 @@ class MiaoPluginMBT extends plugin {
 
     try {
       const healthyCount = sortedNodes.filter((n) => n.name !== "GitHub" && PoseidonSpear.isLive(n.name)).length;
-      if (healthyCount < 2) PoseidonSpear.revive(logger);
+      if (healthyCount < 2) PoseidonSpear.revive();
       const bestMirror = sortedNodes.find((n) => n.name !== "GitHub" && PoseidonSpear.isLive(n.name));
       const mirrorSpeed = bestMirror ? bestMirror.time || Infinity : Infinity;
       let vectors = runtimeContext?.vectors || null;
@@ -9158,18 +9249,26 @@ class MiaoPluginMBT extends plugin {
       } else {
         MODE = netMode === Proteus.State.NATIVE ? "NATIVE" : netMode === Proteus.State.USER_AGENT || netMode === Proteus.State.IDLE_AGENT ? "USER_PROXY" : "AIRLOCK_PROXY";
         logModeMsg = senseChain.desc;
-        if (extraEnv && extraEnv.ALL_PROXY) {
-          logModeMsg += ` [注入:${extraEnv.ALL_PROXY}]`;
-        }
       }
-
-      Hades.D(`${RidColored} 模式=${MODE} ${logModeMsg}`);
       const githubNode = sortedNodes.find((n) => n.name === "GitHub") || {
         name: "GitHub",
         priority: 0,
         ClonePrefix: "https://github.com/",
         protocol: "HTTPS"
       };
+      const estRepoNums = MiaoPluginMBT.MBTConfig?.LargeRepoNums ?? DFC.LargeRepoNums ?? [];
+      let diskFreeBytes = null;
+      try {
+        const diskStat = await statfs(MiaoPluginMBT.Paths.YzPath);
+        diskFreeBytes = Number(diskStat.bsize) * Number(diskStat.bfree);
+      } catch {}
+      const cloneEstBytes = estRepoNums.includes(repoNum) ? Clone_Est_Large_Bytes : Clone_Est_Small_Bytes;
+      const diskTight = diskFreeBytes !== null && Number.isFinite(diskFreeBytes) && diskFreeBytes < cloneEstBytes * 3;
+      const diskSingle = diskFreeBytes !== null && Number.isFinite(diskFreeBytes) && diskFreeBytes < cloneEstBytes * 2;
+      if (diskSingle) {
+        const freeText = await Ananke.measure(diskFreeBytes, true).catch(() => `${Math.round(diskFreeBytes / 1024 ** 3)}GB`);
+        Hades.W(`${RidColored} ${logTag} | 磁盘余量偏低，本轮改为单节点克隆 (剩余 ${freeText})`);
+      }
       const getNodeLatency = (node) => {
         if (!node) return Infinity;
         if (node.name === "GitHub") {
@@ -9221,6 +9320,10 @@ class MiaoPluginMBT extends plugin {
         }
       }
       RacingQueue.sort((a, b) => getNodeLatency(a) - getNodeLatency(b));
+      if (diskSingle && RacingQueue.length > 1) {
+        RacingQueue = RacingQueue.slice(0, 1);
+        useGitHubAsBackup = false;
+      }
       const createTaskFactory = (node, isDowngrade = false) => {
         return (context, sitRep) => {
           const protocol = isDowngrade ? "HTTP/1.1" : node.protocol || "HTTP";
@@ -9232,7 +9335,8 @@ class MiaoPluginMBT extends plugin {
           const meta = { tempRepoPath, nodeName: taskName, node };
           let actualCloneUrl = "";
           const cleanPrefix = node.ClonePrefix ? node.ClonePrefix.replace(/\/$/, "") : "";
-          if (isGithubTarget) actualCloneUrl = cleanRepoUrl;
+          const directGithub = isGithubTarget && (!cleanPrefix || /^https?:\/\/github\.com$/i.test(cleanPrefix));
+          if (directGithub) actualCloneUrl = cleanRepoUrl;
           else {
             const _urpMatch = cleanRepoUrl.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?$/i);
             const _urp = _urpMatch ? _urpMatch[1] : cleanRepoUrl.split("/").pop()?.replace(/\.git$/, "") || cleanRepoUrl;
@@ -9240,10 +9344,15 @@ class MiaoPluginMBT extends plugin {
           }
 
           const executeGit = async () => {
+            const insecureTls = MiaoPluginMBT.MBTConfig?.GitInsecureTls === true;
+            const caBundle = String(MiaoPluginMBT.MBTConfig?.GitCaBundle ?? "").trim();
             const currentGitConfigs = [];
             if (!udpReach) currentGitConfigs.push("http.version=HTTP/1.1");
             if (preferV6) currentGitConfigs.push("core.ipv6=true");
-            currentGitConfigs.push("http.sslVerify=false");
+            if (caBundle && fs.existsSync(caBundle)) {
+              currentGitConfigs.push(`http.sslCAInfo=${caBundle}`);
+            }
+            if (insecureTls) currentGitConfigs.push("http.sslVerify=false");
             if (process.platform === "win32") currentGitConfigs.push("http.sslBackend=openssl");
             if (isDowngrade) currentGitConfigs.push("http.version=HTTP/1.1");
             if (!useAirlock) {
@@ -9260,7 +9369,7 @@ class MiaoPluginMBT extends plugin {
 
             const normalizedPrefix = node.ClonePrefix ? node.ClonePrefix.trim().toLowerCase().replace(/\/$/, "") : null;
             const topoAllowed = normalizedPrefix ? MiaoPluginMBT.#TopoMap.has(normalizedPrefix) : false;
-            const caDisabled = isGithubTarget || topoAllowed;
+            const caDisabled = directGithub || topoAllowed;
 
             let finalEnv = extraEnv || sysProxyEnv || undefined;
 
@@ -9272,6 +9381,7 @@ class MiaoPluginMBT extends plugin {
               inheritEnv: inheritEnv,
               airlock: useAirlock,
               gitConfigs: currentGitConfigs,
+              insecureTls: insecureTls,
               preferV6: preferV6,
               env: finalEnv,
               RidTag: RidColored,
@@ -9299,14 +9409,18 @@ class MiaoPluginMBT extends plugin {
 
             await MiaoPluginMBT.GitMutex.run(
               async () => {
-                if (context.signal.aborted) throw new Error("IO前中止");
-                if (!PoseidonSpear.isLive(node.name)) throw new Error(`JIT: 节点 [${node.name}] 已熔断`);
+                if (context.signal.aborted) {
+                  const preIoAbort = new Error("写盘前收到取消，这次不做了");
+                  preIoAbort.code = "E_Aborted_Pre_Io";
+                  throw preIoAbort;
+                }
+                if (!PoseidonSpear.isLive(node.name)) throw new Error(`节点 ${node.name} 连着几次没成功，已经暂停使用`);
                 const jitter = MBTMath.Range(100, 400);
                 await common.sleep(jitter);
                 await Ananke.obliterate(tempRepoPath);
                 await Ananke.mkdirs(path.dirname(tempRepoPath)).catch(() => {});
               },
-              { id: `GitPrep:${uniqueSuffix}`, wait: 0, ttl: 15000 }
+              { id: `GitPrep:${uniqueSuffix}`, wait: 15000, ttl: 15000 }
             );
 
             return MBTPipeControl(
@@ -9318,70 +9432,61 @@ class MiaoPluginMBT extends plugin {
             );
           };
 
+          const queueCleanup = () => {
+            setImmediate(() => {
+              if (signal?.aborted) return;
+              const trap = MBTSignalTrap.getInstance();
+              if (trap?._isShuttingDown) return;
+              Lethe.join(tempRepoPath);
+              MiaoPluginMBT.CleanMutex.run(
+                async () => {
+                  for (let i = 0; i < 2; i++) {
+                    await Ananke.obliterate(tempRepoPath, 5, 800);
+                    if (!(await Ananke.Audit(tempRepoPath, true))) break;
+                    await common.sleep(1000 + i * 1000);
+                  }
+                  if (await Ananke.Audit(tempRepoPath, true)) await Lethe.report(tempRepoPath);
+                  else Lethe.leave(tempRepoPath);
+                },
+                { id: `Cleanup:${uniqueSuffix}`, wait: 30000, ttl: 8000 }
+              ).catch(() => {});
+            });
+          };
+
           const promiseChain = (async () => {
             try {
               activeTempPaths.add(tempRepoPath);
+              Lethe.join(tempRepoPath);
               const res = await executeGit();
               activeTempPaths.delete(tempRepoPath);
+              Lethe.leave(tempRepoPath);
               return { ...res, ...meta };
             } catch (err) {
               activeTempPaths.delete(tempRepoPath);
-              if (context.signal.aborted || err.code === "ABORT_ERR" || err.name === "AbortError" || err.message === "Abort_Pre_Io") {
+              Lethe.leave(tempRepoPath);
+              if (context.signal.aborted || err.code === "ABORT_ERR" || err.name === "AbortError" || err.code === "E_Aborted_Pre_Io") {
+                queueCleanup();
                 const abortErr = new Error("任务已中止");
                 abortErr.code = "Scheduler_Abort";
                 throw abortErr;
               }
               const diagnosis = PoseidonSpear.probeProtocol(err.message || err.stderr);
-              if (err.message === "Traffic Lie (Fake Connection)") {
-                if (!isDowngrade && preferV6 && node.name === "GitHub") {
-                  preferV6 = false;
-                  if (activeCRS && !activeCRS.closed) {
-                    const newTaskId = `GitHub_V4_Fallback_${uniqueSuffix}`;
-                    activeCRS.addTask(newTaskId, createTaskFactory(node, false), true, 1000);
-                  }
-                  if (activeCRS && !activeCRS.closed && mirrorNodes.length > 0) {
-                    mirrorNodes.forEach((mirror, idx) => {
-                      activeCRS.addTask(mirror.name, createTaskFactory(mirror), false, 2000 + idx * 1000);
-                    });
-                  }
-                  throw new Error("IPv6数据异常，已降级");
-                }
-              }
 
               if (diagnosis === "DOWNGRADE_H1" && !isDowngrade) {
                 if (activeCRS && !activeCRS.closed) {
                   const newTaskId = `${node.name}_H1_${uniqueSuffix}`;
                   activeCRS.addTask(newTaskId, createTaskFactory(node, true), true, 0);
                 }
-                throw new Error(`协议不匹配，已触发变异`);
+                throw new Error("这个节点只认 HTTP/1.1，换协议再试");
               }
               let coreReason = err.message || "未知错误";
               if (err.stderr) coreReason = err.stderr.split("\n").pop() || coreReason;
+              if (err.code && err.code !== "ETIMEDOUT" && Git_Timeout_Err_Codes.has(err.code)) coreReason = err.code;
               if (!isDowngrade) {
-                const _strikeRes = PoseidonSpear.strike(node.name, coreReason);
-                if (_strikeRes.punished) {
-                  Hades.D(`${RidColored} | [Smart] 节点熔断: [${node.name}] ${_strikeRes.type} (冷却 ${(_strikeRes.coolingTime / 60000).toFixed(0)}m)`);
-                } else {
-                  Hades.D(`${RidColored} | [Smart] 节点失败但未熔断: [${node.name}] ${coreReason}`);
-                }
+                PoseidonSpear.strike(node.name, coreReason);
               }
 
-              setImmediate(() => {
-                if (signal?.aborted) return;
-                const trap = MBTSignalTrap.getInstance();
-                if (trap?._isShuttingDown) return;
-                MiaoPluginMBT.CleanMutex.run(
-                  async () => {
-                    for (let i = 0; i < 2; i++) {
-                      await Ananke.obliterate(tempRepoPath, 5, 800);
-                      if (!(await Ananke.Audit(tempRepoPath, true))) break;
-                      await common.sleep(1000 + i * 1000);
-                    }
-                  },
-                  { id: `Cleanup:${uniqueSuffix}`, wait: 0, ttl: 8000 }
-                ).catch(() => {});
-              });
-
+              queueCleanup();
               throw err;
             }
           })();
@@ -9401,12 +9506,6 @@ class MiaoPluginMBT extends plugin {
       let lastWaveAt = Date.now();
       const WAVE_COOLDOWN = 60000;
       const firstWaveNodes = new Set();
-
-      const poolNames = nodePool.map((n) => n.name).join(", ") || "无";
-      const backupName = useGitHubAsBackup ? "GitHub (75s BPP)" : "无";
-      if (MODE !== "USER_PROXY") {
-        Hades.D(`${RidColored} | [Smart] 初始节点池: [${poolNames}] | [${backupName}]`);
-      }
 
       let zbWaves = 0;
       let forceH1 = false;
@@ -9455,7 +9554,7 @@ class MiaoPluginMBT extends plugin {
         if (waveNodes.length === 0) break;
 
         lastWaveAt = Date.now();
-        Hades.O(`${RidColored} ${logTag} | [Quo] 正在调度节点 [${waveNodes.map((n) => n.name).join(", ")}]`);
+        Hades.O(`${RidColored} ${logTag} | 正在调度节点 [${waveNodes.map((n) => n.name).join(", ")}]`);
         for (const n of waveNodes) {
           if (!booked.includes(n.name)) {
             MiaoPluginMBT.grabNode(n.name);
@@ -9468,7 +9567,7 @@ class MiaoPluginMBT extends plugin {
         const v4Threshold = Proteus._setup.thresholdV4;
         const riskMode = !Number.isFinite(getNodeLatency(waveNodes[0])) || getNodeLatency(waveNodes[0]) > v4Threshold || udpReach === false;
         const orderedWave = waveNodes.sort((a, b) => getNodeLatency(a) - getNodeLatency(b));
-        const waveSlice = UL ? orderedWave.slice(0, UL.maxConcurrent) : orderedWave;
+        const waveSlice = diskSingle ? orderedWave.slice(0, 1) : UL ? orderedWave.slice(0, UL.maxConcurrent) : orderedWave;
         let cumulativeDelay = 0;
         waveSlice.forEach((node, index) => {
           const delay = getStartDelay(node, index, riskMode, cumulativeDelay);
@@ -9485,15 +9584,15 @@ class MiaoPluginMBT extends plugin {
           const elapsed = now - waveStartTime;
           const starved = activeCRS.tasks.size === 0 && activeCRS.pendingTimers.size === 0;
 
-          if (useGitHubAsBackup && !UL && (elapsed >= 75000 || starved) && !BPPJob && !activeCRS.tasks.has("GitHub")) {
+          if (useGitHubAsBackup && !UL && !diskTight && (elapsed >= 75000 || starved) && !BPPJob && !activeCRS.tasks.has("GitHub")) {
             BPPJob = true;
             activeCRS.addTask("GitHub", createTaskFactory(githubNode, forceH1), true, 0);
           }
 
           const status = activeCRS.getStatus();
 
-          const maxConcurrent = UL ? UL.maxConcurrent : 2;
-          if ((starved || status.activeCount < maxConcurrent) && nodePool.length > 0) {
+          const maxConcurrent = diskSingle ? 1 : UL ? UL.maxConcurrent : 2;
+          if ((starved || (!diskTight && status.activeCount < maxConcurrent)) && nodePool.length > 0) {
             const lSpd = status.leaderSpeed || 0;
             const lBytes = status.leaderBytes || 0;
             const needBoost =
@@ -9530,9 +9629,9 @@ class MiaoPluginMBT extends plugin {
 
         try {
           const winnerResult = await activeCRS.start();
-          if (!winnerResult || !winnerResult.tempRepoPath) throw new Error(`路径丢失`);
+          if (!winnerResult || !winnerResult.tempRepoPath) throw new Error("没拿到临时仓库路径，这次更新先停下");
 
-          if (signal?.aborted) throw new Error(`提交前中止: ${signal.reason}`);
+          if (signal?.aborted) throw new Error(`提交前收到取消：${signal.reason}`);
 
           await MiaoPluginMBT.GitMutex.run(
             async () => {
@@ -9542,8 +9641,13 @@ class MiaoPluginMBT extends plugin {
                 throw fatalErr;
               }
 
-              await Ananke.obliterate(finalLocalPath);
-              await Ananke.rename(winnerResult.tempRepoPath, finalLocalPath);
+              if (repoNum === 1) await NoticeMod?.pause?.();
+              try {
+                await Ananke.obliterate(finalLocalPath);
+                await Ananke.rename(winnerResult.tempRepoPath, finalLocalPath);
+              } finally {
+                if (repoNum === 1) void NoticeMod?.resume?.({ scanNow: false }).catch(() => {});
+              }
             },
             {
               id: commitLockId,
@@ -9576,8 +9680,8 @@ class MiaoPluginMBT extends plugin {
               continue;
             }
             if (zbWaves >= 4) {
-              if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "circuit-breaker", code: "E_Zero_Byte_All", message: "连续零字节熔断" });
-              return { success: false, nodeName: "全部零字节", error: new Error(`连续零字节熔断${waveFailSuffix()}`), mode: MODE, modeMsg: logModeMsg };
+              if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "circuit-breaker", code: "E_Zero_Byte_All", message: "连续零字节，这个节点先停了" });
+              return { success: false, nodeName: "全部零字节", error: new Error(`连续零字节，换下一个节点试${waveFailSuffix()}`), mode: MODE, modeMsg: logModeMsg };
             }
           } else {
             zbWaves = 0;
@@ -9618,430 +9722,16 @@ class MiaoPluginMBT extends plugin {
       if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "exhausted", code: "E_All_Node_Failed", message: "所有可用节点均尝试失败" });
       return { success: false, nodeName: "全部失败", error: new Error(`所有可用节点均尝试失败${waveFailSuffix()}`), mode: MODE, modeMsg: logModeMsg };
     } catch (SmartErr) {
-      Hades.E(`${RidColored} ${logTag} 调度失败:${SmartErr.message}`);
+      Hades.E(`${RidColored} ${logTag} 调度失败:`, SmartErr);
       if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "smart-failed", code: SmartErr?.code, message: SmartErr?.message });
       return { success: false, nodeName: "全部失败", error: SmartErr, mode: MODE, modeMsg: logModeMsg };
     } finally {
       for (const n of booked) MiaoPluginMBT.freeNode(n);
       SignalTrap.off("shutdown", onShutdown);
-      SignalTrap.off("reload", onShutdown);
       if (retryTimer) clearInterval(retryTimer);
       if (forceCleanupTimer) clearInterval(forceCleanupTimer);
       if (activeCRS) activeCRS.stop();
     }
-  }
-
-  static async UpstreamSyncRepo(e, RepoNum, localPath, RepoName, RepoUrl, branch, isScheduled, logger, senseChain) {
-    return await MiaoPluginMBT.GitMutex.run(
-      async () => {
-        const Hades = getHades(logger);
-        const state = {
-          success: false,
-          hasChanges: false,
-          error: null,
-          wasHardReset: false,
-          autoSwitchedNode: null,
-          newCommitsCount: 0,
-          diffStat: null,
-          MBTCoreChange: false,
-          changedFiles: [],
-          log: null
-        };
-
-        const collectGitErrText = (err) => `${err?.rawStderr || ""}\n${err?.stderr || ""}\n${err?.message || ""}`.toLowerCase();
-        const cfg = MiaoPluginMBT.MBTConfig || {};
-        const largeRepoNums = cfg.LargeRepoNums ?? DFC.LargeRepoNums ?? [];
-        const isLargeRepo = largeRepoNums.includes(RepoNum);
-        const basePullTimeout = Math.max(
-          Number(cfg.PullTimeout ?? DFC.PullTimeout) || 0,
-          RepoNum === 1 || isLargeRepo ? Number(cfg.PullTimeoutCore ?? DFC.PullTimeoutCore) || 480000 : Number(cfg.PullTimeoutAss ?? DFC.PullTimeoutAss) || 240000
-        );
-
-        const parseGitHubRepoPath = (raw) => {
-          const hit = String(raw || "")
-            .trim()
-            .match(/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?(?:[/?#].*)?$/i);
-          return hit?.[1]?.replace(/\.git$/i, "") || "";
-        };
-
-        const mergePipeOpts = (base_opts = {}, override_opts = {}) => {
-          const merged = { ...base_opts, ...override_opts };
-
-          if (override_opts.env === null) {
-            merged.env = null;
-          } else if (base_opts.env || override_opts.env) {
-            merged.env = { ...(base_opts.env || {}), ...(override_opts.env || {}) };
-          }
-
-          if (base_opts.constraints || override_opts.constraints) merged.constraints = { ...(base_opts.constraints || {}), ...(override_opts.constraints || {}) };
-          merged.gitConfigs = [...new Set([...(base_opts.gitConfigs || []), ...(override_opts.gitConfigs || [])])];
-          return merged;
-        };
-
-        const mode = senseChain?.mode;
-        const execCtx = senseChain?.executionContext || {};
-        const vector = senseChain?.vector || {};
-        const smartConfigs = [];
-
-        if (execCtx.isAirlock || vector.udpReach === false) smartConfigs.push("http.version=HTTP/1.1");
-        if (mode === Proteus.State.V6_TURBO) smartConfigs.push("core.ipv6=true");
-        if (execCtx.isAirlock) smartConfigs.push("http.proxy=", "https.proxy=", "core.gitProxy=");
-
-        const initial_pipe_opts = {
-          inheritEnv: execCtx.inheritEnv,
-          env: execCtx.gitEnv,
-          gitConfigs: smartConfigs,
-          airlock: !!execCtx.isAirlock,
-          preferV6: mode === Proteus.State.V6_TURBO,
-          constraints: { zombieThreshold: 60 * 1000, low_Speed_Limit: 10240, low_Speed_Strikes: 3 }
-        };
-
-        const getModePullTimeout = (m) => {
-          const nativeCap = RepoNum === 1 || isLargeRepo ? 240000 : 180000;
-          const agentCap = RepoNum === 1 || isLargeRepo ? 300000 : 210000;
-          if (m === Proteus.State.NATIVE || m === Proteus.State.V6_TURBO) return Math.max(90000, Math.min(basePullTimeout, nativeCap));
-          if (m === Proteus.State.USER_AGENT || m === Proteus.State.IDLE_AGENT) return Math.max(120000, Math.min(basePullTimeout, agentCap));
-          return basePullTimeout;
-        };
-
-        const executeSyncLogic = async (pipe_opts = {}, pull_timeout = basePullTimeout) => {
-          const result = {
-            success: false,
-            hasChanges: false,
-            error: null,
-            wasHardReset: false,
-            newCommitsCount: 0,
-            diffStat: null,
-            MBTCoreChange: false,
-            changedFiles: []
-          };
-          const run_opts = { cwd: localPath, ...pipe_opts };
-
-          try {
-            const oldCommit = (await MBTPipeControl("git", ["rev-parse", "HEAD"], run_opts, 5000).catch(() => ({ stdout: "" }))).stdout.trim();
-            try {
-              await MBTPipeControl("git", ["pull", "origin", branch, "--ff-only", "--progress"], run_opts, pull_timeout);
-              result.success = true;
-            } catch (err) {
-              const stderr = (err.rawStderr || err.stderr || "").toLowerCase();
-              const isConflict = [
-                "not possible to fast-forward",
-                "diverging branches",
-                "unrelated histories",
-                "needs merge",
-                "commit your changes or stash them",
-                "your local changes to the following files would be overwritten",
-                "untracked working tree files would be removed",
-                "please move or remove them before you merge"
-              ].some((k) => stderr.includes(k));
-
-              if (err.code !== 0 && isConflict) {
-                try {
-                  await MBTPipeControl("git", ["fetch", "origin"], run_opts, pull_timeout);
-                  await MBTPipeControl("git", ["reset", "--hard", `origin/${branch}`], run_opts);
-                  result.success = true;
-                  result.wasHardReset = true;
-                } catch (resetErr) {
-                  result.error = resetErr;
-                }
-              } else {
-                result.error = err;
-              }
-            }
-
-            if (result.success) {
-              const newCommit = (await MBTPipeControl("git", ["rev-parse", "HEAD"], run_opts, 5000).catch(() => ({ stdout: "" }))).stdout.trim();
-              if ((oldCommit && newCommit && oldCommit !== newCommit) || result.wasHardReset) {
-                result.hasChanges = true;
-                if (oldCommit && newCommit) {
-                  try {
-                    const diffOut = (await MBTPipeControl("git", ["diff", "--shortstat", oldCommit, newCommit], run_opts, 5000)).stdout.trim();
-                    result.diffStat = {
-                      insertions: parseInt((diffOut.match(/(\d+)\s+insertion/) || [0, 0])[1]),
-                      deletions: parseInt((diffOut.match(/(\d+)\s+deletion/) || [0, 0])[1])
-                    };
-                    result.newCommitsCount = parseInt((await MBTPipeControl("git", ["rev-list", "--count", `${oldCommit}..${newCommit}`], run_opts, 5000)).stdout.trim()) || 1;
-                    const changedList = (await MBTPipeControl("git", ["diff", "--name-only", "--no-renames", "--diff-filter=ACMR", oldCommit, newCommit], run_opts, 5000).catch(() => ({ stdout: "" }))).stdout
-                      .split("\n")
-                      .map((p) => p.trim())
-                      .filter(Boolean);
-                    result.changedFiles = changedList;
-                    if (RepoNum === 1) result.MBTCoreChange = changedList.includes("咕咕牛图库管理器.js");
-                  } catch {}
-                } else result.newCommitsCount = 1;
-              }
-            }
-          } catch (fatalErr) {
-            result.error = fatalErr;
-          }
-          return result;
-        };
-
-        Hades.D(`[Phase 1] ${RepoName} 模式=${Proteus._describe(mode)}`);
-        let syncResult = await executeSyncLogic(initial_pipe_opts, getModePullTimeout(mode));
-
-        if (!syncResult.success) {
-          const syncErrText = collectGitErrText(syncResult.error);
-          const currentRemote = (await MBTPipeControl("git", ["remote", "get-url", "origin"], { cwd: localPath }).catch(() => ({ stdout: "未知" }))).stdout.trim() || "未知";
-          const _originMirror = (DFC.F2Pool || []).find((p) => p.name !== "GitHub" && p.ClonePrefix && currentRemote.startsWith(p.ClonePrefix.replace(/\/$/, "")));
-          const _originName = _originMirror?.name || "GitHub";
-          const _p1Strike = PoseidonSpear.strike(_originName, syncErrText);
-          if (_p1Strike.punished) {
-            Hades.D(`[Phase 1] 🔱 节点熔断: [${_originName}] ${_p1Strike.type} (冷却 ${(_p1Strike.coolingTime / 60000).toFixed(0)}m)`);
-          }
-          const isNetErr = !!syncResult.error && (Git_Timeout_Err_Codes.has(String(syncResult.error.code).toUpperCase()) || _p1Strike.punished);
-
-          if (isNetErr) {
-            Hades.D(`[Phase 2] ${RepoName} 网络波动[源:${currentRemote}]`);
-
-            let repo_path = parseGitHubRepoPath(RepoUrl) || parseGitHubRepoPath(currentRemote);
-            const github_url = repo_path ? `https://github.com/${repo_path}.git` : "";
-            const rollback_remote = github_url || currentRemote;
-
-            const rollback_origin = async (reason) => {
-              if (rollback_remote && rollback_remote !== "未知") {
-                await MBTPipeControl("git", ["remote", "set-url", "origin", rollback_remote], { cwd: localPath }).catch(() => {});
-              }
-            };
-
-            let orderNodes = [];
-            try {
-              const probe_rows = await MiaoPluginMBT.TestCaVoice(Hades);
-              const survivors = probe_rows.filter((r) => r.speed !== Infinity && r.name !== "GitHub");
-
-              if (survivors.length > 0) {
-                const git_jobs = survivors.map((row) =>
-                  MiaoPluginMBT.TestGitVoice(row.ClonePrefix, row.name, Hades)
-                    .then((res) => ({ name: row.name, gitResult: res }))
-                    .catch((err) => ({ name: row.name, gitResult: { success: false, error: err } }))
-                );
-                const git_rows = await Promise.all(git_jobs);
-                orderNodes = await MiaoPluginMBT.AdaptiveSpeed(probe_rows, git_rows, Hades);
-                orderNodes = orderNodes.filter((n) => n.name !== "GitHub");
-                Hades.D(`[Phase 2] 镜像序=[${orderNodes.map((n) => n.name).join(", ")}]`);
-              } else {
-                orderNodes = (DFC.F2Pool || []).filter((n) => n.name !== "GitHub" && n.ClonePrefix).sort((a, b) => (a.priority || 999) - (b.priority || 999));
-              }
-            } catch (e) {
-              Hades.E(`[Phase 2] 路由异常:`, e);
-              orderNodes = (DFC.F2Pool || []).filter((n) => n.name !== "GitHub" && n.ClonePrefix).sort((a, b) => (a.priority || 999) - (b.priority || 999));
-            }
-
-            for (const winner of orderNodes) {
-              if (!repo_path || !winner.name || !winner.ClonePrefix) continue;
-              if (!PoseidonSpear.isLive(winner.name)) {
-                continue;
-              }
-
-              const newUrl = `${winner.ClonePrefix.replace(/\/$/, "")}/github.com/${repo_path}.git`;
-
-              try {
-                const cleanOpts = { ...initial_pipe_opts, env: null, inheritEnv: false };
-                await MBTPipeControl("git", ["remote", "set-url", "origin", newUrl], { cwd: localPath, ...cleanOpts });
-
-                const lsResult = await MBTPipeControl("git", ["ls-remote", "--heads", "origin", branch], { cwd: localPath, ...cleanOpts }, 8000).catch(() => ({ stdout: "" }));
-
-                if (!lsResult.stdout.trim()) {
-                  await rollback_origin(`${winner.name}-head-empty`);
-                  continue;
-                }
-
-                syncResult = await executeSyncLogic(cleanOpts, basePullTimeout);
-                if (syncResult.success) {
-                  state.autoSwitchedNode = winner.name;
-                  await rollback_origin(`${winner.name}-success`);
-                  Hades.D(`[Phase 2] 镜像成功[${winner.name}]`);
-                  break;
-                }
-                const _syncStrike = PoseidonSpear.strike(winner.name, collectGitErrText(syncResult.error));
-                if (_syncStrike.punished) {
-                  Hades.D(`[Phase 2] 节点熔断: [${winner.name}] ${_syncStrike.type} (冷却 ${(_syncStrike.coolingTime / 60000).toFixed(0)}m)`);
-                }
-                await rollback_origin(`${winner.name}-sync-fail`);
-              } catch (e) {
-                const _errStrike = PoseidonSpear.strike(winner.name, collectGitErrText(e));
-                if (_errStrike.punished) {
-                  Hades.D(`[Phase 2] 节点熔断: [${winner.name}] ${_errStrike.type} (冷却 ${(_errStrike.coolingTime / 60000).toFixed(0)}m)`);
-                }
-                await rollback_origin(`${winner.name}-error`);
-              }
-            }
-
-            if (!syncResult.success && github_url) {
-              const stage_rows = [
-                { name: "Stage-1(直连)", opts: { inheritEnv: false, env: null } },
-                {
-                  name: "Stage-2(H1+剥离)",
-                  opts: { inheritEnv: false, env: null, gitConfigs: ["http.version=HTTP/1.1", "http.proxy=", "https.proxy=", "core.gitProxy="] }
-                }
-              ];
-
-              for (const stage of stage_rows) {
-                try {
-                  const stage_opts = mergePipeOpts(initial_pipe_opts, stage.opts);
-                  await MBTPipeControl("git", ["remote", "set-url", "origin", github_url], { cwd: localPath, ...stage_opts });
-                  syncResult = await executeSyncLogic(stage_opts, 25000);
-                  if (syncResult.success) {
-                    state.autoSwitchedNode = "GitHub";
-                    break;
-                  }
-                  await rollback_origin(`${stage.name}-fail`);
-                } catch (e) {
-                  await rollback_origin(`${stage.name}-error`);
-                }
-              }
-            }
-          } else {
-            Hades.E(`[Phase 1] ${RepoName} 发生非网络致命错误。`);
-          }
-        }
-
-        Object.assign(state, syncResult);
-        if (e && !isScheduled && !syncResult.success) Promise.resolve(Pheme.send(e, `咕咕牛图库的 ${RepoName} 同步失败，请查看失败详情。`)).catch(() => {});
-
-        try {
-          const rawLog = (
-            await MBTPipeControl("git", ["log", `-n ${RepoNum === 1 ? 5 : 3}`, `--date=${DFC.logDateFormat}`, `--pretty=format:%cd [%h]%n%s%n%b`], { cwd: localPath }, 5000)
-          ).stdout;
-          if (rawLog) {
-            const entries = rawLog.split(/(?=\d{2}-\d{2}\s\d{2}:\d{2}\s+\[)/).filter((s) => s.trim());
-            const BtnFaceUrl = toFileUrl(path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "img", "icon", "null-btn.png"));
-            state.log = await Promise.all(
-              entries.map(async (entry) => {
-                const lines = entry.trim().split("\n");
-                const header = lines.shift() || "";
-                const subject = lines.shift() || "";
-                const body = lines.join("\n").trim();
-                const commit = {
-                  hash: (header.match(/\[([a-f0-9]+)\]/) || [])[1] || "N/A",
-                  date: (header.match(/^(\d{2}-\d{2}\s\d{2}:\d{2})/) || [])[1] ? `[${RegExp.$1}]` : "",
-                  commitTitle: subject.trim(),
-                  descriptionBodyHtml: "",
-                  isDescription: true,
-                  displayParts: [],
-                  commitScopeClass: "scope-default"
-                };
-                const resolveCharFace = async (gk, name) => {
-                  if (gk === "gs" || gk === "sr") return (await CreFaceMod.ResolveFace(gk, name)) || BtnFaceUrl;
-                  if (gk === "zzz") return (await CreFaceMod.FindZZZIcon(name)) || BtnFaceUrl;
-                  if (gk === "waves") return CreFaceMod.ResolveWavesFace(name) || BtnFaceUrl;
-                  return BtnFaceUrl;
-                };
-                let prefixMatched = false;
-                for (const gp of Commit_Game_Prefixes) {
-                  if (gp.pattern.test(subject)) {
-                    prefixMatched = true;
-                    commit.isDescription = false;
-                    commit.commitTitle = subject.replace(gp.pattern, "").trim();
-                    const names = commit.commitTitle.split(/[/、，,]/).map((n) => n.trim()).filter(Boolean);
-                    for (const rawName of names) {
-                      let displayName = rawName;
-                      const aliasRes = await Tianshu.NormalizeName(rawName, { gameKey: gp.key });
-                      if (aliasRes.exists) displayName = aliasRes.mainName;
-                      commit.displayParts.push({ type: "character", name: displayName, game: gp.key, imageUrl: await resolveCharFace(gp.key, displayName) });
-                    }
-                    break;
-                  }
-                }
-                if (!prefixMatched && /^UP[:：]\s*/i.test(subject)) {
-                  prefixMatched = true;
-                  commit.isDescription = false;
-                  commit.commitTitle = subject.replace(/^UP[:：]\s*/i, "").trim();
-                  const names = commit.commitTitle.split(/[/、，,]/).map((n) => n.trim()).filter(Boolean);
-                  for (const rawName of names) {
-                    const aliasRes = await Tianshu.NormalizeName(rawName, {});
-                    if (aliasRes.exists) {
-                      commit.displayParts.push({ type: "character", name: aliasRes.mainName, game: aliasRes.gameKey, imageUrl: await resolveCharFace(aliasRes.gameKey, aliasRes.mainName) });
-                    } else {
-                      commit.displayParts.push({ type: "character", name: rawName, game: "unknown", imageUrl: BtnFaceUrl });
-                    }
-                  }
-                }
-                if (!prefixMatched) {
-                  let ccMatched = false;
-                  const ccMatch = subject.match(/^([a-zA-Z\u4e00-\u9fa5]+)(?:\(([^)]+)\))?[:：]\s*(?:\[([^\]]+)\]\s*)?(.+)/);
-                  if (ccMatch) {
-                    ccMatched = true;
-                    const rawPrefix = ccMatch[1].toLowerCase();
-                    commit.commitPrefix = Commit_Prefix_Map[rawPrefix] || rawPrefix;
-                    commit.commitScope = ccMatch[2] || ccMatch[3];
-                    commit.commitTitle = ccMatch[4].trim();
-                    if (commit.commitScope)
-                      commit.commitScopeClass = commit.commitScope.toLowerCase().includes("web")
-                        ? "scope-web"
-                        : commit.commitScope.toLowerCase().includes("core")
-                          ? "scope-core"
-                          : "scope-default";
-                  }
-                  if (body) {
-                    let html = body
-                      .replace(/&/g, "&amp;")
-                      .replace(/</g, "&lt;")
-                      .replace(/>/g, "&gt;")
-                      .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-                      .replace(/`([^`]+)`/g, "<code>$1</code>");
-                    let inList = false;
-                    html = html
-                      .split("\n")
-                      .map((line) => {
-                        line = line.trim();
-                        if (line.startsWith("###")) return `<h3>${line.replace(/###\s*/, "")}</h3>`;
-                        if (line.startsWith("- ")) {
-                          const item = `<li>${line.replace(/-\s*/, "")}</li>`;
-                          if (!inList) {
-                            inList = true;
-                            return `<ul>${item}`;
-                          }
-                          return item;
-                        }
-                        if (inList) {
-                          inList = false;
-                          return `</ul><p>${line}</p>`;
-                        }
-                        return line ? `<p>${line}</p>` : "";
-                      })
-                      .join("");
-                    if (inList) html += "</ul>";
-                    commit.descriptionBodyHtml = html;
-                  }
-                  if (!ccMatched && commit.displayParts.length === 0 && commit.commitTitle) {
-                    const segments = commit.commitTitle.split(/[/、，,\s]+/).map((n) => n.trim()).filter(Boolean);
-                    if (segments.length > 0) {
-                      const segResults = [];
-                      for (const seg of segments) {
-                        const aliasRes = await Tianshu.NormalizeName(seg, {});
-                        if (aliasRes.exists) {
-                          segResults.push({ matched: true, mainName: aliasRes.mainName, gameKey: aliasRes.gameKey });
-                        } else {
-                          segResults.push({ matched: false, rawName: seg });
-                        }
-                      }
-                      const matchCount = segResults.filter((r) => r.matched).length;
-                      if (matchCount > 0 && matchCount >= Math.ceil(segments.length * 0.5)) {
-                        commit.isDescription = false;
-                        for (const r of segResults) {
-                          if (r.matched) {
-                            commit.displayParts.push({ type: "character", name: r.mainName, game: r.gameKey, imageUrl: await resolveCharFace(r.gameKey, r.mainName) });
-                          } else {
-                            commit.displayParts.push({ type: "character", name: r.rawName, game: "unknown", imageUrl: BtnFaceUrl });
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-                return commit;
-              })
-            );
-          } else throw new Error("日志内容为空");
-        } catch {
-          state.log = [{ isDescription: true, commitTitle: "无有效提交记录或获取失败", hash: "N/A", date: "", commitPrefix: null, descriptionBodyHtml: "" }];
-        }
-
-        return state;
-      },
-      { id: `UpstreamSyncRepo-${RepoNum}` }
-    );
   }
 
   static async TestGitVoice(ClonePrefix, nodeName, logger = getCore()) {
@@ -10075,8 +9765,8 @@ class MiaoPluginMBT extends plugin {
       attempt++;
       const targetRepo = pickTarget(triedTargets);
       triedTargets.add(targetRepo);
-      const isDirect = !ClonePrefix || nodeName === "GitHub";
       const cleanPrefix = ClonePrefix ? ClonePrefix.replace(/\/$/, "") : "";
+      const isDirect = !cleanPrefix || /^https?:\/\/github\.com$/i.test(cleanPrefix);
       const actualUrl = isDirect ? `https://github.com/${targetRepo}.git` : `${cleanPrefix}/github.com/${targetRepo}.git`;
       const startTime = Date.now();
       const result = await MBTPipeControl("git", ["ls-remote", "--heads", actualUrl], { airlock: true }, TIMEOUT)
@@ -10136,16 +9826,17 @@ class MiaoPluginMBT extends plugin {
       if (MiaoPluginMBT.MBTConfig.Repo_Ops) {
         await MiaoPluginMBT.SCD(Hades);
       }
+      void MiaoPluginMBT._refreshPanelSource(Hades, true).catch(() => {});
 
       if (stage === "full") {
         try {
           await Ananke.writeText(MiaoPluginMBT.Paths.ProvisionPath, new Date().toISOString());
         } catch (lockError) {
-          Hades.E(`创建状态标记文件失败:`, lockError);
+          Hades.W(`创建状态标记文件失败: ${lockError?.message ?? lockError}`);
         }
       }
     } catch (error) {
-      Hades.E(`[${stage}] 致命错误:`, error);
+      Hades.E(`部署阶段失败 (${stage}):`, error);
       if (e) {
         await DocHub.report(e, `安装设置 (${stage}阶段)`, error, "", Hades);
       }
@@ -10153,27 +9844,17 @@ class MiaoPluginMBT extends plugin {
     } finally {}
   }
 
-  static async HydrateCore(e, isScheduled = false, logger = getCore()) {
+  static async _GuardPanelDisk(e, logger = getCore()) {
     const Hades = getHades(logger);
     try {
-      MiaoPluginMBT.MBTConfig = await Ananke.loadingConfig(MiaoPluginMBT.Paths.ConfigFilePath, DFC, Hades);
-
-      const imageData = await MiaoPluginMBT.ImgMetaAC(true, Hades);
-      MiaoPluginMBT._MetaCache = Object.freeze(imageData);
-      await MiaoPluginMBT.MetaHub.AC(true);
-      await MiaoPluginMBT.SSF();
-      await MiaoPluginMBT.GenerateList(MiaoPluginMBT._MetaCache, Hades);
-      if (MiaoPluginMBT.MBTConfig.Repo_Ops) {
-        await MiaoPluginMBT.SCD(Hades);
+      const mod = (PanelMod && typeof PanelMod.guardDeployMode === "function") ? PanelMod : (await PanelModule());
+      if (typeof mod?.guardDeployMode === "function") {
+        return await mod.guardDeployMode({ e, logger: Hades });
       }
-    } catch (error) {
-      Hades.E(`执行过程中发生错误:`, error);
-      if (!isScheduled && e) await DocHub.report(e, "更新后设置", error, "", Hades);
-      else if (isScheduled) {
-        const Report = DocHub._diagnose("更新后设置(定时)", error, "");
-        Hades.E(`--- 定时更新后设置失败 ----\n${Report.summary}\n${Report.suggestions}\n---`);
-      }
+    } catch (err) {
+      Hades.W(`部署模式守卫执行失败: ${err?.message ?? err}`);
     }
+    return { switched: false, freeBytes: null };
   }
 
   static async TestCaVoice(logger = getCore()) {
@@ -10197,6 +9878,7 @@ class MiaoPluginMBT extends plugin {
           priority: proxy.priority || 999,
           ClonePrefix: proxy.ClonePrefix,
           TestUrlPrefix: proxy.TestUrlPrefix,
+          rawCap: proxy.rawCap !== false,
           protocol: "HTTP",
           speed: Infinity
         };
@@ -10230,6 +9912,7 @@ class MiaoPluginMBT extends plugin {
           priority: proxy.priority || 999,
           ClonePrefix: proxy.ClonePrefix,
           TestUrlPrefix: proxy.TestUrlPrefix,
+          rawCap: proxy.rawCap !== false,
           protocol: "HTTP",
           speed: Infinity
         };
@@ -10242,7 +9925,7 @@ class MiaoPluginMBT extends plugin {
     }
 
     if (!isSuccess) {
-      Hades.W(`测速所有尝试均失败，网络可能存在问题。`);
+      Hades.W(`测速全部失败: (节点 ${harvest.length} 个, 重试 ${maxRetries} 轮)`);
     }
 
     return harvest;
@@ -10304,90 +9987,15 @@ class MiaoPluginMBT extends plugin {
     return nodeList.filter((n) => n.latency !== Infinity);
   }
 
-  static async ReadRows(logger = getCore()) {
-    try {
-      const raw = await Ananke.readFile(path.join(MiaoPluginMBT.Paths.MountRepoPath, "CowCoo", "data", "AssetData.json"), "utf8");
-      return raw ? JSON.parse(raw) : [];
-    } catch (err) {
-      getHades(logger).D(`读取图库索引失败: ${err?.message}`);
-      return [];
-    }
-  }
-
-  static async SnapIndex(logger = getCore()) {
-    const gids = new Set();
-    const paths = new Set();
-    const hashes = new Set();
-    for (const item of await MiaoPluginMBT.ReadRows(logger)) {
-      if (item?.gid) gids.add(String(item.gid));
-      if (item?.path) paths.add(toPosix(item.path).toLowerCase());
-      if (item?.attributes?.phash) hashes.add(String(item.attributes.phash));
-    }
-    return { gids, paths, hashes };
-  }
-
-  static async PickShots(reportResults, PreIndex, logger = getCore()) {
+  static async Oshirase(msg, e = null, delay = 0, logger = null) {
     const Hades = getHades(logger);
-    const rows = await MiaoPluginMBT.ReadRows(Hades);
-    const byPath = new Map(rows.map((item) => [toPosix(item?.path ?? "").toLowerCase(), item]));
-    const dirNames = Nomos.DirNames;
-    const shots = [];
-    for (const repo of reportResults ?? []) {
-      if (!repo?.repoPath) continue;
-      for (const raw of repo.changedFiles ?? []) {
-        const rel = toPosix(raw);
-        if (!Img_Re.test(rel)) continue;
-        if (rel === "咕咕牛图库管理器.js" || rel.startsWith("CowCoo/")) continue;
-        if (!dirNames.some((d) => rel.startsWith(`${d}/`))) continue;
-        const lower = rel.toLowerCase();
-        const item = byPath.get(lower);
-        const isOld = PreIndex.paths.has(lower)
-          || (item?.gid ? PreIndex.gids.has(String(item.gid)) : false)
-          || (item?.attributes?.phash ? PreIndex.hashes.has(String(item.attributes.phash)) : false);
-        if (isOld) continue;
-        shots.push({ rel, abs: path.join(repo.repoPath, rel), item });
-      }
+    const deliver = MasterMsg?.oshirase ?? MasterMsg?.sendMasterMsg;
+    if (typeof deliver !== "function") {
+      Hades?.W?.(`主人消息通道还没接上，忽略推送: ${String(msg).slice(0, 80)}`);
+      return false;
     }
-    return shots;
-  }
-
-  static async SendShots(e, isScheduled, shots, logger = getCore()) {
-    if (!shots?.length) return false;
-    const Hades = getHades(logger);
-    const forwardList = [];
-    let shotIndex = 0;
-    for (const { rel, abs, item } of shots) {
-      if (item?.attributes?.isBan === true) continue;
-      const fileName = path.basename(rel);
-      const MsgNode = [];
-      const imgSeg = MiaoPluginMBT.ToImgSeg(abs, { audit: true, fallbackText: `[图片无法加载: ${fileName}]` });
-      if (!imgSeg) continue;
-      MsgNode.push(imgSeg);
-      shotIndex++;
-      const textInfoLines = [`${shotIndex}. ${fileName}`];
-      if (item?.attributes?.rated === "r18") textInfoLines.push("分级：R18");
-      else if (item?.attributes?.rated === "p18") textInfoLines.push("分级：P18");
-      const stats = await Ananke.stat(abs);
-      if (stats) textInfoLines.push(`体积：${await Ananke.measure(stats.size, true)}`);
-      MsgNode.push(textInfoLines.join("\n"));
-      forwardList.push(MsgNode);
-    }
-    if (forwardList.length === 0) return false;
-    const shotCount = forwardList.length;
-    forwardList.unshift(`咕咕牛本次更新了 ${shotCount} 张面板图，以下是本次的更新内容：`);
-    await common.sleep(1500);
-    const title = `咕咕牛图库新增 - ${shotCount} 张`;
-    if (!isScheduled && e) {
-      const ok = await Pheme.forward(e, forwardList, title);
-      if (!ok) Hades.W(`面板图合并转发发送失败 (共 ${shotCount} 张)`);
-      return ok;
-    }
-    await MiaoPluginMBT.SendMasterMsg(await common.makeForwardMsg(e, forwardList, title), e, 0, Hades);
-    return true;
-  }
-
-  static async SendMasterMsg(msg, e = null, delay = 0) {
-    if (MasterMsg?.sendMasterMsg) return MasterMsg.sendMasterMsg(msg, e, delay);
+    const res = await deliver.call(MasterMsg, msg, e, delay, { logger, waitMs: 5000 });
+    return !!res?.ok;
   }
 
   async ReconcileTask() {
@@ -10397,22 +10005,17 @@ class MiaoPluginMBT extends plugin {
     const repoContext = { zIn: zzzIns, wIn: waveIns };
     const repo1State = await MiaoPluginMBT.GetRepoState(1, repoContext, { ExistsDis: true });
     if (!repo1State?.exists) {
-      this.logger.debug(`图库未下载，跳过本次任务。`);
       return;
     }
     const Marking = await Ananke.Audit(MiaoPluginMBT.Paths.ProvisionPath, false);
     if (!Marking) await Ananke.writeText(MiaoPluginMBT.Paths.ProvisionPath, new Date().toISOString()).catch(() => {});
-    this.logger.debug(`开始定时更新...`);
     const startTime = Date.now();
     let HasAnyChanges = false;
     try {
       Nomos.ensureCRP({ force: true, logger: this.logger, busyWaitMs: 60000 }).catch(() => {});
       HasAnyChanges = await this.Reconcile(null, true);
-      this.logger.debug(`定时更新完成,有更新:${HasAnyChanges}`);
     } catch (error) {
       this.logger.error(`定时更新异常:`, error);
-      const Report = DocHub._diagnose("定时更新", error, "");
-      this.logger.error(`--- 定时更新诊断 ----\n${Report.summary}\n${Report.suggestions}\n---`);
     } finally {
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       this.logger.debug(`定时更新结束,耗时 ${duration}s`);
@@ -10425,13 +10028,11 @@ class MiaoPluginMBT extends plugin {
     try {
       const envData = await Hermes.getEnvInfo(Hades);
       globalSenseChain = await Proteus.sense(envData, Infinity, Hades);
-      Hades.D(`全局态势模式=${Proteus._describe(globalSenseChain.mode)}`);
     } catch {}
     return globalSenseChain;
   }
 
   async CronSweep() {
-    this.logger.debug(`开始系统维护...`);
 
     const LockStatus = getLockStatus();
 
@@ -10459,7 +10060,7 @@ class MiaoPluginMBT extends plugin {
         try {
           const raw = Number(MiaoPluginMBT.MBTConfig?.IRMs ?? -1);
           const idleMs = (raw === -1 || !Number.isFinite(raw)) ? (DockerMod?.isDockerEnv?.() ? 15 * 60 * 1000 : 0) : raw;
-          if (idleMs > 0 && Morpheus.profileDir && Morpheus.idleAge > idleMs) await Morpheus.closeBrowser();
+          if (idleMs > 0 && Morpheus.browserAlive && Morpheus.idleAge > idleMs) await Morpheus.closeBrowser();
         } catch {}
       })(),
       (async () => {
@@ -10488,14 +10089,12 @@ class MiaoPluginMBT extends plugin {
     const ensureDirs = [
       MiaoPluginMBT.Paths.TempNiuPath,
       MiaoPluginMBT.Paths.TempDownloadPath,
-      path.join(YzPath, "resources", "Community"),
-      path.dirname(MiaoPluginMBT.Paths.WorkerPath)
+      path.dirname(MiaoPluginMBT.Paths.HarmaPath)
     ];
     await Promise.all(ensureDirs.map((p) => Ananke.mkdirs(p).catch(() => {})));
   }
 
-  async CheckInit(e) {
-    const logger = this.logger || getCore();
+  static async EnsureReady(e, logger = getCore()) {
     const Hades = HadesEntry({}, logger);
     const states = MiaoPluginMBT.LifecycleStates;
     const lifecycleState = MiaoPluginMBT._getLifecycleState();
@@ -10517,28 +10116,30 @@ class MiaoPluginMBT extends plugin {
 
     const pendingInit = MiaoPluginMBT.InitPromise || MiaoPluginMBT.#pendingInit;
     if (!pendingInit) {
-      Hades.E(`咕咕牛无法建立初始化`);
+      Hades.E(`初始化任务未建立 (生命周期状态 ${MiaoPluginMBT._getLifecycleState()}):`, new Error("初始化任务与待定初始化均为空"));
       await Pheme.initFail(e);
       return false;
     }
 
+    let ready = false;
     try {
       await pendingInit;
-      this.PFSCReady = MiaoPluginMBT._getLifecycleState() === states.READY && MiaoPluginMBT.BootStrap;
+      ready = MiaoPluginMBT._getLifecycleState() === states.READY && !!MiaoPluginMBT.BootStrap;
     } catch (err) {
-      this.PFSCReady = false;
+      ready = false;
     }
 
-    if (!this.PFSCReady) {
+    if (!ready) {
       await Pheme.notReady(e);
       return false;
     }
 
-    const isCoreRepoValid = await MiaoPluginMBT.ICI();
-    if (MiaoPluginMBT._MetaCache.length === 0 && isCoreRepoValid) {
-      return true;
-    }
     return true;
+  }
+
+  async CheckInit(e) {
+    this.PFSCReady = await MiaoPluginMBT.EnsureReady(e, this.logger || getCore());
+    return this.PFSCReady;
   }
 
   async Provision(e) {
@@ -10556,7 +10157,7 @@ class MiaoPluginMBT extends plugin {
     const startTime = Date.now();
     const repoManifest = [];
 
-    const MBTProcc = new MBTProcPool(Hades);
+    const MBTProcc = MiaoPluginMBT.MBTProcc;
     let allSuccess = false;
 
     if (!(await MiaoPluginMBT.OpsGate(e, "Provision", { cooldown: 120, deferSet: true }))) return true;
@@ -10568,11 +10169,12 @@ class MiaoPluginMBT extends plugin {
         busyWaitMs: 60000
       });
       if (!RPD) {
-        throw new Error("前置库同步失败");
+        throw new Error("前置库没能同步下来，先把现有内容用着");
       }
+      await FaultRulesModule();
       const ctxReady = await MiaoPluginMBT._CtxPrep(Hades);
       if (!ctxReady) {
-        throw new Error("节点配置加载失败");
+        throw new Error("节点配置没读出来，检查一下配置文件还在不在");
       }
 
       try {
@@ -10581,7 +10183,7 @@ class MiaoPluginMBT extends plugin {
         await Ananke.writeText(uniqueTestFile, "test");
         await Ananke.obliterate(uniqueTestFile);
       } catch {
-        throw new Error(`环境检查失败：无法写入临时目录，请检查权限。`);
+        throw new Error(`临时目录写不进去，检查这个目录的权限：${MiaoPluginMBT.Paths.TempDownloadPath}`);
       }
 
       const zzzIns = await Ananke.Audit(MiaoPluginMBT.Paths.ZZZPluginPath);
@@ -10654,7 +10256,7 @@ class MiaoPluginMBT extends plugin {
         const repoNum = repoTask.repo;
         const repoStart = Date.now();
         const meta = Nomos.MetaNum(repoNum);
-        if (!meta) throw new Error(`未知的仓库编号: ${repoNum}`);
+        if (!meta) throw new Error(`没有 ${repoNum} 这个仓库编号`);
         const repoPath = MiaoPluginMBT.Paths[meta.pathKey];
         const repoUrl = Nomos.getRepoUrl(repoNum, MiaoPluginMBT.MBTConfig);
         let TheGrid = MiaoPluginMBT._PruneFatigue(validNodes);
@@ -10700,7 +10302,7 @@ class MiaoPluginMBT extends plugin {
         }
 
         if (!result.success) {
-          if (repoNum === 1) throw new Error(`核心仓库下载失败: ${result.error?.message}`);
+          if (repoNum === 1) throw new Error(`核心仓库没下下来：${result.error?.message}`);
           else Hades.W(`附属仓库 ${repoNum} 下载失败: ${result.error?.message}`);
           return result;
         }
@@ -10715,26 +10317,21 @@ class MiaoPluginMBT extends plugin {
           };
 
           try {
-            const coreTplResult = await Nomos.getTemplate("core_repo_download.html");
+            const ViewProps = {
+              nodeName: result.nodeName
+            };
 
-            if (coreTplResult.success && coreTplResult.data) {
-              const ViewProps = {
-                nodeName: result.nodeName
-              };
+            const imgBuffer = await Morpheus.shot("Core_Repo_Download", {
+              tplName: "sync/core_repo_download.html",
+              data: ViewProps,
+              logger: Hades,
+              width: 414,
+              pageBoundingRect: { selector: "body" },
+              Transparent_Background: true
+            });
 
-              const imgBuffer = await Morpheus.shot("Core_Repo_Download", {
-                htmlContent: coreTplResult.data,
-                data: ViewProps,
-                logger: Hades,
-                pageBoundingRect: { selector: ".container-shadow-wrapper" },
-                Transparent_Background: true
-              });
-
-              if (imgBuffer) {
-                await MiaoPluginMBT.ReplyImg(e, imgBuffer, "核心仓部署图片发送失败已文本通知。", Hades);
-              } else {
-                await sendReliefMsg();
-              }
+            if (imgBuffer) {
+              await MiaoPluginMBT.ReplyImg(e, imgBuffer, "核心仓部署图片发送失败已文本通知。", Hades);
             } else {
               await sendReliefMsg();
             }
@@ -10761,7 +10358,6 @@ class MiaoPluginMBT extends plugin {
           cumulativeDelay += jitter;
 
           const jobWrapper = (async () => {
-            Hades.D(`附属仓库 ${task.repo} 延迟 ${cumulativeDelay}ms 启动`);
             await common.sleep(cumulativeDelay);
             return deployRepo(task);
           })();
@@ -10781,13 +10377,17 @@ class MiaoPluginMBT extends plugin {
       const FetchSuccess = repoManifest.every((r) => r.status !== "fail");
       let setupSuccess = false;
 
+      await MiaoPluginMBT._GuardPanelDisk(e, Hades);
+
       try {
         await MiaoPluginMBT.ProvisionPhase(e, Hades, "full");
+        await FaultRulesModule();
         MiaoPluginMBT._applyLifecycleState(MiaoPluginMBT.LifecycleStates.READY);
         MiaoPluginMBT.InitPromise = Promise.resolve(true);
         MiaoPluginMBT.PFSCReady = true;
         setupSuccess = true;
-        await postDeployMount(Hades);
+        await Post_Deploy_Mount(Hades);
+        void MiaoPluginMBT._syncPanelSource(Hades).catch(() => {});
       } catch (setupError) {
         Hades.E(`安装部署失败:`, setupError);
         await DocHub.report(e, "安装部署 (full)", setupError, "所有仓库已下载，但最终配置失败。", Hades);
@@ -10797,31 +10397,30 @@ class MiaoPluginMBT extends plugin {
       await this._Debrief(e, repoManifest, startTime, allSuccess);
 
       if (HotSwap) {
-        const BootWrapper = global[Boot_Ctrl];
-        const BootCtrl = BootWrapper?.value;
+        const BootWrapper = Moirai.slot(Boot_Slot);
+        const BootCtrl = MiaoPluginMBT._bootCtrl;
         if (BootCtrl?.hotswapTimer) {
           clearTimeout(BootCtrl.hotswapTimer);
           BootCtrl.hotswapTimer = null;
         }
 
         const doSync = async () => {
-          const trap = global[Trap_Symbol]?.value;
+          const trap = Moirai.slot(Trap_Slot)?.value;
           if (trap?._isShuttingDown) return;
           try {
-            const hasChanges = await MiaoPluginMBT.SSF();
-            hasChanges && Hades.D(`核心已同步...`);
+            await MiaoPluginMBT.SSF();
           } catch (err) {
             Hades.E(`同步核心失败:`, err);
           }
         };
 
-        if (BootCtrl) {
+        if (BootCtrl && BootWrapper?.value === BootCtrl) {
           BootCtrl.hotswapTimer = setTimeout(async () => {
             BootCtrl.hotswapTimer = null;
-            if (BootCtrl.disposed || global[Boot_Ctrl] !== BootWrapper) return;
+            if (BootCtrl.disposed || Moirai.slot(Boot_Slot) !== BootWrapper) return;
             await doSync();
           }, 10000);
-        } else {
+        } else if (!BootCtrl) {
           setTimeout(() => doSync(), 10000);
         }
       }
@@ -10905,46 +10504,39 @@ class MiaoPluginMBT extends plugin {
     };
 
     try {
-      const { success: tplOk, data: tplData } = await Nomos.getTemplate("download.html");
-      let imgBuffer = null;
-
-      if (tplOk && tplData) {
-        imgBuffer = await Morpheus.shot("Download", {
-          htmlContent: tplData,
-          data: ViewProps,
-          logger: this.logger,
-          pageBoundingRect: { selector: ".capture-frame" },
-          Transparent_Background: true,
-          MorpheusSignal: true
-        });
-      } else {
-        this.logger.error(`获取下载报告模板失败`);
-      }
+      const imgBuffer = await Morpheus.shot("Download", {
+        tplName: "sync/download.html",
+        data: ViewProps,
+        logger: this.logger,
+        width: 815,
+        pageBoundingRect: { selector: "body" },
+        Transparent_Background: true,
+        MorpheusSignal: true
+      });
 
       if (imgBuffer) {
         try {
-          await MiaoPluginMBT.ReplyImg(e, imgBuffer, "下载报告图片发送失败已文本回执。", this.logger);
+          await MiaoPluginMBT.ReplyImg(e, imgBuffer, "下载报告图片没发出去，下面是文字回执。", this.logger);
         } catch (sendErr) {
           this.logger.error(`下载报告图片发送失败:`, sendErr);
-          await Pheme.quote(e, `任务结束，但报告图片发送失败，已降级文本回执。(Code: ${sendErr?.code ?? "Send_Fail"})${failDetailText}`);
+          await Pheme.quote(e, `任务结束，报告图片没发出去，下面是文字回执。${failDetailText}`);
         }
       } else {
         await Pheme.genFail(e, "report");
       }
 
       if (allSuccess) {
-        e.replyed || (await Pheme.send(e, "咕咕牛🐂成功进入喵喵里面！").catch(() => {}));
+        e.replyed || (await Pheme.send(e, "咕咕牛成功进入喵喵里面！").catch(() => {}));
         await common.sleep(1500);
-        await Pheme.quote(e, "建议配置'净化等级'否则风险自负。发送'#咕咕牛设置净化等级1'可过滤R18内容。");
+        await Pheme.quote(e, "建议先设好净化等级，不然 R18 内容会照发。#咕咕牛设置净化等级1 可以挡掉 R18 内容。");
       } else {
-        await Pheme.send(e, `咕咕牛部分仓库下载失败，请检查日志或重试。${failDetailText}`);
+        await Pheme.send(e, `咕咕牛有几个附属仓库没下成功，重发一次 #下载咕咕牛 会把没下完的补上。${failDetailText}`);
         if (errorList.length > 0 && e) {
           await common.sleep(500);
           try {
             await Pheme.forward(e, errorList, "咕咕牛下载失败详情");
           } catch (fwdError) {
             this.logger.error(`发送详细错误合并消息失败:`, fwdError);
-            await Pheme.genFail(e, "errorReport");
           }
         }
       }
@@ -10975,7 +10567,7 @@ class MiaoPluginMBT extends plugin {
 
   async TestVoice(e) {
     const Hades = this.logger;
-    await Pheme.quote(e, "📡 正在进行测速...");
+    await Pheme.quote(e, "正在测速，结果出来就发给你。");
 
     const startTime = Date.now();
     const taskCoreProbe = MiaoPluginMBT.TestCaVoice(Hades).then(async (httpResults) => {
@@ -11024,9 +10616,6 @@ class MiaoPluginMBT extends plugin {
       }
 
       const trafficFormatted = await Ananke.measure(rxBytes, true);
-      if (gitResults && gitResults.length > 0) {
-        Hades.D(`测速总消耗流量: ${trafficFormatted} (IO: ${ioChunks})`);
-      }
 
       const ping = async (host, port = 443) => {
         const start = Date.now();
@@ -11106,9 +10695,6 @@ class MiaoPluginMBT extends plugin {
 
       const { runModeMsg } = await this._ResolveRunMode(envInfo, mirrorSpeed, senseChain, Hades);
 
-      const tplResult = await Nomos.getTemplate("speedtest.html");
-      if (!tplResult.success) throw new Error("模板加载失败");
-
       const p1Stats = httpResults
         .filter((s) => s.name !== "GitHub")
         .map((s, i) => {
@@ -11186,10 +10772,12 @@ class MiaoPluginMBT extends plugin {
 
       const shotName = Nomos.isDeployed ? "US-SpeedTest" : "DL-SpeedTest";
       const imgBuffer = await Morpheus.shot(shotName, {
-        htmlContent: tplResult.data,
+        tplName: "sync/speedtest.html",
         data: ViewProps,
         logger: Hades,
-        pageBoundingRect: { selector: ".container" }
+        width: 640,
+        pageBoundingRect: { selector: "body" },
+        Transparent_Background: true
       });
 
       if (imgBuffer) {
@@ -11206,6 +10794,271 @@ class MiaoPluginMBT extends plugin {
     return sortedNodes;
   }
 
+  static async HydrateCore(e, isScheduled = false, logger = getCore()) {
+    const Hades = HadesEntry({}, logger);
+    try {
+      MiaoPluginMBT.MBTConfig = await Ananke.loadingConfig(MiaoPluginMBT.Paths.ConfigFilePath, DFC, Hades);
+      const imageData = await MiaoPluginMBT.ImgMetaAC(true, Hades);
+      MiaoPluginMBT._MetaCache = Object.freeze(imageData);
+      await MiaoPluginMBT.MetaHub.AC(true);
+      await MiaoPluginMBT.SSF();
+      await MiaoPluginMBT.GenerateList(MiaoPluginMBT._MetaCache, Hades);
+      if (MiaoPluginMBT.MBTConfig.Repo_Ops) await MiaoPluginMBT.SCD(Hades);
+      void MiaoPluginMBT._refreshPanelSource(Hades, true).catch(() => {});
+    } catch (error) {
+      Hades.E(`更新后设置应用失败:`, error);
+      if (!isScheduled && e) await DocHub.report(e, "更新后设置", error, "", Hades);
+    }
+  }
+
+  static async UpstreamSyncRepo(e, RepoNum, localPath, RepoName, RepoUrl, branch, isScheduled, logger = getCore(), senseChain) {
+    const collectGitErr = (err) => `${err?.rawStderr || ""}\n${err?.stderr || ""}\n${err?.message || ""}`.toLowerCase();
+    const parseGitHubRepo = (raw) => {
+      const hit = String(raw || "").trim().match(/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?(?:[/?#].*)?$/i);
+      return hit?.[1]?.replace(/\.git$/i, "") || "";
+    };
+    const mergePipeOpts = (baseOpts = {}, overrideOpts = {}) => {
+      const merged = { ...baseOpts, ...overrideOpts };
+      if (overrideOpts.env === null) merged.env = null;
+      else if (baseOpts.env || overrideOpts.env) merged.env = { ...(baseOpts.env || {}), ...(overrideOpts.env || {}) };
+      if (baseOpts.constraints || overrideOpts.constraints) merged.constraints = { ...(baseOpts.constraints || {}), ...(overrideOpts.constraints || {}) };
+      merged.gitConfigs = [...new Set([...(baseOpts.gitConfigs || []), ...(overrideOpts.gitConfigs || [])])];
+      return merged;
+    };
+
+    return await MiaoPluginMBT.GitMutex.run(
+      async () => {
+        const Hades = HadesEntry({}, logger);
+        const state = {
+          success: false,
+          hasChanges: false,
+          error: null,
+          wasHardReset: false,
+          autoSwitchedNode: null,
+          newCommitsCount: 0,
+          diffStat: null,
+          MBTCoreChange: false,
+          changedFiles: [],
+          log: null
+        };
+
+        const cfg = MiaoPluginMBT.MBTConfig || {};
+        const largeRepoNums = cfg.LargeRepoNums ?? DFC.LargeRepoNums ?? [];
+        const isLargeRepo = largeRepoNums.includes(RepoNum);
+        const basePullTimeout = Math.max(
+          Number(cfg.PullTimeout ?? DFC.PullTimeout) || 0,
+          RepoNum === 1 || isLargeRepo ? Number(cfg.PullTimeoutCore ?? DFC.PullTimeoutCore) || 480000 : Number(cfg.PullTimeoutAss ?? DFC.PullTimeoutAss) || 240000
+        );
+
+        const mode = senseChain?.mode;
+        const execCtx = senseChain?.executionContext || {};
+        const vector = senseChain?.vector || {};
+        const smartConfigs = [];
+        if (execCtx.isAirlock || vector.udpReach === false) smartConfigs.push("http.version=HTTP/1.1");
+        if (mode === Proteus.State.V6_TURBO) smartConfigs.push("core.ipv6=true");
+        if (execCtx.isAirlock) smartConfigs.push("http.proxy=", "https.proxy=", "core.gitProxy=");
+
+        const initialPipeOpts = {
+          inheritEnv: execCtx.inheritEnv,
+          env: execCtx.gitEnv,
+          gitConfigs: smartConfigs,
+          airlock: !!execCtx.isAirlock,
+          preferV6: mode === Proteus.State.V6_TURBO,
+          constraints: { zombieThreshold: 60 * 1000, low_Speed_Limit: 10240, low_Speed_Strikes: 3 }
+        };
+
+        const modePullTimeout = (m) => {
+          const nativeCap = RepoNum === 1 || isLargeRepo ? 240000 : 180000;
+          const agentCap = RepoNum === 1 || isLargeRepo ? 300000 : 210000;
+          if (m === Proteus.State.NATIVE || m === Proteus.State.V6_TURBO) return Math.max(90000, Math.min(basePullTimeout, nativeCap));
+          if (m === Proteus.State.USER_AGENT || m === Proteus.State.IDLE_AGENT) return Math.max(120000, Math.min(basePullTimeout, agentCap));
+          return basePullTimeout;
+        };
+
+        const executeSync = async (pipeOpts = {}, pullTimeout = basePullTimeout) => {
+          const result = {
+            success: false,
+            hasChanges: false,
+            error: null,
+            wasHardReset: false,
+            newCommitsCount: 0,
+            diffStat: null,
+            MBTCoreChange: false,
+            changedFiles: []
+          };
+          const runOpts = { cwd: localPath, ...pipeOpts };
+          try {
+            const oldCommit = (await MBTPipeControl("git", ["rev-parse", "HEAD"], runOpts, 5000).catch(() => ({ stdout: "" }))).stdout.trim();
+            try {
+              if (process.platform === "win32" && probeWinEolKeys().length > 0) await MBTPipeControl("git", ["update-index", "--refresh"], runOpts, 20000).catch(() => {});
+              await MBTPipeControl("git", ["pull", "origin", branch, "--ff-only", "--progress"], runOpts, pullTimeout);
+              result.success = true;
+            } catch (err) {
+              const stderr = (err.rawStderr || err.stderr || "").toLowerCase();
+              const isConflict = [
+                "not possible to fast-forward",
+                "diverging branches",
+                "unrelated histories",
+                "needs merge",
+                "commit your changes or stash them",
+                "your local changes to the following files would be overwritten",
+                "untracked working tree files would be removed",
+                "please move or remove them before you merge"
+              ].some((k) => stderr.includes(k));
+              if (err.code !== 0 && isConflict) {
+                try {
+                  const fetchArgs = isShallowRepo(localPath) ? ["fetch", "--depth=1", "origin"] : ["fetch", "origin"];
+                  await MBTPipeControl("git", fetchArgs, runOpts, pullTimeout);
+                  await MBTPipeControl("git", ["reset", "--hard", `origin/${branch}`], runOpts);
+                  result.success = true;
+                  result.wasHardReset = true;
+                } catch (resetErr) {
+                  result.error = resetErr;
+                }
+              } else {
+                result.error = err;
+              }
+            }
+
+            if (result.success) {
+              const newCommit = (await MBTPipeControl("git", ["rev-parse", "HEAD"], runOpts, 5000).catch(() => ({ stdout: "" }))).stdout.trim();
+              if ((oldCommit && newCommit && oldCommit !== newCommit) || result.wasHardReset) {
+                result.hasChanges = true;
+                if (oldCommit && newCommit) {
+                  try {
+                    const numOut = (
+                      await MBTPipeControl("git", ["-c", "core.quotepath=false", "diff", "--numstat", "--no-renames", "--diff-filter=ACMR", oldCommit, newCommit], runOpts, 5000).catch(
+                        () => ({ stdout: "" })
+                      )
+                    ).stdout;
+                    const numRows = String(numOut || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => l.split("\t"));
+                    result.changedFiles = numRows.map((cols) => cols.slice(2).join("\t")).filter(Boolean);
+                    result.diffStat = {
+                      insertions: numRows.reduce((sum, cols) => sum + (/^\d+$/.test(cols[0] || "") ? Number(cols[0]) : 0), 0),
+                      deletions: numRows.reduce((sum, cols) => sum + (/^\d+$/.test(cols[1] || "") ? Number(cols[1]) : 0), 0)
+                    };
+                    result.newCommitsCount = parseInt((await MBTPipeControl("git", ["rev-list", "--count", `${oldCommit}..${newCommit}`], runOpts, 5000)).stdout.trim()) || 1;
+                    if (RepoNum === 1) result.MBTCoreChange = result.changedFiles.includes("咕咕牛图库管理器.js");
+                  } catch {}
+                } else result.newCommitsCount = 1;
+              }
+            }
+          } catch (fatalErr) {
+            result.error = fatalErr;
+          }
+          return result;
+        };
+
+        let syncResult = await executeSync(initialPipeOpts, modePullTimeout(mode));
+
+        if (!syncResult.success) {
+          const syncErrText = collectGitErr(syncResult.error);
+          const currentRemote = (await MBTPipeControl("git", ["remote", "get-url", "origin"], { cwd: localPath }).catch(() => ({ stdout: "未知" }))).stdout.trim() || "未知";
+          const originMirror = (DFC.F2Pool || []).find((p) => p.name !== "GitHub" && p.ClonePrefix && currentRemote.startsWith(p.ClonePrefix.replace(/\/$/, "")));
+          const originName = originMirror?.name || "GitHub";
+          const p1Strike = PoseidonSpear.strike(originName, syncErrText);
+          const isNetErr = !!syncResult.error && (Git_Timeout_Err_Codes.has(String(syncResult.error.code).toUpperCase()) || p1Strike.punished);
+
+          if (isNetErr) {
+            const repoPath = parseGitHubRepo(RepoUrl) || parseGitHubRepo(currentRemote);
+            const githubUrl = repoPath ? `https://github.com/${repoPath}.git` : "";
+            let orderNodes = [];
+            try {
+              const probeRows = await MiaoPluginMBT.TestCaVoice(Hades);
+              const survivors = probeRows.filter((r) => r.speed !== Infinity && r.name !== "GitHub");
+              if (survivors.length > 0) {
+                const gitJobs = survivors.map((row) =>
+                  MiaoPluginMBT.TestGitVoice(row.ClonePrefix, row.name, Hades)
+                    .then((res) => ({ name: row.name, gitResult: res }))
+                    .catch((err) => ({ name: row.name, gitResult: { success: false, error: err } }))
+                );
+                const gitRows = await Promise.all(gitJobs);
+                orderNodes = (await MiaoPluginMBT.AdaptiveSpeed(probeRows, gitRows, Hades)).filter((n) => n.name !== "GitHub");
+              } else {
+                orderNodes = (DFC.F2Pool || []).filter((n) => n.name !== "GitHub" && n.ClonePrefix).sort((a, b) => (a.priority || 999) - (b.priority || 999));
+              }
+            } catch {
+              orderNodes = (DFC.F2Pool || []).filter((n) => n.name !== "GitHub" && n.ClonePrefix).sort((a, b) => (a.priority || 999) - (b.priority || 999));
+            }
+
+            for (const winner of orderNodes) {
+              if (!repoPath || !winner.name || !winner.ClonePrefix || !PoseidonSpear.isLive(winner.name)) continue;
+              const newUrl = `${winner.ClonePrefix.replace(/\/$/, "")}/github.com/${repoPath}.git`;
+              try {
+                const cleanOpts = { ...initialPipeOpts, env: null, inheritEnv: false };
+                const mirrorOpts = { ...cleanOpts, gitConfigs: [...(cleanOpts.gitConfigs || []), ...remoteRelayConfigs(currentRemote, newUrl)] };
+                const lsResult = await MBTPipeControl("git", ["ls-remote", "--heads", "origin", branch], { cwd: localPath, ...mirrorOpts }, 8000).catch(() => ({ stdout: "" }));
+                if (!lsResult.stdout.trim()) continue;
+                syncResult = await executeSync(mirrorOpts, basePullTimeout);
+                if (syncResult.success) {
+                  state.autoSwitchedNode = winner.name;
+                  break;
+                }
+                PoseidonSpear.strike(winner.name, collectGitErr(syncResult.error));
+              } catch (err) {
+                PoseidonSpear.strike(winner.name, collectGitErr(err));
+              }
+            }
+
+            if (!syncResult.success && githubUrl) {
+              const stageRows = [
+                { opts: { inheritEnv: false, env: null } },
+                { opts: { inheritEnv: false, env: null, gitConfigs: ["http.version=HTTP/1.1", "http.proxy=", "https.proxy=", "core.gitProxy="] } }
+              ];
+              for (const stage of stageRows) {
+                try {
+                  const stageOpts = mergePipeOpts(initialPipeOpts, stage.opts);
+                  const directOpts = { ...stageOpts, gitConfigs: [...(stageOpts.gitConfigs || []), ...remoteRelayConfigs(currentRemote, githubUrl)] };
+                  syncResult = await executeSync(directOpts, 25000);
+                  if (syncResult.success) {
+                    state.autoSwitchedNode = "GitHub";
+                    break;
+                  }
+                } catch {}
+              }
+            }
+          }
+        }
+
+        Object.assign(state, syncResult);
+        if (e && !isScheduled && !syncResult.success) Promise.resolve(Pheme.send(e, `咕咕牛图库的 ${RepoName} 同步失败，请查看失败详情。`)).catch(() => {});
+
+        try {
+          const rawLog = (await MBTPipeControl("git", ["log", `-n ${RepoNum === 1 ? 5 : 3}`, `--date=${DFC.logDateFormat}`, `--pretty=format:%cd [%h]%n%s%n%b`], { cwd: localPath }, 5000)).stdout;
+          if (!rawLog) throw new Error("日志是空的，没有内容可以写");
+          const showcase = ShowcaseMod ?? (await ShowcaseModule().catch(() => null));
+          if (showcase?.FormatUpdateLogs) {
+            state.log = await showcase.FormatUpdateLogs(rawLog);
+          } else {
+            state.log = rawLog
+              .split(/(?=\d{2}-\d{2}\s\d{2}:\d{2}\s+\[)/)
+              .filter((s) => s.trim())
+              .map((entry) => {
+                const lines = entry.trim().split("\n");
+                const header = lines.shift() || "";
+                const subject = (lines.shift() || "").trim();
+                return {
+                  hash: (header.match(/\[([a-f0-9]+)\]/) || [])[1] || "N/A",
+                  date: (header.match(/^(\d{2}-\d{2}\s\d{2}:\d{2})/) || [])[1] ? `[${RegExp.$1}]` : "",
+                  commitTitle: subject,
+                  descriptionBodyHtml: "",
+                  isDescription: true,
+                  displayParts: [],
+                  groupedDisplayParts: [],
+                  commitScopeClass: "scope-default"
+                };
+              });
+          }
+        } catch {
+          state.log = [{ isDescription: true, commitTitle: "无有效提交记录或获取失败", hash: "N/A", date: "", commitPrefix: null, descriptionBodyHtml: "" }];
+        }
+
+        return state;
+      },
+      { id: `RepoWrite:${RepoNum}` }
+    );
+  }
+
   async Reconcile(e, isScheduled = false) {
     if (!isScheduled && !(await this.CheckInit(e))) return false;
     if (!isScheduled && e && !(await MiaoPluginMBT.OpsGate(e, "Reconcile"))) return true;
@@ -11216,14 +11069,12 @@ class MiaoPluginMBT extends plugin {
     const startTime = Date.now();
     try {
       let JavaScriptSyncStatus = false;
-
       const zzzIns = await Ananke.Audit(MiaoPluginMBT.Paths.ZZZPluginPath);
       const wavesIns = await Ananke.Audit(MiaoPluginMBT.Paths.WavesPluginPath);
       const repoContext = { zIn: zzzIns, wIn: wavesIns };
 
       const repo1State = await MiaoPluginMBT.GetRepoState(1, repoContext);
-      const Repo1Exists = repo1State?.exists;
-      if (!Repo1Exists) {
+      if (!repo1State?.exists) {
         if (!isScheduled && e) await Pheme.noRepo(e);
         return false;
       }
@@ -11231,66 +11082,55 @@ class MiaoPluginMBT extends plugin {
       const repo2State = await MiaoPluginMBT.GetRepoState(2, repoContext);
       const repo3State = await MiaoPluginMBT.GetRepoState(3, repoContext);
       const repo4State = await MiaoPluginMBT.GetRepoState(4, repoContext);
+      const isRepoMissing = [repo2State, repo3State, repo4State].some((state) => state?.isEnabled && !state?.exists);
 
-      const Repo2Exists = repo2State?.exists;
-      const Repo3Exists = repo3State?.exists;
-      const Repo4Exists = repo4State?.exists;
-
-      const hasMissingRepo = [repo2State, repo3State, repo4State].some((state) => state?.isEnabled && !state?.exists);
-
-      if (hasMissingRepo && !isScheduled && e) {
-        await Pheme.quote(e, "咕咕牛部分附属仓库未下载，建议先`#下载咕咕牛`补全。");
-      }
-
+      if (isRepoMissing && !isScheduled && e) await Pheme.quote(e, "咕咕牛还有几个附属仓库没下载，先发 #下载咕咕牛 补全就行。");
       if (!isScheduled && e) await Pheme.quote(e, "咕咕牛开始检查更新...");
 
       const globalSenseChain = await MiaoPluginMBT.acquireChain(Hades);
-
       const reportResults = [];
       let allSuccess = true;
-      let HasAnyChanges = false;
+      let isAnyChanged = false;
       const errorList = [];
-      const PreIndex = await MiaoPluginMBT.SnapIndex(Hades);
+      const showcase = ShowcaseMod ?? (await ShowcaseModule().catch(() => null));
+      const preIndex = (await showcase?.SnapIndex?.(Hades)) ?? null;
 
       const deployRepoResult = async (repoNum, localPath, repoDisplayName, MBTKey, DefKey, targetBranch, isCore = false, senseChain) => {
         if (repoNum === 4) {
           await Nomos.ModuleOps(localPath, "zzz", "check");
           await Nomos.ModuleOps(localPath, "waves", "check");
         }
-
         const targetUrl = MiaoPluginMBT.MBTConfig?.[MBTKey] || DFC[DefKey || MBTKey];
         const result = await MiaoPluginMBT.UpstreamSyncRepo(isCore ? e : null, repoNum, localPath, repoDisplayName, targetUrl, targetBranch, isScheduled, Hades, senseChain);
         allSuccess &&= result.success;
-        HasAnyChanges ||= result.hasChanges;
+        isAnyChanged ||= result.hasChanges;
 
         if (!result.success && result.error) {
           const formattedError = DocHub._diagnose(`更新${repoDisplayName}`, result.error, "");
-          let errorReportText = `--- ${repoDisplayName} 更新失败 ---\n`;
-          errorReportText += `${formattedError.summary}\n\n`;
-          errorReportText += `**可能原因与建议**\n${formattedError.suggestions}\n\n`;
-          if (result.error.stderr || result.error.stdout) {
-            errorReportText += `**相关Git输出**\n${formattedError.contextInfo}`;
-          }
+          let errorReportText = `--- ${repoDisplayName} 更新失败 ---\n${formattedError.summary}\n\n**可能原因与建议**\n${formattedError.suggestions}\n\n`;
+          if (result.error.stderr || result.error.stdout) errorReportText += `**相关Git输出**\n${formattedError.contextInfo}`;
           errorList.push(errorReportText);
         }
 
-        let statusText = "";
-        if (result.success) {
-          if (result.autoSwitchedNode) statusText = `更新成功(切换至${result.autoSwitchedNode})`;
-          else if (result.wasHardReset) statusText = "本地冲突(强制同步)";
-          else if (result.hasChanges) statusText = "更新成功";
-          else statusText = "已是最新";
-        } else statusText = "更新失败";
+        const statusText = !result.success
+          ? "更新失败"
+          : result.autoSwitchedNode
+            ? `更新成功(切换至${result.autoSwitchedNode})`
+            : result.wasHardReset
+              ? "本地冲突(强制同步)"
+              : result.hasChanges
+                ? "更新成功"
+                : "已是最新";
 
-        let statusClass = "";
-        if (result.success) {
-          if (result.autoSwitchedNode) statusClass = "status-auto-switch";
-          else if (result.wasHardReset) statusClass = "status-hard-synced";
-          else if (result.hasChanges) statusClass = "status-ok";
-          else statusClass = "status-no-change";
-        } else {
-          statusClass = "status-fail";
-        }
+        const statusClass = !result.success
+          ? "status-fail"
+          : result.autoSwitchedNode
+            ? "status-auto-switch"
+            : result.wasHardReset
+              ? "status-hard-synced"
+              : result.hasChanges
+                ? "status-ok"
+                : "status-no-change";
 
         let currentSha = "获取失败";
         try {
@@ -11298,7 +11138,7 @@ class MiaoPluginMBT extends plugin {
           currentSha = shaResult.stdout.trim();
         } catch {}
 
-        const hasValidLogs = Array.isArray(result.log) && result.log.length > 0 && result.log[0] && result.log[0].hash !== "N/A";
+        const isLogValid = Array.isArray(result.log) && result.log.length > 0 && result.log[0] && result.log[0].hash !== "N/A";
         const shouldHighlight = (statusClass === "status-ok" || statusClass === "status-hard-synced" || statusClass === "status-auto-switch") && result.newCommitsCount > 0;
         return {
           name: repoDisplayName,
@@ -11312,8 +11152,8 @@ class MiaoPluginMBT extends plugin {
           commitSha: currentSha,
           diffStat: result.diffStat,
           hasChanges: result.hasChanges,
-          hasValidLogs: hasValidLogs,
-          shouldHighlight: shouldHighlight,
+          hasValidLogs: isLogValid,
+          shouldHighlight,
           MBTCoreChange: result.MBTCoreChange || false,
           repoPath: localPath,
           changedFiles: result.changedFiles || []
@@ -11321,21 +11161,21 @@ class MiaoPluginMBT extends plugin {
       };
 
       const branch = MiaoPluginMBT.MBTConfig.RepoBranch || DFC.RepoBranch;
-      const nomosContext = { zIn: zzzIns, wIn: wavesIns };
-      const activeRepos = Nomos.ActiveScope(MiaoPluginMBT.MBTConfig, nomosContext);
+      const activeRepos = Nomos.ActiveScope(MiaoPluginMBT.MBTConfig, repoContext);
       const activeRepoIds = new Set(activeRepos.map((r) => r.id));
 
       reportResults.push(await deployRepoResult(1, MiaoPluginMBT.Paths.MountRepoPath, Repo1, "Main_Github_URL", "Main_Github_URL", branch, true, globalSenseChain));
 
       const repo1Result = reportResults.find((r) => r.name === Repo1);
       if (repo1Result && repo1Result.success) {
+        if (repo1Result.hasChanges) void NoticeMod?.resume?.({ scanNow: true }).catch(() => {});
         JavaScriptSyncStatus = await MiaoPluginMBT.SSF();
       }
 
       const Ass_Repo_Configs = [
-        { id: 2, pathKey: "MountRepoPath2", name: Repo2, configKey: "Ass_Github_URL", exists: Repo2Exists },
-        { id: 3, pathKey: "MountRepoPath3", name: Repo3, configKey: "Ass2_Github_URL", exists: Repo3Exists },
-        { id: 4, pathKey: "MountRepoPath4", name: Repo4, configKey: "Ass3_Github_URL", exists: Repo4Exists }
+        { id: 2, pathKey: "MountRepoPath2", name: Repo2, configKey: "Ass_Github_URL", exists: repo2State?.exists },
+        { id: 3, pathKey: "MountRepoPath3", name: Repo3, configKey: "Ass2_Github_URL", exists: repo3State?.exists },
+        { id: 4, pathKey: "MountRepoPath4", name: Repo4, configKey: "Ass3_Github_URL", exists: repo4State?.exists }
       ];
 
       for (const cfg of Ass_Repo_Configs) {
@@ -11350,11 +11190,9 @@ class MiaoPluginMBT extends plugin {
         }
       }
 
-      if (allSuccess && HasAnyChanges) {
+      if (allSuccess && isAnyChanged) {
         await MiaoPluginMBT.HydrateCore(e, isScheduled, Hades);
-        Tianshu.UpdateStats(Hades).catch((err) => {
-          Hades.E(`更新后刷新仓库统计缓存失败:`, err);
-        });
+        Tianshu.UpdateStats(Hades).catch((err) => Hades.E(`更新后刷新仓库统计缓存失败:`, err));
       }
 
       let ConfigChanged = false;
@@ -11368,110 +11206,23 @@ class MiaoPluginMBT extends plugin {
           }
         }
       }
-
-      if (ConfigChanged) {
-        await Ananke.SaveConfig(MiaoPluginMBT.Paths.ConfigFilePath, MiaoPluginMBT.MBTConfig, Hades);
-      }
+      if (ConfigChanged) await Ananke.SaveConfig(MiaoPluginMBT.Paths.ConfigFilePath, MiaoPluginMBT.MBTConfig, Hades);
 
       duration = ((Date.now() - startTime) / 1000).toFixed(1);
-      const now = new Date();
-      const reportTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}   ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-
-      let summaryText = "";
-      if (allSuccess) {
-        if (HasAnyChanges) {
-          summaryText = "所有仓库更新检查完成，部分仓库有更新！";
-          Hades.D(`检测到图库变更，正在刷新元数据缓存...`);
-          const newData = await MiaoPluginMBT.ImgMetaAC(true, Hades);
-          await MiaoPluginMBT.GenerateList(newData, Hades);
-          Hades.D(`缓存刷新完成，当前索引图片数: ${newData.length}`);
-        } else {
-          summaryText = "所有仓库更新检查完成，均已是最新版本！";
-        }
-      } else {
-        summaryText = "更新过程中遇到问题，请检查日志！";
+      const reporter = showcase ?? ShowcaseMod ?? (await ShowcaseModule().catch(() => null));
+      if (reporter?.DeliverUpdateReport) {
+        await reporter.DeliverUpdateReport({ e, isScheduled, duration, reportResults, allSuccess, isAnyChanged, errorList, preIndex, javaScriptSyncStatus: JavaScriptSyncStatus, logger: Hades });
+      } else if (!isScheduled && e) {
+        const brief = reportResults.map((r) => `${r.name}: ${r.statusText}`).join("\n");
+        await Pheme.send(e, `${allSuccess ? "更新检查完成" : "更新过程中遇到问题"}（展示模块未就绪）：\n${brief}`).catch(() => {});
+        if (JavaScriptSyncStatus) await Pheme.quote(e, "咕咕牛的部分功能更新了，重启一次机器人就能全部生效。").catch(() => {});
       }
 
-      const NewShots = HasAnyChanges ? await MiaoPluginMBT.PickShots(reportResults, PreIndex, Hades) : [];
-
-      const ViewProps = {
-        duration,
-        results: reportResults,
-        allSuccess,
-        HasAnyChanges,
-        reportTime: reportTime,
-        summaryText: summaryText
-      };
-
-      let imgBuffer = null;
-      const notifyStatus = isScheduled && ViewProps.HasAnyChanges;
-      const UpdateRenderFlag = (!isScheduled && e) || notifyStatus;
-
-      if (UpdateRenderFlag) {
-        imgBuffer = await Morpheus.shot("Update", {
-          tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "sync", "update.html"),
-          data: ViewProps,
-          logger: Hades,
-          pageBoundingRect: { selector: ".capture-frame" },
-          MorpheusSignal: true
-        });
-      }
-
-      if (imgBuffer) {
-        const imgSegment = MiaoPluginMBT.ToImgSeg(imgBuffer);
-        if (!isScheduled && e) {
-          await Pheme.send(e, imgSegment);
-          await MiaoPluginMBT.SendShots(e, isScheduled, NewShots, Hades);
-
-          if (!allSuccess && errorList.length > 0) {
-            await common.sleep(500);
-            try {
-              await Pheme.forward(e, errorList, "咕咕牛更新失败详情");
-            } catch (fwdError) {
-              Hades.E(`发送详细错误合并消息失败:`, fwdError);
-              await Pheme.genFail(e, "errorReport");
-            }
-          }
-        } else if (notifyStatus) {
-          await MiaoPluginMBT.SendMasterMsg(imgSegment, e, 0, Hades);
-          await MiaoPluginMBT.SendShots(e, isScheduled, NewShots, Hades);
-          if (!allSuccess && errorList.length > 0) {
-            await MiaoPluginMBT.SendMasterMsg(await common.makeForwardMsg(e, errorList, "咕咕牛定时更新失败详情"), e, 1000, Hades);
-          }
-        }
-      } else {
-        if (UpdateRenderFlag) {
-          let ReliefMsg = `更新检查完成 (图片生成失败)。\n`;
-          reportResults.forEach((res) => {
-            ReliefMsg += `${res.name}: ${res.statusText}\n`;
-            if (res.error && res.error.message) ReliefMsg += `  错误: ${res.error.message.split("\n")[0]}\n`;
-          });
-
-          if (e && !isScheduled) await Pheme.send(e, ReliefMsg);
-          else if (notifyStatus) await MiaoPluginMBT.SendMasterMsg(ReliefMsg, e, 0, Hades);
-        } else if (!isScheduled && e && !ViewProps.HasAnyChanges && ViewProps.allSuccess) {
-          await Pheme.quote(e, "更新检查完成，图库已是最新。");
-        }
-      }
-
-      if (JavaScriptSyncStatus) {
-        const ResMsg = `检测到插件核心逻辑已更新！为确保所有功能正常建议重启机器人。`;
-        if (!isScheduled && e) {
-          await Pheme.quote(e, ResMsg).catch((err) => Hades.E("发送重启建议消息失败:", err));
-        } else if (notifyStatus) {
-          await MiaoPluginMBT.SendMasterMsg(ResMsg);
-        }
-      }
-
-      Hades.D(`更新流程结束，耗时 ${duration} 秒。`);
-      return HasAnyChanges;
+      if (isAnyChanged) void MiaoPluginMBT._refreshPanelSource(Hades, true).catch(() => {});
+      return isAnyChanged;
     } catch (error) {
       Hades.E(`更新流程顶层异常:`, error);
       if (!isScheduled && e) await DocHub.report(e, "更新咕咕牛", error, `耗时: ${duration}s`, Hades);
-      else {
-        const Report = DocHub._diagnose("更新咕咕牛(定时)", error, "");
-        Hades.E(`--- 定时更新顶层失败 ----\n${Report.summary}\n${Report.suggestions}\n---`);
-      }
       return false;
     }
   }
@@ -11485,14 +11236,16 @@ class MiaoPluginMBT extends plugin {
 
     await Pheme.quote(e, "开始重置图库，正在清理文件...");
 
+    const oldNotice = NoticeMod;
+    NoticeMod = null;
+    await oldNotice?.dispose?.();
+
     const obliteratePaths = [
       MiaoPluginMBT.CowCooRepoRoot,
       MiaoPluginMBT.Paths.oldOpsPath,
       ...["Miao-Plugin-MBT", "Miao-Plugin-MBT-2", "Miao-Plugin-MBT-3", "Miao-Plugin-MBT-4", "CowCoo"].map((dir) => path.join(YzPath, "resources", dir)),
       ...["GuTools", "CooWeb"].map((dir) => path.join(YzPath, "plugins", dir))
     ];
-
-    const purgePaths = getCreTargets();
 
     const cleanTempHtml = async () => {
       const targets = await getTempHtmlTargets();
@@ -11510,24 +11263,20 @@ class MiaoPluginMBT extends plugin {
 
     const cleanKeysword = async () => {
       if (typeof redis === "undefined") return { count: 0 };
-      try {
-        const keys = await redis.keys("CowCoo:*");
-        if (keys && keys.length > 0) {
-          let deletedCount = 0;
-          for (const key of keys) {
-            try {
-              await redis.del(key);
-              deletedCount++;
-            } catch (delErr) {
-              Hades.W(`重置失败Redis: ${key}`, delErr.message);
-            }
+      const keys = await redis.keys("CowCoo:*");
+      if (keys && keys.length > 0) {
+        let deletedCount = 0;
+        for (const key of keys) {
+          try {
+            await redis.del(key);
+            deletedCount++;
+          } catch (delErr) {
+            Hades.W(`重置失败Redis: ${key} ${delErr.message}`);
           }
-          return { count: deletedCount };
         }
-        return { count: 0 };
-      } catch (err) {
-        throw err;
+        return { count: deletedCount };
       }
+      return { count: 0 };
     };
 
     const startTime = Date.now();
@@ -11536,9 +11285,9 @@ class MiaoPluginMBT extends plugin {
       try {
         const result = await action();
         if (result && typeof result === "object" && Object.prototype.hasOwnProperty.call(result, "success")) {
-          if (!result.success) throw result.error || new Error("失败");
+          if (!result.success) throw result.error || new Error("这一步没做成，没有更多细节");
         } else if (result === false) {
-          throw new Error("失败");
+          throw new Error("这一步没做成，没有更多细节");
         }
         return { type, path: displayPath, success: true };
       } catch (error) {
@@ -11549,7 +11298,7 @@ class MiaoPluginMBT extends plugin {
 
     const tasks = [
       ...obliteratePaths.map((p) => ({ type: "Delete", displayPath: path.basename(p), action: () => Ananke.obliterate(p, 3, 500) })),
-      ...purgePaths.map((p) => ({ type: "Purge", displayPath: path.basename(p), action: () => Ananke.purge(p, Hades) })),
+      { type: "Purge", displayPath: "sync_snapshot", action: () => Ananke.revokeSnapshot(Hades) },
       { type: "Temp", displayPath: "html_cache", action: cleanTempHtml },
       { type: "Temp", displayPath: "CowCoo", action: cleanTempCowCoo },
       { type: "Keyword", displayPath: "CowCoo_keys", action: cleanKeysword }
@@ -11557,16 +11306,19 @@ class MiaoPluginMBT extends plugin {
 
     const results = await Promise.all(tasks.map(runTask));
 
-    await MiaoPluginMBT.MetaMutex.run(async () => {
-      MiaoPluginMBT.MBTConfig = {};
-      MiaoPluginMBT._MetaCache = Object.freeze([]);
-      MBTCF.reset();
-      MiaoPluginMBT._AliasData = null;
-      MiaoPluginMBT._applyLifecycleState(MiaoPluginMBT.LifecycleStates.UNINITIALIZED);
-      MiaoPluginMBT.InitPromise = null;
-      this.PFSCReady = false;
-      MiaoPluginMBT._remoteBanCount = 0;
-    });
+    await MiaoPluginMBT.MetaMutex.run(
+      async () => {
+        MiaoPluginMBT.MBTConfig = {};
+        MiaoPluginMBT._MetaCache = Object.freeze([]);
+        (FilterMod ?? _FilterStub).reset();
+        MiaoPluginMBT._AliasData = null;
+        MiaoPluginMBT._applyLifecycleState(MiaoPluginMBT.LifecycleStates.UNINITIALIZED);
+        MiaoPluginMBT.InitPromise = null;
+        this.PFSCReady = false;
+        MiaoPluginMBT._remoteBanCount = 0;
+      },
+      { id: "ResetCore", ttl: 30000, wait: 30000 }
+    );
 
     const failures = results.filter((r) => !r.success).map((r) => `${r.type} ${r.path} (${r.error?.message || "Failed"})`);
 
@@ -11575,7 +11327,7 @@ class MiaoPluginMBT extends plugin {
     if (failures.length === 0) {
       await Pheme.quote(e, `重置完成！所有相关文件和缓存都清理干净啦 (耗时 ${duration}s)。`);
     } else {
-      Hades.W(`重置过程存在部分失败:`, failures);
+      Hades.W(`重置过程存在部分失败: [${failures.join(", ")}]`);
       const syntheticError = new Error(`部分清理任务失败:\n${failures.join("\n")}`);
       await DocHub.report(e, "重置咕咕牛 (部分失败)", syntheticError, `耗时: ${duration}s`);
     }
@@ -11585,780 +11337,91 @@ class MiaoPluginMBT extends plugin {
 
   async CheckStatus(e) {
     if (!(await this.CheckInit(e))) return true;
-    const logger = getHades(this.logger);
-    const repo1Exists = await MiaoPluginMBT.ICI();
-    if (!repo1Exists) return Pheme.noRepo(e);
-
-    try {
-      const context = await Nomos.getContext();
-      const activeRepos = Nomos.ScanQueue(MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
-
-      const auditPromises = activeRepos.map((repo) => Ananke.Audit(repo.gitPath).then((exists) => (exists ? { ...repo, exists } : null)));
-      const ScanRepos = (await Promise.all(auditPromises)).filter(Boolean).map((r) => ({ name: String(r.num), path: r.path, exists: true }));
-      const worker = await HotModule.load("worker", { dirNames: Nomos.DirNames });
-      const repoTasks = ScanRepos.map((r) =>
-        Promise.all([Tianshu.ResolveGitNode(r.path), Ananke.measure(path.join(r.path, ".git")), Nomos.getRepoStatus(r.path).then((res) => res.sha.slice(0, 15))])
-      );
-
-      const [scanResults, diskStats, robotSizeRaw, installStats, ...repoResults] = await Promise.all([
-        worker.run("SCAN_STATS", ScanRepos),
-        statfs(MiaoPluginMBT.Paths.YzPath).catch(() => ({ blocks: 0, bsize: 0, bfree: 0 })),
-        Ananke.measure(MiaoPluginMBT.Paths.YzPath),
-        Ananke.stat(MiaoPluginMBT.Paths.MountRepoPath).catch(() => null),
-        ...repoTasks
-      ]);
-
-      const Universe = Nomos.Universe;
-      const KeyDir = {};
-      for (const [k, v] of Object.entries(Universe)) {
-        KeyDir[v.dirName] = k;
-      }
-
-      const statsData = {
-        meta: { roles: 0, images: 0, games: {}, gameRoles: {} },
-        scan: {
-          roles: 0,
-          images: 0,
-          gameImages: {},
-          gameRoles: {},
-          gameSizes: {},
-          gameSizesFormatted: {},
-          size: 0,
-          gitSize: 0,
-          filesSize: 0,
-          sizeFormatted: "0 B",
-          gitSizeFormatted: "0 B",
-          filesSizeFormatted: "0 B"
-        },
-        repos: {}
-      };
-
-      Object.values(Universe).forEach((meta) => {
-        const cnName = meta.name;
-        statsData.scan.gameImages[cnName] = 0;
-        statsData.scan.gameRoles[cnName] = 0;
-        statsData.scan.gameSizes[cnName] = 0;
-        statsData.scan.gameSizesFormatted[cnName] = "0 B";
-      });
-
-      let GitWorkingSize = 0;
-
-      ScanRepos.forEach((repo, index) => {
-        const data = scanResults[repo.name] || { summary: { filesSize: 0 }, games: {} };
-        const [nodeName, gitSize, currentSha] = repoResults[index] || ["未知", 0, "N/A"];
-
-        GitWorkingSize += gitSize;
-
-        statsData.repos[repo.name] = {
-          name: [Repo1, Repo2, Repo3, Repo4][parseInt(repo.name) - 1],
-          nodeName: nodeName,
-          sha: currentSha,
-          exists: true,
-          filesSize: data.summary.filesSize,
-          gitSize: gitSize,
-          filesSizeFormatted: "计算中...",
-          gitSizeFormatted: "计算中...",
-          sizeFormatted: "计算中..."
-        };
-
-        for (const [dirName, gameStats] of Object.entries(data.games)) {
-          const gameKey = KeyDir[dirName];
-          if (gameKey) {
-            const cnName = Universe[gameKey].name;
-            statsData.scan.gameRoles[cnName] += gameStats.roles;
-            statsData.scan.gameImages[cnName] += gameStats.images;
-            statsData.scan.gameSizes[cnName] += gameStats.size;
-            statsData.scan.roles += gameStats.roles;
-            statsData.scan.images += gameStats.images;
-            statsData.scan.filesSize += gameStats.size;
-          }
-        }
-      });
-      const fmtTasks = [];
-      for (const cnName of Object.keys(statsData.scan.gameSizes)) {
-        fmtTasks.push(Ananke.measure(statsData.scan.gameSizes[cnName], true).then((s) => (statsData.scan.gameSizesFormatted[cnName] = s)));
-      }
-      for (const repoName of Object.keys(statsData.repos)) {
-        const r = statsData.repos[repoName];
-        fmtTasks.push(Ananke.measure(r.filesSize, true).then((s) => (r.filesSizeFormatted = s)));
-        fmtTasks.push(Ananke.measure(r.gitSize, true).then((s) => (r.gitSizeFormatted = s)));
-        fmtTasks.push(Ananke.measure(r.filesSize + r.gitSize, true).then((s) => (r.sizeFormatted = s)));
-      }
-      statsData.scan.gitSize = GitWorkingSize;
-      statsData.scan.size = statsData.scan.filesSize + GitWorkingSize;
-      fmtTasks.push(Ananke.measure(GitWorkingSize, true).then((s) => (statsData.scan.gitSizeFormatted = s)));
-      fmtTasks.push(Ananke.measure(statsData.scan.size, true).then((s) => (statsData.scan.sizeFormatted = s)));
-      fmtTasks.push(Ananke.measure(statsData.scan.filesSize, true).then((s) => (statsData.scan.filesSizeFormatted = s)));
-      let RobotSize = robotSizeRaw;
-      let robotSizeFormatted = "0 B";
-      fmtTasks.push(Ananke.measure(RobotSize, true).then((s) => (robotSizeFormatted = s)));
-      await Promise.all(fmtTasks);
-      if (MiaoPluginMBT._MetaCache) {
-        statsData.meta.images = MiaoPluginMBT._MetaCache.length;
-        const roleSet = new Set();
-        const gameRoleSets = {};
-        Object.values(Universe).forEach((m) => (gameRoleSets[m.name] = new Set()));
-        MiaoPluginMBT._MetaCache.forEach((item) => {
-          if (item.CREName) {
-            roleSet.add(item.CREName);
-            const gameKey = KeyDir[item.storagebox_type];
-            if (gameKey) {
-              const cnName = Universe[gameKey].name;
-              statsData.meta.games[cnName] = (statsData.meta.games[cnName] || 0) + 1;
-              gameRoleSets[cnName].add(item.CREName);
-            }
-          }
-        });
-        statsData.meta.roles = roleSet.size;
-        Object.entries(gameRoleSets).forEach(([k, v]) => (statsData.meta.gameRoles[k] = v.size));
-      }
-      const diskSize = diskStats.blocks * diskStats.bsize;
-      const diskFree = diskStats.bfree * diskStats.bsize;
-      const diskUsed = diskSize - diskFree;
-      let installationTime = "N/A",
-        insDaysText = "";
-      if (installStats) {
-        installationTime = new Date(installStats.birthtime).toLocaleString("zh-CN", { hour12: false });
-        insDaysText = Math.floor((Date.now() - installStats.birthtimeMs) / 86400000).toString();
-      }
-      const corpusSize = statsData.scan.filesSize;
-      const pluginSize = statsData.scan.size;
-      const Footprint = {};
-      for (const [key, meta] of Object.entries(Universe)) {
-        const cnName = meta.name;
-        Footprint[key] = {
-          percentage: corpusSize > 0 ? (((statsData.scan.gameSizes[cnName] || 0) / corpusSize) * 100).toFixed(2) : 0,
-          size: {
-            raw: statsData.scan.gameSizes[cnName] || 0,
-            display: statsData.scan.gameSizesFormatted[cnName]
-          }
-        };
-      }
-      Footprint.HostPlugin = {
-        percentage: RobotSize > 0 ? ((pluginSize / RobotSize) * 100).toFixed(2) : 0,
-        sizeFormatted: await Ananke.measure(pluginSize, true)
-      };
-      Footprint.Contents = {
-        raw: corpusSize,
-        display: statsData.scan.filesSizeFormatted
-      };
-      Footprint.GitCache = {
-        raw: GitWorkingSize,
-        display: statsData.scan.gitSizeFormatted
-      };
-      Footprint.Occupancy = {
-        raw: pluginSize,
-        display: statsData.scan.sizeFormatted
-      };
-      const robotChartData = {
-        size: {
-          raw: RobotSize,
-          display: robotSizeFormatted
-        },
-        sizeFormatted: robotSizeFormatted
-      };
-      const ViewProps = {
-        stats: statsData,
-        config: {
-          pflLevel: MiaoPluginMBT.MBTConfig.PFL_Ops ?? DFC.PFL_Ops,
-          pflDesc: PFL.getDescription(MiaoPluginMBT.MBTConfig.PFL_Ops ?? DFC.PFL_Ops),
-          aiStatusText: (MiaoPluginMBT.MBTConfig.Ai ?? true) ? "开启" : "关闭",
-          aiEnabled: MiaoPluginMBT.MBTConfig.Ai ?? true,
-          easterEggStatusText: (MiaoPluginMBT.MBTConfig.EasterEgg ?? true) ? "开启" : "关闭",
-          easterEggEnabled: MiaoPluginMBT.MBTConfig.EasterEgg ?? true,
-          layoutStatusText: (MiaoPluginMBT.MBTConfig.layout ?? true) ? "开启" : "关闭",
-          layoutEnabled: MiaoPluginMBT.MBTConfig.layout ?? true,
-          installationTime,
-          insDaysText,
-          remoteBansCount: MiaoPluginMBT._remoteBanCount || 0,
-          activeBans: MiaoPluginMBT._activeBanSet?.size ?? 0,
-          userBans: MiaoPluginMBT._userBanSet?.size ?? 0,
-          purifiedBans: Math.max(0, (MiaoPluginMBT._activeBanSet?.size ?? 0) - (MiaoPluginMBT._userBanSet?.size ?? 0))
-        },
-        diskChartData: {
-          size: diskSize,
-          usedSize: diskUsed,
-          freeSize: diskFree,
-          sizeFormatted: await Ananke.measure(diskSize, true),
-          usedSizeFormatted: await Ananke.measure(diskUsed, true),
-          freeSizeFormatted: await Ananke.measure(diskFree, true),
-          usedPercentage: diskSize > 0 ? ((diskUsed / diskSize) * 100).toFixed(2) : 0,
-          chartValues: [diskUsed, diskFree]
-        },
-        Footprint: Footprint,
-        robotChartData: robotChartData,
-        JSON: JSON,
-        Date: Date
-      };
-      const Hades = getHades(this.logger);
-      const imgBuffer = await Morpheus.shot("Status", {
-        tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "tools", "status.html"),
-        data: ViewProps,
-        logger: Hades,
-        pageBoundingRect: { selector: ".container" },
-        MorpheusSignal: true,
-        padding: 25,
-        Transparent_Background: true
-      });
-      if (imgBuffer) {
-        await Pheme.img(e, imgBuffer, "状态面板图片发送失败已文本回执。", this.logger);
-      } else {
-        await Pheme.genFail(e, "status");
-      }
-      await this._TriggerMapGen(e, Hades);
-    } catch (error) {
-      await DocHub.report(e, "咕咕牛状态或地图", error);
+    const mod = ShowcaseMod ?? (await ShowcaseModule());
+    if (!mod?.CheckStatus) {
+      await Pheme.quote(e, "状态模块这次没加载出来，详情可以看后台日志。");
+      return true;
     }
-    return true;
+    return mod.CheckStatus(e, this.logger);
   }
 
-  async _TriggerMapGen(e, logger) {
-    const Hades = getHades(logger);
-    const tasks = [
-      { key: "gs", width: 1400 },
-      { key: "sr", width: 1400 },
-      { key: "zzz", width: 1000, optional: true },
-      { key: "waves", width: 1000, optional: true }
-    ];
-
-    const generatedImgs = [];
-
-    for (const task of tasks) {
-      if (task.optional) {
-        const targetPluginPath = task.key === "zzz" ? MiaoPluginMBT.Paths.ZZZPluginPath : MiaoPluginMBT.Paths.WavesPluginPath;
-        if (!targetPluginPath || !(await Ananke.Audit(targetPluginPath))) {
-          continue;
-        }
-      }
-
-      const imgBuffer = await MBTMapTileAss.render(task.key, task.width, Hades);
-
-      if (imgBuffer) {
-        generatedImgs.push(MiaoPluginMBT.ToImgSeg(imgBuffer));
-        if (generatedImgs.length < tasks.length) await common.sleep(300);
-      }
-    }
-
-    if (generatedImgs.length > 0) {
-      if (generatedImgs.length === 1) await Pheme.send(e, generatedImgs[0]);
-      else {
-        try {
-          await Pheme.forward(e, generatedImgs, "咕咕牛图库地图总览");
-          await common.sleep(1500);
-        } catch {
-          for (const img of generatedImgs) {
-            await Pheme.send(e, img);
-            await common.sleep(500);
-          }
-        }
-      }
-    }
+  static async _EngineDigest(logger) {
+    const panel = PanelMod?.snapshot?.() ?? { mode: Nomos.PanelMode, status: "missing", roles: 0, entries: 0 };
+    const apiOn = PanelApiMod?.snapshot?.()?.enabled === true;
+    const composite = panel.mode === "M0" ? "M0" : apiOn ? `${panel.mode}+M0` : panel.mode;
+    const modeText = panel.mode === "M2" ? "动态注入" : panel.mode === "M1" ? "创建副本" : "空载运行";
+    const panelLine = PanelApiMod?.digestLine?.() ?? (panel.status === "ready" ? `供图: ${composite} ${modeText} (${panel.roles} 角色 / ${panel.entries} 条目)` : `供图: ${composite} / ${panel.status}${panel.reason ? ` (${panel.reason})` : ""}`);
+    return `【引擎】\n${panelLine}`;
   }
 
   async MuB(e) {
     if (!(await this.CheckInit(e))) return true;
-
-    const msg = e.msg.trim();
-    const isMaster = e.isMaster;
-    const logger = getHades(this.logger);
-
-    const getThumbPath = async (imgPath) => {
-      const absolutePath = await MiaoPluginMBT.FsQuery(imgPath);
-      return toFileUrl(absolutePath);
-    };
-
-    const pageMatch = msg.match(/^#(?:ban|咕咕牛封禁)列表(?:\s*(\d+))?$/i);
-    if (pageMatch) {
-      if (!isMaster && (msg.startsWith("#咕咕牛封禁 ") || msg.startsWith("#咕咕牛解禁 "))) {
-        return Pheme.noPerm(e);
-      }
-
-      const canContinue = await MiaoPluginMBT.OpsGate(e, "MuB_List");
-      if (!canContinue) return true;
-
-      const activeBanCount = MBTCF.activeBanSet.size;
-      if (activeBanCount === 0) return Pheme.emptyResult(e, "ban");
-
-      await Pheme.wait(e, `正在整理 ${activeBanCount} 项封禁记录，请稍候...`);
-
-      const PFLItems = [];
-      const disabledItems = [];
-      const sortedActiveBans = Array.from(MBTCF.activeBanSet).sort();
-
-      for (const imgPath of sortedActiveBans) {
-        if (MBTCF.userBanSet.has(imgPath)) disabledItems.push({ path: imgPath });
-        else PFLItems.push({ path: imgPath });
-      }
-
-      const Page_Size = MBTPagination.getPageSize("MuB");
-      const userBanCount = disabledItems.length;
-      const pageCount = Math.ceil(userBanCount / Page_Size);
-
-      for (let i = 0; i < pageCount; i++) {
-        const currentPage = i + 1;
-        const startIndex = i * Page_Size;
-        const pageItems = disabledItems.slice(startIndex, startIndex + Page_Size);
-
-        const VewItems = await Promise.all(
-          pageItems.map(async (item, index) => ({
-            displayIndex: startIndex + index + 1,
-            fileNameNoExt: path.basename(item.path).replace(/\.webp$/i, ""),
-            thumbnailPath: await getThumbPath(item.path)
-          }))
-        );
-
-        const ViewProps = {
-          emoji: "🚫",
-          listTypeName: "手动封禁",
-          listTypeClass: "manual",
-          items: VewItems,
-          count: userBanCount,
-          countDigits: String(userBanCount).split(""),
-          currentPage: currentPage,
-          pageCount: pageCount
-        };
-
-        const imgBuffer = await Morpheus.shot(`Ban-P${currentPage}`, {
-          tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "filter", "banlist.html"),
-          data: ViewProps,
-          logger: logger,
-          width: 1100,
-          pageBoundingRect: { selector: "body" },
-          Transparent_Background: true
-        });
-
-        if (imgBuffer) await Pheme.img(e, imgBuffer, "封禁列表图片发送失败已文本回执。", this.logger);
-        else await Pheme.send(e, `[❌ 手动封禁列表第 ${currentPage}/${pageCount} 页生成失败，请看日志]`);
-      }
-
-      if (PFLItems.length > 0) {
-        if (disabledItems.length > 0) await common.sleep(1000);
-
-        const purgedCount = PFLItems.length;
-        const pflPageCount = Math.ceil(purgedCount / Page_Size);
-        const forwardMsgs = [];
-
-        for (let i = 0; i < pflPageCount; i++) {
-          await MiaoPluginMBT.OpsGate(e, "MuB_Batch");
-
-          const currentPage = i + 1;
-          const startIndex = i * Page_Size;
-          const batchItems = PFLItems.slice(startIndex, startIndex + Page_Size);
-
-          const VewItems = await Promise.all(
-            batchItems.map(async (item, index) => {
-              const thumbnailPath = await getThumbPath(item.path);
-              const imgDataEntry = Tianshu._indexByGid.get(item.path);
-              const reasons = [];
-
-              if (imgDataEntry) {
-                const cfg = MiaoPluginMBT.MBTConfig;
-                const other = imgDataEntry.attributes?.other || [];
-                if (cfg.PFL_Ops > 0 && MBTCF._checkPFL(imgDataEntry, cfg.PFL_Ops)) reasons.push("净化");
-                if (cfg.Ai === false && other.includes("LLMCanvas")) reasons.push("Ai");
-                if (cfg.EasterEgg === false && other.includes("Egg")) reasons.push("彩蛋");
-                if (cfg.layout === false && imgDataEntry.attributes.PicType === "fs") reasons.push("横屏");
-              }
-              if (reasons.length === 0) reasons.push("规则");
-
-              return {
-                displayIndex: startIndex + index + 1,
-                fileNameNoExt: path.basename(item.path).replace(/\.webp$/i, ""),
-                thumbnailPath,
-                reasons: reasons
-              };
-            })
-          );
-
-          const ViewProps = {
-            Version,
-            emoji: "🌱",
-            listTypeName: "净化屏蔽",
-            listTypeClass: "purified",
-            items: VewItems,
-            countDigits: String(purgedCount).split(""),
-            currentPage: currentPage,
-            pageCount: pflPageCount
-          };
-
-          const imgBuffer = await Morpheus.shot(`PFL-P${currentPage}`, {
-            tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "filter", "banlist.html"),
-            data: ViewProps,
-            logger: logger,
-            width: 1100,
-            pageBoundingRect: { selector: "body" },
-            Transparent_Background: true
-          });
-
-          if (imgBuffer) forwardMsgs.push(MiaoPluginMBT.ToImgSeg(imgBuffer));
-          else forwardMsgs.push(`[❌ 净化屏蔽列表第 ${currentPage}/${pflPageCount} 页生成失败]`);
-        }
-
-        if (forwardMsgs.length > 0) {
-          try {
-            await Pheme.forward(e, forwardMsgs, `咕咕牛净化列表 (共${pflPageCount}页)`);
-          } catch (fwdError) {
-            Hades.E(`创建合并消息失败:`, fwdError);
-            for (const m of forwardMsgs) {
-              await Pheme.send(e, m);
-              await common.sleep(500);
-            }
-          }
-        }
-      }
+    const mod = FilterMod ?? (await FilterModule());
+    if (!mod?.MuB) {
+      Hades.E("封禁净化模块未加载:", new Error("模块对象为空"));
+      await Pheme.quote(e, "封禁管理这次没打开，详情可以看后台日志。");
       return true;
     }
-
-    const addMatch = msg.match(/^#咕咕牛封禁\s*(.+)/i);
-    const delMatch = msg.match(/^#咕咕牛解禁\s*(.+)/i);
-
-    if (addMatch || delMatch) {
-      if (!isMaster) return Pheme.noPerm(e);
-
-      const isAdding = !!addMatch;
-      const rawInput = (isAdding ? addMatch[1] : delMatch[1]).trim();
-      const actionVerb = isAdding ? "封禁" : "解禁";
-
-      try {
-        if (!rawInput) throw new Error("输入为空");
-
-        if (isAdding && MBTCF.secTagsCache.includes(rawInput)) {
-          try {
-            const { count, already } = await MBTCF.TagsBanMan(rawInput, MiaoPluginMBT._MetaCache, logger);
-            if (count > 0) {
-              setImmediate(() => MiaoPluginMBT.GenerateList(null, logger));
-              let reply = `操作完成！\n成功封禁了 ${count} 张带有 [${rawInput}] 标签的图片。`;
-              if (already > 0) reply += `\n另外有 ${already} 张之前已经被封禁了。`;
-              await Pheme.quote(e, reply);
-            } else {
-              await Pheme.quote(e, `所有带 [${rawInput}] 标签的图片（共 ${already} 张）之前都已经被封禁啦，或者没找到该标签图片。`);
-            }
-          } catch (err) {
-            Hades.E(`标签封禁失败:`, err);
-            await Pheme.quote(e, "保存封禁列表失败，请查看日志。");
-          }
-          return true;
-        }
-
-        const gidInput = /^\d{10}$/.test(rawInput) ? rawInput : "";
-        const parsedId = gidInput ? null : Tianshu.ParseID(rawInput);
-        if (!gidInput && !parsedId) throw new Error("编号格式无效");
-
-        const aliasResult = parsedId ? await Tianshu.NormalizeName(parsedId.mainName) : null;
-        const primaryName = aliasResult?.exists ? aliasResult.mainName : parsedId?.mainName;
-        const charImg = primaryName ? Tianshu._indexByCRE.get(primaryName) : null;
-        const Fingerprint = primaryName ? `${primaryName.toLowerCase()}gu${parsedId.imgNum}.webp` : "";
-
-        let imageData = gidInput
-          ? (MiaoPluginMBT._MetaCache ?? []).find((item) => String(item.gid ?? "") === gidInput)
-          : charImg?.find((img) => toPosix(img.path).toLowerCase().endsWith(`/${Fingerprint}`));
-
-        if (!imageData || !imageData.path) throw new Error("图片未找到");
-
-        const storagebox_type = imageData.storagebox_type;
-        for (const [key, meta] of Object.entries(Nomos.Universe)) {
-          if (storagebox_type === meta.dirName) {
-            const pluginPath = meta.pluginPath;
-            if (pluginPath && !(await Ananke.Audit(pluginPath))) {
-              const PluginLabelD = key === "zzz" ? "ZZZ-Plugin" : key === "waves" ? "waves-plugin" : "miao-plugin";
-              throw new Error(`插件未安装:${PluginLabelD}`);
-            }
-            break;
-          }
-        }
-
-        const RelativePath = toPosix(imageData.path);
-        const fileLabel = path.basename(RelativePath);
-
-        try {
-          if (isAdding) {
-            await MBTCF.AddManualBan(imageData.gid, RelativePath, logger);
-            await Pheme.quote(e, `${fileLabel} 🚫 封禁了~`);
-          } else {
-            await MBTCF.RemoveManualBan(imageData.gid, logger);
-            await Pheme.quote(e, `${fileLabel} ✅️ 好嘞，解封!`);
-            setImmediate(() => MiaoPluginMBT.RevertFile(RelativePath, logger));
-          }
-          setImmediate(() => MiaoPluginMBT.GenerateList(null, logger));
-        } catch (err) {
-          if (err.message === "TARGET_PURIFIED") {
-            const level = MiaoPluginMBT.MBTConfig.PFL_Ops ?? DFC.PFL_Ops;
-            await Pheme.quote(e, `⚠️ ${fileLabel} 受到当前的净化规则 (等级 ${level}) 屏蔽，无法进行手动操作。`);
-          } else if (err.message === "ALREADY_BANNED") {
-            await Pheme.quote(e, `${fileLabel} ❌️ 封禁已存在哦。`);
-          } else if (err.message === "NOT_FOUND") {
-            await Pheme.quote(e, `${fileLabel} ❓ 没找到哦 (可能未被封禁)。`);
-          } else {
-            Hades.E(`${actionVerb}操作异常:`, err);
-            await DocHub.report(e, `${actionVerb}图片`, err);
-            await Pheme.quote(e, `操作失败: ${err.message}`);
-          }
-        }
-      } catch (err) {
-        if (err.message === "输入为空") {
-          return Pheme.quote(e, `要${actionVerb}哪个图片呀？格式：#咕咕牛${actionVerb} 角色名+编号 / GID 或 #咕咕牛封禁 <二级标签>`);
-        }
-        if (err.message === "编号格式无效") {
-          return Pheme.quote(e, "格式好像不对哦，应该是 角色名+编号 (例如：花火1)");
-        }
-        if (err.message === "图片未找到") {
-          return Pheme.emptyResult(e, "img", rawInput);
-        }
-        if (err.message.startsWith("插件未安装")) {
-          const pluginLabel = err.message.split(":")[1] || "miao-plugin";
-          return Pheme.quote(e, `图库数据无记录: ${rawInput}。\n(插件 ${pluginLabel} 未安装)`);
-        }
-        Hades.E(`${actionVerb}未知异常:`, err);
-        await DocHub.report(e, `${actionVerb}图片`, err, `输入: ${rawInput}`);
-        await Pheme.quote(e, `操作失败: ${err.message}`);
-      }
-      return true;
-    }
-    return false;
+    return mod.MuB(e, this.logger);
   }
 
   static async QueryBanState(relativePath, logger) {
-    return MBTCF.isPurified(relativePath);
+    return (FilterMod ?? _FilterStub).isPurified(relativePath);
   }
 
   async QueryData(e) {
     if (!(await this.CheckInit(e))) return true;
-    if (!(await MiaoPluginMBT.ICI())) {
-      return Pheme.noRepo(e);
-    }
-
-    try {
-      const msg = e.msg.replace(/^#咕咕牛查看\s*/i, "").trim();
-      const data = await Tianshu.Search(msg);
-      if (!data) return true;
-      if (data.type === "dashboard") {
-        return Presenter.RenderDashboard(e, data.stats);
-      }
-
-      if (!(await MiaoPluginMBT.OpsGate(e, "QueryData"))) return true;
-      if (data.type === "help") return Pheme.quote(e, "想看哪个角色呀？格式：#咕咕牛查看 角色名/游戏名/标签 或 #咕咕牛查看 原神 火");
-      if (data.type === "empty") return Pheme.quote(e, data.msg);
-      if (data.type === "game_group") {
-        await Pheme.wait(e, `收到！将发送 ${data.title} 的 ${data.items.length} 个角色图库...`);
-        const cerberus = Cerberus.getInstance();
-        for (const charName of data.items) {
-          await cerberus.breath(10);
-          const charData = await Tianshu.Search(charName);
-          if (charData && charData.type === "character") {
-            await Presenter._PaginateFM(e, charData);
-          }
-        }
-        return true;
-      }
-
-      await Presenter._PaginateFM(e, data);
-      return true;
-    } catch (error) {
-      const logger = getHades(this.logger);
-      logger.E(`查看图库异常:`, error);
-      await DocHub.report(e, "查看图库", error, "", logger);
+    const mod = ShowcaseMod ?? (await ShowcaseModule());
+    if (!mod?.QueryData) {
+      await Pheme.quote(e, "查询模块这次没加载出来，详情可以看后台日志。");
       return true;
     }
+    return mod.QueryData(e, this.logger);
   }
 
   async VisSplashes(e) {
     if (!(await this.CheckInit(e))) return true;
-    const canContinue = await MiaoPluginMBT.OpsGate(e, "VisSplashes");
-    if (!canContinue) return true;
-
-    const match = e.msg.match(/^#可视化\s*(.+)$/i);
-    if (!match?.[1]) return Pheme.quote(e, "想可视化哪个角色呀？格式：#可视化角色名");
-    const roleNameInput = match[1].trim();
-
-    let primaryName = "";
-    const logger = getHades(this.logger);
-
-    try {
-      const aliasResult = await Tianshu.NormalizeName(roleNameInput);
-      primaryName = aliasResult.mainName || roleNameInput;
-
-      let roleFolderPath = null;
-      const SearchPaths = getCreTargets();
-      for (const targetDir of SearchPaths) {
-        if (!targetDir) continue;
-        const potentialPath = path.join(targetDir, primaryName);
-        if (await Ananke.Audit(potentialPath)) {
-          roleFolderPath = potentialPath;
-          break;
-        }
-      }
-
-      if (!roleFolderPath) {
-        Hades.W(`未在目标插件目录找到角色 '${primaryName}' 文件夹。`);
-        return Pheme.emptyResult(e, "role", primaryName);
-      }
-
-      const supportedExtensions = [".jpg", ".png", ".jpeg", ".webp", ".bmp"];
-      let allimgFiles = [];
-      try {
-        const entries = await Ananke.readDir(roleFolderPath);
-        allimgFiles = entries.filter((entry) => entry.isFile() && supportedExtensions.includes(path.extname(entry.name).toLowerCase())).map((entry) => entry.name);
-      } catch (readErr) {
-        Hades.E(`读取角色文件夹失败: ${roleFolderPath}`, readErr);
-        await DocHub.report(e, `可视化角色 ${primaryName}`, readErr, "读取角色文件夹失败");
-        return true;
-      }
-
-      if (allimgFiles.length === 0) {
-        Hades.W(`角色文件夹 ${roleFolderPath} 为空或不包含支持的图片格式。`);
-        return Pheme.emptyResult(e, "folder", primaryName);
-      }
-
-      allimgFiles.sort((a, b) => {
-        const numA = parseInt(a.match(/(\d+)\.\w+$/)?.[1] || "0");
-        const numB = parseInt(b.match(/(\d+)\.\w+$/)?.[1] || "0");
-        if (numA === numB) return a.localeCompare(b);
-        return numA - numB;
-      });
-
-      const Page_Size = MBTPagination.getPageSize("Vis");
-      const SplashCount = allimgFiles.length;
-      const pageCount = Math.ceil(SplashCount / Page_Size);
-      const pageCountNum = pageCount === 1 ? 2 : pageCount;
-
-      let waitMsg = `[${primaryName}] 有 ${SplashCount} 张面板图，正在生成可视化预览...`;
-      if (pageCount > 1) {
-        waitMsg = `[${primaryName}] 的图片过多 (共 ${SplashCount} 张)，将分 ${pageCount} 批生成预览，请注意查收...`;
-      }
-
-      await Pheme.wait(e, waitMsg);
-      await common.sleep(500);
-
-      for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
-        await MiaoPluginMBT.OpsGate(e, "VisRoleSplashes_Page");
-
-        const startIndex = (pageNum - 1) * Page_Size;
-        const currentFiles = allimgFiles.slice(startIndex, startIndex + Page_Size);
-
-        const VisCharaterdata = currentFiles.map((fileName, index) => ({
-          fileName: fileName.replace(/\.\w+$/, ""),
-          filePath: toFileUrl(path.join(roleFolderPath, fileName)),
-          originalIndex: startIndex + index,
-          isGu: /gu/i.test(fileName)
-        }));
-
-        const PluginRolePath = toPosix(roleFolderPath).toLowerCase();
-        const miaoRoot = toPosix(MiaoPluginMBT.Paths.MiaoPluginPath).toLowerCase();
-        const zzzRoot = toPosix(MiaoPluginMBT.Paths.ZZZPluginPath).toLowerCase();
-        const wavesRoot = toPosix(MiaoPluginMBT.Paths.WavesPluginPath).toLowerCase();
-        let originPlugin = null;
-        let originPluginKey = null;
-        if (PluginRolePath.startsWith(miaoRoot)) {
-          originPlugin = "Miao-Plugin";
-          originPluginKey = "miao";
-        } else if (PluginRolePath.startsWith(zzzRoot)) {
-          originPlugin = "ZZZ-Plugin";
-          originPluginKey = "zzz";
-        } else if (PluginRolePath.startsWith(wavesRoot)) {
-          originPlugin = "Waves-Plugin";
-          originPluginKey = "waves";
-        }
-
-        const folderSizeBytes = await Ananke.measure(roleFolderPath);
-        const folderSizeFormatted = await Ananke.measure(folderSizeBytes, true);
-        const totalDigits = String(SplashCount).split("");
-        const ViewProps = {
-          CREName: primaryName,
-          characterName: primaryName,
-          images: VisCharaterdata,
-          batchNum: pageNum,
-          pageCount: pageCountNum,
-          totalPages: pageCount,
-          odometer: totalDigits,
-          originPlugin: originPlugin,
-          originPluginKey: originPluginKey,
-          folderSize: folderSizeFormatted
-        };
-
-        const imgBuffer = await Morpheus.shot(`Vis-${primaryName}-P${pageNum}`, {
-          tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "filter", "visualize.html"),
-          data: ViewProps,
-          logger: logger,
-          navOpts: { waitUntil: "load", timeout: 45000 },
-          width: 1100,
-          pageBoundingRect: { selector: "body" },
-          Transparent_Background: true
-        });
-
-        if (imgBuffer) {
-          await Pheme.img(e, imgBuffer, "角色可视化图片发送失败已文本回执。", this.logger);
-        } else {
-          await Pheme.quote(e, `[❌ 第 ${pageNum}/${pageCount} 部分生成失败，请看日志]`);
-        }
-
-        if (pageNum < pageCount) {
-          await common.sleep(1000);
-        }
-      }
-    } catch (error) {
-      Hades.E(`处理角色 '${roleNameInput}' 时发生顶层错误:`, error);
-      await DocHub.report(e, `可视化角色 ${roleNameInput}`, error);
+    const mod = ShowcaseMod ?? (await ShowcaseModule());
+    if (!mod?.VisSplashes) {
+      await Pheme.quote(e, "可视化模块这次没加载出来，详情可以看后台日志。");
+      return true;
     }
-    return true;
-  }
-
-  async ExPhFile(e) {
-    if (ExportMod?.exportFile) return ExportMod.exportFile(e, (ev) => this.CheckInit(ev), this.logger);
-    if (!(await this.CheckInit(e))) return true;
-    return Pheme.notReady(e);
+    return mod.VisSplashes(e, this.logger);
   }
 
   async Help(e) {
     const isInstalled = Nomos.isDeployed;
     const logger = getHades(this.logger);
 
-    let HelpTpl = "";
-    const tplResult = await Nomos.getTemplate("help.html");
-    if (tplResult.success && tplResult.data) {
-      HelpTpl = tplResult.data;
-    }
-
-    if (HelpTpl) {
-      try {
-        let insDays = "1";
-        if (isInstalled) {
-          try {
-            const stats = await Ananke.stat(MiaoPluginMBT.Paths.MountRepoPath);
-            if (stats && stats.mtimeMs) {
-              const diffMs = Date.now() - stats.mtimeMs;
-              const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-              insDays = String(Math.max(1, days));
-            }
-          } catch (statError) {}
+    try {
+      let insDays = "1";
+      if (isInstalled) {
+        const stats = await Ananke.stat(MiaoPluginMBT.Paths.MountRepoPath);
+        if (stats && stats.mtimeMs) {
+          const diffMs = Date.now() - stats.mtimeMs;
+          const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+          insDays = String(Math.max(1, days));
         }
-
-        const ViewProps = {
-          insDays,
-          headerImg: await Morpheus.pickHeaderSet(20)
-        };
-
-        const imgBuffer = await Morpheus.shot("Help", {
-          htmlContent: HelpTpl,
-          data: ViewProps,
-          logger: logger,
-          pageBoundingRect: { selector: ".main-wrapper" }
-        });
-
-        if (imgBuffer) {
-          await Pheme.img(e, imgBuffer, "帮助面板图片发送失败已文本回执。", logger);
-        } else {
-          throw new Error("生成帮助图片失败返回空 Buffer");
-        }
-      } catch (renderErr) {
-        Hades.E(`生成帮助图片时出错:`, renderErr);
-        await DocHub.report(e, "帮助面板", renderErr, "", logger);
-        HelpTpl = "";
       }
-    }
 
-    if (!HelpTpl) {
-      const ReliefText = [...Help_Fallback_Lines, `Miao-Plugin-MBT v${Version}`].join("\n");
-      await Pheme.quote(e, ReliefText);
+      const ViewProps = { insDays };
+
+      const imgBuffer = await Morpheus.shot("Help", {
+        tplName: "help/help.html",
+        data: ViewProps,
+        logger: logger,
+        width: 920,
+        pageBoundingRect: { selector: "body" },
+        Transparent_Background: true
+      });
+
+      if (!imgBuffer) {
+        throw new Error("帮助图片没生成出来，渲染结果是空的");
+      }
+      await Pheme.img(e, imgBuffer, "帮助图片没发出去，可以再发一次 #咕咕牛帮助。", logger);
+    } catch (renderErr) {
+      Hades.E(`生成帮助图片时出错:`, renderErr);
+      await DocHub.report(e, "帮助面板", renderErr, "", logger);
     }
 
     return true;
@@ -12366,255 +11429,23 @@ class MiaoPluginMBT extends plugin {
 
   async MBTOpsDeck(e, StatusMsg = "") {
     if (!(await this.CheckInit(e))) return true;
-    const logger = getHades(this.logger);
-    const config = MiaoPluginMBT.MBTConfig || {};
-
-    const mapToggle = (key, defaultVal, trueText = "已开启", falseText = "已关闭") => {
-      const val = config[key] ?? defaultVal;
-      return {
-        text: val ? trueText : falseText,
-        class: val ? "value-enabled" : "value-disabled"
-      };
-    };
-
-    try {
-      const ViewProps = {
-        tuKuStatus: mapToggle("Repo_Ops", DFC.Repo_Ops, "已启用", "已禁用"),
-        pflStatus: (() => {
-          const level = config.PFL_Ops ?? DFC.PFL_Ops;
-          return {
-            level,
-            description: PFL.getDescription(level),
-            class: `value-level-${level}`
-          };
-        })(),
-        aiStatus: mapToggle("Ai", true),
-        easterEggStatus: mapToggle("EasterEgg", true),
-        layoutStatus: mapToggle("layout", true),
-        preemptStatus: mapToggle("Preempt", DFC.Preempt),
-        MihoyoSplashStatus: mapToggle("MihoyoSplash", DFC.MihoyoSplash),
-        sr18Status: mapToggle("SR18", false),
-        RenderScale: { value: config.RenderScale ?? DFC.RenderScale }
-      };
-
-      const imgBuffer = await Morpheus.shot("Settings", {
-        tplFile: path.join(MiaoPluginMBT.Paths.OpsPath, "resources", "html", "tools", "setpanel.html"),
-        data: ViewProps,
-        logger: logger,
-        pageBoundingRect: { selector: ".container" },
-        padding: 25,
-        Transparent_Background: true
-      });
-
-      if (imgBuffer) {
-        await Pheme.img(e, imgBuffer, "设置面板图片发送失败已文本回执。", this.logger);
-      } else {
-        const fallbackMsg = StatusMsg ? `${StatusMsg}\n(面板渲染失败，请检查日志)` : `设置面板生成失败，请查看后台日志。`;
-        await Pheme.quote(e, fallbackMsg);
-      }
-    } catch (error) {
-      Hades.E(`生成设置面板失败:`, error);
-      const errContext = StatusMsg ? `操作反馈: ${StatusMsg}` : "打开设置面板";
-      await DocHub.report(e, "显示设置面板", error, errContext);
+    if (!SettingsMod) {
+      Hades.E("设置面板模块未加载:", new Error("模块对象为空"));
+      await Pheme.quote(e, "设置面板这次没打开，详情可以看后台日志。");
+      return true;
     }
-
-    return true;
+    return SettingsMod.MBTOpsDeck(e, StatusMsg, this.logger);
   }
 
   async RouteOpsHub(e) {
     if (!(await this.CheckInit(e))) return true;
-    if (!e.isMaster) return Pheme.noPerm(e);
-
-    if (!(await MiaoPluginMBT.ICI())) {
-      return Pheme.noRepo(e);
-    }
-
-    const msg = e.msg.trim();
-
-    const OpsMatch = msg.match(/^#(启用|禁用)咕咕牛$/i);
-    if (OpsMatch) {
-      const enable = OpsMatch[1] === "启用";
-      return this.MutateSubState(e, "总开关", enable ? "开启" : "关闭");
-    }
-
-    const subMatch = msg.match(/^#咕咕牛设置(ai|彩蛋|横屏|净化等级|渲染精度|SR18|原图拦截|官方立绘)(开启|关闭|[0-9]+)$/i);
-    if (subMatch) {
-      const featureKey = subMatch[1].toLowerCase();
-      const valueRaw = subMatch[2];
-      return this.MutateSubState(e, featureKey, valueRaw);
-    }
-
-    return false;
+    return SettingsMod ? SettingsMod.RouteOpsHub(e, this.logger) : false;
   }
 
   async MutateSubState(e, key, valRaw) {
-    const logger = getHades(this.logger);
-    const parseBool = (v) => {
-      if (v !== "开启" && v !== "关闭") throw new Error("只能是开启或关闭");
-      return v === "开启";
-    };
-    const refreshList = async (logText, errText, syncRepo = false) => {
-      if (logText) Hades.D(logText);
-      try {
-        await MiaoPluginMBT.GenerateList(MiaoPluginMBT._MetaCache, logger);
-        if (syncRepo && MiaoPluginMBT.MBTConfig.Repo_Ops) await MiaoPluginMBT.SCD(logger);
-      } catch (err) {
-        if (errText) Hades.E(`${errText}:`, err);
-      }
-    };
-    const strategies = {
-      总开关: {
-        cfgKey: "Repo_Ops",
-        name: "图库总开关",
-        parse: parseBool,
-        sideEffect: async (enable) => {
-          try {
-            if (enable) {
-              await MiaoPluginMBT.SCD(logger);
-              const MODULES = ["zzz", "waves"];
-              const context = await Nomos.getContext();
-              const repos = Nomos.ModuleRepoAC(MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
-              for (const gameKey of MODULES) {
-                const gameFolder = MiaoPluginMBT.Paths.SourceDir[gameKey];
-                if (!gameFolder) continue;
-                for (const repo of repos) {
-                  if (repo.path) await Nomos.ModuleOps(repo.path, gameKey, "check");
-                }
-              }
-            } else {
-              const TARGETS = getCreTargets();
-              await Promise.all(TARGETS.map((dir) => Ananke.purge(dir, logger).catch(() => {})));
-            }
-          } catch (err) {}
-        }
-      },
-      净化等级: {
-        cfgKey: "PFL_Ops",
-        name: "净化等级",
-        parse: (v) => {
-          const level = parseInt(v, 10);
-          if (isNaN(level) || ![0, 1, 2].includes(level)) throw new Error("只能是 0, 1, 或 2");
-          return level;
-        },
-        sideEffect: () => refreshList(`PFL 变更，正在重新计算封禁列表...`, "PFL 应用失败", true)
-      },
-      渲染精度: {
-        cfgKey: "RenderScale",
-        name: "渲染精度",
-        parse: (v) => {
-          const scale = parseInt(v, 10);
-          if (isNaN(scale) || scale < 100 || scale > 500) throw new Error("只能是 100 到 500 之间的数字");
-          return scale;
-        },
-        sideEffect: null
-      },
-      sr18: {
-        cfgKey: "SR18_Ops",
-        name: "SR18仓库",
-        parse: parseBool,
-        sideEffect: () => refreshList(`SR18 状态变更，正在重新计算资源...`, "SR18 应用失败", true)
-      }
-    };
-
-    const toggleMap = {
-      ai: ["Ai", "Ai 图"],
-      彩蛋: ["EasterEgg", "彩蛋图"],
-      横屏: ["layout", "横屏图"],
-      原图拦截: ["Preempt", "原图拦截"],
-      官方立绘: ["MihoyoSplash", "官方立绘同步"]
-    };
-    Object.entries(toggleMap).forEach(([k, [cfgKey, name]]) => {
-      strategies[k] = {
-        cfgKey,
-        name,
-        parse: parseBool,
-        sideEffect: () => refreshList("")
-      };
-    });
-
-    const strategy = strategies[key];
-    if (!strategy) return false;
-
-    let parsedVal;
-    try {
-      parsedVal = strategy.parse(valRaw);
-    } catch (err) {
-      return Pheme.quote(e, `无效参数: ${err.message}`);
-    }
-
-    const mutation = await MiaoPluginMBT.MetaMutex.run(async () => {
-      try {
-        const config = await Ananke.loadingConfig(MiaoPluginMBT.Paths.ConfigFilePath, DFC, logger).catch(() => DFC);
-        const currentVal = config[strategy.cfgKey] ?? DFC[strategy.cfgKey];
-
-        if (currentVal === parsedVal) {
-          return { success: true, changed: false, msg: `${strategy.name}已经是设定值啦。` };
-        }
-
-        config[strategy.cfgKey] = parsedVal;
-        const saved = await Ananke.SaveConfig(MiaoPluginMBT.Paths.ConfigFilePath, config, logger);
-
-        if (saved) {
-          MiaoPluginMBT.MBTConfig = config;
-          return { success: true, changed: true, msg: `${strategy.name}已更新。` };
-        }
-        return { success: false, msg: "配置保存失败" };
-      } catch (err) {
-        return { success: false, msg: `内部错误: ${err.message}` };
-      }
-    });
-
-    if (!mutation.success) {
-      await DocHub.report(e, `设置${strategy.name}`, new Error("操作失败"), mutation.msg);
-      return true;
-    }
-
-    if (mutation.changed && strategy.sideEffect) {
-      try {
-        await strategy.sideEffect(parsedVal);
-      } catch (err) {
-        Hades.E(`${strategy.name}副作用执行失败:`, err);
-      }
-    }
-
-    try {
-      await this.MBTOpsDeck(e, mutation.msg);
-    } catch (err) {
-      Hades.E("面板渲染失败", err);
-      await DocHub.report(e, `设置${strategy.name}面板`, err, mutation.msg, logger);
-    }
-    return true;
+    return SettingsMod ? SettingsMod.MutateSubState(e, key, valRaw, this.logger) : false;
   }
 }
-
-const SrcID = (source) => {
-  const keys = Object.keys(source ?? {});
-  const i = keys.indexOf("url");
-  const v = i >= 0 ? source[keys[i + 1]] : null;
-  return v == null || String(v).trim() === "" ? null : String(v);
-};
-
-const FindMeta = async (fileName, type = "") => {
-  try {
-    const cache = await MiaoPluginMBT.ImgMetaAC();
-    const target = String(fileName ?? "").toLowerCase();
-    if (!Array.isArray(cache) || !target) return null;
-    const prefer = { miao: ["gs-character", "sr-character"], zzz: ["zzz-character"], waves: ["waves-character"] }[type] ?? [];
-    const matched = cache.filter((item) => path.basename(toPosix(item?.path ?? "")).toLowerCase() === target);
-    return matched.find((item) => !prefer.length || prefer.includes(item.storagebox_type)) ?? matched[0] ?? null;
-  } catch {
-    return null;
-  }
-};
-
-const SrcLine = (meta) => {
-  const src = meta?.source;
-  if (!src || typeof src !== "object") return null;
-  const id = SrcID(src);
-  const url = typeof src.url === "string" ? src.url.trim() : "";
-  const lines = [src.platform && `来源: ${src.platform}`, id && `ID: ${id}`, url && `链接: ${url}`].filter(Boolean);
-  return lines.length ? lines.join("\n") : null;
-};
 
 class SleeperAgent extends plugin {
   constructor() {
@@ -12623,7 +11454,6 @@ class SleeperAgent extends plugin {
       event: "message",
       priority: -100,
       rule: [
-        { reg: /^#?原图$/, fnc: "PreemptPh" },
         { reg: /^(?:\[reply:[^\]]+\]\n?)?#?原图$/, fnc: "PreemptPh" }
       ]
     });
@@ -12642,72 +11472,36 @@ class SleeperAgent extends plugin {
     }
 
     if (msg.length > 4 && msg.startsWith("#原图")) return false;
-    if (replyId) {
-      return SleeperAgent._interrogate(e, replyId);
-    }
+    if (replyId) return SleeperAgent._interrogate(e, replyId);
     if (e.msg.length > 4 && e.msg.startsWith("#原图")) return false;
     if (!e.getReply) return false;
-    let reply = await e.getReply();
+    const reply = await e.getReply();
     if (!reply || !reply.message_id) return false;
     return SleeperAgent._interrogate(e, reply.message_id);
   }
 
+  static _PreemptKeys(sourceMsgId) {
+    const cfg = MiaoPluginMBT.MBTConfig || {};
+    const templateList = Array.isArray(cfg.PreemptKeys) && cfg.PreemptKeys.length > 0 ? cfg.PreemptKeys : DFC.PreemptKeys;
+    return templateList.map((tpl) => {
+      const key = String(tpl).replaceAll("{msgId}", sourceMsgId);
+      const type = key.includes("miao:original-picture:") ? "miao" : key.includes("ZZZ:PANEL:IMAGE:") ? "zzz" : key.includes("waves:originpic:") ? "waves" : "unknown";
+      return { key, type };
+    });
+  }
+
   static async _interrogate(e, sourceMsgId) {
-    const _cfg = MiaoPluginMBT.MBTConfig || {};
-    if (!(_cfg.Preempt ?? DFC.Preempt)) {
+    if (!sourceMsgId) return false;
+    const probeList = SleeperAgent._PreemptKeys(sourceMsgId).filter((item) => {
+      if (item.type === "unknown") {
+        Hades.W(`原图拦截键不可识别，已跳过: ${item.key}`);
+        return false;
+      }
       return true;
-    }
-    const ProbeKeys = [
-      { key: `miao:original-picture:${sourceMsgId}`, type: "miao" },
-      { key: `ZZZ:PANEL:IMAGE:${sourceMsgId}`, type: "zzz" },
-      { key: `Yunzai:waves:originpic:${sourceMsgId}`, type: "waves" }
-    ];
-    for (const { key, type } of ProbeKeys) {
-      try {
-        const dataJson = await redis.get(key);
-        if (dataJson) {
-          let imgPathEncoded = "";
-          if (type === "miao") imgPathEncoded = JSON.parse(dataJson).img || "";
-          else if (type === "zzz") imgPathEncoded = dataJson;
-          else if (type === "waves") imgPathEncoded = (JSON.parse(dataJson).img || [])[0] || "";
-          if (!imgPathEncoded) {
-            continue;
-          }
-          const imgPath = decodeURIComponent(imgPathEncoded);
-          const fileName = path.basename(imgPath);
-          let absolutePath;
-          if (imgPath.startsWith("http")) {
-            absolutePath = imgPath;
-          } else if (type === "miao") {
-            absolutePath = path.join(YzPath, "plugins", "miao-plugin", "resources", imgPath);
-          } else if (type === "zzz") {
-            absolutePath = path.join(MiaoPluginMBT.Paths.Target.ZZZCRE, imgPath);
-          } else if (type === "waves") {
-            absolutePath = path.join(MiaoPluginMBT.Paths.Target.WavesCRE, imgPath);
-          } else {
-            continue;
-          }
-          if (fileName.toLowerCase().includes("gu")) {
-            try {
-              const CREName = fileName.replace(/Gu\d+\.webp$/i, "");
-              const promptText = `输入#咕咕牛查看${CREName}可以看图库全部图片`;
-              const imgSegment = MiaoPluginMBT.ToImgSeg(absolutePath);
-              const sourceLine = SrcLine(await FindMeta(fileName, type));
-              const forwardList = sourceLine ? [promptText, sourceLine, imgSegment] : [promptText, imgSegment];
-              await Pheme.forward(e, forwardList, `原图 - ${fileName}`);
-              await common.sleep(300);
-              await Pheme.send(e, segment.at(e.user_id), false);
-            } catch {
-              await Pheme.quote(e, `无法获取原图，请稍后再试。`);
-            }
-            return true;
-          } else {
-            return false;
-          }
-        }
-      } catch {}
-    }
-    return false;
+    });
+    if (probeList.length === 0) return false;
+    const mod = ShowcaseMod ?? (await ShowcaseModule());
+    return mod?.Preempt ? mod.Preempt(e, sourceMsgId, probeList) : false;
   }
 }
 
@@ -12717,63 +11511,89 @@ const CowCoo_Rules = [
   [/^#重置咕咕牛$/i, "ManRepo", "master"],
   [/^#咕咕牛状态$/i, "CheckStatus"],
   [/^#(?:(?:ban|咕咕牛封禁)列表|咕咕牛(?:封禁|解禁)\s*.+)$/i, "MuB", "master"],
-  [/^#咕咕牛导出\s*.+$/i, "ExPhFile"],
   [/^#咕咕牛查看\s*.*$/i, "QueryData"],
   [/^#咕咕牛帮助$/i, "Help"],
   [/^#咕咕牛测速$/i, "TestVoice"],
   [/^#(咕咕牛设置|咕咕牛面板)$/i, "MBTOpsDeck"],
-  [/^#(?:(启用|禁用)咕咕牛|咕咕牛设置(ai|彩蛋|横屏|净化等级|渲染精度|SR18|原图拦截|官方立绘)(开启|关闭|[0-9]+))$/i, "RouteOpsHub", "master"],
+  [/^#咕咕牛设置(ai|彩蛋|横屏|净化等级|渲染精度|SR18|原图拦截|官方立绘|图源|图库|接管更新|视频解析)(开启|关闭|[0-9]+(?:\+[0-9]+)?)$/i, "RouteOpsHub", "master"],
   [/^#可视化\s*.+$/i, "VisSplashes"]
 ].map(([reg, fnc, permission]) => ({ reg, fnc, ...(permission ? { permission } : {}) }));
 
-const Boot_Ctrl = Symbol.for("Yz.CowCoo.MBT.Boot.Control.v2");
+const Boot_Delay_Ms = 100;
 
-const oldWrapper = global[Boot_Ctrl];
-if (oldWrapper?.value?.dispose) {
+async function RetirePreviousRuntime(logger = Hades) {
+  const previous = Moirai.slot(Boot_Slot)?.value;
+  if (!previous) return;
+  if (typeof previous.retire === "function") {
+    try {
+      await previous.retire(logger);
+    } catch {}
+    return;
+  }
   try {
-    oldWrapper.value.dispose();
-  } catch (e) {}
-} else if (oldWrapper?.value?.timer) {
-  clearTimeout(oldWrapper.value.timer);
-  oldWrapper.value.timer = null;
+    previous.dispose?.();
+  } catch {}
+  if (previous.timer) clearTimeout(previous.timer);
+  if (previous.hotswapTimer) clearTimeout(previous.hotswapTimer);
+  previous.timer = null;
+  previous.hotswapTimer = null;
 }
 
-const BootCtrl = {
-  timer: null,
-  hotswapTimer: null,
-  gen: Moirai.currentGen,
-  enteredGen: null,
-  state: "uninitialized",
-  disposed: false,
-  dispose() {
-    this.disposed = true;
-    this.state = "uninitialized";
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-    if (this.hotswapTimer) {
-      clearTimeout(this.hotswapTimer);
-      this.hotswapTimer = null;
-    }
-    this.enteredGen = null;
+async function BootSequence(logger = Hades) {
+  const Own_Pkg_Root = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+  const residentOwner = Moirai.owner;
+  if (residentOwner?.pkgRoot && residentOwner.pkgRoot !== Own_Pkg_Root) {
+    getHades(logger).W(`检测到同一插件的另一份安装（${residentOwner.pkgRoot}），本目录实例已拒绝接管: ${Own_Pkg_Root}`);
+    return false;
   }
-};
-
-let BootWrapper = null;
-BootCtrl.timer = setTimeout(async () => {
-  BootCtrl.timer = null;
-  if (global[Boot_Ctrl] !== BootWrapper) return;
+  Moirai.claimOwner(Own_Pkg_Root);
+  const isResumed = Boolean(Moirai.slot(Boot_Slot)?.value);
+  if (isResumed) Moirai.bump("Boot_Entry");
+  await RetirePreviousRuntime(logger);
+  Nomos.LDF?.();
+  if (!Nomos.isDeployed) {
+    try {
+      const repoDir = await Nomos.ensureCRP({ force: true, logger: getHades(logger), busyWaitMs: 15000 });
+      if (!repoDir || !Nomos.isRuntimeReady(repoDir)) {
+        getHades(logger).E("前置库内容不完整，启动已中止:", new Error("缺少必需模块或数据"));
+        return false;
+      }
+    } catch (err) {
+      getHades(logger).E("前置库准备失败，启动已中止:", err);
+      return false;
+    }
+  }
+  await initModules();
   try {
-    await MiaoPluginMBT.init(Hades);
-  } catch (err) {
-    Hades.E(`咕咕牛图库管理器启动失败:`, err);
-  }
-}, 100);
+    await TakeoverMod?.Install?.();
+  } catch {}
 
-BootWrapper = Moirai.stamp(Boot_Ctrl, BootCtrl);
+  const runtime = new BootRuntime();
+  runtime.resumed = isResumed;
+  runtime.teardown = (runtimeLogger = Hades) => MiaoPluginMBT._teardown(true, runtimeLogger);
+  MiaoPluginMBT._bootCtrl = runtime;
+  const wrapper = Moirai.stamp(Boot_Slot, runtime);
 
-await initModules();
+  runtime.timer = setTimeout(async () => {
+    runtime.timer = null;
+    if (runtime.stale || Moirai.slot(Boot_Slot) !== wrapper) return;
+    try {
+      await MiaoPluginMBT.init(Hades);
+    } catch (err) {
+      getHades(logger).E(`咕咕牛图库管理器启动失败:`, err);
+    }
+  }, Boot_Delay_Ms);
+  runtime.timer.unref?.();
+  return true;
+}
 
-const apps = { MiaoPluginMBT, SleeperAgent, ...(CommunityMBT ? { CommunityMBT } : {}), ...(FetcherMBT ? { FetcherMBT } : {}), ...(Sentinel ? { Sentinel } : {}) };
-export { apps, MiaoPluginMBT, SleeperAgent, MBTPagination, CommunityRules, FetcherRules };
+let BootPromise = null;
+function BootEntry(logger = Hades) {
+  if (!BootPromise) BootPromise = BootSequence(logger);
+  return BootPromise;
+}
+
+await BootEntry(Hades);
+
+const apps = { MiaoPluginMBT, SleeperAgent, ...(FetcherMBT ? { Fetcher: FetcherMBT } : {}), ...(Sentinel ? { Sentinel } : {}) };
+export { apps, MiaoPluginMBT, SleeperAgent, FetcherMBT, MBTPagination, FetcherRules, Version_At_Least, Migrate_Legacy_Config };

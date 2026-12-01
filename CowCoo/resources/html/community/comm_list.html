@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
@@ -39,36 +39,23 @@
         }
 
         :root {
-            --bg-color: #f5f3ff;
-            --container-bg: rgba(255, 255, 255, 0.72);
-            --text-primary: #1f2937;
-            --text-secondary: #4b5563;
-            --text-muted: #9ca3af;
-            --accent-color: #8b5cf6;
-            --accent-light: rgba(139, 92, 246, 0.12);
-            --accent-border: rgba(167, 139, 250, 0.45);
-            --card-bg: #faf8ff;
-            --success-color: #10b981;
-            --warning-color: #f59e0b;
-            --error-color: #ef4444;
-            --container-glow-purple: rgba(139, 92, 246, 0.28);
-            --container-glow-soft: rgba(167, 139, 250, 0.22);
-            --container-glow-inner: rgba(139, 92, 246, 0.06);
-
-            --github-color: #181717;
-            --gitee-color: #c71d23;
-            --gitcode-color: #e67e22;
-
-            --gs-tag-bg: #e0f2fe;
-            --gs-tag-text: #0369a1;
-            --sr-tag-bg: #e5e7eb;
-            --sr-tag-text: #374151;
-            --zzz-tag-bg: #ffedd5;
-            --zzz-tag-text: #c2410c;
-            --waves-tag-bg: #fce7f3;
-            --waves-tag-text: #be185d;
-            --unknown-tag-bg: #f3e8ff;
-            --unknown-tag-text: #7c3aed;
+            --bg-container: #fcfdff;
+            --container-border: #e3ddf7;
+            --container-shadow: #e6e0f8;
+            --card-bg: #fbfaff;
+            --card-border: #e8e3f7;
+            --card-shadow: #ece7fa;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --accent-purple: #8b5cf6;
+            --accent-deep: #6d28d9;
+            --accent-ink: #4c1d95;
+            --accent-soft: #ede9fe;
+            --accent-line: #ddd6fe;
+            --success-text: #0d9488;
+            --success-border: #99f6e4;
+            --success-shadow: #d1fae5;
         }
 
         * {
@@ -81,76 +68,97 @@
             font-family: 'Noto Sans SC', sans-serif;
             color: var(--text-primary);
             background: transparent !important;
-            padding: 15px;
-            width: 860px;
+            padding: 14px;
+            width: 856px;
             margin: 0 auto;
             -webkit-font-smoothing: antialiased;
         }
 
+        .main-wrapper {
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: repeating-linear-gradient(
+                -45deg,
+                #c4b5fd 0px,
+                #c4b5fd 8px,
+                #ede9fe 8px,
+                #ede9fe 16px
+            );
+            border: 2.5px solid #8b5cf6;
+            box-shadow:
+                0 0 22px rgba(109, 40, 217, 0.18),
+                0 0 46px rgba(109, 40, 217, 0.09),
+                0 8px 0 #c4b5fd,
+                inset 0 1px 0 #ffffff;
+            overflow: hidden;
+        }
+
         .container {
             width: 100%;
-            min-height: 378px;
-            background: var(--container-bg);
-            position: relative;
-            overflow: hidden;
-            border: 1px solid var(--accent-border);
-            box-shadow:
-                0 12px 40px rgba(91, 33, 182, 0.12),
-                0 0 24px var(--container-glow-purple),
-                0 0 48px var(--container-glow-soft),
-                inset 0 0 20px rgba(255, 255, 255, 0.45);
-            backdrop-filter: blur(16px) saturate(140%);
+            min-height: 420px;
             display: flex;
-            flex-direction: row;
+            align-items: stretch;
+            background: var(--bg-container);
+            border: 2px solid #ffffff;
+            border-radius: 26px;
+            overflow: hidden;
+            position: relative;
+            box-shadow:
+                inset 0 0 0 1.5px var(--container-border),
+                inset 0 4px 12px rgba(109, 40, 217, 0.05);
         }
 
         .header {
-            width: 220px;
+            width: 236px;
             flex-shrink: 0;
-            padding: 35px 25px;
-            background-color: rgba(255, 255, 255, 0.55);
-            background-image:
-                radial-gradient(circle at 50% 15%, rgba(139, 92, 246, 0.2) 0%, transparent 52%),
-                linear-gradient(to bottom, rgba(139, 92, 246, 0.06) 0%, transparent 40%),
-                repeating-linear-gradient(45deg, rgba(139, 92, 246, 0.03) 0, rgba(139, 92, 246, 0.03) 1px, transparent 1px, transparent 10px),
-                repeating-linear-gradient(135deg, rgba(139, 92, 246, 0.04) 0, rgba(139, 92, 246, 0.04) 2px, transparent 2px, transparent 24px),
-                radial-gradient(rgba(139, 92, 246, 0.1) 1px, transparent 1px);
-            background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 15px 15px;
-            border-right: 1px solid rgba(167, 139, 250, 0.22);
+            padding: 30px 20px 22px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
             position: relative;
-            box-shadow:
-                inset 0 0 50px rgba(139, 92, 246, 0.06),
-                4px 0 20px -8px rgba(91, 33, 182, 0.1);
             overflow: hidden;
             z-index: 5;
+            background: linear-gradient(160deg, #f7f4ff 0%, #fbf9ff 46%, #fdf7ff 100%);
+            border-right: 2px dashed #e6e0f8;
+            box-shadow:
+                inset -1px 0 0 #ffffff,
+                inset 0 2px 0 #ffffff,
+                10px 0 24px -18px rgba(109, 40, 217, 0.32);
         }
 
-        .header::after {
-            content: '';
+        .header-scene {
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: repeating-linear-gradient(0deg, rgba(139, 92, 246, 0.03) 0px, rgba(139, 92, 246, 0.03) 1px, transparent 1px, transparent 3px);
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
             pointer-events: none;
-            z-index: 1;
+            opacity: 0.85;
         }
 
-        .header-logo {
-            width: 130px;
-            height: 130px;
-            border-radius: 18px;
-            overflow: hidden;
+        .brand-tile {
+            width: 124px;
+            height: 124px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
             position: relative;
             z-index: 2;
-            object-fit: contain;
-            margin-bottom: 22px;
+            margin: 2px 0 14px;
         }
 
-        .header-info {
+        .brand-tile img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            filter: drop-shadow(0 10px 18px rgba(109, 40, 217, 0.22));
+        }
+
+        .brand {
             position: relative;
             z-index: 2;
             display: flex;
@@ -158,490 +166,806 @@
             align-items: center;
         }
 
-        .header-info h1 {
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 20px;
-            font-weight: 800;
-            color: #5b21b6;
+        .brand h1 {
+            font-size: 21px;
+            font-weight: 900;
+            color: var(--accent-ink);
             letter-spacing: -0.3px;
             line-height: 1.35;
-            text-shadow: 1px 1px 0 rgba(255, 255, 255, 0.8);
-            margin-bottom: 6px;
+            text-shadow: 0 2px 0 #ffffff;
         }
 
-        .header-info h1 span {
-            display: block;
-            font-family: 'Orbitron';
-            font-size: 11px;
-            color: #8b5cf6;
-            letter-spacing: 2px;
-            font-weight: 900;
-            margin-top: 6px;
-        }
-
-        .header-subtitle {
-            margin-top: 14px;
+        .brand-badges {
             display: flex;
-            flex-direction: column;
             align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
             gap: 6px;
+            margin-top: 14px;
+            position: relative;
+            z-index: 2;
         }
 
-        .mbt-badge {
-            padding: 4px 10px;
-            border-radius: 8px;
-            font-size: 11px;
+        .badge-community {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3.5px 9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
             font-weight: 700;
-            line-height: 1;
-            letter-spacing: 0.5px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-            border: 2px solid rgba(255, 255, 255, 0.8);
-            font-family: 'Orbitron';
+            letter-spacing: 1.4px;
+            color: #ffffff;
+            background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%);
+            border: 1.5px solid #5b21b6;
+            border-radius: 6px 10px 10px 2px;
+            box-shadow: 2px 2px 0 var(--accent-line);
+        }
+
+        .badge-community::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
         }
 
         .badge-version {
-            background: #f3e8ff;
-            color: #7c3aed;
+            padding: 3px 9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: var(--accent-deep);
+            background: #ffffff;
+            border: 1.5px solid var(--accent-line);
+            border-radius: 99px;
+            box-shadow: 0 2px 0 #f1edfd;
+        }
+
+        .brand-rail {
+            width: calc(100% - 18px);
+            height: 2px;
+            margin-top: 16px;
+            position: relative;
+            z-index: 2;
+            background: repeating-linear-gradient(90deg, var(--accent-line) 0, var(--accent-line) 5px, transparent 5px, transparent 10px);
+        }
+
+        .brand-rail::after {
+            content: '/';
+            position: absolute;
+            right: -11px;
+            top: -9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: #c4b5fd;
+            line-height: 1;
         }
 
         .footer {
             position: absolute;
-            bottom: 12px;
-            left: 0;
-            right: 0;
-            text-align: center;
+            left: 20px;
+            right: 20px;
+            bottom: 22px;
             font-family: 'Orbitron', sans-serif;
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: 500;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-            pointer-events: none;
+            color: #b4aed0;
+            letter-spacing: 0.6px;
+            z-index: 2;
         }
 
         .main-content-area {
             flex: 1;
-            padding: 32px 36px;
+            min-width: 0;
+            padding: 24px 26px 22px;
             display: flex;
             flex-direction: column;
-            gap: 22px;
+            gap: 15px;
             position: relative;
             z-index: 2;
-            background-image:
-                radial-gradient(circle at 85% 15%, rgba(139, 92, 246, 0.08) 0%, transparent 35%),
-                radial-gradient(circle at 15% 85%, rgba(167, 139, 250, 0.06) 0%, transparent 30%),
-                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'%3E%3Cpath d='M40 0 L80 40 L40 80 L0 40 Z' fill='none' stroke='rgba(139,92,246,0.05)' stroke-width='1'/%3E%3Cpath d='M40 20 L60 40 L40 60 L20 40 Z' fill='none' stroke='rgba(139,92,246,0.035)' stroke-width='1'/%3E%3C/svg%3E");
+            background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23a78bfa' opacity='0.35'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.35'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.3'/%3E%3C/svg%3E");
+            background-size: 140px 140px;
         }
 
-        .summary-panel {
+        .section {
             display: flex;
-            gap: 12px;
-            margin: 0 -36px;
-            padding: 10px 25px;
-            background: rgba(255, 255, 255, 0.55);
-            border: none;
-            border-radius: 12px;
-            backdrop-filter: blur(8px);
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .category-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: 0.2px;
+        }
+
+        .category-icon {
+            width: 30px;
+            height: 30px;
             flex-shrink: 0;
-            position: relative;
+            border-radius: 10px;
+            background: #f7f4ff;
+            border: 1.5px solid var(--accent-line);
+            box-shadow: 0 2px 0 #eee9fd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
-        .summary-panel::after {
-            content: '';
-            position: absolute;
-            left: 40px;
-            right: 40px;
-            bottom: 0;
-            height: 1px;
-            background: linear-gradient(to right, transparent, rgba(167, 139, 250, 0.2), transparent);
+        .category-icon svg {
+            width: 22px;
+            height: 22px;
         }
 
-        .summary-item {
+        .category-line {
             flex: 1;
-            text-align: center;
-            padding: 8px 2px;
+            height: 2px;
+            margin-left: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            background: repeating-linear-gradient(90deg, #e6e2f5 0, #e6e2f5 6px, transparent 6px, transparent 12px);
         }
 
-        .summary-item + .summary-item {
-            border-left: none;
+        .category-line::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            line-height: 1;
+            color: #a8a2c4;
+            background: var(--bg-container);
+            padding-left: 6px;
+        }
+
+        .overview-card {
+            display: flex;
+            align-items: stretch;
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 18px;
+            overflow: hidden;
+            box-shadow:
+                0 4px 0 var(--card-shadow),
+                inset 0 2px 0 #ffffff;
+        }
+
+        .overview-item {
+            flex: 1;
+            min-width: 0;
+            padding: 11px 4px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
             position: relative;
         }
 
-        .summary-item + .summary-item::before {
+        .overview-item + .overview-item::before {
             content: '';
             position: absolute;
             left: 0;
-            top: 15%;
-            bottom: 15%;
-            width: 1px;
-            background: linear-gradient(to bottom, transparent, rgba(167, 139, 250, 0.25), transparent);
+            top: 13px;
+            bottom: 13px;
+            border-left: 1.5px dashed #e6e2f5;
         }
 
-        .summary-value {
+        .overview-value {
             font-family: 'Orbitron', sans-serif;
-            font-size: 28px;
+            font-size: 24px;
             font-weight: 800;
-            color: var(--accent-color);
-            line-height: 1.2;
+            color: var(--accent-deep);
+            letter-spacing: 0.5px;
+            line-height: 1.05;
         }
 
-        .summary-label {
-            font-size: 13px;
-            color: var(--text-muted);
-            margin-top: 6px;
-            font-weight: 600;
-            letter-spacing: 0.5px;
+        .overview-label {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            color: #a8a2c4;
+        }
+
+        .overview-item.is-ok .overview-value {
+            color: var(--success-text);
+        }
+
+        .overview-item.is-miss .overview-value {
+            color: #b4aed0;
+        }
+
+        .overview-item.is-img .overview-value {
+            color: #b45309;
         }
 
         .repo-list {
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            overflow-y: auto;
+            gap: 11px;
         }
 
         .repo-card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            border: none;
-            box-shadow: 0 3px 10px rgba(91, 33, 182, 0.05);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .repo-card.border-gitcode {
-            border-left: none;
-            position: relative;
-        }
-        .repo-card.border-gitcode::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; bottom: 0;
-            width: 4px;
-            background: var(--gitcode-color);
-            border-radius: 12px 0 0 12px;
-        }
-
-        .repo-card.not-installed {
-            background-color: rgba(250, 250, 250, 0.7);
-            opacity: 0.85;
-        }
-
-        .card-header {
             display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 16px 20px;
+            align-items: stretch;
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            box-shadow:
+                0 4px 0 var(--card-shadow),
+                inset 0 2px 0 #ffffff;
         }
 
-        .platform-icon-wrap {
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.8);
+        .side-scene {
+            width: 74px;
+            height: 74px;
+            flex-shrink: 0;
+            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-shrink: 0;
-            overflow: hidden;
+            margin-bottom: 1px;
         }
 
-        .platform-icon-wrap img {
-            width: 22px;
-            height: 22px;
-            object-fit: contain;
-        }
-
-        .card-title-group {
-            flex: 1;
-            min-width: 0;
-        }
-
-        .card-alias {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 17px;
-            font-weight: 800;
-            color: var(--accent-color);
-            letter-spacing: 0.3px;
-            line-height: 1.4;
-        }
-
-        .card-meta {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-top: 4px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .status-badge {
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 10px;
-            font-weight: 700;
-            color: #fff;
-            font-family: 'Orbitron', sans-serif;
-            letter-spacing: 0.5px;
-            flex-shrink: 0;
-        }
-
-        .status-installed { background-color: var(--success-color); }
-        .status-not-installed { background-color: #6c757d; }
-
-        .card-body {
-            display: flex;
-            padding: 16px 20px 16px 14px;
-            gap: 18px;
-            align-items: flex-start;
-            position: relative;
-        }
-
-        .card-watermark {
+        .side-scene-deco {
             position: absolute;
-            right: 0;
-            bottom: 0;
-            width: 48px;
-            height: 48px;
-            opacity: 0.08;
-            transform: rotate(-45deg);
-            pointer-events: none;
-            z-index: 1;
-            object-fit: contain;
+            inset: 0;
+            width: 100%;
+            height: 100%;
         }
 
-        .card-info {
+        .side-scene-logo {
+            width: 37px;
+            height: 37px;
+            object-fit: contain;
+            position: relative;
+            z-index: 2;
+        }
+
+        .repo-main {
             flex: 1;
             min-width: 0;
+            padding: 12px 12px 11px 14px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 7px;
         }
 
-        .card-info-footer {
+        .repo-row {
             display: flex;
             align-items: center;
-            gap: 8px;
-            margin-top: 8px;
+            gap: 9px;
+            min-width: 0;
+        }
+
+        .repo-label {
+            width: 40px;
+            flex-shrink: 0;
+            padding: 2.5px 0;
+            text-align: center;
             font-size: 10px;
-            font-weight: 500;
-        }
-
-        .card-info-footer .time-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 12px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            color: #9b93c2;
+            background: #f7f4ff;
+            border: 1.2px dashed var(--accent-line);
             border-radius: 6px;
         }
 
-        .card-info-footer .time-item.install {
-            background: rgba(16, 185, 129, 0.1);
-            color: #059669;
+        .repo-row .repo-head {
+            flex: 1;
         }
 
-        .card-info-footer .time-item.sync {
-            background: rgba(139, 92, 246, 0.08);
-            color: #7c3aed;
+        .repo-row .repo-tags,
+        .repo-row .repo-times {
+            flex: 1;
+            min-width: 0;
         }
 
-        .card-info-footer .time-icon {
-            width: 12px;
-            height: 12px;
-            flex-shrink: 0;
-        }
-
-        .info-line {
+        .repo-head {
             display: flex;
-            align-items: baseline;
-            gap: 10px;
-            font-size: 12px;
-            line-height: 1.6;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
         }
 
-        .info-line .label {
-            flex-shrink: 0;
-            font-weight: 700;
-            color: var(--text-secondary);
-            min-width: 48px;
-            text-align: right;
-            font-size: 11px;
+        .repo-alias {
+            flex: 0 1 auto;
+            min-width: 0;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #5b21b6;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
-        .info-line .value {
-            color: var(--text-primary);
-            word-break: break-all;
-            font-weight: 500;
+        .repo-plate {
+            display: none;
         }
 
-        .info-line .url-value {
-            font-family: 'Consolas', monospace;
-            font-size: 11px;
-            color: var(--text-muted);
+        .repo-url {
+            align-self: center;
+            flex: 0 1 auto;
+            min-width: 0;
+            max-width: 100%;
+            padding: 2px 7px;
+            font-family: 'Consolas', 'Menlo', monospace;
+            font-size: 10px;
+            color: #7d7a99;
+            background: #ffffff;
+            border: 1.5px solid #ece7fa;
+            border-radius: 7px;
+            box-shadow: 0 1.5px 0 #f1edfd;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
-        .content-tags {
+        .repo-tags {
             display: flex;
             flex-wrap: wrap;
-            gap: 5px;
-            align-items: center;
+            gap: 4px;
         }
 
         .game-tag {
-            padding: 2px 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 1.5px 3px 1.5px 7px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #6d28d9;
+            background: #f8f5ff;
+            border: 1.2px solid #ddd6fe;
             border-radius: 999px;
-            font-size: 11px;
-            font-weight: 600;
+            box-shadow: 0 1.5px 0 #ece7fb;
         }
 
-        .game-tag.gs { background-color: var(--gs-tag-bg); color: var(--gs-tag-text); }
-        .game-tag.sr { background-color: var(--sr-tag-bg); color: var(--sr-tag-text); }
-        .game-tag.zzz { background-color: var(--zzz-tag-bg); color: var(--zzz-tag-text); }
-        .game-tag.waves { background-color: var(--waves-tag-bg); color: var(--waves-tag-text); }
-
-        .unknown-tag {
-            background-color: var(--unknown-tag-bg);
-            color: var(--unknown-tag-text);
-            padding: 2px 8px;
-            border-radius: 999px;
-            font-size: 11px;
-            font-weight: 600;
+        .game-tag.has-avatar {
+            padding-left: 3px;
+            gap: 5px;
         }
 
-        .card-stats {
+        .tag-count {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+            color: #6d28d9;
+            background: #ede9fe;
+            border: 1px solid #ddd6fe;
+            border-radius: 999px;
+            padding: 0.5px 5px;
+            line-height: 1.3;
+        }
+
+        .game-avatar {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            overflow: hidden;
             flex-shrink: 0;
-            width: 100px;
+            background: #ffffff;
+            border: 1.2px solid #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+            display: inline-flex;
+        }
+
+        .game-avatar svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .avatar-sprite {
+            position: absolute;
+            width: 0;
+            height: 0;
+            overflow: hidden;
+        }
+
+        .repo-times {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            padding: 5px 10px;
+            background: #faf8ff;
+            border: 1.2px dashed #e4dcf8;
+            border-radius: 10px;
+        }
+
+        .time-item {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .time-item + .time-item {
+            padding-left: 10px;
+            border-left: 1.5px dashed #e6e2f5;
+        }
+
+        .time-icon {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            background: #ffffff;
+            border: 1.2px solid #e9e2fb;
+            box-shadow: 0 1.5px 0 #f0ebfd;
+        }
+
+        .time-icon svg {
+            width: 10px;
+            height: 10px;
+            stroke: #8b6fd8;
+        }
+
+        .time-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            line-height: 1.2;
+        }
+
+        .time-head {
+            font-size: 8px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #a8a2c4;
+        }
+
+        .time-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+            color: #5b21b6;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .repo-note {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 9.5px;
+            font-weight: 600;
+            color: #a8a2c4;
+            letter-spacing: 0.2px;
+        }
+
+        .repo-side {
+            width: 140px;
+            flex-shrink: 0;
+            position: relative;
+            padding: 10px 8px 10px 18px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            padding: 10px 12px;
-            background: rgba(139, 92, 246, 0.04);
-            border-radius: 8px;
-            text-align: center;
+            gap: 2px;
+            background: linear-gradient(150deg, #f6f1ff 0%, #ece4ff 100%);
         }
 
-        .stat-size {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--accent-color);
-            letter-spacing: 0.5px;
+        .repo-side.is-missing {
+            background: linear-gradient(150deg, #f9fafc 0%, #eef2f7 100%);
         }
 
-        .stat-size::after {
-            content: '';
-            display: block;
+        .wave-divider-svg {
+            position: absolute;
+            left: -1px;
+            top: -1px;
             width: 18px;
-            height: 2px;
-            background: var(--accent-border);
-            margin: 4px auto;
-            border-radius: 1px;
+            height: calc(100% + 2px);
+            pointer-events: none;
         }
 
-        .stat-time {
-            font-size: 10px;
-            color: var(--text-muted);
-            font-weight: 500;
-            line-height: 1.4;
+        .wave-divider-svg .wave-fill {
+            fill: var(--card-bg);
         }
 
-        .no-repo-message {
-            text-align: center;
-            font-size: 14px;
+        .wave-divider-svg .wave-stroke {
+            fill: none;
+            stroke: #c9bce8;
+            stroke-width: 2;
+            stroke-dasharray: 4 3;
+            stroke-linecap: round;
+        }
+
+        .repo-side.is-missing .wave-divider-svg .wave-stroke {
+            stroke: #cbd5e1;
+        }
+
+        .side-size {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: var(--accent-deep);
+            letter-spacing: 0.3px;
+            line-height: 1.2;
+        }
+
+        .repo-side.is-missing .side-size {
             color: var(--text-muted);
-            padding: 30px;
-            background-color: var(--card-bg);
-            border-radius: 14px;
-            border: 1px dashed var(--accent-border);
-            font-weight: 500;
+        }
+
+        .side-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8px;
+            font-weight: 700;
+            letter-spacing: 1.6px;
+            color: #a8a2c4;
+            margin-bottom: 3px;
+        }
+
+        .repo-side.is-missing .side-label {
+            color: #b7c2d0;
+        }
+
+        .status-pill {
+            padding: 3px 9px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: var(--success-text);
+            background: #ffffff;
+            border: 1.5px solid var(--success-border);
+            border-radius: 8px;
+            box-shadow: 0 2px 0 var(--success-shadow);
+        }
+
+        .status-pill.is-missing {
+            color: #8b93a3;
+            background: #ffffff;
+            border-color: #d7dfea;
+            box-shadow: 0 2px 0 #e6ebf2;
         }
     </style>
 </head>
 
 <body style="{{RenderMatrix}}">
+    <svg class="avatar-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="avatar-gs" viewBox="0 0 48 48">
+            <circle cx="24" cy="25" r="19" fill="#dbeafe" />
+            <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
+            <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
+            <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
+            <g transform="rotate(-12 24 9)">
+                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
+                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
+                <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
+            </g>
+            <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
+            <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
+            <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
+            <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
+            <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
+            <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
+            <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
+            <circle cx="21.2" cy="19" r="1" fill="#fde047" />
+            <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+            <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
+        </symbol>
+        <symbol id="avatar-sr" viewBox="0 0 48 48">
+            <circle cx="24" cy="25" r="19" fill="#e2e8f0" />
+            <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+            <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+            <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
+            <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
+            <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+            <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
+            <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+            <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+            <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
+            <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
+            <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
+            <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
+            <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+            <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+            <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+            <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
+        </symbol>
+    </svg>
+    <div class="main-wrapper">
     <div class="container">
         <header class="header">
-            <img class="header-logo" src="{{ Cow_Res_Path }}img/icon/cowcoos/RM_Safety.png" alt="Logo">
-            <div class="header-info">
-                <h1>社区图库列表<span>/IREPOLISTI/</span></h1>
-                <div class="header-subtitle">
-                    <div class="mbt-badge badge-version">v{{ Version }}</div>
-                </div>
+            <svg class="header-scene" viewBox="0 0 236 520" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <circle cx="118" cy="92" r="86" fill="#ede9fe" opacity="0.45" />
+                <circle cx="118" cy="92" r="56" fill="#f5f3ff" opacity="0.75" />
+                <path d="M22 124c0-6.1 4.9-11 11-11 3.6 0 6.8 1.7 8.8 4.4 1.3-.6 2.8-.9 4.3-.9 6.1 0 11 4.9 11 11 0 1.2-.2 2.3-.5 3.4H22.5c-.3-1.1-.5-2.2-.5-3.4z" fill="#ddd6fe" opacity="0.75" />
+                <path d="M156 424c0-5 4-9 9-9 3 0 5.6 1.4 7.2 3.6 1.1-.5 2.3-.8 3.5-.8 5 0 9 4 9 9 0 1-.2 1.9-.4 2.8h-27.8c-.3-.9-.5-1.8-.5-2.8z" fill="#e9e3fb" opacity="0.9" />
+                <path d="M14 206C56 234 116 232 158 200" stroke="#ddd6fe" stroke-width="1.6" stroke-dasharray="4 7" opacity="0.8" />
+                <path d="M186 62l2.6 5.9 5.9 2.6-5.9 2.6-2.6 5.9-2.6-5.9-5.9-2.6 5.9-2.6z" fill="#c4b5fd" opacity="0.8" />
+                <path d="M40 300l1.9 4.3 4.3 1.9-4.3 1.9-1.9 4.3-1.9-4.3-4.3-1.9 4.3-1.9z" fill="#ded7fb" />
+                <circle cx="202" cy="252" r="2.4" fill="#c4b5fd" opacity="0.8" />
+                <circle cx="34" cy="382" r="1.8" fill="#ded7fb" />
+                <circle cx="96" cy="470" r="2.2" fill="#e6e0f8" />
+            </svg>
+
+            <div class="brand-tile">
+                <img src="{{ Cow_Res_Path }}picture/cowcoos/RM_Safety.png" alt="Logo">
             </div>
-            <footer class="footer">CowCoo 面板图库 © 2023</footer>
+
+            <div class="brand">
+                <h1>社区图库列表</h1>
+            </div>
+
+            <div class="brand-badges">
+                <div class="badge-community">/COMMUNITY/</div>
+                <div class="badge-version">v{{ Version }}</div>
+            </div>
+
+            <div class="brand-rail"></div>
+
+            <footer class="footer">CowCoo 面板图库 © 2026</footer>
         </header>
+
         <main class="main-content-area">
-            <div class="summary-panel">
-                <div class="summary-item">
-                    <div class="summary-value">{{ repos.length }}</div>
-                    <div class="summary-label">总仓库</div>
-                </div>
-                <div class="summary-item">
-                    <div class="summary-value">{{ repos.filter(r => !r.notInstalled).length }}</div>
-                    <div class="summary-label">已安装</div>
-                </div>
-                <div class="summary-item">
-                    <div class="summary-value">{{ repos.filter(r => r.notInstalled).length }}</div>
-                    <div class="summary-label">未安装</div>
-                </div>
-                <div class="summary-item">
-                    <div class="summary-value">{{ repos.reduce((sum, r) => sum + (r.contentMap.gs || 0) + (r.contentMap.sr || 0) + (r.contentMap.zzz || 0) + (r.contentMap.waves || 0), 0) }}</div>
-                    <div class="summary-label">图片数量</div>
+            <div class="section">
+                <h2 class="category-title">
+                    <div class="category-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="11" fill="#ede9fe" />
+                            <rect x="5" y="16.5" width="18" height="4" rx="1.6" fill="#c4b5fd" stroke="#5b21b6" stroke-width="1.6" />
+                            <rect x="7" y="9.5" width="5" height="7" rx="1.4" fill="#a78bfa" stroke="#5b21b6" stroke-width="1.4" />
+                            <rect x="13" y="6.5" width="5" height="10" rx="1.4" fill="#8b5cf6" stroke="#5b21b6" stroke-width="1.4" />
+                            <path d="M14.6 8.4v5.6" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity="0.75" />
+                            <path d="M8.6 11v4.4" stroke="#ffffff" stroke-width="1" stroke-linecap="round" opacity="0.7" />
+                            <circle cx="21.5" cy="7.5" r="2.2" fill="#fde047" stroke="#ca8a04" stroke-width="1.3" />
+                        </svg>
+                    </div>
+                    <span>图库总览</span>
+                    <div class="category-line"></div>
+                </h2>
+
+                <div class="overview-card">
+                    <div class="overview-item">
+                        <div class="overview-value">{{ repos.length }}</div>
+                        <div class="overview-label">总仓库</div>
+                    </div>
+                    <div class="overview-item is-ok">
+                        <div class="overview-value">{{ repos.filter(r => !r.notInstalled).length }}</div>
+                        <div class="overview-label">已安装</div>
+                    </div>
+                    <div class="overview-item is-miss">
+                        <div class="overview-value">{{ repos.filter(r => r.notInstalled).length }}</div>
+                        <div class="overview-label">未安装</div>
+                    </div>
+                    <div class="overview-item is-img">
+                        <div class="overview-value">{{ repos.reduce((sum, r) => { const c = r.contentMap || {}; return sum + (c.gs || 0) + (c.sr || 0) + (c.zzz || 0) + (c.waves || 0); }, 0) }}</div>
+                        <div class="overview-label">图片数量</div>
+                    </div>
                 </div>
             </div>
 
-            <div class="repo-list">
-                {{ each repos item }}
-                {{ if item.default }}
-                <div class="repo-card{{ if item.notInstalled }} not-installed{{ /if }}{{ if item.platform === 'gitcode' }} border-gitcode{{ /if }}">
-                    <div class="card-header">
-                        <div class="platform-icon-wrap">
-                            <img src="{{ if item.url.includes('github') }}{{ Cow_Res_Path }}img/icon/github.png{{ else if item.url.includes('gitee') }}{{ Cow_Res_Path }}img/icon/gitee.png{{ else if item.url.includes('gitcode') }}{{ Cow_Res_Path }}img/icon/gitcode.png{{ else }}{{ Cow_Res_Path }}img/icon/github.png{{ /if }}" alt="{{ item.platform }}">
-                        </div>
-                        <div class="card-title-group">
-                            <div class="card-alias">{{ item.alias }}</div>
-                            <div class="card-meta">
-                                {{ if item.aboutDisplay }}<span>{{ item.aboutDisplay }}</span>{{ else if item.description }}<span>{{ item.description }}</span>{{ /if }}
-                            </div>
-                        </div>
-                        <span class="status-badge{{ if item.notInstalled }} status-not-installed{{ else }} status-installed{{ /if }}">{{ if item.notInstalled }}未安装{{ else }}已安装{{ /if }}</span>
+            <div class="section">
+                <h2 class="category-title">
+                    <div class="category-icon">
+                        <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="14" cy="14" r="11" fill="#f5f3ff" />
+                            <rect x="6" y="6.5" width="16" height="4.6" rx="1.7" fill="#ffffff" stroke="#6d28d9" stroke-width="1.5" />
+                            <rect x="6" y="12.2" width="16" height="4.6" rx="1.7" fill="#ddd6fe" stroke="#6d28d9" stroke-width="1.5" />
+                            <rect x="6" y="17.9" width="16" height="4.6" rx="1.7" fill="#ffffff" stroke="#6d28d9" stroke-width="1.5" />
+                            <circle cx="9.2" cy="8.8" r="1" fill="#8b5cf6" />
+                            <path d="M8 8.8h9" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" opacity="0.7" />
+                            <circle cx="9.2" cy="14.5" r="1" fill="#8b5cf6" />
+                            <circle cx="9.2" cy="20.2" r="1" fill="#8b5cf6" />
+                        </svg>
                     </div>
-                    <div class="card-body">
-                        <div class="card-info">
-                            <div class="info-line">
-                                <span class="label">来源</span>
-                                <span class="value url-value">{{ item.url }}</span>
-                            </div>
-                            {{ if !item.notInstalled }}
-                            <div class="info-line">
-                                <span class="label">内容</span>
-                                <div class="content-tags">
-                                    {{ if item.contentMap.gs > 0 }}<span class="game-tag gs">原神 {{ item.contentMap.gs }}</span>{{ /if }}
-                                    {{ if item.contentMap.sr > 0 }}<span class="game-tag sr">星铁 {{ item.contentMap.sr }}</span>{{ /if }}
-                                    {{ if item.contentMap.zzz > 0 }}<span class="game-tag zzz">绝区零 {{ item.contentMap.zzz }}</span>{{ /if }}
-                                    {{ if item.contentMap.waves > 0 }}<span class="game-tag waves">鸣潮 {{ item.contentMap.waves }}</span>{{ /if }}
-                                    {{ if item.contentMap.unknown > 0 }}<span class="unknown-tag">未识别 {{ item.contentMap.unknown }}</span>{{ /if }}
+                    <span>仓库明细</span>
+                    <div class="category-line"></div>
+                </h2>
+
+                <div class="repo-list">
+                    {{ each repos item }}
+                    {{ if item.default }}
+                    <div class="repo-card{{ if item.notInstalled }} is-missing{{ /if }}">
+                        <div class="repo-main">
+                            <div class="repo-row">
+                                <span class="repo-label">简 称</span>
+                                <div class="repo-head">
+                                    <span class="repo-alias">{{ item.alias }}</span>
                                 </div>
                             </div>
-                            <div class="card-info-footer">
-                                <span class="time-item install"><svg class="time-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>安装时间：{{ item.CommInsDate }}</span>
-                                <span class="time-item sync"><svg class="time-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>上次更新：{{ item.CommLastSync }}</span>
+                            {{ if item.notInstalled }}
+                            <div class="repo-row">
+                                <span class="repo-label">来 源</span>
+                                <span class="repo-url">{{ item.url }}</span>
+                            </div>
+                            <div class="repo-row">
+                                <span class="repo-label">状 态</span>
+                                <span class="repo-note">尚未安装，安装后可查看内容与同步时间</span>
+                            </div>
+                            {{ else }}
+                            <div class="repo-row">
+                                <span class="repo-label">来 源</span>
+                                <span class="repo-url">{{ item.url }}</span>
+                            </div>
+                            <div class="repo-row">
+                                <div class="repo-tags">
+                                    {{ if item.contentMap.gs > 0 }}<span class="game-tag has-avatar"><span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-gs" /></svg></span>原神<span class="tag-count">{{ item.contentMap.gs }}</span></span>{{ /if }}
+                                    {{ if item.contentMap.sr > 0 }}<span class="game-tag has-avatar"><span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-sr" /></svg></span>星铁<span class="tag-count">{{ item.contentMap.sr }}</span></span>{{ /if }}
+                                    {{ if item.contentMap.zzz > 0 }}<span class="game-tag">绝区零<span class="tag-count">{{ item.contentMap.zzz }}</span></span>{{ /if }}
+                                    {{ if item.contentMap.waves > 0 }}<span class="game-tag">鸣潮<span class="tag-count">{{ item.contentMap.waves }}</span></span>{{ /if }}
+                                    {{ if item.contentMap.unknown > 0 }}<span class="game-tag">未识别<span class="tag-count">{{ item.contentMap.unknown }}</span></span>{{ /if }}
+                                </div>
+                            </div>
+                            <div class="repo-times">
+                                <div class="time-item">
+                                    <span class="time-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg></span>
+                                    <span class="time-text">
+                                        <span class="time-head">安装时间</span>
+                                        <span class="time-value">{{ item.CommInsDate }}</span>
+                                    </span>
+                                </div>
+                                <div class="time-item">
+                                    <span class="time-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg></span>
+                                    <span class="time-text">
+                                        <span class="time-head">上次更新</span>
+                                        <span class="time-value">{{ item.CommLastSync }}</span>
+                                    </span>
+                                </div>
                             </div>
                             {{ /if }}
                         </div>
-                        {{ if !item.notInstalled }}
-                        <div class="card-stats">
-                            <span class="stat-size">{{ item.CommRepoSize }}</span>
+                        <div class="repo-side{{ if item.notInstalled }} is-missing{{ /if }}">
+                            <svg class="wave-divider-svg" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">
+                                <path class="wave-fill" d="M0 0 H9 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100 H0 Z" />
+                                <path class="wave-stroke" d="M9 0 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100" />
+                            </svg>
+                            <div class="side-scene">
+                                <svg class="side-scene-deco" viewBox="0 0 74 74" fill="none" aria-hidden="true">
+                                    <path d="M37 2c14 0 26 5 30 17 4 12 1 26-7 35-8 9-21 14-33 12C15 64 4 54 2 42-0.2 30 5 18 15 10 21 5 29 2 37 2Z" fill="#ffffff" opacity="0.42" />
+                                    <path d="M37 8c11 0 21 4 24 13 3 9 1 20-6 27-7 7-17 11-26 9C20 55 11 47 9 38 7 29 11 20 19 14 24 10 30 8 37 8Z" fill="#ffffff" opacity="0.34" />
+                                    <path d="M19 20c4-6 10-9 17-9" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+                                    <rect x="50" y="42" width="17" height="12" rx="2.6" transform="rotate(-13 58.5 48)" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.4" />
+                                    <rect x="5" y="45" width="13" height="10" rx="2.2" transform="rotate(11 11.5 50)" fill="#fbfaff" stroke="#e6e0f8" stroke-width="1.1" opacity="0.9" />
+                                    <path d="M16 15l2 4.4 4.4 2-4.4 2-2 4.4-2-4.4L9.6 21.4l4.4-2z" fill="#c4b5fd" opacity="0.95" />
+                                    <path d="M59 11l1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4 3-1.4z" fill="#ddd6fe" opacity="0.9" />
+                                    <circle cx="62" cy="19" r="2.2" fill="#c4b5fd" opacity="0.85" />
+                                    <circle cx="25" cy="55" r="2" fill="#c4b5fd" opacity="0.8" />
+                                    <circle cx="56" cy="57" r="1.6" fill="#ddd6fe" />
+                                </svg>
+                                <img class="side-scene-logo" src="{{ if item.url.includes('github') }}{{ Cow_Res_Path }}picture/code/github.png{{ else if item.url.includes('gitee') }}{{ Cow_Res_Path }}picture/code/gitee.png{{ else if item.url.includes('gitcode') }}{{ Cow_Res_Path }}picture/code/gitcode.png{{ else }}{{ Cow_Res_Path }}picture/code/github.png{{ /if }}" alt="{{ item.platform }}">
+                            </div>
+                            <span class="side-size">{{ item.CommRepoSize }}{{ if item.filesCount > 0 }} · {{ item.filesCount }} 个文件{{ /if }}</span>
+                            <span class="side-label">SIZE</span>
+                            <span class="status-pill{{ if item.notInstalled }} is-missing{{ /if }}">{{ if item.notInstalled }}未安装{{ else }}已安装{{ /if }}</span>
                         </div>
-                        <img class="card-watermark" src="{{ Cow_Res_Path }}img/icon/code/{{ if item.platform === 'github' }}github{{ else if item.platform === 'gitee' }}gitee{{ else if item.platform === 'gitcode' }}gitcode{{ else }}github{{ /if }}.png" alt="">
-                        {{ /if }}
                     </div>
+                    {{ /if }}
+                    {{ /each }}
                 </div>
-                {{ /if }}
-                {{ /each }}
             </div>
         </main>
+    </div>
     </div>
     <script>
         window.addEventListener('load', function () {

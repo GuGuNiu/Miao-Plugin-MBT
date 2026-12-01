@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
@@ -69,19 +69,37 @@
 			font-display: swap;
 			src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
 		}
+
 		:root {
-			--bg-color: #f1f4f9;
-			--container-bg: #ffffff;
-			--danger-main: #e74c3c;
-			--danger-dark: #c0392b;
-			--dark-slate: #1e222b;
-			--dark-slate-secondary: #2c313c;
-			--text-primary: #2d3436;
-			--text-secondary: #636e72;
-			--border-subtle: #dfe6e9;
-			--code-bg: #1e222b;
-			--code-text: #a9b7c6;
-			--panel-bg: #f8f9fa;
+			--bg-canvas: #fcfdff;
+			--border-subtle: #dbe4f3;
+			--text-primary: #1e293b;
+			--text-secondary: #64748b;
+			--text-muted: #94a3b8;
+			--danger-main: #e11d48;
+			--danger-light: #f43f5e;
+			--danger-soft: #fff1f2;
+			--danger-border: #fda4af;
+			--dark-slate: #141923;
+			--code-bg: #0f131d;
+			--code-text: #e2e8f0;
+			--tech-blue: #0ea5e9;
+			--armor-dark: #283548;
+			--frame-ink: #1e293b;
+			
+			--poster-corner-clip: polygon(
+				0 42px, 1px 36px, 4px 32px, 32px 4px, 36px 1px, 42px 0,
+				calc(100% - 42px) 0, calc(100% - 36px) 1px, calc(100% - 32px) 4px, calc(100% - 4px) 32px, calc(100% - 1px) 36px, 100% 42px,
+				100% calc(100% - 42px), calc(100% - 1px) calc(100% - 36px), calc(100% - 4px) calc(100% - 32px), calc(100% - 32px) calc(100% - 4px), calc(100% - 36px) calc(100% - 1px), calc(100% - 42px) 100%,
+				42px 100%, 36px calc(100% - 1px), 32px calc(100% - 4px), 4px calc(100% - 32px), 1px calc(100% - 36px), 0 calc(100% - 42px)
+			);
+			
+			--octagon-rounded-clip: polygon(
+				0 40px, 1px 35px, 4px 31px, 31px 4px, 35px 1px, 40px 0,
+				calc(100% - 40px) 0, calc(100% - 35px) 1px, calc(100% - 31px) 4px, calc(100% - 4px) 31px, calc(100% - 1px) 35px, 100% 40px,
+				100% calc(100% - 40px), calc(100% - 1px) calc(100% - 35px), calc(100% - 4px) calc(100% - 31px), calc(100% - 31px) calc(100% - 4px), calc(100% - 35px) calc(100% - 1px), calc(100% - 40px) 100%,
+				40px 100%, 35px calc(100% - 1px), 31px calc(100% - 4px), 4px calc(100% - 31px), 1px calc(100% - 35px), 0 calc(100% - 40px)
+			);
 		}
 
 		* {
@@ -92,756 +110,2989 @@
 
 		body {
 			font-family: 'Noto Sans SC', sans-serif;
-			background-color: var(--bg-color);
+			background: transparent !important;
 			color: var(--text-primary);
-			max-width: 1000px;
+			width: 930px;
+			padding: 15px 15px 15px 15px;
 			margin: 0 auto;
-			font-size: 15px;
+			font-size: 14px;
 			line-height: 1.6;
 			pointer-events: none;
 			user-select: none;
-		}
-
-		.container {
-			background-color: var(--container-bg);
-			border: 1px solid var(--border-subtle);
-			box-shadow: 0 15px 45px rgba(0, 0, 0, 0.08);
-			overflow: hidden;
-			position: relative;
+			-webkit-font-smoothing: antialiased;
 		}
 
 		
-		.container::before {
-			content: '';
-			display: block;
-			height: 6px;
+		.poster-wrapper {
+			position: relative;
+			width: 100%;
+			margin: 0 auto;
+		}
+
+		.glow-border {
+			position: absolute;
+			top: -7px;
+			left: -7px;
+			right: -7px;
+			bottom: -7px;
+			border-radius: 20px;
+			filter: drop-shadow(0 4px 0 rgba(30, 41, 59, 0.16)) drop-shadow(0 0 16px rgba(225, 29, 72, 0.10));
+			z-index: -1;
+		}
+
+		.glow-clip-inner {
+			width: 100%;
+			height: 100%;
+			background: linear-gradient(145deg, #3b4a61 0%, #1e293b 44%, #0f172a 100%);
+			border: 0;
+			border-radius: 20px;
+			clip-path: var(--poster-corner-clip);
+			box-shadow: inset 0 1.5px 0 rgba(244, 63, 94, 0.75);
+		}
+
+		
+		.trapezoid-deco {
+			position: absolute;
+			z-index: 0;
+			width: 84px;
+			height: 84px;
 			background: repeating-linear-gradient(
 				-45deg,
-				var(--danger-main),
-				var(--danger-main) 12px,
-				var(--dark-slate) 12px,
-				var(--dark-slate) 24px
+				#1e293b,
+				#1e293b 9px,
+				#e11d48 9px,
+				#e11d48 18px
 			);
 		}
 
-		.header {
-			background-color: var(--dark-slate);
-			background-image: 
-				
-				radial-gradient(circle at 85% 15%, rgba(231, 76, 60, 0.2) 0%, transparent 45%),
-				
-				linear-gradient(to top, rgba(0,0,0,0.4) 0%, transparent 35%),
-				
-				repeating-linear-gradient(45deg, rgba(255,255,255,0.01) 0, rgba(255,255,255,0.01) 1px, transparent 1px, transparent 10px),
-				
-				repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 24px),
-				
-				radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px);
-			background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 15px 15px;
+		.trapezoid-deco::before { display: none; }
+
+		.trapezoid-deco.top-left {
+			top: -10px; left: -10px;
+			clip-path: polygon(0 0, 100% 0, 0 100%);
+		}
+
+		.trapezoid-deco.top-right {
+			top: -10px; right: -10px;
+			clip-path: polygon(0 0, 100% 0, 100% 100%);
+		}
+
+		.trapezoid-deco.bottom-left {
+			bottom: -10px; left: -10px;
+			clip-path: polygon(0 0, 100% 100%, 0 100%);
+		}
+
+		.trapezoid-deco.bottom-right {
+			bottom: -10px; right: -10px;
+			clip-path: polygon(100% 0, 100% 100%, 0 100%);
+		}
+
+		
+		.container {
+			background-color: var(--bg-canvas);
+			border: 2px solid var(--frame-ink);
+			border-radius: 16px;
+			clip-path: var(--poster-corner-clip);
 			position: relative;
-			padding: 28px 40px;
-			display: flex; align-items: center; gap: 30px;
-			border-bottom: 3px solid var(--danger-main);
-			box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+			overflow: hidden;
+			padding: 34px 40px 26px;
+			display: flex;
+			flex-direction: column;
+			gap: 22px;
+			box-shadow:
+				inset 0 0 0 3px rgba(255, 255, 255, 0.94),
+				inset 0 0 0 4.5px rgba(225, 29, 72, 0.22);
+			
+			background-image:
+				radial-gradient(circle at 12% 4%, rgba(254, 205, 211, 0.35) 0%, transparent 38%),
+				radial-gradient(circle at 88% 8%, rgba(219, 234, 254, 0.4) 0%, transparent 40%),
+				url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23fda4af' opacity='0.45'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%2393c5fd' opacity='0.4'/%3E%3C/svg%3E");
+			background-size: 100% 100%, 100% 100%, 140px 140px;
+		}
+
+		
+		.poster-bg-watermark {
+			position: absolute;
+			top: 26px;
+			right: -10px;
+			font-family: 'Orbitron', sans-serif;
+			font-size: 74px;
+			font-weight: 900;
+			color: rgba(225, 29, 72, 0.035);
+			letter-spacing: 6px;
+			line-height: 1;
+			pointer-events: none;
+			z-index: 0;
+			white-space: nowrap;
+		}
+
+		
+		.poster-masthead {
+			position: relative;
+			z-index: 2;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			padding-bottom: 16px;
+			border-bottom: 1.5px dashed #e2e8f0;
+		}
+
+		.masthead-left {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+		}
+
+		.masthead-title-row {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			margin-bottom: 9px;
+		}
+
+		.masthead-mascot {
+			width: 40px;
+			height: 40px;
+			flex-shrink: 0;
+			filter: drop-shadow(0 3px 4px rgba(30, 58, 138, 0.18));
+		}
+
+		.masthead-brand {
+			font-size: 27px;
+			font-weight: 900;
+			color: #1e3a8a;
+			letter-spacing: -0.5px;
+			line-height: 1.15;
+			text-shadow: 0 2px 0 #ffffff;
+			margin: 0;
+		}
+
+		.masthead-badges-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.masthead-badges-row::after {
+			content: '/';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 12px;
+			font-weight: 900;
+			color: #94a3b8;
+			padding-left: 54px;
+			background: repeating-linear-gradient(90deg, #fda4af 0, #fda4af 4px, transparent 4px, transparent 8px) left center / 46px 2px no-repeat;
+			line-height: 1;
+		}
+
+		.mbt-badge {
+			padding: 4px 11px;
+			border-radius: 99px;
+			font-size: 11px;
+			font-weight: 700;
+			line-height: 1;
+			font-family: 'Orbitron', sans-serif;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			box-shadow: 0 2px 0 rgba(0, 0, 0, 0.04);
+		}
+
+		
+		.badge-error {
+			font-size: 10px;
+			color: #ffffff;
+			letter-spacing: 1.5px;
+			background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+			padding: 3.5px 10px;
+			border-radius: 6px 10px 10px 2px;
+			border: 1.5px solid #9f1239;
+			box-shadow: 2px 2px 0 #fecdd3;
+			gap: 6px;
+		}
+
+		.badge-error::before {
+			content: '';
+			width: 5px;
+			height: 5px;
+			border-radius: 50%;
+			background: #fde047;
+			box-shadow: 0 0 4px #fde047;
+		}
+
+		.badge-version {
+			background: #ffffff;
+			color: #16a34a;
+			letter-spacing: 0.5px;
+			border: 1.5px solid #bbf7d0;
+			box-shadow: 0 2px 0 rgba(0, 0, 0, 0.03);
+		}
+
+		.masthead-right {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		
+		.poster-tips {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 2.5px 9px 2.5px 3px;
+			border-radius: 99px;
+			font-size: 10.5px;
+			font-weight: 600;
+			background: #ffffff;
+			border: 1px dashed #fda4af;
+			color: #9f1239;
+		}
+
+		.poster-tips::before {
+			content: '';
+			width: 18px;
+			height: 13px;
+			border-radius: 99px;
+			flex-shrink: 0;
+			background-color: #e11d48;
+			background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+			background-repeat: no-repeat;
+			background-position: center;
+			background-size: 11px 10px;
+		}
+
+		
+		.timestamp-pill {
+			font-family: 'Orbitron', sans-serif;
+			font-size: 11px;
+			font-weight: 800;
+			color: var(--text-primary);
+			background: #ffffff;
+			border: 1.5px solid #cbd5e1;
+			padding: 2.5px 10px 2.5px 4px;
+			border-radius: 99px;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			box-shadow: 0 2px 0 #e2e8f0;
+		}
+
+		.timestamp-pill::before {
+			content: 'TIME';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 8px;
+			font-weight: 900;
+			background: #334155;
+			color: #ffffff;
+			padding: 2px 6px;
+			border-radius: 99px;
+			letter-spacing: 0.5px;
+		}
+
+		
+		.poster-hero-grid {
+			position: relative;
+			z-index: 2;
+			display: grid;
+			grid-template-columns: 1fr 276px;
+			gap: 18px;
+			align-items: stretch;
+		}
+
+		
+		.hero-fault-shell {
+			position: relative;
+			background: #fca5a5;
+			filter: drop-shadow(0 3px 0 #fee2e2);
+			clip-path: polygon(
+				0 27px, 1px 24px, 4px 20px, 20px 4px, 24px 1px, 27px 0,
+				calc(100% - 17px) 0, calc(100% - 14px) 1px, calc(100% - 12px) 3px, calc(100% - 3px) 12px, calc(100% - 1px) 14px, 100% 17px,
+				100% calc(100% - 31px), calc(100% - 1px) calc(100% - 28px), calc(100% - 4px) calc(100% - 24px), calc(100% - 24px) calc(100% - 4px), calc(100% - 28px) calc(100% - 1px), calc(100% - 31px) 100%,
+				17px 100%, 14px calc(100% - 1px), 12px calc(100% - 3px), 3px calc(100% - 12px), 1px calc(100% - 14px), 0 calc(100% - 17px)
+			);
+			padding: 1.5px;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.hero-fault-main {
+			background: linear-gradient(155deg, #fff1f2 0%, #fff9fa 45%, #ffffff 100%);
+			border: none;
+			border-radius: 0;
+			clip-path: polygon(
+				0 26px, 1px 23px, 4px 19px, 19px 4px, 23px 1px, 26px 0,
+				calc(100% - 16px) 0, calc(100% - 13px) 1px, calc(100% - 11px) 3px, calc(100% - 3px) 11px, calc(100% - 1px) 13px, 100% 16px,
+				100% calc(100% - 30px), calc(100% - 1px) calc(100% - 27px), calc(100% - 4px) calc(100% - 23px), calc(100% - 23px) calc(100% - 4px), calc(100% - 27px) calc(100% - 1px), calc(100% - 30px) 100%,
+				16px 100%, 13px calc(100% - 1px), 11px calc(100% - 3px), 3px calc(100% - 11px), 1px calc(100% - 13px), 0 calc(100% - 16px)
+			);
+			padding: 22px 26px;
+			box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9);
+			position: relative;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: 14px;
+			flex: 1;
+			height: 100%;
+		}
+
+		
+		.hero-title-block {
+			position: relative;
+			z-index: 2;
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+
+		.hero-kicker {
+			font-family: 'Orbitron', sans-serif;
+			font-size: 9.5px;
+			font-weight: 800;
+			color: #e11d48;
+			letter-spacing: 1.5px;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.hero-kicker::before {
+			content: '';
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			background: #e11d48;
+			box-shadow: 0 0 6px #e11d48;
+		}
+
+		.hero-headline {
+			font-size: 26px;
+			font-weight: 900;
+			color: #881337;
+			letter-spacing: -0.3px;
+			line-height: 1.25;
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			text-shadow: 0 2px 0 #ffffff;
+		}
+
+		.hero-headline svg {
+			width: 26px;
+			height: 26px;
+			flex-shrink: 0;
+		}
+
+		
+
+		.hero-message-box {
+			position: relative;
+			z-index: 2;
+			background: #ffffff;
+			border: 1.5px solid #fda4af;
+			border-radius: 16px;
+			padding: 0;
+			box-shadow: 0 3px 0 #ffe4e6;
 			overflow: hidden;
 		}
-		
-		
-		.header::after {
-			content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-			background: 
-				repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, transparent 1px, transparent 3px);
-			pointer-events: none; z-index: 1;
-		}
-		
 
-
-		.header-side-strip {
-			position: absolute;
-			top: 0; bottom: 0; width: 6px;
-			background: repeating-linear-gradient(to bottom, var(--danger-main) 0, var(--danger-main) 10px, transparent 10px, transparent 15px);
-			opacity: 0.5;
-		}
-		.header-side-strip.left { left: 0; }
-		.header-side-strip.right { right: 0; }
-
-		.header-mascot {
-			width: 80px; height: 80px; flex-shrink: 0;
-			filter: drop-shadow(0 4px 10px rgba(0,0,0,0.4));
-			z-index: 2;
+		.error-detail-title {
+			font-size: 10.5px;
+			font-weight: 800;
+			color: #be123c;
+			background: linear-gradient(90deg, #fff1f2 0%, #ffffff 100%);
+			border-bottom: 1px dashed #fecdd3;
+			padding: 5px 14px 5px 6px;
+			margin-bottom: 0;
+			display: flex;
+			align-items: center;
+			gap: 8px;
 		}
 
-		.header-info { flex: 1; z-index: 2; }
-		.header h1 {
-			font-family: 'Noto Sans SC', sans-serif;
-			font-weight: 700; font-size: 24px; color: #fff;
-			margin-bottom: 8px; display: flex; align-items: center; gap: 10px;
+		.error-detail-title::before {
+			content: 'FAULT //';
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 8.5px;
+			font-weight: 900;
+			color: #ffffff;
+			background: linear-gradient(90deg, #e11d48, #fb7185);
+			padding: 2px 8px;
+			border-radius: 99px;
+			letter-spacing: 0.5px;
 		}
 
-		.header p { color: #b2bec3; font-size: 14px; display: flex; justify-content: space-between; align-items: center; line-height: 1.2; }
-		.header .timestamp {
-			font-family: 'Orbitron', sans-serif; font-weight: 700; color: #fff;
-			background: var(--danger-main); padding: 2px 10px; border-radius: 0;
-		}
-
-		.main-content { padding: 30px 40px; display: flex; flex-direction: column; gap: 30px; }
-
-		
-		.sec-head {
-			display: flex; align-items: center; gap: 12px;
-			margin-bottom: 20px; position: relative;
-			padding: 4px 12px 10px 12px;
-			background: linear-gradient(90deg, rgba(0,0,0,0.03) 0%, transparent 80%);
-			border-bottom: 2px solid rgba(0,0,0,0.05);
-		}
-		.sec-head::before {
-			content: ''; width: 4px; height: 18px;
-			background: var(--danger-main); border-radius: 0;
-		}
-		.sec-head h3 {
-			font-family: 'Noto Sans SC', sans-serif; font-size: 18px; font-weight: 800;
-			color: var(--dark-slate); letter-spacing: 1px; flex: 1;
-			display: flex; align-items: center; gap: 8px;
-		}
-		.sec-head svg {
-			width: 22px; height: 22px; fill: none;
-			stroke: var(--danger-main); stroke-width: 2.2;
-			stroke-linecap: round; stroke-linejoin: round;
-		}
-		.sec-head::after {
-			content: 'DATA_SEGMENT'; position: absolute; right: 0; top: 0;
-			font-family: 'Rajdhani', sans-serif; font-size: 10px; font-weight: 700;
-			color: var(--border-subtle); letter-spacing: 1px;
-		}
-
-		
-		.summary-panel {
-			background: #fff; border: 1px solid var(--border-subtle); border-radius: 0;
-			overflow: hidden; box-shadow: 0 5px 25px rgba(0,0,0,0.04);
-			position: relative;
-		}
-		.summary-body { padding: 25px; display: flex; gap: 25px; align-items: flex-start; }
-		
-		.error-identity {
-			flex-shrink: 0; background: #fff5f5; border: 1.5px solid #feb2b2;
-			border-radius: 0; padding: 15px; min-width: 120px; max-width: 200px; text-align: center;
-			display: flex; flex-direction: column; gap: 5px;
-			box-shadow: 0 4px 12px rgba(231, 76, 60, 0.08);
-			word-wrap: break-word;
-		}
-		.err-id-label { font-family: 'Rajdhani', sans-serif; font-size: 10px; font-weight: 800; color: #e53e3e; letter-spacing: 1.5px; opacity: 0.8; }
-		.err-id-code { font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 900; color: var(--danger-dark); word-break: break-all; line-height: 1.2; }
-		
-		.error-detail { flex: 1; min-width: 0; }
-		.error-detail-title { 
-			font-size: 12px; font-weight: 700; color: var(--text-secondary); 
-			text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
-			display: flex; align-items: center; gap: 8px;
-		}
-		.error-detail-title::after { content: ''; flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--border-subtle) 0, var(--border-subtle) 2px, transparent 2px, transparent 4px); }
-		
-		.error-message { 
-			font-size: 17px; font-weight: 700; color: var(--dark-slate); 
-			line-height: 1.5; word-wrap: break-word; margin-bottom: 5px;
-		}
-		.fault-loc {
-			display: inline-flex; align-items: center; gap: 8px;
-			font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 800;
-			color: #fff; background: var(--danger-main);
-			padding: 2px 10px; border-radius: 0; border: 1px solid rgba(255,255,255,0.2);
-			box-shadow: 0 4px 10px rgba(231, 76, 60, 0.2);
-			position: relative; overflow: hidden;
-		}
-		.fault-loc::before {
-			content: '故障溯源:'; opacity: 1; font-size: 10.5px; font-weight: 700; 
-			font-family: 'Noto Sans SC', sans-serif;
-		}
-		.fault-loc::after {
-			content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
-			background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-			animation: fault-glide 3s infinite;
-		}
-		@keyframes fault-glide {
-			0% { left: -100%; }
-			30% { left: 100%; }
-			100% { left: 100%; }
-		}
-		.err-type-badge {
-			display: inline-flex; align-items: center;
-			font-family: 'Noto Sans SC', sans-serif; font-size: 11px; font-weight: 800;
-			color: #fff; background: #6c5ce7; 
-			padding: 2px 10px; border-radius: 0; border: 1px solid rgba(255,255,255,0.2);
-			box-shadow: 0 4px 10px rgba(108, 92, 231, 0.2);
-			margin-left: 5px;
-		}
-		
-		
-		.res-panel {
-			margin: 0 25px 25px 25px; padding: 15px;
-			background: var(--panel-bg); border-radius: 0; border: 1px solid var(--border-subtle);
-		}
-		.res-panel-head { 
-			font-size: 12px; font-weight: 700; color: var(--text-secondary); 
-			margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;
-		}
-		.res-count-badge { background: var(--dark-slate); color: #fff; padding: 2px 8px; border-radius: 0; font-family: 'Rajdhani', sans-serif; font-size: 11px; }
-		
-		.res-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-		.res-chip {
-			background: #fff; border: 1px solid var(--border-subtle); border-radius: 0;
-			padding: 8px 12px; display: flex; align-items: center; gap: 10px;
-			font-family: 'SF Mono', 'Consolas', monospace; font-size: 12.5px; color: var(--dark-slate-secondary);
-		}
-		.res-chip::before { content: ''; width: 6px; height: 6px; background: var(--danger-main); border-radius: 0; flex-shrink: 0; }
-
-		
-		.dashboard-container {
-			padding: 0; position: relative;
-			background-image: 
-				linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
-				linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
-			background-size: 30px 30px;
-		}
-
-		.dash-grid {
-			display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 20px;
-		}
-
-		.dash-tile {
-			background: #fff; border: 1px solid var(--border-subtle);
-			border-radius: 0; padding: 18px; position: relative;
-			display: flex; flex-direction: column;
-		}
-
-		
-		.dash-tile::before {
-			content: '┌'; position: absolute; top: 0; left: 0; font-size: 14px; padding: 4px; color: var(--border-subtle);
-		}
-		.dash-tile::after {
-			content: '┘'; position: absolute; bottom: 0; right: 0; font-size: 14px; padding: 4px; color: var(--border-subtle);
-		}
-
-		.tile-title {
-			font-size: 13px; font-weight: 700; color: var(--text-secondary);
-			margin-bottom: 15px; display: flex; align-items: center; gap: 8px;
-		}
-		.tile-title::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
-
-		
-		.repo-cluster { display: flex; flex-direction: column; gap: 15px; align-items: center; }
-		.cluster-viz { width: 140px; height: 100px; position: relative; }
-		.node-core {
-			position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-			width: 60px; height: 60px; background: var(--danger-main); border: 3px solid #fff;
-			box-shadow: 0 0 15px rgba(231, 76, 60, 0.4); border-radius: 0; z-index: 5;
-			display: flex; align-items: center; justify-content: center;
-		}
-		.node-core svg { width: 24px; height: 24px; fill: #fff; }
-
-		.node-sub {
-			position: absolute; width: 18px; height: 18px; background: #fff;
-			border: 1.5px solid var(--danger-main); border-radius: 0; z-index: 4;
-		}
-		.node-sub.dim { border-color: var(--border-subtle); opacity: 0.5; }
-
-		.n-1 { top: 5px; left: 50%; transform: translateX(-50%); }
-		.n-2 { bottom: 5px; left: 20%; }
-		.n-3 { bottom: 5px; right: 20%; }
-		.n-4 { top: 30%; left: 0%; }
-		.n-5 { top: 30%; right: 0%; }
-
-		.repo-info-box {
-			width: 100%; padding: 8px; background: var(--panel-bg);
-			border: 1px solid var(--border-subtle); border-radius: 0;
-			text-align: center; font-family: 'Rajdhani', sans-serif;
-		}
-		.repo-label { font-size: 11px; color: var(--text-secondary); display: block; margin-bottom: 2px; }
-		.repo-val { font-size: 14px; font-weight: 700; color: var(--dark-slate); }
-
-		
-		.data-row {
-			display: flex; justify-content: space-between; padding: 10px 0;
-			border-bottom: 1px solid var(--panel-bg);
-		}
-		.data-row:last-child { border-bottom: none; }
-		.data-row-label { font-size: 12px; color: var(--text-secondary); }
-		.data-row-val { font-family: 'SF Mono', 'Consolas', monospace; font-size: 13px; font-weight: 700; color: var(--dark-slate); }
-
-		
-		
-		:root { --tech-blue: #00d2ff; --ai-depth: #1e272e; }
-		.ai-panel {
-			border: 1px solid rgba(0, 210, 255, 0.2); border-radius: 0; overflow: hidden;
-			box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1), 0 0 20px rgba(0, 210, 255, 0.05);
-			background: #fff; margin-bottom: 5px;
-		}
-		.ai-header {
-			background: linear-gradient(135deg, rgba(0, 210, 255, 0.05), rgba(0, 210, 255, 0.02)); 
-			padding: 18px 25px;
-			display: flex; align-items: center; gap: 18px; 
-			border-bottom: 3px solid var(--tech-blue);
-			position: relative;
-		}
-		
-		.ai-header::before {
-			content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
-			background: linear-gradient(90deg, transparent, var(--tech-blue), transparent);
-			opacity: 0.5;
-		}
-		.ai-header-icon { 
-			width: 38px; height: 38px; flex-shrink: 0; 
-			filter: drop-shadow(0 0 8px var(--tech-blue));
-		}
-		.ai-header h2 { 
-			font-family: 'Noto Sans SC', sans-serif; font-size: 17px; font-weight: 800; 
-			color: var(--dark-slate); margin: 0; letter-spacing: 0.5px;
-			display: flex; align-items: center; justify-content: space-between; flex: 1;
-		}
-		.ai-header h2::after {
-			content: 'Model: Spark 星火大模型'; font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
-			font-size: 11px; font-weight: 700; color: var(--tech-blue);
-			background: url("data:image/svg+xml;charset=UTF-8,%3Csvg viewBox='0 0 100 20' preserveAspectRatio='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpolyline points='0,10 15,10 20,4 25,16 30,10 70,10 75,4 80,16 85,10 100,10' stroke='rgba(0, 210, 255, 0.3)' stroke-width='1.5' fill='none' vector-effect='non-scaling-stroke' /%3E%3Cpolyline points='15,10 20,4 25,16 30,10' stroke='%2300d2ff' stroke-width='2' fill='none' vector-effect='non-scaling-stroke'/%3E%3Cpolyline points='70,10 75,4 80,16 85,10' stroke='%2300d2ff' stroke-width='2' fill='none' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") no-repeat center center;
-			background-size: 100% 100%;
-			padding: 4px 15px;
-			border: none;
-			clip-path: none; box-shadow: none;
-			text-shadow: none;
-			letter-spacing: 1px;
+		.error-detail-title::after {
+			content: '/';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 10px;
+			font-weight: 900;
+			color: #fda4af;
 			margin-left: auto;
 		}
 
-		.ai-content { 
-			padding: 30px; background: #fff; 
-			position: relative; overflow: hidden;
+		.error-message {
+			font-size: 15px;
+			font-weight: 800;
+			color: var(--text-primary);
+			line-height: 1.5;
+			word-wrap: break-word;
+			padding: 11px 16px 12px;
 		}
+
+		.hero-tags-row {
+			position: relative;
+			z-index: 2;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
 		
-		.ai-content::before {
-			content: ''; position: absolute; top: 0; right: 0; width: 150px; height: 150px;
-			background: radial-gradient(circle at 100% 0%, rgba(0, 210, 255, 0.03) 0%, transparent 70%);
+		.fault-loc {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-family: 'Orbitron', sans-serif;
+			font-size: 11px;
+			font-weight: 800;
+			color: #be123c;
+			background: #ffffff;
+			padding: 3px 12px 3px 4px;
+			border-radius: 99px;
+			border: 1.5px solid #fda4af;
+			box-shadow: 0 2px 0 #fecdd3;
+			position: relative;
+			overflow: hidden;
+		}
+
+		.fault-loc::before {
+			content: '故障溯源';
+			font-size: 10px;
+			font-weight: 800;
+			font-family: 'Noto Sans SC', sans-serif;
+			background: #e11d48;
+			color: #ffffff;
+			padding: 2px 8px;
+			border-radius: 99px;
+		}
+
+		.err-type-badge {
+			display: inline-flex;
+			align-items: center;
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 11px;
+			font-weight: 800;
+			color: #6d28d9;
+			background: linear-gradient(180deg, #f5f3ff 0%, #ede9fe 100%);
+			padding: 3px 12px;
+			border-radius: 99px;
+			border: 1.5px solid #c4b5fd;
+			box-shadow: 0 2px 0 #ddd6fe;
+		}
+
+		
+
+		.sev-badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 10.5px;
+			font-weight: 900;
+			letter-spacing: 0.2px;
+			padding: 3px 11px;
+			border-radius: 99px;
+			border: 1.5px solid #fed7aa;
+			background: #fff7ed;
+			color: #c2410c;
+		}
+
+		.sev-badge.sev-1 { border-color: #fecdd3; background: #fff1f2; color: #be123c; }
+		.sev-badge.sev-2 { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
+		.sev-badge.sev-3 { border-color: #bae6fd; background: #f0f9ff; color: #0369a1; }
+		.sev-badge.sev-4 { border-color: #e2e8f0; background: #f8fafc; color: #475569; }
+		.res-panel {
+			position: relative;
+			z-index: 2;
+			margin-top: 2px;
+			padding: 12px 14px;
+			background: rgba(248, 250, 252, 0.9);
+			border-radius: 14px;
+			border: 1.5px dashed #cbd5e1;
+		}
+
+		.res-panel-head {
+			font-size: 11.5px;
+			font-weight: 800;
+			color: var(--text-secondary);
+			margin-bottom: 8px;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+		}
+
+		.res-count-badge {
+			background: #1e293b;
+			color: #ffffff;
+			padding: 1.5px 9px;
+			border-radius: 99px;
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 10px;
+			font-weight: 800;
+		}
+
+		.res-grid {
+			display: grid;
+			grid-template-columns: 1fr;
+			gap: 6px;
+		}
+
+		.res-chip {
+			background: #ffffff;
+			border: 1.5px solid #e2e8f0;
+			border-radius: 9px;
+			padding: 6px 10px;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-family: 'SF Mono', 'Consolas', monospace;
+			font-size: 12px;
+			font-weight: 600;
+			color: #334155;
+			box-shadow: 0 2px 0 #f1f5f9;
+		}
+
+		.res-chip::before {
+			content: '';
+			width: 6px;
+			height: 6px;
+			background: #f43f5e;
+			border-radius: 50%;
+			box-shadow: 0 0 0 2px #ffe4e6;
+			flex-shrink: 0;
+		}
+
+		
+		.hero-pod-shell {
+			position: relative;
+			background: #475569;
+			filter: drop-shadow(0 4px 0 rgba(15, 23, 42, 0.45));
+			clip-path: polygon(
+				0 17px, 1px 14px, 3px 12px, 12px 3px, 14px 1px, 17px 0,
+				calc(100% - 27px) 0, calc(100% - 24px) 1px, calc(100% - 20px) 4px, calc(100% - 4px) 20px, calc(100% - 1px) 24px, 100% 27px,
+				100% calc(100% - 17px), calc(100% - 1px) calc(100% - 14px), calc(100% - 3px) calc(100% - 12px), calc(100% - 12px) calc(100% - 3px), calc(100% - 14px) calc(100% - 1px), calc(100% - 17px) 100%,
+				31px 100%, 28px calc(100% - 1px), 24px calc(100% - 4px), 4px calc(100% - 24px), 1px calc(100% - 28px), 0 calc(100% - 31px)
+			);
+			padding: 2px;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.hero-code-pod {
+			background-color: var(--dark-slate);
+			background-image:
+				radial-gradient(circle at 80% 20%, rgba(231, 76, 60, 0.25) 0%, transparent 50%),
+				linear-gradient(to top, rgba(0,0,0,0.45) 0%, transparent 40%),
+				repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 10px),
+				repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 24px),
+				radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+			background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 14px 14px;
+			border: none;
+			border-radius: 0;
+			clip-path: polygon(
+				0 16px, 1px 13px, 3px 11px, 11px 3px, 13px 1px, 16px 0,
+				calc(100% - 26px) 0, calc(100% - 23px) 1px, calc(100% - 19px) 4px, calc(100% - 4px) 19px, calc(100% - 1px) 23px, 100% 26px,
+				100% calc(100% - 16px), calc(100% - 1px) calc(100% - 13px), calc(100% - 3px) calc(100% - 11px), calc(100% - 11px) calc(100% - 3px), calc(100% - 13px) calc(100% - 1px), calc(100% - 16px) 100%,
+				30px 100%, 27px calc(100% - 1px), 23px calc(100% - 4px), 4px calc(100% - 23px), 1px calc(100% - 27px), 0 calc(100% - 30px)
+			);
+			padding: 18px 18px;
+			box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.35);
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: space-between;
+			gap: 14px;
+			overflow: hidden;
+			flex: 1;
+			height: 100%;
+		}
+
+		
+		.pod-stub {
+			position: absolute;
+			top: 0;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 64px;
+			height: 4px;
+			background: repeating-linear-gradient(-45deg, #f43f5e, #f43f5e 6px, #1e293b 6px, #1e293b 12px);
+			border-radius: 0 0 4px 4px;
+		}
+
+		.pod-mascot-wrap {
+			width: 157px;
+			height: 157px;
+			margin: auto;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			position: relative;
+			filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+		}
+
+		.pod-mascot-wrap::before {
+			content: '';
+			position: absolute;
+			inset: -10px;
+			border-radius: 50%;
+			border: 1.5px dashed rgba(244, 63, 94, 0.35);
 			pointer-events: none;
 		}
-		.ai-text { font-size: 14.5px; line-height: 1.9; color: var(--text-primary); overflow-wrap: anywhere; word-break: normal; }
-		.ai-text p { margin-bottom: 12px; }
-		.ai-text p:last-child { margin-bottom: 0; }
-		.ai-text strong { color: var(--dark-slate); font-weight: 800; }
+
+		.pod-mascot-wrap svg {
+			width: 100%;
+			height: 100%;
+		}
+
+		.pod-top-tag {
+			font-family: 'Orbitron', sans-serif;
+			font-size: 8.5px;
+			font-weight: 800;
+			color: rgba(253, 164, 175, 0.75);
+			letter-spacing: 1.5px;
+			border: 1px dashed rgba(244, 63, 94, 0.35);
+			padding: 2px 10px;
+			border-radius: 99px;
+			background: rgba(15, 23, 42, 0.55);
+		}
+
+		.pod-code-display {
+			width: 100%;
+			background: rgba(9, 13, 22, 0.85);
+			border: 1.5px solid rgba(244, 63, 94, 0.45);
+			border-radius: 14px;
+			padding: 9px 12px;
+			text-align: center;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 2px;
+			box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+		}
+
+		.err-id-code {
+			font-family: 'Orbitron', sans-serif;
+			font-size: 12px;
+			font-weight: 900;
+			color: #fb7185;
+			text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+			letter-spacing: 0;
+			word-break: break-all;
+			line-height: 1.3;
+		}
+
 		
-		.ai-text ul, .ai-text ol { padding-left: 20px; margin-bottom: 12px; }
-		.ai-text li { margin-bottom: 4px; }
-		.ai-text code { background: rgba(9, 132, 227, 0.08); padding: 2px 5px; border-radius: 0; font-family: 'SF Mono', 'Consolas', monospace; font-size: 13.5px; color: #0984e3; white-space: pre-wrap; word-break: break-all; }
-		.ai-text pre { background: var(--code-bg); color: var(--code-text); padding: 12px; border-radius: 0; overflow-x: auto; margin-bottom: 12px; font-size: 13px; }
-		.ai-text pre code { background: transparent; padding: 0; color: inherit; }
-		.ai-text blockquote { border-left: 4px solid var(--tech-blue); padding-left: 12px; color: var(--text-secondary); margin-bottom: 12px; background: rgba(0,210,255,0.05); padding: 8px 12px; border-radius: 0; }
-		.ai-text h1, .ai-text h2, .ai-text h3 { margin-top: 18px; margin-bottom: 10px; color: var(--dark-slate); font-weight: 700; line-height: 1.4; }
-		.ai-text h1 { font-size: 20px; } .ai-text h2 { font-size: 18px; } .ai-text h3 { font-size: 16px; }
-		.ai-text a { color: #0984e3; text-decoration: none; }
-		.ai-text table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-		.ai-text th, .ai-text td { border: 1px solid var(--border-subtle); padding: 8px; text-align: left; }
-		.ai-text th { background: var(--panel-bg); font-weight: bold; }
-		.cmd-highlight { color: #0984e3; font-weight: 700; }
-
-		.suggestion-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
-		.suggestion-item {
-			background: var(--panel-bg); border: 1px solid var(--border-subtle); border-radius: 0;
-			padding: 12px 15px 12px 40px; position: relative; font-size: 14px;
-		}
-		.suggestion-item::before { content: ''; position: absolute; left: 16px; top: 18px; width: 8px; height: 8px; background: var(--tech-blue); border-radius: 0; }
-
-		.code-block {
-			background: var(--code-bg); color: var(--code-text); padding: 18px; border-radius: 0;
-			font-family: 'SF Mono', 'Consolas', monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all;
-			max-height: none; overflow-y: visible; border: 1px solid var(--dark-slate);
-			box-shadow: inset 0 2px 10px rgba(0,0,0,0.3);
+		.section {
+			position: relative;
+			z-index: 2;
 		}
 
-		.footer {
-			margin-top: 20px; padding: 40px 35px;
-			background: linear-gradient(to bottom, transparent, rgba(0,0,0,0.02));
-			border-top: 1px dashed var(--border-subtle);
-			display: flex; flex-direction: column; align-items: center; gap: 15px;
+		.sec-head {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			margin-bottom: 12px;
+		}
+
+		.sec-head-icon {
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
+			background: #eff6ff;
+			border: 1.5px solid #bfdbfe;
+			box-shadow: 0 2px 0 #dbeafe;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+
+		.sec-head svg {
+			width: 19px;
+			height: 19px;
+			fill: none;
+			stroke: #2563eb;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.sec-head h3 {
+			font-size: 16px;
+			font-weight: 900;
+			color: var(--text-primary);
+			letter-spacing: 0.3px;
+			flex-shrink: 0;
+		}
+
+		.sec-head-line {
+			flex: 1;
+			height: 2px;
+			background: repeating-linear-gradient(90deg, #e2e8f0 0, #e2e8f0 6px, transparent 6px, transparent 12px);
+			margin: 0 6px;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+		}
+
+		.sec-head-line::after {
+			content: '/';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 13px;
+			font-weight: 900;
+			color: #94a3b8;
+			background: var(--bg-canvas);
+			padding-left: 6px;
+			line-height: 1;
+		}
+
+		.sec-head::after {
+			content: attr(data-tag);
+			font-family: 'Orbitron', sans-serif;
+			font-size: 9.5px;
+			font-weight: 800;
+			color: var(--text-secondary);
+			background: #f8fafc;
+			border: 1.5px dashed #cbd5e1;
+			padding: 3px 10px;
+			border-radius: 99px;
+			letter-spacing: 0.8px;
+			flex-shrink: 0;
+		}
+
+		
+		.ai-panel-shell {
+			position: relative;
+			z-index: 2;
+		}
+
+		.ai-panel {
+			position: relative;
+			background: #ffffff;
+			border: 1.5px solid #bae6fd;
+			border-radius: 20px;
+			box-shadow: 0 3px 0 #e0f2fe, inset 0 2px 0 #ffffff;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+		}
+
+		.ai-header {
+			background: linear-gradient(90deg, #f0f9ff 0%, #f8fafc 100%);
+			min-height: 62px;
+			padding: 0 0 0 18px;
+			display: flex;
+			align-items: stretch;
+			justify-content: space-between;
+			border-bottom: 1.5px dashed #bae6fd;
 			position: relative;
 		}
-		
-		.footer::before {
-			content: ''; position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
-			width: 100px; height: 3px; background: var(--danger-main);
-			box-shadow: 0 0 10px rgba(231, 76, 60, 0.3);
+
+		.ai-header-left {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			flex: 1;
+			padding: 8px 0;
 		}
-		.footer-pill-row { 
-			display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; 
+
+		.ai-header-icon {
+			width: 44px;
+			height: 44px;
+			border-radius: 12px;
+			background: #ffffff;
+			border: 2px solid #38bdf8;
+			box-shadow: 0 2px 0 #bae6fd;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+
+		.ai-header-icon svg {
+			width: 32px;
+			height: 32px;
+		}
+
+		.ai-title-wrap {
+			display: flex;
+			align-items: baseline;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+
+		.ai-header h2 {
+			font-size: 16px;
+			font-weight: 900;
+			color: #0c4a6e;
+			letter-spacing: 0.3px;
+			line-height: 1;
+			display: flex;
+			align-items: baseline;
+			gap: 8px;
+		}
+
+		.ai-title-dot {
+			color: #38bdf8;
+			font-size: 15px;
+			font-weight: 900;
+			margin: 0 1px;
+		}
+
+		.ai-agents-sub {
+			font-family: 'Orbitron', sans-serif;
+			font-size: 12.5px;
+			font-weight: 700;
+			color: #0284c7;
+			letter-spacing: 0.8px;
+		}
+
+		.ai-model-compartment {
+			position: relative;
+			width: 245px;
+			background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 0 16px 0 22px;
+		}
+
+		.ai-wave-divider {
+			position: absolute;
+			top: -1px;
+			bottom: -1px;
+			left: -1px;
+			width: 18px;
+			height: calc(100% + 2px);
+			pointer-events: none;
+		}
+
+		.ai-wave-divider .wave-fill {
+			fill: #f5f9fd;
+		}
+
+		.ai-wave-divider .wave-stroke {
+			fill: none;
+			stroke: #7dd3fc;
+			stroke-width: 1.8;
+			stroke-dasharray: 4 3;
+		}
+
+		.ai-model-pill {
+			font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+			font-size: 11.5px;
+			font-weight: 800;
+			color: #0369a1;
+			background: #ffffff;
+			border: 1.5px solid #38bdf8;
+			padding: 4px 12px 4px 5px;
+			border-radius: 99px;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			white-space: nowrap;
+			box-shadow: 0 2px 0 rgba(14, 165, 233, 0.15);
+		}
+
+		.ai-model-pill::before {
+			content: 'AI';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 8.5px;
+			font-weight: 900;
+			background: linear-gradient(90deg, #0284c7, #0ea5e9);
+			color: #ffffff;
+			padding: 2px 6px;
+			border-radius: 99px;
+		}
+
+		.ai-content {
+			padding: 18px 22px 20px;
+			background: #ffffff;
+			position: relative;
+		}
+
+		.ai-bubble-box {
+			background: transparent;
+			border: 1.5px dashed #bae6fd;
+			border-radius: 10px;
+			padding: 12px 16px 14px;
+			box-shadow: none;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.ai-bubble-header {
+			display: flex;
+			align-items: center;
+		}
+
+		.ai-advice-tag {
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 9.5px;
+			font-weight: 800;
+			color: #0284c7;
+			letter-spacing: 0.5px;
+			line-height: 1;
+		}
+
+		.ai-text {
+			font-size: 14px;
+			line-height: 1.7;
+			font-weight: 600;
+			color: #1e293b;
+			overflow-wrap: anywhere;
+			word-break: normal;
+			background: transparent;
+			border: none;
+			border-radius: 0;
+			padding: 0;
+			box-shadow: none;
+		}
+
+		.ai-text > *:first-child { margin-top: 0 !important; }
+		.ai-text > *:last-child { margin-bottom: 0 !important; }
+
+		.ai-text p,
+		.ai-text li {
+			text-decoration-line: underline;
+			text-decoration-style: dashed;
+			text-decoration-color: rgba(2, 132, 199, 0.3);
+			text-decoration-thickness: 1px;
+			text-underline-offset: 4px;
+		}
+
+		.ai-text code,
+		.ai-text pre code,
+		.ai-text blockquote,
+		.ai-text .cmd-highlight {
+			text-decoration: none;
+		}
+
+		.ai-text p { margin-bottom: 8px; }
+		.ai-text strong { color: #0f172a; font-weight: 800; }
+		.ai-text ul, .ai-text ol { padding-left: 20px; margin-bottom: 10px; }
+		.ai-text li { margin-bottom: 4px; padding-left: 2px; }
+		.ai-text li::marker { color: #0284c7; font-weight: 800; }
+
+		.ai-text code {
+			display: inline-block;
+			position: relative;
+			z-index: 1;
+			max-width: 100%;
+			vertical-align: baseline;
+			background: #f8fafc;
+			border: 1.5px solid #bae6fd;
+			padding: 1px 8px;
+			border-radius: 7px;
+			font-family: 'SF Mono', 'Consolas', monospace;
+			font-size: 12px;
+			font-weight: 800;
+			color: #0284c7;
+			box-shadow: 0 2px 0 #e0f2fe;
+			white-space: pre-wrap;
+			word-break: break-all;
+		}
+
+		.ai-text pre {
+			background: var(--code-bg);
+			color: var(--code-text);
+			padding: 12px 14px;
+			border-radius: 12px;
+			border: 1.5px solid #334155;
+			overflow-x: auto;
+			margin-bottom: 10px;
+			font-size: 12px;
+		}
+		.ai-text pre code { display: inline; background: transparent; border: none; padding: 0; color: inherit; box-shadow: none; }
+
+		.ai-text blockquote {
+			border: 1.5px dashed #cbd5e1;
+			border-left: 1.5px dashed #cbd5e1;
+			color: #475569;
+			margin-top: 10px;
+			margin-bottom: 4px;
+			background: #f8fafc;
+			padding: 8px 14px;
+			border-radius: 12px;
+			font-size: 12.5px;
+			font-weight: 700;
+		}
+
+		.ai-text h1, .ai-text h2, .ai-text h3 {
+			margin-top: 12px;
+			margin-bottom: 8px;
+			padding: 0 0 4px 0;
+			color: #0c4a6e;
+			font-weight: 900;
+			background: transparent;
+			border: none;
+			border-bottom: 1.5px dashed #e2e8f0;
+			border-radius: 0;
+			display: flex;
+			align-items: center;
+			gap: 7px;
+		}
+		.ai-text h1::before, .ai-text h2::before, .ai-text h3::before {
+			content: '';
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			background: #0ea5e9;
+			box-shadow: 0 0 0 2px #e0f2fe;
+			flex-shrink: 0;
+		}
+		.ai-text h1::after, .ai-text h2::after, .ai-text h3::after {
+			content: '/';
+			font-family: 'Orbitron', sans-serif;
+			font-size: 11px;
+			font-weight: 900;
+			color: #94a3b8;
+			margin-left: auto;
+		}
+		.ai-text h1 { font-size: 15px; }
+		.ai-text h2 { font-size: 14px; }
+		.ai-text h3 { font-size: 13.5px; }
+
+		.ai-text table {
 			width: 100%;
+			border-collapse: collapse;
+			margin-bottom: 10px;
+			border-radius: 8px;
+			overflow: hidden;
+			border: 1px solid #bae6fd;
+			background: #ffffff;
 		}
-		.footer-pill {
-			display: flex; align-items: center; background: rgba(255, 255, 255, 0.8);
-			border: 1px solid var(--border-subtle); border-radius: 0;
-			height: 28px; overflow: hidden; transform: skewX(-15deg);
-			box-shadow: 3px 3px 0 var(--border-subtle);
+		.ai-text th, .ai-text td { border: 1px solid #e0f2fe; padding: 6px 8px; text-align: left; }
+		.ai-text th { background: #f0f9ff; color: #0c4a6e; font-weight: 800; }
+
+		.env-bento-grid {
+			display: block;
+			margin-top: 10px;
 		}
-		.pill-lab {
-			padding: 0 12px; height: 100%; display: flex; align-items: center;
-			background: var(--dark-slate); color: #fff;
-			font-family: 'Rajdhani', sans-serif; font-size: 10px; font-weight: 800;
-			letter-spacing: 1.5px; text-transform: uppercase;
-			transform: skewX(15deg) translateX(-2px);
+
+		.env-armor-shell {
+			position: relative;
+			z-index: 2;
 		}
-		.pill-val {
-			padding: 0 15px; height: 100%; display: flex; align-items: center;
-			color: var(--dark-slate); font-weight: 800; font-size: 13px;
+
+		.env-telemetry-pod {
+			position: relative;
+			background: linear-gradient(180deg, #ffffff 0%, #fafcff 55%, #f1f7fe 100%);
+			border: 1.5px solid #bae6fd;
+			border-radius: 20px;
+			box-shadow: 0 3px 0 #e0f2fe, inset 0 2px 0 #ffffff;
+			display: flex;
+			flex-direction: column;
+			padding: 24px 22px;
+			overflow: hidden;
+		}
+
+		.env-telemetry-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 0 4px 10px;
+			border-bottom: 1.5px dashed #bae6fd;
+		}
+
+		.eth-left {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.eth-tag {
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 9.5px;
+			font-weight: 900;
+			color: #0369a1;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			padding: 2.5px 8px;
+			border-radius: 6px;
+			letter-spacing: 0.5px;
+		}
+
+		.eth-sub {
+			font-size: 11px;
+			font-weight: 700;
+			color: #475569;
+		}
+
+		.eth-right {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.env-status-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			font-size: 10px;
+			font-weight: 800;
+			padding: 2.5px 10px;
+			border-radius: 99px;
+			line-height: 1;
+		}
+
+		.env-status-pill.pill-amber {
+			background: #fffbeb;
+			border: 1.5px solid #fcd34d;
+			color: #92400e;
+			box-shadow: 0 1.5px 0 #fef3c7;
+		}
+
+		.env-status-pill.pill-amber .env-status-dot {
+			background: #f59e0b;
+			box-shadow: 0 0 5px #f59e0b;
+		}
+
+		.env-status-pill.pill-emerald {
+			background: #ecfdf5;
+			border: 1.5px solid #6ee7b7;
+			color: #065f46;
+			box-shadow: 0 1.5px 0 #a7f3d0;
+		}
+
+		.env-status-pill.pill-emerald .env-status-dot {
+			background: #10b981;
+			box-shadow: 0 0 5px #10b981;
+		}
+
+		.env-status-dot {
+			width: 6px;
+			height: 6px;
+			border-radius: 50%;
+			flex-shrink: 0;
+		}
+
+		.env-three-col-body {
+			display: grid;
+			grid-template-columns: 146px 1fr 146px;
+			gap: 18px;
+			align-items: center;
+			min-height: 224px;
+		}
+
+		.env-side-wing {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: 14px;
+		}
+
+		.env-mini-node {
+			background: #ffffff;
+			border-radius: 13px;
+			padding: 13px 14px 8px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			position: relative;
+			overflow: visible;
+		}
+
+		.wing-manager .env-mini-node:nth-child(2),
+		.wing-manager .env-mini-node:nth-child(3) {
+			margin-right: 10px;
+		}
+		.wing-runtime .env-mini-node:nth-child(2),
+		.wing-runtime .env-mini-node:nth-child(3) {
+			margin-left: 10px;
+		}
+
+		.wing-manager .env-mini-node {
+			border: 1.5px solid #93c5fd;
+			box-shadow: 0 3px 0 #dbeafe;
+		}
+
+		.wing-runtime .env-mini-node {
+			border: 1.5px solid #fcd34d;
+			box-shadow: 0 3px 0 #fef3c7;
+		}
+
+		.mini-node-label {
+			position: absolute;
+			top: 0;
+			transform: translateY(-50%);
+			background: #ffffff;
+			padding: 2px 9px;
+			border-radius: 99px;
+			font-size: 10px;
+			font-weight: 900;
+			color: var(--text-secondary);
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			line-height: 1.1;
+			white-space: nowrap;
+			z-index: 2;
+		}
+
+		.wing-manager .mini-node-label {
+			left: 12px;
+			right: auto;
+			color: #1e40af;
+			border: 1.5px solid #93c5fd;
+			box-shadow: 0 1.5px 0 #dbeafe;
+		}
+
+		.wing-runtime .mini-node-label {
+			right: 12px;
+			left: auto;
+			flex-direction: row-reverse;
+			color: #92400e;
+			border: 1.5px solid #fcd34d;
+			box-shadow: 0 1.5px 0 #fef3c7;
+		}
+
+		.mini-node-label::before {
+			content: '';
+			width: 5px;
+			height: 5px;
+			border-radius: 50%;
+			background: #3b82f6;
+			flex-shrink: 0;
+		}
+
+		.wing-runtime .mini-node-label::before {
+			background: #f59e0b;
+		}
+
+		.mini-node-val {
+			width: 100%;
+			font-family: 'Noto Sans SC', sans-serif;
+			font-size: 12.5px;
+			font-weight: 900;
+			padding: 2px 8px;
+			text-align: center;
+			white-space: nowrap;
+			line-height: 1.25;
+			background: transparent;
+			border: none;
+			box-shadow: none;
+		}
+
+		.wing-manager .mini-node-val {
+			color: #1e40af;
+		}
+
+		.wing-runtime .mini-node-val {
+			color: #92400e;
+		}
+
+		.cluster-viz {
+			width: 100%;
+			max-width: 248px;
+			height: 220px;
+			margin: 0 auto;
+			position: relative;
+		}
+
+		.node-core {
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			min-width: 76px;
+			padding: 9px 14px 8px;
+			border-radius: 16px;
+			background: linear-gradient(135deg, #6d28d9 0%, #9333ea 100%);
+			border: 2.5px solid #ffffff;
+			box-shadow: 0 4px 0 #ddd6fe, 0 6px 14px rgba(124, 58, 237, 0.25);
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 4px;
+			z-index: 5;
+		}
+
+		.node-core.dim {
+			background: #f1f5f9;
+			border-color: #cbd5e1;
+			box-shadow: 0 3px 0 #e2e8f0;
+			opacity: 0.85;
+		}
+
+		.node-core-title {
+			display: block;
+			font-size: 14px;
+			font-weight: 900;
+			color: #ffffff;
+			line-height: 1.1;
+			white-space: nowrap;
+		}
+
+		.node-core-sub {
+			font-size: 10px;
+			font-weight: 900;
+			color: #ede9fe;
+			letter-spacing: 0.6px;
+			line-height: 1;
+			padding-top: 4px;
+			border-top: 1px solid rgba(255, 255, 255, 0.42);
+			width: 100%;
+			text-align: center;
+		}
+
+		.node-core.dim .node-core-title {
+			color: #334155;
+		}
+
+		.node-core.dim .node-core-sub {
+			color: #64748b;
+			border-top-color: #cbd5e1;
+		}
+
+		.node-sub {
+			position: absolute;
+			width: 38px;
+			height: 38px;
+			border-radius: 12px;
+			background: #ffffff;
+			font-family: 'Noto Sans SC', sans-serif;
+			font-size: 14px;
+			font-weight: 900;
+			color: #6d28d9;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+			border: 2px solid #a78bfa;
+			box-shadow: 0 3px 0 #ede9fe;
+			z-index: 4;
+		}
+
+		.node-ico {
+			position: absolute;
+			inset: 2px;
+			background: #ffffff;
+			border-radius: 9px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.node-ico svg {
+			display: block;
+			width: 27px;
+			height: 27px;
+		}
+
+		.node-num {
+			position: absolute;
+			right: -5px;
+			bottom: -5px;
+			min-width: 16px;
+			height: 16px;
+			padding: 0 3px;
+			border-radius: 5px;
+			background: #6d28d9;
+			border: 1.5px solid #ffffff;
+			color: #ffffff;
+			font-size: 9.5px;
+			font-weight: 900;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+			box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+		}
+
+		.n-1 { top: 0; left: 50%; transform: translateX(-50%); }
+		.n-2 { bottom: 0; left: 16%; }
+		.n-3 { bottom: 0; right: 16%; }
+		.n-4 { top: 32%; left: 0; }
+		.n-5 { top: 32%; right: 0; }
+
+		.n-4:not(.dim),
+		.n-5:not(.dim) {
+			background: linear-gradient(135deg, #ec4899 0%, #a855f7 100%);
+			color: #ffffff;
+			border-color: #ffffff;
+			box-shadow: 0 3px 0 #f5d0fe;
+		}
+
+		.node-sub.dim {
+			background: #f8fafc;
+			border: 1.5px dashed #cbd5e1;
+			color: #94a3b8;
+			box-shadow: none;
+			opacity: 0.85;
+		}
+
+		.node-sub.dim .node-ico {
+			background: #f8fafc;
+			opacity: 0.45;
+		}
+
+		.node-sub.dim .node-num {
+			background: #cbd5e1;
+			border-color: #f8fafc;
+			color: #64748b;
+			box-shadow: none;
+		}
+
+		.node-sub.dim::after {
+			color: #94a3b8;
+		}
+
+
+		.ctx-mega-container {
+			position: relative;
+			background: #ffffff;
+			border: 1.5px solid #cbd5e1;
+			border-radius: 16px;
+			box-shadow: 0 3px 0 #e2e8f0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.mega-top-deck {
+			display: grid;
+			grid-template-columns: 1fr 1.08fr;
+			background: linear-gradient(180deg, #f8faff 0%, #ffffff 100%);
+			border-top: 2px solid #93c5fd;
+			border-bottom: 1.5px solid #e2e8f0;
+		}
+
+		.mega-wing {
+			padding: 16px 18px 18px;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			min-width: 0;
+		}
+
+		.mega-wing.wing-ctx {
+			border-right: 2px solid #dbe4f0;
+			background: linear-gradient(135deg, rgba(239, 246, 255, 0.55) 0%, rgba(255, 255, 255, 0) 100%);
+		}
+
+		.mega-wing.wing-fp {
+			background: linear-gradient(225deg, rgba(254, 249, 231, 0.6) 0%, rgba(255, 255, 255, 0) 100%);
+		}
+
+		.trace-panel-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding-bottom: 4px;
+		}
+
+		.trace-panel-title {
+			font-size: 13.5px;
+			font-weight: 900;
+			color: var(--text-primary);
+			display: flex;
+			align-items: center;
+			gap: 7px;
+		}
+
+		.trace-panel-title svg {
+			width: 17px;
+			height: 17px;
+			fill: none;
+			stroke-width: 2.2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+		}
+
+		.wing-ctx .trace-panel-title svg { stroke: #2563eb; }
+		.wing-fp .trace-panel-title svg { stroke: #d97706; }
+
+		.trace-panel-note {
+			font-family: 'Orbitron', monospace;
+			font-size: 8.5px;
+			font-weight: 700;
+			color: var(--text-muted);
+			letter-spacing: 0.8px;
+		}
+
+		.ctx-wave-list {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: 6px;
+			flex: 1;
+		}
+
+		.ctx-wave-row {
+			display: flex;
+			align-items: stretch;
+			height: 30px;
+			background: #ffffff;
+			border: 1.5px solid #bfdbfe;
+			border-radius: 5px;
+			box-shadow: 0 2px 0 #e6effb;
+			overflow: hidden;
+		}
+
+		.ctx-wave-key {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 0 14px 0 10px;
+			background: linear-gradient(90deg, #dbeafe 0%, #eff6ff 100%);
+			color: #1e3a8a;
+			font-size: 11px;
+			font-weight: 900;
+			white-space: nowrap;
+			flex-shrink: 0;
+			min-width: 84px;
+			clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+		}
+
+		.ctx-wave-key::before {
+			content: '';
+			width: 4.5px;
+			height: 4.5px;
+			border-radius: 50%;
+			background: #2563eb;
+		}
+
+		.ctx-wave-val {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			padding: 0 11px 0 6px;
+			font-family: 'Rajdhani', 'SF Mono', 'Consolas', monospace;
+			font-size: 12px;
+			font-weight: 800;
+			color: var(--text-primary);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.runtime-showcase {
+			display: flex;
+			flex-direction: column;
+			justify-content: space-between;
+			gap: 10px;
+			flex: 1;
+		}
+
+		.runtime-tray-row {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 9px;
+			margin-top: 16px;
+		}
+
+		.runtime-tray-pod {
+			position: relative;
+			padding: 25px 6px 8px;
+			border-radius: 14px 14px 16px 16px;
+			background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+			border: 1.5px solid #fde68a;
+			box-shadow: 0 3.5px 0 #fef3c7, inset 0 1px 0 #ffffff;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 3px;
+			text-align: center;
+		}
+
+		.runtime-tray-pod::before {
+			content: '';
+			position: absolute;
+			top: 6px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 48px;
+			height: 12px;
+			border-radius: 50%;
+			background: radial-gradient(ellipse at center, #fde68a 0%, #fef3c7 65%, #fffbeb 100%);
+			box-shadow: inset 0 2px 4px rgba(180, 83, 9, 0.14);
+		}
+
+		.runtime-tray-icon {
+			position: absolute;
+			top: -16px;
+			left: 50%;
+			transform: translateX(-50%);
+			width: 32px;
+			height: 32px;
+			border-radius: 10px;
+			background: #ffffff;
+			border: 1.5px solid #fbbf24;
+			box-shadow: 0 2.5px 0 #fde68a, 0 4px 8px rgba(180, 83, 9, 0.12);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			z-index: 2;
+		}
+
+		.runtime-tray-icon svg {
+			width: 19px;
+			height: 19px;
+		}
+
+		.tray-pod-lbl {
+			font-size: 10px;
+			font-weight: 800;
+			color: #92400e;
+			line-height: 1.1;
+		}
+
+		.tray-pod-val {
+			width: 100%;
+			font-family: 'Orbitron', 'Rajdhani', monospace;
+			font-size: 10.5px;
+			font-weight: 900;
+			color: #78350f;
+			background: #ffffff;
+			border: 1px solid #fde68a;
+			border-radius: 7px;
+			padding: 2px 4px;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.runtime-dual-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.runtime-dual-pill {
+			display: flex;
+			align-items: stretch;
+			height: 31px;
+			border-radius: 10px;
+			background: #ffffff;
+			border: 1.5px solid #fcd34d;
+			box-shadow: 0 2.5px 0 #fef3c7;
+			overflow: hidden;
+		}
+
+		.rdp-key {
+			display: inline-flex;
+			align-items: center;
+			padding: 0 11px 0 8px;
+			background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+			color: #ffffff;
+			font-size: 10px;
+			font-weight: 900;
+			white-space: nowrap;
+			clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+		}
+
+		.rdp-val {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			padding: 0 9px 0 4px;
+			font-family: 'Rajdhani', 'Orbitron', monospace;
+			font-size: 11.5px;
+			font-weight: 900;
+			color: #78350f;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.mega-timeline-stage {
+			position: relative;
+			background: linear-gradient(180deg, #f0f6ff 0%, #f5f9ff 50%, #f0fdf9 100%);
+			border-bottom: 2px solid #e2e8f0;
+			padding: 16px 20px 20px;
+			box-shadow:
+				inset 0 3px 8px rgba(37, 99, 235, 0.05),
+				inset 0 -3px 8px rgba(16, 185, 129, 0.05);
+		}
+
+		.mega-timeline-stage::before,
+		.mega-timeline-stage::after {
+			content: '';
+			position: absolute;
+			left: 20px;
+			right: 20px;
+			height: 4px;
+			background-image: repeating-linear-gradient(
+				90deg,
+				#93c5fd 0px,
+				#93c5fd 1.5px,
+				transparent 1.5px,
+				transparent 8px,
+				#cbd5e1 8px,
+				#cbd5e1 9px,
+				transparent 9px,
+				transparent 16px
+			);
+			opacity: 0.65;
+			pointer-events: none;
+		}
+		.mega-timeline-stage::before { top: 4px; }
+		.mega-timeline-stage::after { bottom: 4px; }
+
+		.timeline-stage-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 12px;
+		}
+
+		.timeline-stage-badge {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			background: #ffffff;
+			border: 1.5px solid #60a5fa;
+			border-radius: 99px;
+			padding: 3px 12px 3px 4px;
+			box-shadow: 0 2px 0 #dbeafe;
+		}
+
+		.tsb-tag {
+			font-family: 'Orbitron', monospace;
+			font-size: 9.5px;
+			font-weight: 700;
+			color: #ffffff;
+			background: linear-gradient(90deg, #2563eb, #3b82f6);
+			padding: 2px 8px;
+			border-radius: 99px;
+			letter-spacing: 1.2px;
+		}
+
+		.tsb-title {
+			font-size: 13px;
+			font-weight: 900;
+			color: #1e3a8a;
+		}
+
+		.timeline-guide-legend {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 10px;
+			font-weight: 800;
+			color: #2563eb;
+			background: rgba(255, 255, 255, 0.85);
+			border: 1px dashed #93c5fd;
+			padding: 3px 10px;
+			border-radius: 99px;
+		}
+
+		.timeline-loop-container {
+			position: relative;
+			padding: 6px 26px 8px;
+			display: flex;
+			flex-direction: column;
+			gap: 18px;
+		}
+
+		.timeline-loop-svg {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			pointer-events: none;
+			z-index: 1;
+		}
+
+		.timeline-loop-row {
+			position: relative;
+			z-index: 2;
+			display: grid;
+			gap: 14px;
+		}
+
+		.timeline-loop-row.loop-top-track {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.timeline-loop-row.loop-bottom-track {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			padding: 0 28px;
+		}
+
+		.loop-station-unit {
+			display: flex;
+			flex-direction: column;
+			gap: 7px;
+			min-width: 0;
+			position: relative;
+		}
+
+		.loop-axis-bar {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			height: 28px;
+			padding-left: 4px;
+		}
+
+		.loop-node-ring {
+			width: 26px;
+			height: 26px;
+			border-radius: 50%;
+			background: #ffffff;
+			border: 2.5px solid #2563eb;
+			box-shadow: 0 0 0 3px #dbeafe, 0 2px 5px rgba(37, 99, 235, 0.25);
 			font-family: 'Orbitron', sans-serif;
-			transform: skewX(15deg);
+			font-size: 9.5px;
+			font-weight: 900;
+			color: #1d4ed8;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			position: relative;
 		}
+
+		.loop-bottom-track .loop-station-unit:last-child .loop-node-ring {
+			background: #10b981;
+			border-color: #059669;
+			color: #ffffff;
+			box-shadow: 0 0 0 3px #a7f3d0, 0 2px 6px rgba(16, 185, 129, 0.3);
+		}
+
+		.loop-time-flag {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			background: #ffffff;
+			border: 1.5px solid #93c5fd;
+			border-radius: 99px;
+			padding: 2px 8px 2px 6px;
+			box-shadow: 0 2px 0 #dbeafe;
+		}
+
+		.loop-bottom-track .loop-station-unit:last-child .loop-time-flag {
+			border-color: #6ee7b7;
+			box-shadow: 0 2px 0 #d1fae5;
+		}
+
+		.timeline-at-tag {
+			font-family: 'Orbitron', 'Rajdhani', monospace;
+			font-size: 9.5px;
+			font-weight: 800;
+			color: #334155;
+			letter-spacing: 0.3px;
+		}
+
+		.timeline-time {
+			font-family: 'Orbitron', monospace;
+			font-size: 8.5px;
+			font-weight: 900;
+			color: #ffffff;
+			background: linear-gradient(90deg, #2563eb, #3b82f6);
+			padding: 1px 6px;
+			border-radius: 99px;
+			white-space: nowrap;
+		}
+
+		.loop-bottom-track .loop-station-unit:last-child .timeline-time {
+			background: linear-gradient(90deg, #059669, #10b981);
+		}
+
+		.loop-station-card {
+			flex: 1;
+			background: #ffffff;
+			border: 1.5px solid #bfdbfe;
+			border-radius: 13px;
+			padding: 8px 12px;
+			box-shadow: 0 3px 0 #dbeafe;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			min-width: 0;
+			position: relative;
+		}
+
+		.loop-station-card::before {
+			content: '';
+			position: absolute;
+			top: -8px;
+			left: 16px;
+			width: 2px;
+			height: 8px;
+			background: #3b82f6;
+		}
+
+		.loop-bottom-track .loop-station-unit:last-child .loop-station-card {
+			border-color: #6ee7b7;
+			box-shadow: 0 3px 0 #d1fae5;
+		}
+		.loop-bottom-track .loop-station-unit:last-child .loop-station-card::before {
+			background: #10b981;
+		}
+
+		.loop-station-title {
+			font-size: 12px;
+			font-weight: 900;
+			color: var(--text-primary);
+			white-space: nowrap;
+			flex-shrink: 0;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.loop-station-title::after {
+			content: '';
+			width: 1.5px;
+			height: 11px;
+			background: #cbd5e1;
+			margin-left: 2px;
+		}
+
+		.loop-station-detail {
+			flex: 1;
+			min-width: 0;
+			font-size: 10.5px;
+			font-weight: 700;
+			color: var(--text-secondary);
+			line-height: 1.35;
+			word-break: break-word;
+		}
+
+		.mega-stream-deck {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+			align-items: stretch;
+			background: #ffffff;
+		}
+
+		.trace-panel.panel-stream {
+			border-radius: 0;
+			border: none;
+			box-shadow: none;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			gap: 0;
+			overflow: hidden;
+			background: #ffffff;
+		}
+
+		.trace-panel.panel-stdout {
+			border-right: 1.5px dashed #cbd5e1;
+		}
+
+		.panel-stream .trace-panel-head {
+			padding: 10px 18px 15px;
+			position: relative;
+		}
+
+		.panel-stdout .trace-panel-head {
+			background: linear-gradient(90deg, #eff6ff 0%, #f8faff 100%);
+		}
+
+		.panel-stderr .trace-panel-head {
+			background: linear-gradient(90deg, #fff1f2 0%, #fff9fa 100%);
+		}
+
+		.panel-stdout .trace-panel-title svg { stroke: #0284c7; }
+		.panel-stderr .trace-panel-title svg { stroke: #e11d48; }
+
+		.stream-wave-divider {
+			position: absolute;
+			left: -1px;
+			right: -1px;
+			bottom: -1px;
+			width: calc(100% + 2px);
+			height: 10px;
+			pointer-events: none;
+		}
+
+		.stream-wave-divider .wave-fill {
+			fill: #ffffff;
+		}
+
+		.panel-stdout .stream-wave-divider .wave-stroke {
+			fill: none;
+			stroke: #93c5fd;
+			stroke-width: 1.5;
+			stroke-dasharray: 4 3;
+		}
+
+		.panel-stderr .stream-wave-divider .wave-stroke {
+			fill: none;
+			stroke: #fda4af;
+			stroke-width: 1.5;
+			stroke-dasharray: 4 3;
+		}
+
+		.panel-stream .stream-box {
+			flex: 1;
+			min-height: 104px;
+			max-height: 180px;
+			padding: 8px 18px 14px;
+			border: none !important;
+			border-radius: 0;
+			box-shadow: none !important;
+			background: #ffffff;
+			font-family: 'SF Mono', 'Consolas', monospace;
+			font-size: 11.5px;
+			font-weight: 600;
+			line-height: 1.65;
+			white-space: pre-wrap;
+			word-break: break-all;
+			overflow: hidden;
+		}
+
+		.panel-stdout .stream-box { color: #0f172a; }
+		.panel-stderr .stream-box { color: #881337; }
+
+		.stack-docked-wrapper {
+			position: relative;
+			border-radius: 16px;
+			border: 1.5px solid #cbd5e1;
+			box-shadow: 0 3px 0 #e2e8f0;
+			overflow: hidden;
+			background: #ffffff;
+		}
+
+		.stack-unified-card {
+			background: #ffffff;
+			border: none;
+			border-radius: 0;
+			box-shadow: none;
+			margin-bottom: 0;
+		}
+
+		.stack-telemetry-bar {
+			background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%);
+			border-top: 2px solid #fda4af;
+			border-bottom: 1.5px solid #e2e8f0;
+			padding: 10px 16px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+
+		.stack-metrics-group {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8px;
+		}
+
+		.stack-metric-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			background: #ffffff;
+			border: 1.5px solid #cbd5e1;
+			border-radius: 99px;
+			padding: 2px 10px 2px 4px;
+			font-size: 11px;
+			font-weight: 800;
+			color: var(--text-primary);
+			box-shadow: 0 1.5px 0 #e2e8f0;
+		}
+
+		.stack-metric-pill .sm-lbl {
+			font-size: 9.5px;
+			font-weight: 800;
+			color: #ffffff;
+			background: #475569;
+			padding: 1.5px 7px;
+			border-radius: 99px;
+		}
+
+		.stack-metric-pill.pill-err .sm-lbl { background: #e11d48; }
+		.stack-metric-pill.pill-proj .sm-lbl { background: #2563eb; }
+
+		.stack-legend-note {
+			font-size: 10.5px;
+			font-weight: 700;
+			color: var(--text-secondary);
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.frame-table {
+			display: flex;
+			flex-direction: column;
+			background: #ffffff;
+		}
+
+		.frame-head,
+		.frame-row {
+			display: grid;
+			grid-template-columns: 44px minmax(195px, 1.15fr) minmax(240px, 1.5fr) 98px;
+			align-items: center;
+			gap: 14px;
+			padding: 9px 16px;
+		}
+
+		.frame-head {
+			background: #eef2f7;
+			border-bottom: 2px solid var(--frame-ink, #1e293b);
+		}
+
+		.frame-head span {
+			font-family: 'Noto Sans SC', sans-serif;
+			font-size: 11px;
+			font-weight: 900;
+			color: var(--text-secondary);
+			letter-spacing: 0.8px;
+		}
+
+		.frame-head span:last-child {
+			text-align: center;
+		}
+
+		.frame-row {
+			border-bottom: 1px solid #e8eef6;
+		}
+
+		.frame-row:last-child {
+			border-bottom: none;
+		}
+
+		.frame-row.is-origin {
+			background: linear-gradient(90deg, #fff1f2 0%, rgba(255, 241, 242, 0.25) 75%, #ffffff 100%);
+			box-shadow: inset 3.5px 0 0 #e11d48;
+		}
+
+		.frame-idx {
+			font-family: 'Orbitron', monospace;
+			font-size: 10.5px;
+			font-weight: 800;
+			color: #475569;
+			background: #e2e8f0;
+			border-radius: 3px;
+			text-align: center;
+			padding: 2.5px 0;
+		}
+
+		.frame-row.is-origin .frame-idx {
+			color: #ffffff;
+			background: #e11d48;
+			box-shadow: 0 2px 0 rgba(225, 29, 72, 0.25);
+		}
+
+		.frame-fn {
+			font-family: 'Rajdhani', 'SF Mono', 'Consolas', monospace;
+			font-size: 12.5px;
+			font-weight: 800;
+			color: var(--text-primary);
+			letter-spacing: 0.3px;
+			word-break: break-all;
+			line-height: 1.4;
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 6px;
+		}
+
+		.frame-file {
+			font-family: 'SF Mono', 'Consolas', monospace;
+			font-size: 10.5px;
+			font-weight: 600;
+			color: var(--text-secondary);
+			letter-spacing: 0.2px;
+			word-break: break-all;
+			line-height: 1.4;
+		}
+
+		.frame-lc {
+			font-family: 'Orbitron', 'Rajdhani', monospace;
+			font-size: 11px;
+			font-weight: 800;
+			letter-spacing: 1.4px;
+			color: #0284c7;
+			background: #f0f9ff;
+			border: 1px solid #bae6fd;
+			border-radius: 3px;
+			padding: 3px 10px;
+			min-width: 78px;
+			text-align: center;
+			white-space: nowrap;
+			justify-self: center;
+		}
+
+		.frame-row.is-origin .frame-lc {
+			color: #be123c;
+			background: #ffe4e6;
+			border-color: #fda4af;
+		}
+
+		.frame-tag {
+			display: inline-flex;
+			align-items: center;
+			font-family: 'Noto Sans SC', sans-serif;
+			font-size: 9.5px;
+			font-weight: 800;
+			border-radius: 99px;
+			padding: 1px 7px;
+			line-height: 1.25;
+		}
+
+		.frame-tag.tag-origin {
+			color: #ffffff;
+			background: #e11d48;
+		}
+
+		.frame-tag.tag-vendor {
+			color: #64748b;
+			background: #f1f5f9;
+			border: 1px solid #cbd5e1;
+		}
+
+		.code-block {
+			background: var(--code-bg);
+			color: var(--code-text);
+			padding: 36px 18px 16px;
+			border-radius: 18px;
+			font-family: 'SF Mono', 'Consolas', monospace;
+			font-size: 11.5px;
+			line-height: 1.55;
+			white-space: pre-wrap;
+			word-break: break-all;
+			border: 2px solid #263147;
+			box-shadow:
+				0 5px 0 #cbd5e1,
+				inset 0 2px 10px rgba(0, 0, 0, 0.45);
+			position: relative;
+			overflow: hidden;
+		}
+
+		.stack-docked-wrapper .code-block {
+			border: none;
+			border-top: 2px solid #334155;
+			border-radius: 0;
+			box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
+		}
+
+		.code-block::before {
+			content: '终端原始日志快照';
+			position: absolute;
+			top: 0;
+			left: 0;
+			right: 0;
+			height: 26px;
+			background: #090d16;
+			border-bottom: 1px solid #1e293b;
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			padding: 0 14px;
+			font-family: 'Noto Sans SC', monospace;
+			font-size: 9.5px;
+			font-weight: 700;
+			color: #64748b;
+			letter-spacing: 0.8px;
+		}
+
+		.code-block::after {
+			content: '';
+			position: absolute;
+			top: 9px;
+			left: 14px;
+			width: 8px;
+			height: 8px;
+			border-radius: 50%;
+			background: #f43f5e;
+			box-shadow: 14px 0 0 #fbbf24, 28px 0 0 #10b981;
+		}
+
+		.cmd-highlight {
+			display: inline-block;
+			font-family: 'Consolas', 'Noto Sans SC', monospace;
+			font-size: 12px;
+			color: #1d4ed8;
+			font-weight: 800;
+			background: #ffffff;
+			border: 1.5px solid #60a5fa;
+			padding: 1px 8px;
+			border-radius: 99px;
+			box-shadow: 0 1.5px 0 #dbeafe;
+			margin: 0 3px;
+		}
+
+		
+		.footer {
+			position: relative;
+			z-index: 2;
+			margin-top: 2px;
+			padding-top: 14px;
+			border-top: 1.5px dashed #e2e8f0;
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+		}
+
 		.copyright {
-			font-family: 'Orbitron', sans-serif;
-			font-size: 16.5px; color: #000; font-weight: 600;
-			letter-spacing: 0.5px; display: flex; align-items: center; gap: 15px;
-			opacity: 0.8; width: 100%; justify-content: center;
+			font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+			font-size: 12px;
+			color: var(--text-muted);
+			font-weight: 600;
+			letter-spacing: 0.4px;
+			display: flex;
+			align-items: center;
+			gap: 6px;
 		}
-		.copyright::before, .copyright::after {
-			content: ''; flex: 1; max-width: 60px; height: 1px; 
-			background: linear-gradient(90deg, transparent, var(--border-subtle), transparent);
+
+		.copyright svg {
+			width: 16px;
+			height: 16px;
 		}
-	</style>
+
+		.poster-barcode {
+			font-family: 'Orbitron', monospace;
+			font-size: 9.5px;
+			font-weight: 800;
+			color: #94a3b8;
+			letter-spacing: 1.5px;
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.poster-barcode::before {
+			content: '';
+			width: 36px;
+			height: 10px;
+			background: repeating-linear-gradient(90deg, #94a3b8 0, #94a3b8 2px, transparent 2px, transparent 4px, #94a3b8 4px, #94a3b8 5px, transparent 5px, transparent 8px);
+			opacity: 0.6;
+		}
+</style>
 </head>
 
 <body style="{{RenderMatrix}}">
-	<div class="container">
-		<header class="header">
-			<div class="header-side-strip left"></div>
-			<div class="header-side-strip right"></div>
-			<div class="header-mascot">
-				
-				<svg viewBox="0 0 100 100" overflow="visible">
-					
-					<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="rgba(44, 62, 80, 0.4)" transform="translate(-10 -10) scale(1.2) rotate(15 50 50)"/>
-					
-					<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="rgba(231, 76, 60, 0.25)" transform="translate(-5 -5) scale(1.1) rotate(30 50 50)"/>
-					
-					<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="#2c3e50" stroke="#e74c3c" stroke-width="3"/>
-					<image href="{{Cow_Res_Path}}img/icon/cowcoos/CM_Chip.webp" x="-2.75" y="-2.75" width="104.5" height="104.5" />
-					<circle cx="95" cy="88" r="10" fill="#e74c3c" stroke="#fff" stroke-width="2"/>
-					<rect x="93.5" y="82" width="3" height="8" fill="#fff" />
-					<circle cx="95" cy="94" r="1.5" fill="#fff"/>
-				</svg>
-			</div>
-			<div class="header-info">
-				<h1>
-					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--danger-main)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
-						<circle cx="12" cy="12" r="10" />
-						<line x1="15" y1="9" x2="9" y2="15" />
-						<line x1="9" y1="9" x2="15" y2="15" />
-					</svg>
-					操作失败: {{ operationName }}
-				</h1>
-				<p>
-					<span>咕咕牛在执行任务时遇到了一个问题。</span>
-					<span class="timestamp">{{ timestamp }}</span>
-				</p>
-			</div>
-		</header>
+	<div class="poster-wrapper">
+		
+		<div class="glow-border">
+			<div class="glow-clip-inner"></div>
+		</div>
+		<div class="trapezoid-deco top-left"></div>
+		<div class="trapezoid-deco top-right"></div>
+		<div class="trapezoid-deco bottom-left"></div>
+		<div class="trapezoid-deco bottom-right"></div>
 
-		<main class="main-content">
+		<div class="container">
+			<div class="poster-bg-watermark">DIAGNOSTIC</div>
+
 			
-			<div class="section">
-				<div class="sec-head error-summary-head">
-
-					<svg viewBox="0 0 24 24">
-						
-						<path d="M12 2L20 7V17L12 22L4 17V7L12 2Z" stroke-dasharray="2,1"/>
-						<path d="M12 8V13" stroke-width="2.5" />
-						<circle cx="12" cy="17" r="1.2" fill="currentColor"/>
-						<path d="M8 12L4 7M16 12L20 7" opacity="0.6"/>
-					</svg>
-					<h3>错误摘要</h3>
+			<div class="poster-masthead">
+				<div class="masthead-left">
+					<div class="masthead-title-row">
+						<svg class="masthead-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+							<rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+							<path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+							<path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+							<path d="M12 8C15 12 11 16 6 15" fill="#fda4af" />
+							<circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+							<circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+							<rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+							<circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+							<circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+						</svg>
+						<h1 class="masthead-brand">咕咕牛的错误诊断报告</h1>
+					</div>
+					<div class="masthead-badges-row">
+						<span class="mbt-badge badge-error">/ERROR REPORT/</span>
+						<span class="mbt-badge badge-version">v{{ Version }}</span>
+					</div>
 				</div>
-				<div class="summary-panel">
-					<div class="summary-body">
-						<div class="error-identity">
-							<span class="err-id-label">错误代码</span>
-							<span class="err-id-code">{{ errCode }}</span>
+				<div class="masthead-right">
+					<span class="poster-tips">执行任务时遇到异常</span>
+					<span class="timestamp-pill">{{ timestamp }}</span>
+				</div>
+			</div>
+
+			
+			<div class="poster-hero-grid">
+				<div class="hero-fault-shell">
+					<div class="hero-fault-main">
+						<div class="hero-title-block">
+							<span class="hero-kicker">OPERATION INTERRUPTED // 异常中断摘要</span>
+							<h1 class="hero-headline">
+								<svg viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+									<circle cx="12" cy="12" r="10" fill="#ffe4e6" />
+									<line x1="15" y1="9" x2="9" y2="15" />
+									<line x1="9" y1="9" x2="15" y2="15" />
+								</svg>
+								<span>{{ operationName }}</span>
+							</h1>
 						</div>
-						<div class="error-detail">
+
+						<div class="hero-message-box">
 							<div class="error-detail-title">异常反馈描述</div>
 							<div class="error-message">{{ errMsg }}</div>
-							<div style="display: flex; gap: 8px; flex-wrap: wrap;">
-								{{ if errorSource }}
-								<div class="fault-loc">L-{{ errorSource }}</div>
-								{{ /if }}
-								{{ if errType }}
-								<div class="err-type-badge">{{ errType }}</div>
-								{{ /if }}
+						</div>
+
+						<div class="hero-tags-row">
+							{{ if errType }}
+							<div class="err-type-badge">{{ errType }}</div>
+							{{ /if }}
+							{{ if severity }}
+							<div class="sev-badge {{ severityClass }}">{{ severity }} · 置信度 {{ confidence }}</div>
+							{{ /if }}
+						</div>
+
+						{{if error && error.syncDetails && error.syncDetails.files}}
+						<div class="res-panel">
+							<div class="res-panel-head">
+								<span>可能涉及的资源文件</span>
+								<span class="res-count-badge">{{error.syncDetails.count || 0}} 项</span>
+							</div>
+							<div class="res-grid">
+								{{each error.syncDetails.files}}
+								<div class="res-chip">{{$value}}</div>
+								{{/each}}
+							</div>
+						</div>
+						{{/if}}
+					</div>
+				</div>
+
+				<div class="hero-pod-shell">
+					<div class="hero-code-pod">
+						<div class="pod-stub"></div>
+						<span class="pod-top-tag">错误的状态码</span>
+						<div class="pod-mascot-wrap">
+							<svg viewBox="0 0 100 100" overflow="visible">
+								<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="rgba(44, 62, 80, 0.4)" transform="translate(-8 -8) scale(1.16) rotate(15 50 50)"/>
+								<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="rgba(231, 76, 60, 0.25)" transform="translate(-4 -4) scale(1.08) rotate(30 50 50)"/>
+								<polygon points="50,2 95,25 95,75 50,98 5,75 5,25" fill="#2c3e50" stroke="#f43f5e" stroke-width="3"/>
+								<image href="{{Mascot_Path}}" x="23.5" y="10" width="59.7" height="80" preserveAspectRatio="xMidYMid meet" />
+								<circle cx="95" cy="88" r="10" fill="#e11d48" stroke="#fff" stroke-width="2"/>
+								<rect x="93.5" y="82" width="3" height="8" fill="#fff" />
+								<circle cx="95" cy="94" r="1.5" fill="#fff"/>
+							</svg>
+						</div>
+						<div class="pod-code-display">
+							<span class="err-id-code">{{ errCode }}</span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+
+			<div class="section ai-panel-shell">
+				<div class="ai-panel">
+					<div class="ai-header">
+						<div class="ai-header-left">
+							<div class="ai-header-icon">
+								<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+									<circle cx="24" cy="25" r="18" fill="#e0f2fe" opacity="0.8" />
+									<path d="M24 7V13" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
+									<circle cx="24" cy="6" r="3" fill="#38bdf8" stroke="#0369a1" stroke-width="1.8" />
+									<rect x="10" y="13" width="28" height="23" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="2.2" />
+									<rect x="14" y="17" width="20" height="13" rx="5" fill="#0f172a" />
+									<path d="M17.5 23C18.5 21 20.5 21 21.5 23" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" />
+									<path d="M26.5 23C27.5 21 29.5 21 30.5 23" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" />
+									<path d="M21.5 26.5Q24 28.5 26.5 26.5" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+								</svg>
+							</div>
+							<div class="ai-title-wrap">
+								<h2>云露智能体 <span class="ai-title-dot">·</span> 诊断建议 <span class="ai-agents-sub">Yunara Agents.</span></h2>
+							</div>
+						</div>
+						<div class="ai-model-compartment">
+							<svg class="ai-wave-divider" viewBox="0 0 18 62" preserveAspectRatio="none">
+								<path class="wave-fill" d="M0 0 H9 C16 10, 2 21, 10 31 C18 41, 2 52, 10 62 H0 Z" />
+								<path class="wave-stroke" d="M9 0 C16 10, 2 21, 10 31 C18 41, 2 52, 10 62" />
+							</svg>
+							<span class="ai-model-pill">GLM / Spark / DeepSeek</span>
+						</div>
+					</div>
+					<div class="ai-content">
+						<div class="ai-text">{{@ aiSolutionHtml}}</div>
+					</div>
+				</div>
+			</div>
+
+			
+			{{if snapshot}}
+			<div class="section env-snapshot-sec">
+				<div class="sec-head" data-tag="ENV_SNAPSHOT // 02">
+					<div class="sec-head-icon">
+						<svg viewBox="0 0 24 24">
+							<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+							<circle cx="12" cy="13" r="4"></circle>
+						</svg>
+					</div>
+					<h3>环境快照</h3>
+					<div class="sec-head-line"></div>
+				</div>
+
+				<div class="env-bento-grid">
+					<div class="env-armor-shell">
+						<div class="env-telemetry-pod">
+							<div class="env-three-col-body">
+							<div class="env-side-wing wing-manager">
+								<div class="env-mini-node">
+									<span class="mini-node-label">最后修改</span>
+									<span class="mini-node-val">{{snapshot.core.mtime}}</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">子模块数量</span>
+									<span class="mini-node-val">{{snapshot.core.modules}} 个模块</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">文件长度</span>
+									<span class="mini-node-val">{{snapshot.core.size}}</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">GIT SHA-1</span>
+									<span class="mini-node-val" title="{{snapshot.git.sha}}">{{snapshot.git.sha && snapshot.git.sha !== '无' ? '#' + snapshot.git.sha.substring(0, 14) : '无'}}</span>
+								</div>
+							</div>
+
+							<div class="cluster-viz">
+								<svg style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;" viewBox="0 0 248 220" fill="none">
+									<circle cx="124" cy="112" r="82" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.75" />
+									<circle cx="124" cy="112" r="52" stroke="#93c5fd" stroke-width="1.2" opacity="0.55" />
+									<line x1="124" y1="112" x2="124" y2="26" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 3" />
+									<line x1="124" y1="112" x2="62" y2="190" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 3" />
+									<line x1="124" y1="112" x2="186" y2="190" stroke="#93c5fd" stroke-width="2" stroke-dasharray="3 3" />
+									<line x1="124" y1="112" x2="26" y2="85" stroke="#fda4af" stroke-width="2" stroke-dasharray="3 3" />
+									<line x1="124" y1="112" x2="222" y2="85" stroke="#fda4af" stroke-width="2" stroke-dasharray="3 3" />
+								</svg>
+								<div class="node-core {{if !snapshot.core.active}}dim{{/if}}">
+									<span class="node-core-title">主资产</span>
+									<span class="node-core-sub">{{if snapshot.core.active}}CORE{{else}}待安装{{/if}}</span>
+								</div>
+								{{each snapshot.repos item index}}
+								<div class="node-sub n-{{index + 1}} {{if !item.active}}dim{{/if}}">
+									<span class="node-ico">
+										{{if item.num === 2}}
+											<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+											<path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
+											<circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
+											<g transform="rotate(-12 24 9)">
+											<ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
+											<ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
+											<path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
+											</g>
+											<path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+											<path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+											<ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
+											<path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
+											<ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
+											<circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
+											<circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
+											<path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
+											<path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+											<path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
+											<path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
+											<circle cx="21.2" cy="19" r="1" fill="#fde047" />
+											<path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+											<path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
+											</svg>
+										{{else if item.num === 3}}
+											<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+											<path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+											<path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+
+											<circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+											<circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
+
+											<ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
+											<path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
+
+											<path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+											<path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
+											<circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
+
+											<ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+											<ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
+											<circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
+											<circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
+											<circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
+											<circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
+											<ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+											<ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
+											<path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+
+											<path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
+											<circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
+											</svg>
+										{{else if item.num === 4}}
+											<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+											<rect x="9" y="13" width="22" height="18" rx="3.5" transform="rotate(-6 9 13)" fill="#e2e8f0" />
+											<rect x="14" y="16" width="24" height="19" rx="3.5" fill="#fbbf24" stroke="#fef3c7" stroke-width="1.6" />
+											<circle cx="21" cy="22" r="2.2" fill="#ea580c" />
+											<path d="M16 33L22 25L27 29L31 24L36 33H16Z" fill="#ffffff" />
+											</svg>
+										{{else if item.num === 5}}
+											<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+											<path d="M12 19L12.8 35H15L16.5 22Z" fill="#f0abfc" />
+											<path d="M15 21C20 22.5 25 28 31 34H40L38.5 32.5C32 32.5 25 27 15 20Z" fill="#f43f5e" />
+											<path d="M13 13C10 16.5 10 20.5 12.5 23C18 24 23.5 29 30.5 34C35 34.5 39.5 34.5 42 33.5C38.5 29.5 33.5 27.5 28.5 27C23.5 27.5 19.5 23.5 17.5 18C15.5 19 14 17 13 13Z" fill="#e11d48" stroke="#fbcfe8" stroke-width="1.5" stroke-linejoin="round" />
+											<path d="M34 10L35.2 13.2L38.5 14.5L35.2 15.8L34 19L32.8 15.8L29.5 14.5L32.8 13.2L34 10Z" fill="#fde047" />
+											</svg>
+										{{else}}
+											<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+											<path d="M12 19L12.8 35H15L16.5 22Z" fill="#f0abfc" />
+											<path d="M15 21C20 22.5 25 28 31 34H40L38.5 32.5C32 32.5 25 27 15 20Z" fill="#f43f5e" />
+											<path d="M13 13C10 16.5 10 20.5 12.5 23C18 24 23.5 29 30.5 34C35 34.5 39.5 34.5 42 33.5C38.5 29.5 33.5 27.5 28.5 27C23.5 27.5 19.5 23.5 17.5 18C15.5 19 14 17 13 13Z" fill="#9333ea" stroke="#f5d0fe" stroke-width="1.5" stroke-linejoin="round" />
+											<path d="M34 10L35.2 13.2L38.5 14.5L35.2 15.8L34 19L32.8 15.8L29.5 14.5L32.8 13.2L34 10Z" fill="#00ffff" />
+											</svg>
+										{{/if}}
+									</span>
+									<span class="node-num">{{item.num}}</span>
+								</div>
+								{{/each}}
+							</div>
+
+							<div class="env-side-wing wing-runtime">
+								<div class="env-mini-node">
+									<span class="mini-node-label">Yunzai 版本</span>
+									<span class="mini-node-val">{{snapshot.system.yzVer}}</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">Node 环境</span>
+									<span class="mini-node-val">{{(runtime && runtime.node) ? runtime.node : snapshot.system.nodever}}</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">操作系统</span>
+									<span class="mini-node-val">{{(runtime && runtime.platform) ? runtime.platform : snapshot.system.platform}}</span>
+								</div>
+								<div class="env-mini-node">
+									<span class="mini-node-label">系统内核</span>
+									<span class="mini-node-val">{{(runtime && runtime.release) ? runtime.release : '-'}}</span>
+								</div>
 							</div>
 						</div>
 					</div>
-					{{if error && error.syncDetails && error.syncDetails.files}}
-					<div class="res-panel">
-						<div class="res-panel-head">
-							<span>可能涉及的资源文件</span>
-							<span class="res-count-badge">{{error.syncDetails.count || 0}} 项</span>
+				</div>
+			</div>
+		</div>
+			{{/if}}
+
+			{{ if contextInfo && contextInfo.trim() }}
+			<div class="section">
+				<div class="sec-head" data-tag="STACK_TRACE // 03">
+					<div class="sec-head-icon">
+						<svg viewBox="0 0 24 24">
+							<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+							<polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+							<line x1="12" y1="22.08" x2="12" y2="12"></line>
+						</svg>
+					</div>
+					<h3>执行上下文</h3>
+					<div class="sec-head-line"></div>
+				</div>
+
+				<div class="ctx-mega-container">
+					<div class="mega-top-deck">
+						<div class="mega-wing wing-ctx">
+							<div class="trace-panel-head">
+								<span class="trace-panel-title">
+									<svg viewBox="0 0 24 24">
+										<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+										<polyline points="14 2 14 8 20 8"></polyline>
+										<line x1="8" y1="13" x2="16" y2="13"></line>
+										<line x1="8" y1="17" x2="13" y2="17"></line>
+									</svg>
+									上下文条目
+								</span>
+								<span class="trace-panel-note">CTX_FIELDS</span>
+							</div>
+							<div class="ctx-wave-list">
+								{{each ctxRows item}}
+								<div class="ctx-wave-row">
+									<span class="ctx-wave-key">{{item.label}}</span>
+									<span class="ctx-wave-val" title="{{item.value}}">{{item.value}}</span>
+								</div>
+								{{/each}}
+								{{if runtime && runtime.cwd}}
+								<div class="ctx-wave-row">
+									<span class="ctx-wave-key">工作目录</span>
+									<span class="ctx-wave-val" title="{{runtime.cwd}}">{{runtime.cwd}}</span>
+								</div>
+								{{/if}}
+								{{if !ctxRows || !ctxRows.length}}
+								<div class="ctx-wave-row">
+									<span class="ctx-wave-key">上下文</span>
+									<span class="ctx-wave-val">（无额外上下文信息）</span>
+								</div>
+								{{/if}}
+							</div>
 						</div>
-						<div class="res-grid">
-							{{each error.syncDetails.files}}
-							<div class="res-chip">{{$value}}</div>
-							{{/each}}
+
+						<div class="mega-wing wing-fp">
+							<div class="trace-panel-head">
+								<span class="trace-panel-title">
+									<svg viewBox="0 0 24 24">
+										<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+									</svg>
+									运行时指纹
+								</span>
+								<span class="trace-panel-note">RUNTIME_FP</span>
+							</div>
+							<div class="runtime-showcase">
+								<div class="runtime-tray-row">
+									<div class="runtime-tray-pod">
+										<div class="runtime-tray-icon">
+											<svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+												<rect x="4" y="6" width="16" height="12" rx="2" fill="#fef3c7" />
+												<path d="M8 6V3M12 6V3M16 6V3M8 18V21M12 18V21M16 18V21" stroke-linecap="round" />
+											</svg>
+										</div>
+										<span class="tray-pod-lbl">常驻内存</span>
+										<span class="tray-pod-val">{{runtime.rss}}</span>
+									</div>
+									<div class="runtime-tray-pod">
+										<div class="runtime-tray-icon">
+											<svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+												<ellipse cx="12" cy="6" rx="8" ry="3" fill="#fef3c7" />
+												<path d="M4 6V12C4 13.66 7.58 15 12 15C16.42 15 20 13.66 20 12V6" />
+												<path d="M4 12V18C4 19.66 7.58 21 12 21C16.42 21 20 19.66 20 18V12" />
+											</svg>
+										</div>
+										<span class="tray-pod-lbl">堆内存占用</span>
+										<span class="tray-pod-val" title="{{runtime.heap}} / {{runtime.heapTotal}}">{{runtime.heap}}</span>
+									</div>
+									<div class="runtime-tray-pod">
+										<div class="runtime-tray-icon">
+											<svg viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+												<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" fill="#fef3c7" />
+											</svg>
+										</div>
+										<span class="tray-pod-lbl">外部内存</span>
+										<span class="tray-pod-val">{{runtime.external}}</span>
+									</div>
+								</div>
+
+								<div class="runtime-dual-grid">
+									<div class="runtime-dual-pill">
+										<span class="rdp-key">进程 PID</span>
+										<span class="rdp-val">{{runtime.pid}}</span>
+									</div>
+									<div class="runtime-dual-pill">
+										<span class="rdp-key">CPU 负载</span>
+										<span class="rdp-val" title="{{runtime.cpu}} / 负载 {{runtime.load}}">{{runtime.cpu}} · {{runtime.load}}</span>
+									</div>
+									<div class="runtime-dual-pill">
+										<span class="rdp-key">进程时长</span>
+										<span class="rdp-val">{{runtime.uptime}}</span>
+									</div>
+									<div class="runtime-dual-pill">
+										<span class="rdp-key">系统时长</span>
+										<span class="rdp-val">{{runtime.osUptime}}</span>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					{{if timeline && timeline.length}}
+					<div class="mega-timeline-stage">
+						<div class="timeline-stage-header">
+							<div class="timeline-stage-badge">
+								<span class="tsb-tag">DAG</span>
+								<span class="tsb-title">诊断追踪时间线</span>
+							</div>
+							<span class="timeline-guide-legend">异常捕获 ───► 云露分析 ───► 报告渲染</span>
+						</div>
+
+						<div class="timeline-loop-container">
+							<svg class="timeline-loop-svg" viewBox="0 0 800 184" preserveAspectRatio="none" fill="none">
+								<rect x="8" y="20" width="784" height="94" rx="47" stroke="#dbeafe" stroke-width="7" />
+								<rect x="8" y="20" width="784" height="94" rx="47" stroke="#60a5fa" stroke-width="2" />
+								<rect x="8" y="20" width="784" height="94" rx="47" stroke="#1d4ed8" stroke-width="4" stroke-dasharray="1.5 10" opacity="0.45" />
+								<path d="M258 15L265 20L258 25M518 15L525 20L518 25" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+								<path d="M787 63L792 70L797 63" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+								<path d="M396 109L403 114L396 119" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+								<path d="M3 70L8 63L13 70" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+							</svg>
+
+							<div class="timeline-loop-row loop-top-track">
+								{{each timeline item idx}}
+								{{if idx < 3}}
+								<div class="loop-station-unit">
+									<div class="loop-axis-bar">
+										<span class="loop-node-ring">{{item.no}}</span>
+										<div class="loop-time-flag">
+											<span class="timeline-at-tag">{{item.at}}</span>
+											<span class="timeline-time">+{{item.elapsed}}</span>
+										</div>
+									</div>
+									<div class="loop-station-card">
+										<span class="loop-station-title">{{item.label}}</span>
+										<span class="loop-station-detail">{{item.detail}}</span>
+									</div>
+								</div>
+								{{/if}}
+								{{/each}}
+							</div>
+
+							<div class="timeline-loop-row loop-bottom-track">
+								{{each timeline item idx}}
+								{{if idx >= 3}}
+								<div class="loop-station-unit">
+									<div class="loop-axis-bar">
+										<span class="loop-node-ring">{{item.no}}</span>
+										<div class="loop-time-flag">
+											<span class="timeline-at-tag">{{item.at}}</span>
+											<span class="timeline-time">+{{item.elapsed}}</span>
+										</div>
+									</div>
+									<div class="loop-station-card">
+										<span class="loop-station-title">{{item.label}}</span>
+										<span class="loop-station-detail">{{item.detail}}</span>
+									</div>
+								</div>
+								{{/if}}
+								{{/each}}
+							</div>
 						</div>
 					</div>
 					{{/if}}
-				</div>
-			</div>
 
-			
-			<div class="section ai-panel">
-				<div class="ai-header">
-					<div class="ai-header-icon">
-						<svg viewBox="0 0 100 100">
-							<line x1="50" y1="20" x2="50" y2="5" stroke="var(--tech-blue)" stroke-width="4" stroke-linecap="round"/>
-							<circle cx="50" cy="5" r="5" fill="#74b9ff"/>
-							<rect x="15" y="20" width="70" height="60" fill="#74b9ff" stroke="var(--tech-blue)" stroke-width="3"/>
-							<rect x="25" y="30" width="50" height="40" fill="#2c3e50"/>
-							<path d="M 35 45 Q 40 40 45 45" fill="none" stroke="#55efc4" stroke-width="4" stroke-linecap="round"/>
-							<path d="M 55 45 Q 60 40 65 45" fill="none" stroke="#55efc4" stroke-width="4" stroke-linecap="round"/>
-							<path d="M 45 55 Q 50 58 55 55" fill="none" stroke="#55efc4" stroke-width="3" stroke-linecap="round"/>
-						</svg>
-					</div>
-					<h2>云露智能体-错误分析&解决方案</h2>
-				</div>
-			<div class="ai-content">
-				<div class="ai-text">{{@ aiSolutionHtml}}</div>
-			</div>
-			</div>
-			
-			{{if snapshot}}
-			<style>
-				.env-snapshot-sec .dash-grid {
-					display: flex; flex-direction: column; gap: 20px;
-				}
-				.env-snapshot-sec .top-viz-row {
-					width: 100%; display: flex; flex-direction: column; align-items: center;
-					background: rgba(255,255,255,0.5); border-radius: 0; padding: 25px;
-					border: 1px solid var(--border-subtle); position: relative;
-				}
-				.env-snapshot-sec .bottom-data-row {
-					display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
-				}
-				
-				.env-snapshot-sec .cluster-viz { 
-					width: 100%; max-width: 220px; height: 160px; margin: 0 auto; position: relative;
-				}
-				
-				
-				.env-snapshot-sec .node-core {
-					width: 62px; height: 62px; border-radius: 8px;
-					background: #3498db; 
-					box-shadow: 0 0 15px rgba(52, 152, 219, 0.4);
-					display: flex; align-items: center; justify-content: center;
-				}
-				.env-snapshot-sec .node-core.dim {
-					background: #95a5a6;
-					box-shadow: none; opacity: 0.7;
-					border-color: #7f8c8d;
-				}
-				.env-snapshot-sec .node-core div { font-size: 12px !important; }
-				.env-snapshot-sec .node-core svg { width: 32px; height: 32px; }
-
-				.env-snapshot-sec .node-sub {
-					width: 36px; height: 36px; border-radius: 6px; font-size: 14px;
-					font-weight: 800; color: #3498db; display: flex; align-items: center; justify-content: center; line-height: 1;
-					border-color: #3498db;
-				}
-				
-				
-				.env-snapshot-sec .n-4:not(.dim), .env-snapshot-sec .n-5:not(.dim) {
-					background: linear-gradient(135deg, #ff79c6, #bd93f9);
-					color: #fff; border-color: #fff;
-					box-shadow: 0 0 15px rgba(189, 147, 249, 0.6);
-					overflow: hidden;
-				}
-				.env-snapshot-sec .n-4:not(.dim)::before, .env-snapshot-sec .n-5:not(.dim)::before {
-					content: '★'; position: absolute; font-size: 8px; top: 2px; right: 2px; opacity: 0.8;
-				}
-
-				
-				.env-snapshot-sec .n-4.dim, .env-snapshot-sec .n-5.dim {
-					background: #f1f2f6; border: 1.5px dashed #b2bec3; color: #b2bec3;
-					opacity: 0.7; overflow: hidden;
-				}
-				.env-snapshot-sec .n-4.dim::after, .env-snapshot-sec .n-5.dim::after {
-					content: ''; position: absolute; width: 140%; height: 1.5px;
-					background: rgba(178, 190, 195, 0.4); transform: rotate(-45deg);
-				}
-				
-				
-				.env-snapshot-sec .node-sub.dim:not(.n-4):not(.n-5) { color: #b2bec3; border-color: #dfe6e9; background: #fafafa; }
-				
-				.env-snapshot-sec .merged-data { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-				.env-snapshot-sec .landscape-footer { text-align: center; margin-top: auto; padding-top: 15px; font-size: 18px; letter-spacing: 10px; opacity: 0.9; }
-				
-				
-				.env-snapshot-sec .top-viz-row::before {
-					content: ''; position: absolute; top: 12px; left: 12px; width: 14px; height: 14px;
-					border-top: 3px solid #3498db; border-left: 3px solid #3498db;
-				}
-				.env-snapshot-sec .top-viz-row::after {
-					content: ''; position: absolute; bottom: 12px; right: 12px; width: 14px; height: 14px;
-					border-bottom: 3px solid #3498db; border-right: 3px solid #3498db;
-				}
-				.env-snapshot-sec .viz-desc {
-					position: absolute; top: 12px; right: 18px;
-					font-size: 10px; font-weight: 800; color: #3498db;
-					letter-spacing: 2px; text-transform: uppercase;
-					display: flex; align-items: center; gap: 6px;
-					opacity: 0.8;
-				}
-				.env-snapshot-sec .viz-desc::before {
-					content: ''; width: 6px; height: 6px; background: #3498db; border-radius: 50%;
-					box-shadow: 0 0 5px #3498db;
-				}
-				
-				.env-snapshot-sec .env-snapshot-head {
-					background: linear-gradient(90deg, rgba(52, 152, 219, 0.08) 0%, transparent 80%);
-					border-bottom-color: rgba(52, 152, 219, 0.15);
-				}
-				.env-snapshot-sec .env-snapshot-head::before { background: #3498db; }
-				.env-snapshot-sec .env-snapshot-head h3 { color: #2c3e50; }
-				.env-snapshot-sec .env-snapshot-head svg { stroke: #3498db; }
-				.env-snapshot-sec .env-snapshot-head::after { content: '[ENV_SNAPSHOT]'; color: rgba(52, 152, 219, 0.4); }
-
-				
-				.error-summary-head {
-					background: linear-gradient(90deg, rgba(231, 76, 60, 0.08) 0%, transparent 80%) !important;
-					border-bottom-color: rgba(231, 76, 60, 0.15) !important;
-				}
-				.error-summary-head::after { 
-					content: '[DIAGNOSTIC_SUMMARY]'; 
-					color: rgba(231, 76, 60, 0.4) !important;
-				}
-			</style>
-
-			<div class="section env-snapshot-sec">
-				<div class="sec-head env-snapshot-head">
-					<svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-					<h3>环境快照</h3>
-				</div>
-				<div class="dashboard-container">
-					<div class="dash-grid">
-						
-						<div class="top-viz-row">
-							<div class="viz-desc">仓库资产节点</div>
-							<div class="cluster-viz">
-								
-								<div class="node-core {{if !snapshot.core.active}}dim{{/if}}">
-									<div style="font-size: 12px; font-weight: 800; color: #fff; letter-spacing: 1px; text-align: center; line-height: 1.2;">主资产</div>
-								</div>
-								{{each snapshot.repos item index}}
-								<div class="node-sub n-{{index + 1}} {{if !item.active}}dim{{/if}}">{{item.num}}</div>
-								{{/each}}
-								
-								<svg style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;">
-									<line x1="50%" y1="50%" x2="50%" y2="15%" stroke="#dfe6e9" stroke-width="2" stroke-dasharray="3,3"/>
-									<line x1="50%" y1="50%" x2="25%" y2="85%" stroke="#dfe6e9" stroke-width="2" stroke-dasharray="3,3"/>
-									<line x1="50%" y1="50%" x2="75%" y2="85%" stroke="#dfe6e9" stroke-width="2" stroke-dasharray="3,3"/>
-									<line x1="50%" y1="50%" x2="10%" y2="35%" stroke="#dfe6e9" stroke-width="2" stroke-dasharray="3,3"/>
-									<line x1="50%" y1="50%" x2="90%" y2="35%" stroke="#dfe6e9" stroke-width="2" stroke-dasharray="3,3"/>
+					{{if stdout || stderr}}
+					<div class="mega-stream-deck">
+						{{if stdout}}
+						<div class="trace-panel panel-stream panel-stdout">
+							<div class="trace-panel-head">
+								<span class="trace-panel-title">
+									<svg viewBox="0 0 24 24">
+										<polyline points="4 17 10 11 4 5"></polyline>
+										<line x1="12" y1="19" x2="20" y2="19"></line>
+									</svg>
+									标准输出流
+								</span>
+								<span class="trace-panel-note">STDOUT // STREAM</span>
+								<svg class="stream-wave-divider" viewBox="0 0 400 10" preserveAspectRatio="none">
+									<path class="wave-fill" d="M0 10 V5 Q50 0, 100 5 T200 5 T300 5 T400 5 V10 H0 Z" />
+									<path class="wave-stroke" d="M0 5 Q50 0, 100 5 T200 5 T300 5 T400 5" />
 								</svg>
 							</div>
+							<div class="stream-box">{{stdout}}</div>
 						</div>
+						{{/if}}
 
-						
-						<div class="bottom-data-row">
-							
-							<div class="dash-tile">
-								<div class="tile-title">📦 管理器状态表 🌱</div>
-								<div class="merged-data">
-									<div class="data-row">
-										<span class="data-row-label">🥝 运行版本</span>
-										<span class="data-row-val">{{snapshot.core.version}}</span>
-									</div>
-									<div class="data-row">
-										<span class="data-row-label">🍉 代码体积</span>
-										<span class="data-row-val">{{snapshot.core.size}}</span>
-									</div>
-									<div class="data-row">
-										<span class="data-row-label">🫐 最后修改</span>
-										<span class="data-row-val">{{snapshot.core.mtime}}</span>
-									</div>
-									<div class="data-row">
-										<span class="data-row-label">🍓 SHA-1</span>
-										<span class="data-row-val" style="word-break: break-all; max-width: 140px; text-align: right; line-height: 1.2; font-size: 11px;">{{snapshot.git.sha}}</span>
-									</div>
-								</div>
+						{{if stderr}}
+						<div class="trace-panel panel-stream panel-stderr">
+							<div class="trace-panel-head">
+								<span class="trace-panel-title">
+									<svg viewBox="0 0 24 24">
+										<circle cx="12" cy="12" r="9"></circle>
+										<line x1="12" y1="8" x2="12" y2="12.5"></line>
+										<line x1="12" y1="16" x2="12" y2="16.01"></line>
+									</svg>
+									错误输出流
+								</span>
+								<span class="trace-panel-note">STDERR // FAULT</span>
+								<svg class="stream-wave-divider" viewBox="0 0 400 10" preserveAspectRatio="none">
+									<path class="wave-fill" d="M0 10 V5 Q50 0, 100 5 T200 5 T300 5 T400 5 V10 H0 Z" />
+									<path class="wave-stroke" d="M0 5 Q50 0, 100 5 T200 5 T300 5 T400 5" />
+								</svg>
 							</div>
-
-							
-							<div class="dash-tile">
-								<div class="tile-title">🖥️ 运行环境信息 🌿</div>
-								<div class="data-row">
-									<span class="data-row-label">🍎 Yunzai 版本</span>
-									<span class="data-row-val">{{snapshot.system.yzVer}}</span>
-								</div>
-								<div class="data-row">
-									<span class="data-row-label">🍋 Node 环境</span>
-									<span class="data-row-val">{{snapshot.system.nodever}}</span>
-								</div>
-								<div class="data-row">
-									<span class="data-row-label">🍊 操作系统</span>
-									<span class="data-row-val">{{snapshot.system.platform}}</span>
-								</div>
-								<div class="landscape-footer">🍄 🌵 🌲 🪴</div>
-							</div>
+							<div class="stream-box">{{stderr}}</div>
 						</div>
+						{{/if}}
 					</div>
+					{{/if}}
 				</div>
-			</div>
-			{{/if}}
-
-			
-			{{ if suggestions && suggestions.length > 0 }}
-			<div class="section">
-				<div class="sec-head">
-					<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-					<h3>故障排除预案</h3>
-				</div>
-				<ul class="suggestion-list">
-					{{ each suggestions item }}
-					<li class="suggestion-item">{{@ item.replace(/(#[\u4e00-\u9fa5\w-]+)/g, '<span class="cmd-highlight">$1</span>') }}</li>
-					{{ /each }}
-				</ul>
-			</div>
-			{{ /if }}
-
-			
-			{{ if contextInfo && contextInfo.trim() }}
-			<div class="section">
-				<div class="sec-head" style="--data-label: 'STACK_TRACE'">
-					<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-					<h3>执行上下文</h3>
-				</div>
-				<div class="code-block">{{ contextInfo }}</div>
 			</div>
 			{{ /if }}
 
 			{{ if stackTrace && stackTrace.trim() !== '（调用栈信息丢失，大概是飞升了）' }}
 			<div class="section">
-				<div class="sec-head" style="--data-label: 'SYS_TRACE'">
-					<svg viewBox="0 0 24 24"><path d="M12 2v10l4.5 4.5"></path><circle cx="12" cy="12" r="10"></circle></svg>
+				<div class="sec-head" data-tag="SYS_TRACE // 04">
+					<div class="sec-head-icon">
+						<svg viewBox="0 0 24 24">
+							<path d="M12 2v10l4.5 4.5"></path>
+							<circle cx="12" cy="12" r="10"></circle>
+						</svg>
+					</div>
 					<h3>技术细节 - 调用栈</h3>
+					<div class="sec-head-line"></div>
 				</div>
-				<div class="code-block">{{ stackTrace }}</div>
+
+				<div class="stack-docked-wrapper">
+					{{if frames && frames.length}}
+					<div class="stack-unified-card">
+						<div class="stack-telemetry-bar">
+							<div class="stack-metrics-group">
+								<span class="stack-metric-pill pill-err">
+									<span class="sm-lbl">异常类型</span>
+									<span>{{errName}} / {{diagType}}</span>
+								</span>
+								<span class="stack-metric-pill pill-proj">
+									<span class="sm-lbl">项目帧</span>
+									<span>{{projectFrameCount}} / {{frameCount}} 帧</span>
+								</span>
+								<span class="stack-metric-pill">
+									<span class="sm-lbl">依赖帧</span>
+									<span>{{frameCount - projectFrameCount}} 帧</span>
+								</span>
+							</div>
+							<div class="stack-legend-note">
+								<span class="frame-tag tag-origin">抛出点</span><span>首发故障位置</span>
+								<span class="frame-tag tag-vendor">依赖/内核</span><span>底层调用帧</span>
+							</div>
+						</div>
+
+						<div class="frame-table">
+							<div class="frame-head">
+								<span>序号</span>
+								<span>调用函数</span>
+								<span>源码位置</span>
+								<span>行 : 列</span>
+							</div>
+							{{each frames item}}
+							<div class="frame-row {{if item.origin}}is-origin{{/if}}">
+								<span class="frame-idx">{{item.idx}}</span>
+								<span class="frame-fn">
+									<span>{{item.fn}}</span>
+									{{if item.origin}}<span class="frame-tag tag-origin">抛出点</span>{{/if}}
+									{{if item.vendor}}<span class="frame-tag tag-vendor">依赖/内核</span>{{/if}}
+								</span>
+								<span class="frame-file">{{item.file}}</span>
+								<span class="frame-lc">{{item.line}}:{{item.col}}</span>
+							</div>
+							{{/each}}
+						</div>
+					</div>
+					{{/if}}
+
+					<div class="code-block">{{ stackTrace }}</div>
+				</div>
 			</div>
 			{{ /if }}
-		</main>
 
-		<footer class="footer">
-			<div class="footer-pill-row">
-				<div class="footer-pill">
-					<span class="pill-lab">运行版本</span>
-					<span class="pill-val">v{{ Version }}</span>
+			
+			<footer class="footer">
+				<div class="copyright">
+					<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+						<circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+						<path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 7.45 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
+					</svg>
+					<span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
 				</div>
-				<div class="footer-pill">
-					<span class="pill-lab">框架</span>
-					<span class="pill-val">Yunzai</span>
-				</div>
-			</div>
-			<div class="copyright">Github项目库: Miao-Plugin-MBT & CowCoo 面板图库 © 2023</div>
-		</footer>
+				<div class="poster-barcode">SYS_FAULT // POSTER_EDITION</div>
+			</footer>
+		</div>
 	</div>
 	<script>
 		window.addEventListener('load', function() {

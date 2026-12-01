@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 
 <head>
@@ -7,26 +7,28 @@
   <title>咕咕牛 - 封禁列表</title>
   <style>
     :root {
-      --container-bg: #ffffff;
-      --container-border: #fecdd3;
-      --text-primary: #9f1239;
+      --container-bg: #fffdfd;
+      --container-border: #fda4af;
+      --text-primary: #881337;
       --text-secondary: #64748b;
+      --text-muted: #94a3b8;
       --accent-rose: #f43f5e;
       --accent-ruby: #e11d48;
       --accent-crimson: #be123c;
       --accent-gold: #fbbf24;
-      --item-bg: #fff1f2;
-      --item-border: #fecdd3;
-      --item-shadow: rgba(225, 29, 72, 0.12);
-      --gu-item-bg: linear-gradient(135deg, #fef9c3 0%, #ffffff 100%);
+      
+      --item-bg: linear-gradient(180deg, #ffffff 0%, #fff5f6 65%, #ffe4e6 100%);
+      --item-border: #fda4af;
+      --item-shadow: #fecdd3;
+      --gu-item-bg: linear-gradient(180deg, #fffdf2 0%, #fef3c7 100%);
       --gu-item-border: #fbbf24;
-      --gu-item-shadow: rgba(251, 191, 36, 0.3);
-      --gu-label-bg: linear-gradient(45deg, #f59e0b, #fbbf24);
-      --reason-bg: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
-      --reason-border: #fecdd3;
+      --gu-item-shadow: #fde68a;
+      --gu-label-bg: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+      --reason-bg: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+      --reason-border: #fda4af;
       --reason-text: #be123c;
-      --error-text-color: #ef4444;
-      --error-bg-color: #fef2f2;
+      --error-text-color: #e11d48;
+      --error-bg-color: #fff1f2;
     }
 
     @font-face {
@@ -64,38 +66,56 @@
 
     body {
       font-family: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      margin: 30px auto;
-      padding: 10px;
-      width: 1060px;
+      background: transparent !important;
+      margin: 24px auto;
+      padding: 14px;
+      width: 1048px;
       color: var(--text-primary);
       font-size: 14px;
       line-height: 1.5;
-      width: 1040px;
       -webkit-font-smoothing: antialiased;
+    }
+
+    .main-wrapper {
+      position: relative;
+      border-radius: 32px;
+      padding: 5px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #fda4af 0px,
+        #fda4af 8px,
+        #ffe4e6 8px,
+        #ffe4e6 16px
+      );
+      border: 2.5px solid #e11d48;
+      box-shadow:
+        0 0 22px rgba(190, 18, 60, 0.18),
+        0 0 46px rgba(190, 18, 60, 0.09),
+        0 8px 0 #fecdd3,
+        inset 0 1px 0 #ffffff;
+      overflow: hidden;
     }
 
     .container {
       background-color: var(--container-bg);
-      border: 2.5px solid var(--container-border);
-      border-radius: 28px;
+      border: 2px solid #ffffff;
+      border-radius: 26px;
       padding: 0;
       overflow: hidden;
       position: relative;
-      box-shadow: 
-        0 12px 32px rgba(15, 23, 42, 0.06),
-        0 30px 70px rgba(190, 18, 60, 0.18),
-        0 50px 100px -10px rgba(15, 23, 42, 0.12),
-        0 0 50px rgba(244, 63, 94, 0.16);
+      box-shadow:
+        inset 0 0 0 1.5px #fecdd3,
+        inset 0 4px 12px rgba(190, 18, 60, 0.05);
     }
 
+    
     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 15px;
-      padding: 40px 34px 64px; 
-      background: linear-gradient(180deg, #be123c 0%, #e11d48 45%, #fb7185 100%);
+      padding: 30px 36px 62px;
+      
+      background: linear-gradient(135deg, #9f1239 0%, #be123c 35%, #e11d48 70%, #fb7185 100%);
       position: relative;
       overflow: hidden;
     }
@@ -103,37 +123,18 @@
     .header::before {
       content: '';
       position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background-image: 
-        radial-gradient(2.5px 2.5px at 24px 32px, #ffffff, rgba(0,0,0,0)),
-        radial-gradient(3px 3px at 76px 82px, #fef08a, rgba(0,0,0,0)),
-        radial-gradient(2px 2px at 134px 38px, #ffffff, rgba(0,0,0,0)),
-        radial-gradient(2px 2px at 186px 112px, #fecdd3, rgba(0,0,0,0)),
-        radial-gradient(2.5px 2.5px at 244px 58px, #ffffff, rgba(0,0,0,0)),
-        radial-gradient(3px 3px at 314px 128px, #ffffff, rgba(0,0,0,0));
-      background-repeat: repeat;
-      background-size: 260px 220px;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 72% 22%, rgba(254, 240, 138, 0.2) 0%, transparent 35%),
+        radial-gradient(circle at 20% 10%, rgba(254, 205, 211, 0.22) 0%, transparent 40%),
+        radial-gradient(2px 2px at 36px 28px, #ffffff, transparent),
+        radial-gradient(2.5px 2.5px at 110px 76px, #fef08a, transparent),
+        radial-gradient(2px 2px at 190px 32px, #ffffff, transparent),
+        radial-gradient(1.5px 1.5px at 280px 96px, #fecdd3, transparent),
+        radial-gradient(2px 2px at 360px 44px, #ffffff, transparent);
+      background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, repeat, repeat;
+      background-size: 100% 100%, 100% 100%, 320px 180px, 320px 180px, 320px 180px, 320px 180px, 320px 180px;
       opacity: 0.65;
-      z-index: 0;
-    }
-
-    .header::after {
-      content: '';
-      position: absolute;
-      top: 15px;
-      right: 50px;
-      width: 320px;
-      height: 100%;
-      background-image: 
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 6a26 26 0 1 0 26 26 7 7 0 0 1-7-7 7 7 0 0 1 7-7 26 26 0 0 0-26-12z' fill='%23fef08a' fill-opacity='0.95' filter='drop-shadow(0 0 10px rgba(254,240,138,0.5))'/%3E%3C/svg%3E"),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'%3E%3Cpath d='M10 35 Q20 15 40 30 T70 25 T90 35' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' opacity='0.35'/%3E%3C/svg%3E"),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 50'%3E%3Cpath d='M10 25 Q30 5 50 20 T90 25' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' opacity='0.25'/%3E%3C/svg%3E");
-      background-size: 56px 56px, 120px 60px, 100px 50px;
-      background-repeat: no-repeat;
-      background-position: top 10px right 15px, top 36px right 90px, top 12px right 165px;
       z-index: 0;
       pointer-events: none;
     }
@@ -154,8 +155,8 @@
       bottom: 0;
       left: 0;
       width: 100%;
-      height: 42px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.2C969.89,39,1047,24.38,1123.2,30.28,1149.52,32.31,1175.36,38.16,1200,46.2V0Z' fill='%23ffffff' fill-opacity='0.22'/%3E%3C/svg%3E");
+      height: 44px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.2C969.89,39,1047,24.38,1123.2,30.28,1149.52,32.31,1175.36,38.16,1200,46.2V0Z' fill='%23fffdfd' fill-opacity='0.22'/%3E%3C/svg%3E");
       background-size: cover;
       background-position: center bottom;
     }
@@ -167,17 +168,18 @@
       left: 0;
       width: 100%;
       height: 36px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z' fill='%23ffffff'/%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z' fill='%23fffdfd'/%3E%3C/svg%3E");
       background-size: cover;
       transform: rotate(180deg);
     }
 
+    
     .scene-container {
       position: absolute;
-      bottom: 14px;
-      right: 28px;
-      width: 260px;
-      height: 112px;
+      bottom: 10px;
+      right: 228px;
+      width: 280px;
+      height: 130px;
       z-index: 2;
       pointer-events: none;
     }
@@ -188,166 +190,169 @@
       overflow: visible;
     }
 
+    
     .header-content-left {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
+      gap: 10px;
+      z-index: 3;
+      max-width: 560px;
+    }
+
+    .header-eyebrow-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mbt-badge-ban {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #881337;
+      letter-spacing: 1.5px;
+      background: #ffffff;
+      padding: 3.5px 10px;
+      border-radius: 6px 10px 10px 2px;
+      border: 1.5px solid #fecdd3;
+      box-shadow: 2px 2px 0 rgba(136, 19, 55, 0.28);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      line-height: 1;
+    }
+
+    .mbt-badge-ban::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #e11d48;
+      box-shadow: 0 0 4px #e11d48;
+    }
+
+    .eyebrow-sub-tag {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 2px 9px;
+      border-radius: 99px;
+      letter-spacing: 0.6px;
+    }
+
+    .eyebrow-rail {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.85);
+      padding-left: 44px;
+      background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.6) 0, rgba(255, 255, 255, 0.6) 4px, transparent 4px, transparent 8px) left center / 36px 2px no-repeat;
+      line-height: 1;
+    }
+
+    .title-row-wrap {
+      display: flex;
+      align-items: center;
       gap: 12px;
-      z-index: 2;
+      margin: 2px 0 4px;
+    }
+
+    .header-mini-mascot {
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 0 rgba(136, 19, 55, 0.38));
     }
 
     .main-title {
-      font-size: 50px;
+      font-size: 42px;
       color: #ffffff;
       font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
       font-weight: 400;
-      letter-spacing: 2px;
-      z-index: 2;
-      line-height: 1.15;
-      text-shadow: 
-        0 2px 0 rgba(136, 19, 55, 0.35),
-        0 4px 10px rgba(15, 23, 42, 0.2),
-        0 10px 22px rgba(190, 18, 60, 0.28);
+      letter-spacing: 1.5px;
+      line-height: 1.12;
+      text-shadow:
+        0 3px 0 #881337,
+        0 6px 14px rgba(15, 23, 42, 0.25);
     }
 
-    .title-divider {
+    .tags-row {
       display: flex;
       align-items: center;
-      width: 100%;
-      height: 6px;
-      margin: -2px 0 4px;
-      gap: 6px;
-      z-index: 2;
-    }
-
-    .divider-dot {
-      width: 4px;
-      height: 4px;
-      background: rgba(255, 255, 255, 0.6);
-      border-radius: 50%;
-      flex-shrink: 0;
-      box-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
-    }
-
-    .divider-dot.accent {
-      width: 6px;
-      height: 6px;
-      background: #fbbf24;
-      box-shadow: 0 0 12px #fbbf24, 0 0 4px rgba(251, 191, 36, 0.6);
-    }
-
-    .divider-line {
-      flex: 1;
-      height: 1.5px;
-      margin-left: 4px;
-      background: linear-gradient(90deg, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.2) 60%, transparent 100%);
-      border-radius: 2px;
-      box-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
-    }
-
-    .tags-row { 
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      z-index: 2;
+      gap: 10px;
+      z-index: 3;
       flex-wrap: wrap;
     }
 
+    
     .cyber-pill {
       position: relative;
       display: inline-flex;
-      align-items: center;
-      height: 36px;
-      padding: 0 4px 0 0;
-      border-radius: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.95);
+      align-items: stretch;
+      height: 34px;
+      padding: 0;
+      border-radius: 12px;
+      border: 2px solid #ffffff;
       overflow: hidden;
       box-shadow:
-        0 4px 15px rgba(0, 0, 0, 0.12),
-        inset 0 1px 0 rgba(255, 255, 255, 0.6);
-    }
-
-    .cyber-pill::after {
-      content: '';
-      position: absolute;
-      top: 1px;
-      left: 8px;
-      right: 8px;
-      height: 40%;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 100%);
-      border-radius: 10px 10px 0 0;
-      pointer-events: none;
+        0 3.5px 0 rgba(136, 19, 55, 0.22),
+        0 6px 12px rgba(15, 23, 42, 0.12);
     }
 
     .pill-prefix {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 32px;
-      padding: 0 10px;
-      border-radius: 0 9px 9px 0;
+      padding: 0 12px 0 10px;
       font-family: 'Noto Sans SC', sans-serif;
       font-size: 11px;
       font-weight: 900;
       letter-spacing: 0.5px;
       line-height: 1;
       color: #ffffff;
-      background: rgba(255, 255, 255, 0.28);
-      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.24);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     }
 
     .pill-value {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 0 12px 0 10px;
+      gap: 5px;
+      padding: 0 12px 0 7px;
       font-weight: 900;
       line-height: 1;
       color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     }
 
     .cyber-pill.pill-type {
       background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
-      box-shadow: 0 4px 16px rgba(225, 29, 72, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.6);
     }
     .cyber-pill.pill-type.manual {
       background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
     }
     .cyber-pill.pill-type.purified {
-      background: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+      background: linear-gradient(135deg, #34d399 0%, #0d9488 100%);
     }
-
     .cyber-pill.pill-type .pill-value {
       font-family: 'Noto Sans SC', sans-serif;
-      font-size: 14px;
+      font-size: 13.5px;
     }
 
-    .cyber-pill.pill-status {
-      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
-      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    .cyber-pill.pill-version {
+      background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
     }
-    .cyber-pill.pill-status .pill-value {
-      font-family: 'Noto Sans SC', sans-serif;
-      font-size: 13px;
-      letter-spacing: 0.5px;
+    .cyber-pill.pill-version .pill-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11.5px;
     }
 
-    .status-beacon {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background-color: #ffffff;
-      box-shadow: 0 0 8px #ffffff, 0 0 12px #fef08a;
-      animation: pulse-beacon 2s infinite ease-in-out;
-    }
-
-    @keyframes pulse-beacon {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.8); }
-    }
-
+    
     .header-stats-area {
       display: flex;
       flex-direction: column;
@@ -355,6 +360,14 @@
       gap: 10px;
       margin-left: auto;
       z-index: 2;
+      background: rgba(255, 255, 255, 0.48);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(254, 205, 211, 0.65);
+      border-radius: 16px;
+      padding: 8px 13px 9px;
+      box-shadow: 0 2px 10px rgba(225, 29, 72, 0.05);
+      min-width: 174px;
     }
 
     .stat-item {
@@ -367,7 +380,7 @@
       box-shadow: 
         0 8px 20px -4px rgba(15, 23, 42, 0.08), 
         0 2px 6px -2px rgba(15, 23, 42, 0.04);
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      border: 1.5px solid #ffffff;
     }
 
     .stat-item span {
@@ -428,10 +441,9 @@
       font-size: 12px;
       font-weight: 700;
       padding: 5px 16px;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(6px);
+      background: #ffffff;
       border-radius: 20px;
-      border: 1px solid rgba(255, 255, 255, 0.8);
+      border: 1px solid #ffffff;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
     }
 
@@ -442,10 +454,10 @@
     }
 
     .main-content {
-      padding: 34px 28px 40px;
-      background-color: #ffffff;
-      background-image: radial-gradient(#fecdd3 1.2px, transparent 1.2px);
-      background-size: 28px 28px;
+      padding: 28px 30px 36px;
+      background-color: var(--container-bg);
+      background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23fecdd3' stroke-width='1.3' stroke-linecap='round' opacity='0.6'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23fda4af' opacity='0.45'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23fecdd3' stroke-width='1.2' opacity='0.55'/%3E%3Cpath d='M114 98L118 92' stroke='%23fecdd3' stroke-width='1.3' stroke-linecap='round' opacity='0.55'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23fda4af' opacity='0.4'/%3E%3C/svg%3E");
+      background-size: 140px 140px;
       min-height: 240px;
     }
 
@@ -460,10 +472,13 @@
 
     .ban-item {
       background: var(--item-bg);
-      border-radius: 18px;
-      padding: 10px 10px 12px;
+      border-radius: 20px;
+      padding: 10px 10px 11px;
       border: 2px solid var(--item-border);
-      box-shadow: 0 4px 14px var(--item-shadow);
+      box-shadow:
+        0 5px 0 var(--item-shadow),
+        0 8px 18px rgba(225, 29, 72, 0.07),
+        inset 0 2px 0 #ffffff;
       display: flex;
       flex-direction: column;
       position: relative;
@@ -473,67 +488,75 @@
     .ban-item.is-gu {
       background: var(--gu-item-bg);
       border: 2px solid var(--gu-item-border);
-      box-shadow: 0 6px 16px var(--gu-item-shadow);
+      box-shadow:
+        0 5px 0 var(--gu-item-shadow),
+        0 8px 20px rgba(245, 158, 11, 0.16),
+        inset 0 2px 0 #ffffff;
     }
 
+    
     .card-badge {
       position: absolute;
-      top: 6px;
-      left: 6px;
-      background: rgba(190, 18, 60, 0.85);
-      backdrop-filter: blur(4px);
+      top: 7px;
+      left: 7px;
+      background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
       color: #ffffff;
       font-family: 'Orbitron', sans-serif;
       font-size: 10px;
       font-weight: 800;
       padding: 2px 8px;
-      border-radius: 6px;
+      border-radius: 8px;
       line-height: 1.3;
-      border: 1px solid rgba(255, 255, 255, 0.5);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(136, 19, 55, 0.25);
       z-index: 2;
     }
 
+    
     .pfl-badge {
       position: absolute;
-      top: -10px;
-      right: -10px;
+      top: -9px;
+      right: -8px;
       display: inline-flex;
       align-items: stretch;
-      height: 24px;
-      border-radius: 12px;
+      height: 25px;
+      border-radius: 99px;
       overflow: hidden;
       z-index: 5;
+      background: #7c3aed;
       border: 2px solid #ffffff;
-      box-shadow: 0 4px 10px rgba(190, 18, 60, 0.28);
+      box-shadow:
+        0 3px 0 #ddd6fe,
+        0 4px 10px rgba(124, 58, 237, 0.28);
     }
 
     .pfl-badge-num {
       display: inline-flex;
       align-items: center;
-      padding: 0 9px;
+      padding: 0 10px 0 8px;
       background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%);
       color: #ffffff;
       font-family: 'Orbitron', sans-serif;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
       line-height: 1;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
     }
 
     .pfl-badge-sep {
-      width: 1.5px;
-      background: rgba(255, 255, 255, 0.55);
+      display: none;
     }
 
     .pfl-badge-tag {
       display: inline-flex;
       align-items: center;
-      padding: 0 10px;
-      background: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%);
+      padding: 0 9px 0 4px;
+      background: transparent;
       color: #ffffff;
       font-family: 'Noto Sans SC', sans-serif;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
       line-height: 1;
     }
 
@@ -541,13 +564,14 @@
       position: relative;
       width: 100%;
       background-color: #ffffff;
-      border: 1px solid #fecdd3;
-      border-radius: 12px;
+      border: 1.5px solid #ffe4e6;
+      border-radius: 13px;
       overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.04);
     }
 
     .ban-item img {
@@ -574,15 +598,16 @@
       font-size: 11px;
       border-radius: 10px;
       padding: 10px;
-      border: 1.5px dashed #fca5a5;
+      border: 1.5px dashed #fda4af;
       text-align: center;
       word-break: break-all;
       font-weight: 700;
     }
 
+    
     .filename-area {
       text-align: center;
-      padding: 3px 4px 0;
+      padding: 0;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -590,11 +615,32 @@
     }
 
     .ban-item .filename {
-      font-size: 13px;
+      font-size: 12.5px;
+      font-weight: 800;
       color: #881337;
-      word-break: break-all;
-      line-height: 1.4;
-      font-weight: 700;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #fecdd3;
+      border-radius: 99px;
+      padding: 3.5px 10px;
+      line-height: 1.35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      max-width: 100%;
+    }
+
+    .ban-item .filename::before {
+      content: '';
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: #e11d48;
+      flex-shrink: 0;
+    }
+
+    .ban-item .filename > span {
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -611,7 +657,7 @@
       font-size: 10px;
       color: var(--reason-text);
       padding: 2px 8px;
-      border-radius: 6px;
+      border-radius: 99px;
       background: var(--reason-bg);
       border: 1px solid var(--reason-border);
       white-space: nowrap;
@@ -619,7 +665,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      box-shadow: 0 1px 3px rgba(225, 29, 72, 0.06);
+      box-shadow: 0 1.5px 0 #ffe4e6;
     }
 
     .reason-tag::before {
@@ -633,22 +679,22 @@
     .empty-list {
       text-align: center;
       color: var(--text-secondary);
-      font-size: 14px;
-      padding: 46px;
-      background: rgba(255, 255, 255, 0.85);
-      border-radius: 18px;
-      border: 2px dashed #fecdd3;
+      font-size: 15px;
+      padding: 50px;
+      background: #fff9fa;
+      border-radius: 22px;
+      border: 2px dashed #fda4af;
       font-weight: 800;
     }
 
+    
     .footer {
       padding: 0;
-      background-color: #fff5f6;
+      background-color: #fff1f2;
       border-top: none;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
       position: relative;
       z-index: 1;
     }
@@ -657,186 +703,137 @@
       content: '';
       display: block;
       width: 100%;
-      height: 38px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z' fill='%23fff5f6'/%3E%3C/svg%3E");
+      height: 34px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 120' preserveAspectRatio='none'%3E%3Cpath d='M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z' fill='%23fff1f2'/%3E%3C/svg%3E");
       background-size: cover;
       transform: rotate(180deg);
-      margin-top: -28px;
+      margin-top: -26px;
       position: relative;
       z-index: 2;
     }
 
-    .footer-content {
+    .footer-copyright {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #9f1239;
+      opacity: 0.78;
+      letter-spacing: 0.4px;
+      padding: 4px 0 22px;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      padding-bottom: 24px;
-      background-color: #fff5f6;
-      width: 100%;
+      gap: 6px;
     }
 
-    .footer-pill {
-      display: flex;
-      align-items: center;
-      background: rgba(255, 255, 255, 0.95);
-      border-radius: 50px;
-      overflow: hidden;
-      height: 36px;
-      box-shadow: 
-        0 4px 12px rgba(225, 29, 72, 0.14),
-        0 0 0 1.5px rgba(255, 255, 255, 0.9);
-      position: relative;
-    }
-
-    .footer-pill-lbl {
-      font-family: 'Noto Sans SC', sans-serif;
-      font-size: 13px;
-      font-weight: 800;
-      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
-      color: #ffffff;
-      padding: 0 18px;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
-      position: relative;
-      z-index: 1;
-    }
-
-    .footer-pill-lbl::after {
-      content: '';
-      position: absolute;
-      right: -10px;
-      top: 0;
-      width: 20px;
-      height: 100%;
-      background: inherit;
-      transform: skewX(-20deg);
-      z-index: -1;
-    }
-
-    .footer-pill-val {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
-      font-weight: 800;
-      color: #be123c;
-      padding: 0 18px 0 22px;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      background: transparent;
+    .footer-copyright svg {
+      width: 16px;
+      height: 16px;
     }
   </style>
 </head>
 
 <body style="{{ RenderMatrix }}">
+  <div class="main-wrapper">
   <div class="container">
     <div class="header">
       <div class="header-landscape"></div>
+
       
       <div class="scene-container">
-        <svg class="header-scene-svg" viewBox="0 0 260 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg class="header-scene-svg" viewBox="0 0 280 130" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <filter id="ruby-glow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3" result="blur"/>
-              <feMerge>
-                <feMergeNode in="blur"/>
-                <feMergeNode in="SourceGraphic"/>
-              </feMerge>
-            </filter>
-            <linearGradient id="crystal-roof-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fb7185"/>
-              <stop offset="100%" stop-color="#be123c"/>
-            </linearGradient>
-            <linearGradient id="warm-core-light" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="60%" stop-color="#fef08a"/>
-              <stop offset="100%" stop-color="#fbbf24"/>
-            </linearGradient>
             <linearGradient id="drone-beam-grad" x1="50%" y1="0%" x2="50%" y2="100%">
-              <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.5"/>
-              <stop offset="100%" stop-color="#fbbf24" stop-opacity="0"/>
-            </linearGradient>
-            <linearGradient id="sakura-grad-1" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fda4af"/>
-              <stop offset="100%" stop-color="#e11d48"/>
-            </linearGradient>
-            <linearGradient id="sakura-grad-2" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#f43f5e"/>
-              <stop offset="100%" stop-color="#9f1239"/>
+              <stop offset="0%" stop-color="#fde047" stop-opacity="0.48"/>
+              <stop offset="100%" stop-color="#fde047" stop-opacity="0"/>
             </linearGradient>
           </defs>
 
-          <g opacity="0.85">
-            <circle cx="178" cy="30" r="4.5" fill="#ffffff" opacity="0.6"/>
-            <circle cx="183" cy="22" r="6.5" fill="#ffffff" opacity="0.5"/>
-            <circle cx="180" cy="12" r="8" fill="#ffffff" opacity="0.4"/>
-            <circle cx="188" cy="4" r="9.5" fill="#ffffff" opacity="0.25"/>
+          
+          <path d="M46 14C38 16 33 24 35 32C37 40 45 45 53 43C46 42 41 36 41 28C41 21 43 16 46 14Z" fill="#fde047" stroke="#881337" stroke-width="2" stroke-linejoin="round" />
+          <path d="M100 28H130C134.4 28 138 24.4 138 20C138 16.1 135.2 12.8 131.5 12.1C130.2 6.9 125.5 3 120 3C114.8 3 110.4 6.4 108.9 11.1C107.9 10.8 106.9 10.6 105.8 10.6C101.5 10.6 98 14.1 98 18.4C98 23.5 100 28 100 28Z" fill="#ffffff" stroke="#881337" stroke-width="2" stroke-linejoin="round" />
+          <path d="M104 25H128" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M248 16L250 21L255 23L250 25L248 30L246 25L241 23L246 21L248 16Z" fill="#fef08a" stroke="#881337" stroke-width="1.3" stroke-linejoin="round" />
+          <circle cx="156" cy="14" r="2" fill="#fde047" />
+
+          
+          <path d="M8 114C34 92 78 90 112 114H8Z" fill="#fda4af" stroke="#881337" stroke-width="2" stroke-linejoin="round" />
+          <path d="M168 114C198 94 238 94 268 114H168Z" fill="#fb7185" stroke="#881337" stroke-width="2" stroke-linejoin="round" />
+
+          
+          <rect x="34" y="86" width="8" height="26" rx="3" fill="#881337" stroke="#4c0519" stroke-width="2" />
+          <path d="M18 76C18 65 27 56 38 56C49 56 58 65 58 76C58 85 51 92 38 92C25 92 18 85 18 76Z" fill="#fb7185" stroke="#881337" stroke-width="2.2" />
+          <path d="M24 68C28 62 35 60 42 62" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round" />
+
+          
+          <polygon points="78,56 48,112 108,112" fill="url(#drone-beam-grad)" />
+          <ellipse cx="78" cy="112" rx="26" ry="3.5" fill="#fde047" fill-opacity="0.35" />
+          
+          <g transform="translate(60, 34)">
+            <path d="M9 7C4 -1 -2 2 1 6C4 9 7 10 10 11Z" fill="#fde047" stroke="#881337" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M27 7C32 -1 38 2 35 6C32 9 29 10 26 11Z" fill="#fde047" stroke="#881337" stroke-width="1.8" stroke-linejoin="round" />
+            <circle cx="18" cy="13" r="11" fill="#ffffff" stroke="#881337" stroke-width="2.2" />
+            <circle cx="18" cy="13" r="5" fill="#e11d48" stroke="#881337" stroke-width="1.5" />
+            <circle cx="16.5" cy="11.5" r="1.6" fill="#ffffff" />
+            <path d="M14 19Q18 21.5 22 19" stroke="#881337" stroke-width="1.5" stroke-linecap="round" />
           </g>
 
-          <path d="M12 96 Q32 80 62 96 Z" fill="#fb7185" opacity="0.3"/>
-          <path d="M42 98 Q72 82 102 98 Z" fill="#e11d48" opacity="0.35"/>
+          
+          <circle cx="196" cy="34" r="5" fill="#ffffff" stroke="#881337" stroke-width="1.8" />
+          <circle cx="203" cy="23" r="7" fill="#ffffff" stroke="#881337" stroke-width="1.8" />
+          <circle cx="212" cy="11" r="5.5" fill="#ffffff" stroke="#881337" stroke-width="1.6" opacity="0.85" />
+          <rect x="184" y="42" width="14" height="22" rx="2" fill="#ffffff" stroke="#881337" stroke-width="2.2" />
+          <rect x="182" y="39" width="18" height="5" rx="2" fill="#fbbf24" stroke="#881337" stroke-width="2" />
 
-          <rect x="36" y="78" width="7" height="20" rx="3" fill="#881337"/>
-          <circle cx="39" cy="62" r="22" fill="url(#sakura-grad-2)"/>
-          <circle cx="28" cy="65" r="16" fill="url(#sakura-grad-2)"/>
-          <circle cx="50" cy="67" r="15" fill="url(#sakura-grad-2)"/>
+          
+          <rect x="116" y="64" width="84" height="48" rx="6" fill="#ffffff" stroke="#881337" stroke-width="2.2" />
+          <path d="M118 66H198V73H118V66Z" fill="#ffe4e6" />
+          
+          <path d="M104 66L158 28L212 66H104Z" fill="#f43f5e" stroke="#881337" stroke-width="2.4" stroke-linejoin="round" />
+          <path d="M112 62L158 30L204 62" stroke="#fda4af" stroke-width="2.5" stroke-linecap="round" />
+          
+          <circle cx="158" cy="50" r="7.5" fill="#fde047" stroke="#881337" stroke-width="2.2" />
+          <path d="M158 43V57M151 50H165" stroke="#881337" stroke-width="1.6" />
+          
+          <rect x="126" y="74" width="22" height="20" rx="4" fill="#fef08a" stroke="#881337" stroke-width="2.2" />
+          <path d="M137 74V94M126 84H148" stroke="#b45309" stroke-width="1.8" />
+          <rect x="124" y="92" width="26" height="6" rx="2" fill="#fb7185" stroke="#881337" stroke-width="1.8" />
+          
+          <path d="M164 82C164 75.9 168.9 71 175 71C181.1 71 186 75.9 186 82V112H164V82Z" fill="#be123c" stroke="#881337" stroke-width="2.2" />
+          <circle cx="181" cy="93" r="2" fill="#fde047" stroke="#881337" stroke-width="1.4" />
+          <rect x="110" y="110" width="96" height="5" rx="2.5" fill="#fecdd3" stroke="#881337" stroke-width="2" />
 
-          <polygon points="68,52 38,98 98,98" fill="url(#drone-beam-grad)"/>
-          <ellipse cx="68" cy="98" rx="28" ry="3.5" fill="#fbbf24" fill-opacity="0.2"/>
-
-          <g transform="translate(48, 30)">
-            <path d="M10 6 C6 -2 0 1 2 4 C5 7 8 8 11 9 Z" fill="#fef08a" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
-            <path d="M26 6 C30 -2 36 1 34 4 C31 7 28 8 25 9 Z" fill="#fef08a" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
-            <circle cx="18" cy="12" r="12" fill="#ffffff" stroke="#e11d48" stroke-width="2.5"/>
-            <circle cx="18" cy="12" r="5.5" fill="#be123c"/>
-            <circle cx="16.5" cy="10.5" r="1.8" fill="#ffffff"/>
-            <path d="M14 17 Q18 19.5 22 17" stroke="#be123c" stroke-width="1.2" stroke-linecap="round"/>
-          </g>
-
-          <rect x="126" y="58" width="64" height="38" rx="4" fill="#fff1f2" stroke="#fecdd3" stroke-width="1.5"/>
-          <rect x="124" y="94" width="68" height="4" rx="2" fill="#be123c"/>
-
-          <path d="M116 59 L158 26 L200 59 Z" fill="url(#crystal-roof-grad)"/>
-          <path d="M116 59 L158 26 L200 59 Z" fill="none" stroke="#881337" stroke-width="2" stroke-linejoin="round"/>
-          <path d="M122 55 L158 29 L194 55" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
-
-          <rect x="172" y="32" width="12" height="17" rx="1.5" fill="#ffffff" stroke="#f43f5e" stroke-width="1.2"/>
-          <rect x="170" y="30" width="16" height="4" rx="1.5" fill="#fbbf24"/>
-
-          <circle cx="158" cy="44" r="5.5" fill="url(#warm-core-light)" filter="url(#ruby-glow)"/>
-          <circle cx="158" cy="44" r="5.5" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-
-          <rect x="135" y="66" width="16" height="16" rx="2" fill="url(#warm-core-light)" filter="url(#ruby-glow)"/>
-          <path d="M143 66 V82 M135 74 H151" stroke="#b45309" stroke-width="1.5"/>
-          <rect x="134" y="65" width="18" height="18" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-
-          <rect x="163" y="68" width="17" height="28" rx="3" fill="#be123c" stroke="#881337" stroke-width="1.5"/>
-          <circle cx="176" cy="82" r="1.5" fill="#fbbf24"/>
-
-          <path d="M198 78 V95 M208 78 V95 M218 78 V95 M228 78 V95" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
-          <path d="M195 83 H231 M195 91 H231" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
-          <circle cx="198" cy="94" r="5" fill="#f43f5e"/>
-          <circle cx="202" cy="92" r="3.5" fill="#fb7185"/>
-          <circle cx="228" cy="94" r="6" fill="#f43f5e"/>
-          <circle cx="229" cy="90" r="2.5" fill="#fbbf24"/>
-
-          <path d="M238 35 L240 26 L248 29 L240 32 Z" fill="#fef08a" opacity="0.95" filter="url(#ruby-glow)"/>
-          <path d="M112 24 L113 18 L118 20 L113 22 Z" fill="#fb7185" opacity="0.9"/>
-          <circle cx="250" cy="58" r="1.8" fill="#fde047" opacity="0.8"/>
-          <circle cx="102" cy="45" r="1.5" fill="#ffffff" opacity="0.85"/>
+          
+          <path d="M208 88V112M219 88V112M230 88V112" stroke="#ffffff" stroke-width="5" stroke-linecap="round" />
+          <path d="M208 88V112M219 88V112M230 88V112" stroke="#881337" stroke-width="2" stroke-linecap="round" />
+          <path d="M204 95H234M204 104H234" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M204 95H234M204 104H234" stroke="#881337" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="239" cy="108" r="5" fill="#fb7185" stroke="#881337" stroke-width="1.8" />
+          <circle cx="247" cy="110" r="4" fill="#fde047" stroke="#881337" stroke-width="1.8" />
         </svg>
       </div>
+
       
       <div class="header-content-left">
-        <div class="main-title" data-text="咕咕牛图库的封禁列表">咕咕牛图库的封禁列表</div>
-        <div class="title-divider">
-          <div class="divider-dot accent"></div>
-          <div class="divider-dot"></div>
-          <div class="divider-dot"></div>
-          <div class="divider-line"></div>
+        <div class="header-eyebrow-row">
+          <span class="mbt-badge-ban">/BANLIST/</span>
+          <span class="eyebrow-sub-tag">SECURITY // 封禁管控视图</span>
+          <span class="eyebrow-rail">/</span>
+        </div>
+
+        <div class="title-row-wrap">
+          <svg class="header-mini-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#881337" stroke-width="2.5" />
+            <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#881337" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#881337" stroke-width="2.2" stroke-linecap="round" />
+            <path d="M12 8C15 12 11 16 6 15" fill="#fda4af" />
+            <circle cx="14" cy="20" r="2" fill="#881337" />
+            <circle cx="26" cy="20" r="2" fill="#881337" />
+            <rect x="11" y="24" width="18" height="8" rx="4" fill="#ffe4e6" stroke="#881337" stroke-width="2" />
+            <circle cx="16.5" cy="28" r="1.2" fill="#881337" />
+            <circle cx="23.5" cy="28" r="1.2" fill="#881337" />
+          </svg>
+          <div class="main-title" data-text="咕咕牛的封禁列表">咕咕牛的封禁列表</div>
         </div>
 
         <div class="tags-row">
@@ -848,16 +845,16 @@
             </span>
           </div>
 
-          <div class="cyber-pill pill-status">
-            <span class="pill-prefix">状态</span>
+          <div class="cyber-pill pill-version">
+            <span class="pill-prefix">版本</span>
             <span class="pill-value">
-              <span class="status-beacon"></span>
-              <span>管控封禁</span>
+              <span>v{{ Version }}</span>
             </span>
           </div>
         </div>
       </div>
 
+      
       <div class="header-stats-area">
         <div class="stat-item">
           <span>总数</span>
@@ -895,7 +892,9 @@
               onerror="this.style.display='none'; const ph = document.createElement('div'); ph.className='error-placeholder'; ph.innerHTML='<div>图片加载失败</div><div>' + this.alt + '</div>'; this.parentNode.appendChild(ph);" />
           </div>
           <div class="filename-area">
-            <div class="filename" title="{{ item.fileNameNoExt }}">{{ item.fileNameNoExt }}</div>
+            <div class="filename" title="{{ item.fileNameNoExt }}">
+              <span>{{ item.fileNameNoExt }}</span>
+            </div>
             {{ if listTypeClass !== "purified" && item.reasons && item.reasons.length > 0 }}
             <div class="ban-reasons">
               {{ each item.reasons reason }}
@@ -912,22 +911,17 @@
       {{ /if }}
     </div>
 
+    
     <div class="footer">
-      <div class="footer-content">
-        <div class="footer-pill">
-          <span class="footer-pill-lbl">版本</span>
-          <span class="footer-pill-val">v{{ Version }}</span>
-        </div>
-        <div class="footer-pill">
-          <span class="footer-pill-lbl">框架</span>
-          <span class="footer-pill-val">Yunzai</span>
-        </div>
-        <div class="footer-pill">
-          <span class="footer-pill-lbl">项目</span>
-          <span class="footer-pill-val">Miao-Plugin-MBT</span>
-        </div>
+      <div class="footer-copyright">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10" fill="#ffe4e6" stroke="#e11d48" stroke-width="1.6" />
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#881337" />
+        </svg>
+        <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
       </div>
     </div>
+  </div>
   </div>
 
   <script>

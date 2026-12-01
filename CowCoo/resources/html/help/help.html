@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 图库帮助菜单</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype'),
+            url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype'),
+                 url('{{Cow_Res_Path}}fonts/zcool-kuaile/zcool-kuaile.woff2') format('woff2');
+        }
+
+        :root {
+            --bg-canvas: #fcfdff;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --summer-blue: #0ea5e9;
+            --summer-green: #10b981;
+            --summer-red: #f97316;
+            --summer-amber: #f59e0b;
+            --summer-purple: #8b5cf6;
+            --summer-pink: #ec4899;
+            --summer-indigo: #6366f1;
+            --glass-blur: blur(10px);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0 auto;
+            padding: 14px;
+            font-family: 'Noto Sans SC', sans-serif;
+            background: transparent !important;
+            color: var(--text-main);
+            width: 920px;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .main-wrapper {
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: repeating-linear-gradient(
+                -45deg,
+                #93c5fd 0px,
+                #93c5fd 8px,
+                #dbeafe 8px,
+                #dbeafe 16px
+            );
+            border: 2.5px solid #3b82f6;
+            box-shadow:
+                0 0 22px rgba(30, 58, 138, 0.18),
+                0 0 46px rgba(30, 58, 138, 0.09),
+                0 8px 0 #93c5fd,
+                inset 0 1px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .content-area {
+            position: relative;
+            z-index: 1;
+            background-color: var(--bg-canvas);
+            border-radius: 26px;
+            border: 2px solid #ffffff;
+            box-shadow:
+                inset 0 0 0 1.5px #dbe4f3,
+                inset 0 4px 12px rgba(59, 130, 246, 0.05);
+            padding: 26px 26px 22px;
+            background-image:
+                radial-gradient(circle at 10% 3%, rgba(219, 234, 254, 0.45) 0%, transparent 32%),
+                radial-gradient(circle at 90% 4%, rgba(254, 243, 199, 0.4) 0%, transparent 32%),
+                url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.45'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23fcd34d' opacity='0.45'/%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 140px 140px;
+        }
+
+        .poster-masthead {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px 16px;
+            margin-bottom: 16px;
+            border-bottom: 1.5px dashed #dbe4f3;
+            position: relative;
+            z-index: 3;
+        }
+
+        .masthead-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .masthead-mascot {
+            width: 46px;
+            height: 46px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 3px 4px rgba(30, 58, 138, 0.18));
+        }
+
+        .masthead-title-stack {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .masthead-brand {
+            font-size: 28px;
+            font-weight: 900;
+            color: #1e3a8a;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+            margin: 0;
+            text-shadow: 0 2px 0 #ffffff;
+        }
+
+        .masthead-badges-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mbt-badge {
+            padding: 3.5px 10px;
+            border-radius: 99px;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1;
+            font-family: 'Orbitron', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .badge-help {
+            color: #ffffff;
+            letter-spacing: 1.5px;
+            background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
+            border-radius: 6px 10px 10px 2px;
+            border: 1.5px solid #1e40af;
+            box-shadow: 2px 2px 0 #bfdbfe;
+            gap: 6px;
+        }
+
+        .badge-help::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
+        }
+
+        .mbt-badge.badge-version {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px 4px 8px;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 0.3px;
+            font-variant-numeric: tabular-nums;
+            color: #334155;
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 1.5px solid #cbd5e1;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .mbt-badge.badge-version::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+            background: #10b981;
+            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+        }
+
+        .masthead-rail {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            color: #94a3b8;
+            padding-left: 44px;
+            background: repeating-linear-gradient(90deg, #93c5fd 0, #93c5fd 4px, transparent 4px, transparent 8px) left center / 36px 2px no-repeat;
+            line-height: 1;
+        }
+
+        .masthead-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .poster-tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px 3px 3px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #ffffff;
+            border: 1px dashed #93c5fd;
+            color: #1e40af;
+            box-shadow: 0 2px 0 #eff6ff;
+        }
+
+        .poster-tips::before {
+            content: '';
+            width: 19px;
+            height: 14px;
+            border-radius: 99px;
+            flex-shrink: 0;
+            background-color: #3b82f6;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 16 14' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2 11.5H14' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Crect x='4' y='9' width='4.5' height='2.5' rx='0.6' fill='white'/%3E%3Cpath d='M3.5 7L11.5 5.5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M10.5 4.2H13.5L12.8 6.2H11.2L10.5 4.2Z' fill='white'/%3E%3Ccircle cx='3.5' cy='7' r='1.2' fill='white'/%3E%3Cpath d='M6.5 3.2C7.3 2.4 8.5 2.4 9.3 3.2M5.2 1.8C6.7 0.5 9.1 0.5 10.6 1.8' stroke='white' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 11px 10px;
+        }
+
+        .module-count-pill {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            padding: 3px 10px 3px 4px;
+            border-radius: 99px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 0 #e2e8f0;
+        }
+
+        .module-count-pill::before {
+            content: 'DAYS';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8px;
+            font-weight: 900;
+            background: #2563eb;
+            color: #ffffff;
+            padding: 2px 6px;
+            border-radius: 99px;
+        }
+
+        .header-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 18px 24px;
+            margin: 0 0 24px 0;
+            height: 188px;
+            border-radius: 24px;
+            border: 2.5px solid #93c5fd;
+            box-shadow:
+                0 6px 0 #dbeafe,
+                0 10px 24px rgba(30, 58, 138, 0.12);
+            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_layout_02.png');
+            background-size: 100% auto;
+            background-position: center bottom;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.45));
+        }
+
+        .banner-caption-pill {
+            position: relative;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 99px;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+            margin-left: 4px;
+            margin-bottom: 2px;
+        }
+
+        .banner-caption-tag {
+            font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 900;
+            color: #0f172a;
+            background: linear-gradient(90deg, #fde047, #fbbf24);
+            padding: 2px 9px;
+            border-radius: 99px;
+            letter-spacing: 0.5px;
+        }
+
+        .dashboard-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .module-group {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+            padding: 18px 20px 20px;
+            background-image:
+                url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cg stroke='%2364748b' stroke-width='0.6' stroke-linecap='round' opacity='0.065'%3E%3Cpath d='M3 5L5 4M14 3L16 5M20 11L22 10M7 13L9 15M15 18L17 17M4 20L6 21M11 8L12 10M20 20L21 22'/%3E%3C/g%3E%3Cg stroke='%23ffffff' stroke-width='0.8' stroke-linecap='round' opacity='0.7'%3E%3Cpath d='M4 5L6 4M15 3L17 5M8 13L10 15M16 18L18 17'/%3E%3C/g%3E%3C/svg%3E"),
+                linear-gradient(
+                    180deg,
+                    color-mix(in srgb, var(--color-theme) 5%, #ffffff) 0%,
+                    color-mix(in srgb, var(--color-theme) 9%, #f8fafc) 100%
+                ),
+                repeating-linear-gradient(
+                    -45deg,
+                    color-mix(in srgb, var(--color-theme), transparent 58%) 0px,
+                    color-mix(in srgb, var(--color-theme), transparent 58%) 6px,
+                    color-mix(in srgb, var(--color-theme), transparent 80%) 6px,
+                    color-mix(in srgb, var(--color-theme), transparent 80%) 12px
+                );
+            background-origin: padding-box, padding-box, border-box;
+            background-clip: padding-box, padding-box, border-box;
+            background-size: 24px 24px, 100% 100%, 100% 100%;
+            border-radius: 24px;
+            border: 3px solid transparent;
+            box-shadow:
+                inset 0 0 14px rgba(255, 255, 255, 0.95),
+                inset 0 2px 5px color-mix(in srgb, var(--color-theme) 15%, transparent),
+                inset 0 -3px 8px color-mix(in srgb, var(--color-theme) 12%, transparent),
+                0 5px 0 color-mix(in srgb, var(--color-theme) 24%, #e2e8f0),
+                0 8px 20px rgba(15, 23, 42, 0.05);
+            position: relative;
+        }
+
+        .module-group::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border-radius: 19px;
+            border: 1.5px dashed color-mix(in srgb, var(--color-theme) 45%, #cbd5e1);
+            filter: drop-shadow(0 1px 0 #ffffff);
+            pointer-events: none;
+        }
+
+        .content-grid {
+            grid-column: span 6;
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+            position: relative;
+        }
+
+        .masked-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.62) 0%, rgba(226, 232, 240, 0.5) 100%);
+            backdrop-filter: blur(14px) saturate(1.35);
+            -webkit-backdrop-filter: blur(14px) saturate(1.35);
+            box-shadow:
+                inset 0 2px 0 rgba(255, 255, 255, 0.9),
+                inset 0 -2px 0 rgba(148, 163, 184, 0.35),
+                0 6px 18px rgba(15, 23, 42, 0.12);
+        }
+
+        .masked-overlay-text {
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 22px;
+            font-weight: 900;
+            letter-spacing: 6px;
+            text-indent: 6px;
+            color: #1e293b;
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85);
+        }
+
+        .module-header {
+            grid-column: span 6;
+            margin-top: -16px;
+            margin-bottom: 4px;
+            padding: 0 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header-content {
+            display: inline-flex;
+            align-items: center;
+            position: relative;
+            top: 8px;
+        }
+
+        .module-header-rail {
+            flex: 1;
+            height: 2px;
+            margin: 16px 12px 0 12px;
+            background: repeating-linear-gradient(
+                90deg,
+                color-mix(in srgb, var(--color-theme) 42%, transparent) 0,
+                color-mix(in srgb, var(--color-theme) 42%, transparent) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .module-header-rail::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: var(--color-theme);
+            padding-left: 6px;
+            opacity: 0.8;
+        }
+
+        .module-tag-pill {
+            margin-top: 16px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 800;
+            color: color-mix(in srgb, var(--color-theme) 85%, #1e293b);
+            background: #ffffff;
+            border: 1.5px solid color-mix(in srgb, var(--color-theme) 45%, #cbd5e1);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--color-theme) 18%, #e2e8f0);
+            padding: 2.5px 10px;
+            border-radius: 99px;
+            letter-spacing: 0.8px;
+        }
+
+        .header-title {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            font-weight: 400;
+            font-size: 19px;
+            letter-spacing: 1px;
+            color: #ffffff;
+            position: relative;
+            z-index: 2;
+            background: var(--color-theme);
+            padding: 5px 16px;
+            border-radius: 14px;
+            border: 2.5px solid #ffffff;
+            box-shadow:
+                0 3px 0 color-mix(in srgb, var(--color-theme) 72%, #000),
+                0 5px 10px rgba(0, 0, 0, 0.12);
+            margin: 0 5px;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .header-title::before,
+        .header-title::after {
+            content: '';
+            position: absolute;
+            top: -13px;
+            width: 7px;
+            height: 12px;
+            background: var(--color-theme);
+            z-index: -1;
+            clip-path: polygon(70% 0, 100% 0, 60% 50%, 90% 50%, 30% 100%, 0% 100%, 40% 50%, 10% 50%);
+        }
+
+        .header-title::before { left: 12px; }
+        .header-title::after { right: 12px; transform: scaleX(-1); }
+
+        .header-hulu {
+            width: 22px;
+            height: 22px;
+            position: relative;
+            z-index: 2;
+            margin: 0 2px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.15));
+        }
+
+        .header-hulu-small {
+            width: 15px;
+            height: 15px;
+            position: relative;
+            z-index: 2;
+            margin: 0 1px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12));
+        }
+
+        .theme-green .header-hulu,
+        .theme-green .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%2381c784' stroke='%232e7d32' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='34' fill='%23a5d6a7'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23fff9c4'/%3E%3Cg fill='%231b5e20'%3E%3Ccircle cx='50' cy='28' r='3.5'/%3E%3Ccircle cx='50' cy='72' r='3.5'/%3E%3Ccircle cx='28' cy='50' r='3.5'/%3E%3Ccircle cx='72' cy='50' r='3.5'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        .theme-cyan .header-hulu,
+        .theme-cyan .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='54' r='42' fill='%2338bdf8' stroke='%230369a1' stroke-width='6'/%3E%3Cpath d='M30 24 L 40 34 L 50 22 L 60 34 L 70 24 L 50 44 Z' fill='%230284c7'/%3E%3Ccircle cx='38' cy='46' r='6' fill='%23ffffff' opacity='0.5'/%3E%3C/svg%3E");
+        }
+
+        .theme-red .header-hulu,
+        .theme-red .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 94 C 12 94 8 50 8 35 C 8 12 35 8 50 18 C 65 8 92 12 92 35 C 92 50 88 94 50 94 Z' fill='%23fb7185' stroke='%23be123c' stroke-width='6'/%3E%3Cg fill='%23fef08a'%3E%3Ccircle cx='34' cy='42' r='3.5'/%3E%3Ccircle cx='50' cy='54' r='3.5'/%3E%3Ccircle cx='66' cy='42' r='3.5'/%3E%3Ccircle cx='42' cy='72' r='3.5'/%3E%3Ccircle cx='58' cy='72' r='3.5'/%3E%3C/g%3E%3Cpath d='M22 16 Q 50 30 78 16 L 50 6 Z' fill='%2310b981' stroke='%23047857' stroke-width='4'/%3E%3C/svg%3E");
+        }
+
+        .theme-amber .header-hulu,
+        .theme-amber .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23fef3c7' stroke='%23d97706' stroke-width='6'/%3E%3Cpath d='M50 14L61 38L86 42L68 60L72 85L50 73L28 85L32 60L14 42L39 38L50 14Z' fill='%23fbbf24' stroke='%23b45309' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E");
+        }
+
+        .theme-purple .header-hulu,
+        .theme-purple .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 34 Q 30 6 50 6 Q 70 6 50 34 Z' fill='%2334d399' stroke='%23059669' stroke-width='5'/%3E%3Cg fill='%23a855f7' stroke='%236b21a8' stroke-width='4'%3E%3Ccircle cx='35' cy='45' r='12'/%3E%3Ccircle cx='65' cy='45' r='12'/%3E%3Ccircle cx='50' cy='45' r='12'/%3E%3Ccircle cx='42' cy='63' r='12'/%3E%3Ccircle cx='58' cy='63' r='12'/%3E%3Ccircle cx='50' cy='80' r='12'/%3E%3C/g%3E%3C/svg%3E");
+        }
+
+        .theme-indigo .header-hulu,
+        .theme-indigo .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='43' fill='%23e0e7ff' stroke='%234338ca' stroke-width='6'/%3E%3Cpath d='M31 41 L26 14 L49 31 Z' fill='%23a5b4fc' stroke='%23312e81' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M69 41 L74 14 L51 31 Z' fill='%23a5b4fc' stroke='%23312e81' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M50 27 C 68 27 79 40 79 55 C 79 71 66 85 50 85 C 34 85 21 71 21 55 C 21 40 32 27 50 27 Z' fill='%23a5b4fc' stroke='%23312e81' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='39' cy='53' r='4.2' fill='%23312e81'/%3E%3Ccircle cx='61' cy='53' r='4.2' fill='%23312e81'/%3E%3Cpath d='M50 61 L57 70 L50 75 L43 70 Z' fill='%23312e81'/%3E%3Cpath d='M50 75 V80' stroke='%23312e81' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+        }
+
+        .theme-pink .header-hulu,
+        .theme-pink .header-hulu-small {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='43' fill='%23fbcfe8' stroke='%23be185d' stroke-width='6'/%3E%3Cpath d='M50 76 C 34 62 26 52 26 43 C 26 35 32 29 40 29 C 45 29 49 32 50 36 C 51 32 55 29 60 29 C 68 29 74 35 74 43 C 74 52 66 62 50 76 Z' fill='%23f472b6' stroke='%23be185d' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='70' cy='26' r='4' fill='%23fde047'/%3E%3C/svg%3E");
+        }
+
+        .hud-card {
+            grid-column: span 2;
+            border-radius: 18px;
+            background: #ffffff;
+            border: 2px solid color-mix(in srgb, var(--color-theme) 42%, #e2e8f0);
+            position: relative;
+            min-height: 78px;
+            display: flex;
+            align-items: stretch;
+            overflow: hidden;
+            box-shadow:
+                0 4px 0 color-mix(in srgb, var(--color-theme) 25%, #e2e8f0),
+                0 6px 14px rgba(15, 23, 42, 0.04);
+        }
+
+        .hud-card::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 8px;
+            height: 8px;
+            border-top: 2px solid color-mix(in srgb, var(--color-theme) 55%, transparent);
+            border-right: 2px solid color-mix(in srgb, var(--color-theme) 55%, transparent);
+            border-radius: 0 4px 0 0;
+            pointer-events: none;
+        }
+
+        .card-icon-section {
+            width: 72px;
+            background: linear-gradient(135deg, color-mix(in srgb, var(--color-theme) 20%, #ffffff) 0%, color-mix(in srgb, var(--color-theme) 9%, #ffffff) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-right: 8px;
+            border-right: none;
+            flex-shrink: 0;
+            position: relative;
+        }
+
+        .card-icon-section::before {
+            content: '';
+            position: absolute;
+            top: -1px;
+            bottom: -1px;
+            right: -1px;
+            width: 14px;
+            background: #ffffff;
+            clip-path: polygon(
+                100% 0%, 50% 0%,
+                15% 12%, 25% 25%, 85% 38%, 85% 50%,
+                15% 62%, 25% 75%, 85% 88%, 50% 100%,
+                100% 100%
+            );
+            display: none;
+        }
+
+        .card-wave-svg {
+            position: absolute;
+            top: -1px;
+            bottom: -1px;
+            right: -1px;
+            width: 14px;
+            height: calc(100% + 2px);
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .card-wave-svg .wave-fill {
+            fill: #ffffff;
+        }
+
+        .card-wave-svg .wave-stroke {
+            fill: none;
+            stroke: color-mix(in srgb, var(--color-theme) 55%, #cbd5e1);
+            stroke-width: 1.8;
+            stroke-dasharray: 3.5 2.5;
+            stroke-linecap: round;
+        }
+
+        .card-icon-section img {
+            width: 38px;
+            height: 38px;
+            object-fit: contain;
+            filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.14));
+            position: relative;
+            z-index: 1;
+        }
+
+        .card-icon-section > svg:not(.card-wave-svg) {
+            width: 38px;
+            height: 38px;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.1));
+            position: relative;
+            z-index: 1;
+        }
+
+        .card-text-section {
+            flex: 1;
+            padding: 9px 10px 9px 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 0;
+            gap: 7px;
+            background: linear-gradient(
+                105deg,
+                #ffffff 0%,
+                #ffffff 62%,
+                color-mix(in srgb, var(--color-theme) 8%, #ffffff) 100%
+            );
+            position: relative;
+            z-index: 2;
+        }
+
+        .card-text-section::before {
+            content: 'CMD';
+            position: absolute;
+            top: 7px;
+            right: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--color-theme) 75%, #64748b);
+            background: color-mix(in srgb, var(--color-theme) 10%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--color-theme) 38%, #cbd5e1);
+            padding: 1px 5px;
+            border-radius: 5px;
+            line-height: 1.2;
+            pointer-events: none;
+        }
+
+        .card-text-section::after {
+            content: '///';
+            position: absolute;
+            bottom: 6px;
+            right: 10px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: color-mix(in srgb, var(--color-theme) 26%, transparent);
+            line-height: 1;
+            pointer-events: none;
+        }
+
+        .cmd-title {
+            font-weight: 900;
+            font-size: 14.5px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 4px;
+            line-height: 1.2;
+            white-space: nowrap;
+            padding-right: 32px;
+        }
+
+        .cmd-hl {
+            color: color-mix(in srgb, var(--color-theme) 82%, #0f172a);
+            background: color-mix(in srgb, var(--color-theme) 12%, #ffffff);
+            border: 1.5px solid color-mix(in srgb, var(--color-theme) 50%, #ffffff);
+            padding: 1px 7px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 900;
+            box-shadow: 0 1.5px 0 color-mix(in srgb, var(--color-theme) 22%, #e2e8f0);
+            display: inline-flex;
+            align-items: center;
+            line-height: 1.25;
+            flex-shrink: 0;
+        }
+
+        .cmd-desc {
+            font-size: 10.5px;
+            color: var(--text-sub);
+            line-height: 1.3;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            background: color-mix(in srgb, var(--color-theme) 7%, #f8fafc);
+            border: 1px solid color-mix(in srgb, var(--color-theme) 20%, #e2e8f0);
+            padding: 2.5px 8px 2.5px 6px;
+            border-radius: 7px;
+            width: fit-content;
+            max-width: calc(102% - 2px);
+        }
+
+        .hud-card.card-wide-row {
+            min-height: 176px;
+        }
+
+        .hud-card.card-wide-row .card-text-section {
+            flex-direction: row;
+            align-items: center;
+            justify-content: center;
+            gap: 44px;
+            padding: 12px 16px;
+        }
+
+        .hud-card.card-wide-row .card-text-section::before,
+        .hud-card.card-wide-row .card-text-section::after {
+            display: none;
+        }
+
+        .hud-card.card-wide-row .card-head {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .hud-card.card-wide-row .card-cmd-row {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hud-card.card-wide-row .card-cmd {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            color: color-mix(in srgb, var(--color-theme) 78%, #1f2937);
+        }
+
+        .hud-card.card-wide-row .mode-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 18px;
+            padding: 0 6px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 800;
+            line-height: 1;
+            color: color-mix(in srgb, var(--color-theme) 80%, #1f2937);
+            background: color-mix(in srgb, var(--color-theme) 10%, #ffffff);
+            border: 1px solid color-mix(in srgb, var(--color-theme) 28%, #e2e8f0);
+            box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--color-theme) 16%, #e2e8f0);
+        }
+
+        .hud-card.card-wide-row .card-hint {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-sub);
+            opacity: 0.85;
+            line-height: 1.35;
+        }
+
+        .hud-card.card-wide-row .cmd-desc {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            width: auto;
+            max-width: none;
+            background: none;
+            border: none;
+            padding: 0;
+            overflow: visible;
+        }
+
+        .hud-card.card-wide-row .desc-col {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 7px;
+            padding: 0 15px;
+            border-left: 1.5px dashed color-mix(in srgb, var(--color-theme) 32%, #e2e8f0);
+        }
+
+        .hud-card.card-wide-row .desc-col:first-child {
+            padding-left: 0;
+            border-left: none;
+        }
+
+        .hud-card.card-wide-row .desc-col:last-child {
+            padding-right: 0;
+        }
+
+        .hud-card.card-wide-row .desc-col-split {
+            flex-direction: row;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .hud-card.card-wide-row .desc-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
+        .hud-card.card-wide-row .desc-zone {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 46px;
+            height: 46px;
+            padding: 2px;
+            border-radius: 10px;
+            font-size: 9px;
+            font-weight: 800;
+            line-height: 1.15;
+            text-align: center;
+            white-space: normal;
+            color: color-mix(in srgb, var(--color-theme) 74%, #1f2937);
+            background: linear-gradient(180deg, color-mix(in srgb, var(--color-theme) 12%, #ffffff) 0%, color-mix(in srgb, var(--color-theme) 6%, #ffffff) 100%);
+            border: 1.5px solid color-mix(in srgb, var(--color-theme) 30%, #e2e8f0);
+            box-shadow:
+                inset 0 -3px 0 color-mix(in srgb, var(--color-theme) 20%, #e2e8f0),
+                0 1.5px 0 color-mix(in srgb, var(--color-theme) 16%, #e2e8f0);
+        }
+
+        .hud-card.card-wide-row .desc-zone::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: color-mix(in srgb, var(--color-theme) 55%, #94a3b8);
+            opacity: 0.7;
+        }
+
+        .community-cut-divider {
+            position: relative;
+            margin: 6px -26px 4px -26px;
+            padding: 8px 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .cut-notch {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 28px;
+            background: repeating-linear-gradient(
+                -45deg,
+                #93c5fd 0px,
+                #93c5fd 8px,
+                #dbeafe 8px,
+                #dbeafe 16px
+            );
+            border: 2px solid #93c5fd;
+            z-index: 4;
+        }
+
+        .cut-notch.left {
+            left: -4px;
+            border-radius: 0 99px 99px 0;
+            border-left: none;
+            box-shadow: inset -2px 0 4px rgba(30, 58, 138, 0.12);
+        }
+
+        .cut-notch.right {
+            right: -4px;
+            border-radius: 99px 0 0 99px;
+            border-right: none;
+            box-shadow: inset 2px 0 4px rgba(30, 58, 138, 0.12);
+        }
+
+        .cut-rail {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cut-rail::before,
+        .cut-rail::after {
+            content: '';
+            flex: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #c4b5fd 0, #c4b5fd 6px, transparent 6px, transparent 12px);
+        }
+
+        .cut-diamond {
+            width: 7px;
+            height: 7px;
+            background: #a855f7;
+            transform: rotate(45deg);
+            border-radius: 1.5px;
+            box-shadow: 0 0 0 2px #f3e8ff;
+            flex-shrink: 0;
+        }
+
+        .cut-center-badge {
+            display: inline-flex;
+            align-items: stretch;
+            border-radius: 12px;
+            background: #ffffff;
+            border: 2px solid #c4b5fd;
+            box-shadow:
+                0 3px 0 #ede9fe,
+                0 4px 12px rgba(139, 92, 246, 0.12);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .cut-badge-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 12px 4px 10px;
+            background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+        }
+
+        .cut-badge-right {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px 4px 5px;
+            font-size: 11px;
+            font-weight: 900;
+            color: #5b21b6;
+            letter-spacing: 0.6px;
+            background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);
+        }
+
+        .cut-badge-right::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            color: #a855f7;
+        }
+
+        .help-footer {
+            padding: 14px 0 2px;
+            text-align: center;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: #94a3b8;
+            letter-spacing: 0.4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .help-footer svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .span-2 { grid-column: span 2; }
+        .span-3 { grid-column: span 3; }
+        .span-4 { grid-column: span 4; }
+        .span-6 { grid-column: span 6; }
+
+        .theme-green { --color-theme: var(--summer-green); }
+        .theme-cyan { --color-theme: var(--summer-blue); }
+        .theme-red { --color-theme: var(--summer-red); }
+        .theme-amber { --color-theme: var(--summer-amber); }
+        .theme-purple { --color-theme: var(--summer-purple); }
+        .theme-pink { --color-theme: var(--summer-pink); }
+        .theme-indigo { --color-theme: var(--summer-indigo); }
+    </style>
+</head>
+
+<body style="{{RenderMatrix}}">
+
+    <div class="main-wrapper">
+        <div class="content-area">
+
+            <div class="poster-masthead">
+                <div class="masthead-left">
+                    <svg class="masthead-mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#fde047" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#93c5fd" />
+                        <circle cx="14" cy="20" r="2" fill="#1e3a8a" />
+                        <circle cx="26" cy="20" r="2" fill="#1e3a8a" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#1e3a8a" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#1e3a8a" />
+                    </svg>
+                    <div class="masthead-title-stack">
+                        <h1 class="masthead-brand">咕咕牛的秘密基地</h1>
+                        <div class="masthead-badges-row">
+                            <span class="mbt-badge badge-help">/HELP MENU/</span>
+                            <span class="mbt-badge badge-version">v{{ Version }}</span>
+                            <span class="masthead-rail">/</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="masthead-right">
+                    <span class="poster-tips">所有指令前缀均需携带 # 号</span>
+                    <span class="module-count-pill">已陪伴 {{ insDays }} 天</span>
+                </div>
+            </div>
+
+            <header class="header-hud">
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 164" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M2 142V159C2 160.657 3.34315 162 5 162H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 162H805C806.657 162 808 160.657 808 159V142" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <path d="M365 162V157M380 162V159M395 162V157M410 162V154M425 162V157M440 162V159M455 162V157" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <rect x="736" y="10" width="56" height="20" rx="10" fill="rgba(15, 23, 42, 0.55)" />
+                        <circle cx="748" cy="20" r="4" fill="#f43f5e" />
+                        <text x="756" y="23.5" fill="#ffffff" font-family="Orbitron, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2">REC</text>
+                        <text x="698" y="152" fill="#ffffff" font-family="Orbitron, monospace" font-size="8.5" font-weight="700" letter-spacing="1" opacity="0.85">ISO 100 // F2.8</text>
+                    </svg>
+                </div>
+
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">夏休み // ガイド</span>
+                    <span>咕咕牛面板图库 · 全功能指令速查手册</span>
+                </div>
+            </header>
+
+            <div class="dashboard-grid">
+
+                <div class="module-group theme-green">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">图库操作</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">INSTALL // 01</span>
+                    </div>
+
+                    <div class="hud-card span-2">
+                        <div class="card-icon-section">
+                            <svg viewBox="10 8 32 33" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M13 28H35C37.8 28 40 25.8 40 23C40 20.4 38 18.3 35.5 18C34.5 13.5 30.5 10 25.8 10C20.3 10 15.8 14.5 15.8 20C15.8 20.3 15.8 20.6 15.9 20.9C13.7 21.6 12 23.6 12 26C12 27.1 12.4 28 13 28Z" fill="#ffffff" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                                <rect x="19" y="21" width="10" height="10" rx="2" fill="#34d399" />
+                                <path d="M24 18V35M24 35L18.5 29.5M24 35L29.5 29.5" stroke="#065f46" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M15 39H33" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#下载咕咕牛</div>
+                            <div class="cmd-desc">自动测速选择合适节点下载</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-2">
+                        <div class="card-icon-section">
+                            <svg viewBox="8 7.5 32.5 30.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M10 16C10 14.3 11.3 13 13 13H19L22 16H35C36.7 16 38 17.3 38 19V33C38 34.7 36.7 36 35 36H13C11.3 36 10 34.7 10 33V16Z" fill="#6ee7b7" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                                <circle cx="24" cy="26" r="8" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                                <path d="M21 26L23.2 28.2L27.5 23.8" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="36" cy="12" r="2.5" fill="#fde047" stroke="#065f46" stroke-width="1.4" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#更新咕咕牛</div>
+                            <div class="cmd-desc">手动执行更新</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-2">
+                        <div class="card-icon-section">
+                            <svg viewBox="10 8 32 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="12" y="14" width="24" height="22" rx="5" fill="#ffffff" stroke="#065f46" stroke-width="2.2" />
+                                <path d="M19 23C19 20.2 21.2 18 24 18C26.8 18 29 20.2 29 23C29 25.8 26.8 28 24 28" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" />
+                                <path d="M22 25.5L24.5 28L22 30.5" stroke="#065f46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M35 10L36.5 13.5L40 15L36.5 16.5L35 20L33.5 16.5L30 15L33.5 13.5L35 10Z" fill="#fde047" stroke="#065f46" stroke-width="1.3" stroke-linejoin="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#重置咕咕牛</div>
+                            <div class="cmd-desc">清理本地缓存与资源</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="7 10 34 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="9" y="12" width="30" height="24" rx="5" fill="#ffffff" stroke="#065f46" stroke-width="2.2" />
+                                <path d="M9 18H39" stroke="#34d399" stroke-width="2" />
+                                <circle cx="13.5" cy="15" r="1.2" fill="#fb7185" />
+                                <circle cx="17.5" cy="15" r="1.2" fill="#fbbf24" />
+                                <path d="M13 28H18L21 22L25 32L28 26H35" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="35" cy="26" r="2" fill="#10b981" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛状态</div>
+                            <div class="cmd-desc">查看本地参数</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="8 10 34 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="10" y="12" width="11" height="11" rx="3" fill="#34d399" stroke="#065f46" stroke-width="2" />
+                                <rect x="25" y="12" width="11" height="11" rx="3" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                                <rect x="10" y="27" width="11" height="11" rx="3" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                                <circle cx="30" cy="30" r="7" fill="#fde047" stroke="#065f46" stroke-width="2.2" />
+                                <circle cx="30" cy="30" r="3.5" fill="#ffffff" />
+                                <path d="M35.5 35.5L40 40" stroke="#065f46" stroke-width="2.6" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#可视化<span class="cmd-hl">少女</span></div>
+                            <div class="cmd-desc">图形化显示面板图</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="7 8 34 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M9 18C9 16.3 10.3 15 12 15H18L21 18H36C37.7 18 39 19.3 39 21V35C39 36.7 37.7 38 36 38H12C10.3 38 9 36.7 9 35V18Z" fill="#6ee7b7" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                                <rect x="15" y="11" width="18" height="15" rx="3" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                                <path d="M24 22V10M24 10L19.5 14.5M24 10L28.5 14.5" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                                <rect x="9" y="24" width="30" height="14" rx="4" fill="#34d399" stroke="#065f46" stroke-width="2.2" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛查看<span class="cmd-hl">少女</span></div>
+                            <div class="cmd-desc">查看角色图片</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-6 card-wide-row">
+                        <div class="card-icon-section">
+                            <svg viewBox="8 10 32 31" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="10" y="12" width="12" height="12" rx="3.5" fill="#34d399" stroke="#065f46" stroke-width="2" />
+                                <rect x="26" y="12" width="12" height="12" rx="3.5" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                                <rect x="10" y="27" width="12" height="12" rx="3.5" fill="#fde047" stroke="#065f46" stroke-width="2" />
+                                <circle cx="32" cy="33" r="6" fill="#6ee7b7" stroke="#065f46" stroke-width="2" />
+                                <circle cx="32" cy="33" r="2.2" fill="#ffffff" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="card-head">
+                                <div class="cmd-title">#咕咕牛设置<span class="cmd-hl">[选项] 开启/关闭</span></div>
+                                <div class="card-cmd-row">
+                                    <span class="card-cmd">#咕咕牛设置图源</span>
+                                    <span class="mode-chip">0</span>
+                                    <span class="mode-chip">1</span>
+                                    <span class="mode-chip">2</span>
+                                    <span class="mode-chip">1+0</span>
+                                    <span class="mode-chip">2+0</span>
+                                </div>
+                                <div class="card-hint">按选项键开关对应模块</div>
+                            </div>
+                            <div class="cmd-desc">
+                                <div class="desc-col">
+                                    <span class="desc-zone">图库</span>
+                                </div>
+                                <div class="desc-col desc-col-split">
+                                    <div class="desc-stack">
+                                        <span class="desc-zone">Ai</span>
+                                        <span class="desc-zone">彩蛋</span>
+                                    </div>
+                                    <span class="desc-zone">横屏</span>
+                                </div>
+                                <div class="desc-col">
+                                    <span class="desc-zone">SR18</span>
+                                </div>
+                                <div class="desc-col">
+                                    <span class="desc-zone">官方立绘</span>
+                                    <span class="desc-zone">原图拦截</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="module-group theme-red">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">封禁管理</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">CONFIG // 02</span>
+                    </div>
+
+                    <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="9 6 30 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M24 8L37 13V22.5C37 30.8 31.3 37.8 24 40C16.7 37.8 11 30.8 11 22.5V13L24 8Z" fill="#fdba74" stroke="#7c2d12" stroke-width="2.2" stroke-linejoin="round" />
+                                <path d="M24 11.5L33.5 15.2V22C33.5 28.2 29.4 33.4 24 35.5V11.5Z" fill="#fb923c" />
+                                <path d="M24 16.5L26 21.5L31 23.5L26 25.5L24 30.5L22 25.5L17 23.5L22 21.5L24 16.5Z" fill="#ffffff" stroke="#7c2d12" stroke-width="1.8" stroke-linejoin="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛设置净化等级<span class="cmd-hl">0|1|2</span></div>
+                            <div class="cmd-desc">0:不过滤 / 1:仅R18 / 2:全部</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="7 9 34 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="9" y="11" width="24" height="20" rx="4" fill="#ffffff" stroke="#7c2d12" stroke-width="2.2" />
+                                <circle cx="15.5" cy="17" r="2" fill="#fb923c" />
+                                <path d="M11 28L17 21L22 25L27 20L31 28H11Z" fill="#fed7aa" />
+                                <path d="M27 24V20.5C27 18 29 16 31.5 16C34 16 36 18 36 20.5V24" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round" />
+                                <rect x="24" y="24" width="15" height="13" rx="3.5" fill="#fb923c" stroke="#7c2d12" stroke-width="2.2" />
+                                <circle cx="31.5" cy="30" r="1.8" fill="#ffffff" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛封/解禁<span class="cmd-hl">少女10 | 二级标签</span></div>
+                            <div class="cmd-desc">图库面板图的封禁管理</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="module-group theme-amber">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">CowStudio Web</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">COWSTUDIO // 03</span>
+                    </div>
+
+                    <div class="content-grid">
+                        <div class="masked-overlay">
+                            <div class="masked-overlay-text">即将上线</div>
+                        </div>
+
+                        <div class="hud-card span-2">
+                            <div class="card-icon-section">
+                                <svg viewBox="6 9 37 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="8" y="11" width="32" height="24" rx="5" fill="#ffffff" stroke="#78350f" stroke-width="2.2" />
+                                    <path d="M8 17.5H40" stroke="#f59e0b" stroke-width="2" />
+                                    <circle cx="13" cy="14.2" r="1.3" fill="#ef4444" />
+                                    <circle cx="17" cy="14.2" r="1.3" fill="#fbbf24" />
+                                    <circle cx="21" cy="14.2" r="1.3" fill="#10b981" />
+                                    <rect x="13" y="21.5" width="12" height="9" rx="2" fill="#fef3c7" stroke="#d97706" stroke-width="1.6" />
+                                    <circle cx="31" cy="26" r="4" fill="#fde047" stroke="#78350f" stroke-width="1.8" />
+                                    <path d="M35 26H41M39 26V29" stroke="#78350f" stroke-width="2" stroke-linecap="round" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#咕咕牛登录</div>
+                                <div class="cmd-desc">签发访问链接 | 群内隐藏公网IP</div>
+                            </div>
+                        </div>
+    
+                        <div class="hud-card span-2">
+                            <div class="card-icon-section">
+                                <svg viewBox="7 10 36 31" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="9" y="12" width="26" height="22" rx="5" fill="#1e293b" stroke="#78350f" stroke-width="2.2" />
+                                    <path d="M15 20L19 23.5L15 27M21 27H26" stroke="#fde047" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                    <circle cx="34" cy="31" r="7.5" fill="#fdba74" stroke="#78350f" stroke-width="2" />
+                                    <path d="M31 31C31 29.3 32.3 28 34 28C35.3 28 36.4 28.8 36.8 29.9M37 32.2C36.6 33.6 35.4 34.6 34 34.6C32.7 34.6 31.6 33.8 31.2 32.7" stroke="#78350f" stroke-width="1.8" stroke-linecap="round" />
+                                    <path d="M36.8 29.9L37 28M31.2 32.7L31 34.4" stroke="#78350f" stroke-width="1.8" stroke-linecap="round" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#咕咕牛重启工作站</div>
+                                <div class="cmd-desc">重启实例 | 强制重装依赖</div>
+                            </div>
+                        </div>
+    
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="8 10 32 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="10" y="12" width="28" height="26" rx="6" fill="#ffffff" stroke="#78350f" stroke-width="2.2" />
+                                    <circle cx="24" cy="25" r="8" fill="#fef3c7" stroke="#78350f" stroke-width="2" />
+                                    <path d="M20 25H28" stroke="#78350f" stroke-width="2.4" stroke-linecap="round" />
+                                    <path d="M14 15.5H20" stroke="#fb923c" stroke-width="2" stroke-linecap="round" />
+                                    <circle cx="34" cy="15.5" r="2" fill="#ef4444" stroke="#78350f" stroke-width="1.2" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#咕咕牛停止工作站</div>
+                                <div class="cmd-desc">关停实例 | 依赖保留</div>
+                            </div>
+                        </div>
+    
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="9 8 30 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M24 9L36 13.5V22.5C36 30.2 30.8 36.8 24 39C17.2 36.8 12 30.2 12 22.5V13.5L24 9Z" fill="#fde047" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round" />
+                                    <circle cx="24" cy="21" r="4.5" fill="none" stroke="#78350f" stroke-width="2" />
+                                    <path d="M27.2 24.2L31 28" stroke="#78350f" stroke-width="2.4" stroke-linecap="round" />
+                                    <path d="M18 31H30" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#咕咕牛重置鉴权</div>
+                                <div class="cmd-desc">轮换凭证 | 旧访问链接全部失效</div>
+                            </div>
+                        </div>
+                        </div>
+                </div>
+
+                <div class="module-group theme-cyan">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">仓库推送</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">GITPUSH // 04</span>
+                    </div>
+
+                    <div class="content-grid">
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="7 8 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="9" y="13" width="30" height="24" rx="5" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.2" />
+                                    <path d="M9 20H39" stroke="#7dd3fc" stroke-width="2" />
+                                    <circle cx="14" cy="16.5" r="1.4" fill="#0284c7" />
+                                    <circle cx="19" cy="16.5" r="1.4" fill="#7dd3fc" />
+                                    <rect x="13" y="23.5" width="13" height="3.6" rx="1.8" fill="#7dd3fc" />
+                                    <rect x="13" y="30" width="9" height="3.6" rx="1.8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2" />
+                                    <path d="M32 34V24M32 24L28.5 27.5M32 24L35.5 27.5" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#咕咕牛推送</div>
+                                <div class="cmd-desc">查看订阅列表与巡检状态</div>
+                            </div>
+                        </div>
+
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="6 8 37 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="9" y="10" width="25" height="30" rx="4" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.2" />
+                                    <path d="M25 10.5L33.5 19V36C33.5 38.2 31.7 40 29.5 40H28" fill="#7dd3fc" stroke="#0c4a6e" stroke-width="2.2" stroke-linejoin="round" />
+                                    <path d="M25 10.5V16C25 17.7 26.3 19 28 19H33.5" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="2" stroke-linejoin="round" />
+                                    <path d="M13 21H21M13 26H26M13 31H22" stroke="#0284c7" stroke-width="2" stroke-linecap="round" />
+                                    <circle cx="35.5" cy="33" r="5" fill="#fde047" stroke="#0c4a6e" stroke-width="1.8" />
+                                    <path d="M35.5 30.6V34.8" stroke="#0c4a6e" stroke-width="1.8" stroke-linecap="round" />
+                                    <circle cx="35.5" cy="37.1" r="0.9" fill="#0c4a6e" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#仓库推送帮助</div>
+                                <div class="cmd-desc">订阅 / 退订 · 主人推送 · 事件开关 · 详情看子菜单</div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="module-group theme-indigo">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">坐吃山空之我是天才交易员</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">WALLST // 05</span>
+                    </div>
+
+                    <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="6.5 5.25 39 35.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="9" y="10" width="34" height="26" rx="6" fill="#eef2ff" stroke="#312e81" stroke-width="2.2" />
+                                <path d="M9 17H43" stroke="#a5b4fc" stroke-width="1.8" />
+                                <path d="M14 30L20 23L25.5 26.5L31 19" stroke="#6366f1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M26.5 19H31V23.5" stroke="#312e81" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                <circle cx="36" cy="30" r="2.4" fill="#fde047" stroke="#312e81" stroke-width="1.4" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#大盘</div>
+                            <div class="cmd-desc">A股 / 港股 / 美股盘面速览</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="6.5 6.75 39 35.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="10" y="11" width="32" height="27" rx="5" fill="#ffffff" stroke="#312e81" stroke-width="2.2" />
+                                <path d="M26 13V36" stroke="#a5b4fc" stroke-width="2" />
+                                <path d="M14 18h7M14 22h7M14 26h4.5M31 18h7M31 22h7M31 26h4.5" stroke="#c7d2fe" stroke-width="2" stroke-linecap="round" />
+                                <circle cx="36" cy="31" r="3" fill="#fde047" stroke="#312e81" stroke-width="1.4" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#大盘帮助</div>
+                            <div class="cmd-desc">盘面 · 个股 · 自选 / 大盘推送 · 详情看子菜单</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="community-cut-divider">
+                    <div class="cut-notch left"></div>
+                    <div class="cut-rail">
+                        <span class="cut-diamond"></span>
+                    </div>
+                    <div class="cut-center-badge">
+                        <span class="cut-badge-left">拡張 //</span>
+                        <span class="cut-badge-right">更多图库的扩展</span>
+                    </div>
+                    <div class="cut-rail">
+                        <span class="cut-diamond"></span>
+                    </div>
+                    <div class="cut-notch right"></div>
+                </div>
+
+                <div class="module-group theme-purple">
+                    <div class="module-header">
+                        <div class="header-content">
+                            <div class="header-hulu-small"></div>
+                            <div class="header-hulu"></div>
+                            <div class="header-title">社区图库</div>
+                            <div class="header-hulu"></div>
+                            <div class="header-hulu-small"></div>
+                        </div>
+                        <div class="module-header-rail"></div>
+                        <span class="module-tag-pill">COMMUNITY // 06</span>
+                    </div>
+
+                    <div class="hud-card span-6">
+                        <div class="card-icon-section">
+                            <svg viewBox="9 6 33 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M11 20L24 14L37 20V34L24 40L11 34V20Z" fill="#c084fc" stroke="#4c1d95" stroke-width="2.2" stroke-linejoin="round" />
+                                <path d="M11 20L24 26L37 20" stroke="#4c1d95" stroke-width="2" stroke-linejoin="round" />
+                                <path d="M24 26V40" stroke="#4c1d95" stroke-width="2" />
+                                <circle cx="34" cy="14" r="6" fill="#fde047" stroke="#4c1d95" stroke-width="2" />
+                                <path d="M34 11V17M31 14H37" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛安装<span class="cmd-hl">URL:简称</span></div>
+                            <div class="cmd-desc">安装社区图库 | 示例: #咕咕牛安装https://github.com/GuGuNiu/Miao-Plugin-MBT:新的图库</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="10 11 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="24" cy="25" r="12" fill="#ffffff" stroke="#4c1d95" stroke-width="2.2" />
+                                <path d="M19 23C19.8 20.5 22 19 24.5 19C27.5 19 29.8 21.2 30 24M29 27C28.2 29.5 26 31 23.5 31C20.5 31 18.2 28.8 18 26" stroke="#9333ea" stroke-width="2.4" stroke-linecap="round" />
+                                <path d="M27.5 24H31V20.5M20.5 26H17V29.5" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛更新<span class="cmd-hl">简称</span></div>
+                            <div class="cmd-desc">更新社区图库</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="11 9 30.5 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M13 16H35M19 16V13C19 11.9 19.9 11 21 11H27C28.1 11 29 11.9 29 13V16" stroke="#4c1d95" stroke-width="2.2" stroke-linecap="round" />
+                                <path d="M15 16L17 37C17.1 38.1 18 39 19.1 39H28.9C30 39 30.9 38.1 31 37L33 16H15Z" fill="#d8b4fe" stroke="#4c1d95" stroke-width="2.2" stroke-linejoin="round" />
+                                <path d="M21 22V33M27 22V33" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                                <circle cx="34" cy="32" r="5.5" fill="#fb7185" stroke="#4c1d95" stroke-width="1.8" />
+                                <path d="M31.5 32H36.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛卸载<span class="cmd-hl">简称</span></div>
+                            <div class="cmd-desc">移除社区图库</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card">
+                        <div class="card-icon-section">
+                            <svg viewBox="10 7 28 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="12" y="12" width="24" height="27" rx="4" fill="#ffffff" stroke="#4c1d95" stroke-width="2.2" />
+                                <rect x="18" y="9" width="12" height="6" rx="2.5" fill="#c084fc" stroke="#4c1d95" stroke-width="2" />
+                                <circle cx="17.5" cy="21.5" r="2" fill="#a855f7" />
+                                <path d="M22 21.5H31" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" />
+                                <circle cx="17.5" cy="28.5" r="2" fill="#fde047" />
+                                <path d="M22 28.5H31" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛列表</div>
+                            <div class="cmd-desc">查看已安装列表</div>
+                        </div>
+                    </div>
+
+                    <div class="content-grid">
+                        <div class="masked-overlay">
+                            <div class="masked-overlay-text">即将上线</div>
+                        </div>
+
+                        <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="7 11 35.5 28.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <rect x="9" y="13" width="28" height="20" rx="4" fill="#ffffff" stroke="#4c1d95" stroke-width="2.2" />
+                                <rect x="13" y="17" width="9" height="12" rx="2" fill="#d8b4fe" />
+                                <path d="M26 20H33M26 25H31" stroke="#4c1d95" stroke-width="2" stroke-linecap="round" />
+                                <circle cx="34" cy="31" r="6.5" fill="#f43f5e" stroke="#4c1d95" stroke-width="2" />
+                                <path d="M31.5 28.5L36.5 33.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛封/解禁<span class="cmd-hl">芙芙 CID</span></div>
+                            <div class="cmd-desc">封/解禁指定图库的指定面板图</div>
+                        </div>
+                    </div>
+
+                    <div class="hud-card span-3">
+                        <div class="card-icon-section">
+                            <svg viewBox="8 12 34 29" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M10 14H38L27 26V36L21 39V26L10 14Z" fill="#c084fc" stroke="#4c1d95" stroke-width="2.2" stroke-linejoin="round" />
+                                <path d="M14 18H34" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.8" />
+                                <path d="M35 26L36.5 29.5L40 31L36.5 32.5L35 36L33.5 32.5L30 31L33.5 29.5L35 26Z" fill="#fde047" stroke="#4c1d95" stroke-width="1.3" stroke-linejoin="round" />
+                            </svg>
+                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                            </svg>
+                        </div>
+                        <div class="card-text-section">
+                            <div class="cmd-title">#咕咕牛过滤列表</div>
+                            <div class="cmd-desc">展示已安装图库封禁情况</div>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+
+                <footer class="help-footer">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+                </footer>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function() {
+            requestAnimationFrame(function() {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
+</body>
+
+</html>

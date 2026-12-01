@@ -1,14 +1,155 @@
-[ 
-    "https://github.com/OpenEthan/SMSBoom", 
-    "https://github.com/fastapi/full-stack-fastapi-template", 
-    "https://github.com/Anjok07/ultimatevocalremovergui", 
-    "https://github.com/Stability-AI/stablediffusion", 
-    "https://github.com/Genymobile/scrcpy", 
-    "https://github.com/rclone/rclone", 
-    "https://github.com/asdf-vm/asdf",
-    "https://github.com/microsoft/vscode",
-    "https://github.com/microsoft/PowerToys",
-    "https://github.com/ollama/ollama",
-    "https://github.com/langgenius/dify",
-    "https://github.com/infiniflow/ragflow"
+[
+    {
+        "repo": "https://github.com/TheAlgorithms/Python",
+        "raw": "https://raw.githubusercontent.com/TheAlgorithms/Python/master/data_compression/image_data/PSNR-example-base.png"
+    },
+    {
+        "repo": "https://github.com/fastapi/full-stack-fastapi-template"
+    },
+    {
+        "repo": "https://github.com/Anjok07/ultimatevocalremovergui",
+        "raw": "https://raw.githubusercontent.com/Anjok07/ultimatevocalremovergui/master/models/VR_Models/UVR-DeNoise-Lite.pth"
+    },
+    {
+        "repo": "https://github.com/Stability-AI/stablediffusion"
+    },
+    {
+        "repo": "https://github.com/Genymobile/scrcpy"
+    },
+    {
+        "repo": "https://github.com/rclone/rclone",
+        "raw": "https://raw.githubusercontent.com/rclone/rclone/master/graphics/cover.jpg"
+    },
+    {
+        "repo": "https://github.com/asdf-vm/asdf"
+    },
+    {
+        "repo": "https://github.com/microsoft/vscode"
+    },
+    {
+        "repo": "https://github.com/microsoft/PowerToys"
+    },
+    {
+        "repo": "https://github.com/ollama/ollama"
+    },
+    {
+        "repo": "https://github.com/langgenius/dify"
+    },
+    {
+        "repo": "https://github.com/infiniflow/ragflow"
+    },
+    {
+        "repo": "https://github.com/facebook/react"
+    },
+    {
+        "repo": "https://github.com/vuejs/core"
+    },
+    {
+        "repo": "https://github.com/angular/angular"
+    },
+    {
+        "repo": "https://github.com/sveltejs/svelte"
+    },
+    {
+        "repo": "https://github.com/nuxt/nuxt"
+    },
+    {
+        "repo": "https://github.com/vitejs/vite"
+    },
+    {
+        "repo": "https://github.com/webpack/webpack"
+    },
+    {
+        "repo": "https://github.com/nodejs/node"
+    },
+    {
+        "repo": "https://github.com/denoland/deno"
+    },
+    {
+        "repo": "https://github.com/microsoft/TypeScript"
+    },
+    {
+        "repo": "https://github.com/redis/redis"
+    },
+    {
+        "repo": "https://github.com/postgres/postgres"
+    },
+    {
+        "repo": "https://github.com/git/git"
+    },
+    {
+        "repo": "https://github.com/curl/curl"
+    },
+    {
+        "repo": "https://github.com/python/cpython"
+    },
+    {
+        "repo": "https://github.com/pandas-dev/pandas"
+    },
+    {
+        "repo": "https://github.com/numpy/numpy"
+    },
+    {
+        "repo": "https://github.com/scikit-learn/scikit-learn"
+    },
+    {
+        "repo": "https://github.com/pytorch/pytorch"
+    },
+    {
+        "repo": "https://github.com/huggingface/transformers"
+    },
+    {
+        "repo": "https://github.com/langchain-ai/langchain"
+    },
+    {
+        "repo": "https://github.com/lobehub/lobe-chat"
+    },
+    {
+        "repo": "https://github.com/open-webui/open-webui"
+    },
+    {
+        "repo": "https://github.com/comfyanonymous/ComfyUI"
+    },
+    {
+        "repo": "https://github.com/AUTOMATIC1111/stable-diffusion-webui"
+    },
+    {
+        "repo": "https://github.com/netdata/netdata"
+    },
+    {
+        "repo": "https://github.com/grafana/grafana"
+    },
+    {
+        "repo": "https://github.com/prometheus/prometheus"
+    },
+    {
+        "repo": "https://github.com/gin-gonic/gin"
+    },
+    {
+        "repo": "https://github.com/rust-lang/rust"
+    },
+    {
+        "repo": "https://github.com/torvalds/linux"
+    },
+    {
+        "repo": "https://github.com/jwasham/coding-interview-university"
+    },
+    {
+        "repo": "https://github.com/freeCodeCamp/freeCodeCamp"
+    },
+    {
+        "repo": "https://github.com/521xueweihan/HelloGitHub"
+    },
+    {
+        "repo": "https://github.com/tonsky/FiraCode"
+    },
+    {
+        "repo": "https://github.com/electron/electron"
+    },
+    {
+        "repo": "https://github.com/ohmyzsh/ohmyzsh"
+    },
+    {
+        "repo": "https://github.com/immich-app/immich"
+    }
 ]

@@ -6186,7 +6186,7 @@
       "rated": "none",
       "other": [],
       "phash": "d9ca1a9c60654955",
-      "abnormal": false,
+      "abnormal": true,
       "secTags": [],
       "generation": 9
     },
@@ -19922,30 +19922,6 @@
     }
   },
   {
-    "gid": "4122551247",
-    "path": "gs-character/尼可/尼可Gu4.webp",
-    "storagebox": "Miao-Plugin-MBT",
-    "storagebox_type": "gs-character",
-    "characterName": "尼可",
-    "attributes": {
-      "filename": "尼可Gu4.webp",
-      "rated": "none",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "c36023caaeddfd46e84a542ca8bd4040",
-      "phash": "d9f111ba61438e82",
-      "other": [],
-      "secTags": [],
-      "generation": 9
-    },
-    "timestamp": "2026-10-22T06:50:56.888Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/142584954",
-      "pixivPid": "142584954"
-    }
-  },
-  {
     "gid": "2723980705",
     "path": "gs-character/恰斯卡/恰斯卡Gu5.webp",
     "storagebox": "Miao-Plugin-MBT-2",
@@ -20008,7 +19984,8 @@
       "phash": "daaaa94aa48aa902",
       "other": [],
       "secTags": [],
-      "generation": 9
+      "generation": 9,
+      "abnormal": true
     },
     "timestamp": "2026-10-23T16:16:52.091Z",
     "source": {
@@ -20032,7 +20009,8 @@
       "phash": "dae545552c82221a",
       "other": [],
       "secTags": [],
-      "generation": 9
+      "generation": 9,
+      "abnormal": true
     },
     "timestamp": "2026-10-23T16:16:58.737Z",
     "source": {
