@@ -1,10 +1,13 @@
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 const Badge_Timeout_Ms = 6000;
 const Max_Badge_Bytes = 64 * 1024;
+const Cnb_Origin_Prefix = Unseal_Text(["A6TKj0jzR", "kH0kvu4xJ", "16OORwow"]);
+const Gitlab_Host_Name = Unseal_Text(["zWoJAe-P", "UKCTTpE5"]);
 
 const Badge_Endpoint_Builder = {
-  cnb: (host, repoName, branch) => `https://cnb.cool/${repoName}/-/badge/git/${encodeURIComponent(branch || "latest")}/ci/status/push`,
+  cnb: (host, repoName, branch) => `${Cnb_Origin_Prefix}${repoName}/-/badge/git/${encodeURIComponent(branch || "latest")}/ci/status/push`,
   gitlab: (host, repoName, branch) => `https://${host}/${repoName}/badges/${encodeURIComponent(branch || "main")}/pipeline.svg`
 };
 
@@ -56,9 +59,9 @@ export async function Fetch_Workflow_Badge(badgeUrl = "", options = {}) {
 
 function Resolve_Host(repoUrl = "") {
   try {
-    return new URL(repoUrl.startsWith("http") ? repoUrl : `https://${repoUrl}`).host || "gitlab.com";
+    return new URL(repoUrl.startsWith("http") ? repoUrl : `https://${repoUrl}`).host || Gitlab_Host_Name;
   } catch {
-    return "gitlab.com";
+    return Gitlab_Host_Name;
   }
 }
 

@@ -2,9 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Mirror_Join, Repo_Path_Of } from "../infra/Primitives.js";
 import { Fault_Verdict_Of } from "../infra/Fault_Rules.js";
 import { Resolve_Hades } from "../infra/Hades.js";
+
+const Gh_Host_Name = Unseal_Text(["NJM6BB6o", "YryLjePn"]);
+const Gh_Origin_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
+const Gh_Ssh_Prefix = Unseal_Text(["T-gX9kBH", "9p8omiwJ", "CMYUz6g"]);
+const Gh_Host_Esc = Gh_Host_Name.replace(/\./g, "\\.");
+const Gh_Host_Pat = new RegExp(Gh_Host_Esc, "i");
+const Gh_Ssh_Pat = new RegExp(`^${Gh_Ssh_Prefix.replace(/\./g, "\\.")}`, "i");
+const Gh_Exact_Origin_Pat = new RegExp(`^https?:\\/\\/${Gh_Host_Esc}\\/?$`, "i");
 
 const UpdateHook_Symbol = Symbol.for("Yz.CowCoo.MBT.UpdateHook.Patch.v2");
 const Node_Reuse_TTL_Ms = 600000;
@@ -100,9 +109,9 @@ const faultOf = (text) => {
 const Instead_Of_Configs = (prefix, remoteUrl) => {
   const cleanPrefix = String(prefix ?? "").trim().replace(/\/+$/, "");
   const remote = String(remoteUrl ?? "").trim();
-  if (!cleanPrefix || !/github\.com/i.test(remote)) return [];
-  const list = [`url.${Mirror_Join(cleanPrefix, "github.com/")}.insteadOf=https://github.com/`];
-  if (/^git@github\.com:/i.test(remote)) list.push(`url.${cleanPrefix}/.insteadOf=git@github.com:`);
+  if (!cleanPrefix || !Gh_Host_Pat.test(remote)) return [];
+  const list = [`url.${Mirror_Join(cleanPrefix, `${Gh_Host_Name}/`)}.insteadOf=${Gh_Origin_Prefix}`];
+  if (Gh_Ssh_Pat.test(remote)) list.push(`url.${cleanPrefix}/.insteadOf=${Gh_Ssh_Prefix}`);
   return list.filter((item) => /^[^\s=]+=[^\r\n]*$/.test(item));
 };
 
@@ -133,7 +142,7 @@ const noticeOf = (session) => {
 };
 
 export function Takeover(ctx = {}) {
-  const { MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath } = ctx;
+  const { MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, Cerberus = null } = ctx;
   const Hades = Resolve_Hades(ctx);
 
   const Config_Value = (key) => MiaoPluginMBT?.MBTConfig?.[key] ?? DFC?.[key];
@@ -158,14 +167,15 @@ export function Takeover(ctx = {}) {
     return candidates[0];
   };
 
-  const runDirect = async (repoDir, chain, stallMs, byteIdleMs) => {
+  const runDirect = async (repoDir, chain, stallMs, byteIdleMs, signal = null) => {
     const outs = [];
     let stderr = "";
     for (const sub of chain) {
+      if (signal?.aborted) break;
       const argv = argvOf(sub);
       if (!argv.length || !/^git$/i.test(argv[0])) continue;
       try {
-        const rst = await MBTPipeControl("git", argv.slice(1), { cwd: repoDir, Rid: "TAKEOVER", constraints: { stallThreshold: stallMs, byteidleThreshold: byteIdleMs } });
+        const rst = await MBTPipeControl("git", argv.slice(1), { cwd: repoDir, Rid: "TAKEOVER", ...(signal ? { signal } : {}), constraints: { stallThreshold: stallMs, byteidleThreshold: byteIdleMs } });
         outs.push(String(rst?.stdout ?? ""));
         stderr += String(rst?.stderr ?? "");
       } catch (err) {
@@ -235,7 +245,7 @@ export function Takeover(ctx = {}) {
     const pool = Array.isArray(DFC?.F2Pool) ? DFC.F2Pool : [];
     const usable = pool
       .filter((node) => node && node.name && node.ClonePrefix)
-      .filter((node) => node.name !== "GitHub" && !/^https?:\/\/github\.com\/?$/i.test(String(node.ClonePrefix).trim()))
+      .filter((node) => node.name !== "GitHub" && !Gh_Exact_Origin_Pat.test(String(node.ClonePrefix).trim()))
       .filter((node) => isLive(node.name))
       .sort((a, b) => (a.priority ?? 999) - (b.priority ?? 999));
     if (usable.length === 0) return [];
@@ -246,7 +256,7 @@ export function Takeover(ctx = {}) {
     return usable.slice(0, Node_Attempt_Max);
   };
 
-  const relay = async (session, repoDir, chain, remote) => {
+  const relay = async (session, repoDir, chain, remote, signal = null) => {
     const routeKey = routeKeyOf(remote);
     const nodes = pickNodes(routeKey);
     if (nodes.length === 0) return { ok: false, tried: 0 };
@@ -255,17 +265,18 @@ export function Takeover(ctx = {}) {
     let tried = 0;
     let lastError = null;
     for (const node of nodes) {
-      if (Date.now() >= deadline) break;
+      if (signal?.aborted || Date.now() >= deadline) break;
       tried++;
       await clean(repoDir);
       try {
-        if (eolConfigs.length > 0) await MBTPipeControl("git", ["update-index", "--refresh"], { cwd: repoDir, Rid: "TAKEOVER", gitConfigs: eolConfigs }, Node_Relay_Ms).catch(() => {});
+        if (eolConfigs.length > 0) await MBTPipeControl("git", ["update-index", "--refresh"], { cwd: repoDir, Rid: "TAKEOVER", ...(signal ? { signal } : {}), gitConfigs: eolConfigs }, Node_Relay_Ms).catch(() => {});
         const gitConfigs = [...eolConfigs, ...Instead_Of_Configs(node.ClonePrefix, remote)];
         const outs = [];
         for (const sub of chain) {
+          if (signal?.aborted) break;
           const argv = argvOf(sub);
           if (!argv.length || !/^git$/i.test(argv[0])) continue;
-          const rst = await MBTPipeControl("git", argv.slice(1), { cwd: repoDir, Rid: "TAKEOVER", gitConfigs }, Node_Relay_Ms);
+          const rst = await MBTPipeControl("git", argv.slice(1), { cwd: repoDir, Rid: "TAKEOVER", ...(signal ? { signal } : {}), gitConfigs }, Node_Relay_Ms);
           outs.push(String(rst?.stdout ?? ""));
         }
         pruneRoutes();
@@ -406,30 +417,48 @@ export function Takeover(ctx = {}) {
     }
     InFlight.add(key);
     try {
-      const stallMs = Number(Config_Value("Takeover_Stall_Ms")) > 0 ? Number(Config_Value("Takeover_Stall_Ms")) : Stall_Default_Ms;
-      const byteIdleMs = Number(Config_Value("Takeover_ByteIdle_Ms")) > 0 ? Number(Config_Value("Takeover_ByteIdle_Ms")) : ByteIdle_Default_Ms;
-      const ret = await runDirect(repoDir, chain, stallMs, byteIdleMs);
-      session.plugin = String(instance?.typeName ?? "") || pluginName;
-      if (!ret.error) {
-        session.stdout = ret.stdout;
+      const executeObserve = async (signal = null) => {
+        const stallMs = Number(Config_Value("Takeover_Stall_Ms")) > 0 ? Number(Config_Value("Takeover_Stall_Ms")) : Stall_Default_Ms;
+        const byteIdleMs = Number(Config_Value("Takeover_ByteIdle_Ms")) > 0 ? Number(Config_Value("Takeover_ByteIdle_Ms")) : ByteIdle_Default_Ms;
+        const ret = await runDirect(repoDir, chain, stallMs, byteIdleMs, signal);
+        session.plugin = String(instance?.typeName ?? "") || pluginName;
+        if (!ret.error) {
+          session.stdout = ret.stdout;
+          return ret;
+        }
+        const reason = String(ret.error?.relayReason ?? "").trim();
+        const fault = reason ? { relay: true, reason } : faultOf(`${ret.error?.message ?? ""}\n${ret.stderr ?? ""}\n${ret.stdout ?? ""}`);
+        if (!fault.relay) return ret;
+        const outcome = await relay(session, repoDir, chain, remote, signal);
+        session.tried = outcome.tried;
+        if (outcome.ok) {
+          session.node = outcome.node.name;
+          session.upToDate = isUpToDate(outcome.stdout);
+          session.changeSummary = session.upToDate ? "" : changeSummaryOf(outcome.stdout, instance?.oldCommitId);
+          session.stdout = outcome.stdout;
+          return { error: null, stdout: outcome.stdout, stderr: "", raw: { stdout: outcome.stdout, stderr: "" } };
+        }
+        session.reason = fault.reason || "打不开目标仓库";
+        armInstance(instance, session);
         return ret;
+      };
+      const scheduleTakeover = Cerberus?.getInstance?.()?.schedule;
+      if (typeof scheduleTakeover === "function") {
+        try {
+          return await scheduleTakeover(
+            {
+              channel: "network_git",
+              priority: "P2",
+              orderingKey: `takeover:${key}`,
+              kind: "takeover_update"
+            },
+            (taskCtx) => executeObserve(taskCtx?.signal || null)
+          );
+        } catch (err) {
+          return { error: err, stdout: "", stderr: "", raw: { stdout: "", stderr: "" } };
+        }
       }
-      const reason = String(ret.error?.relayReason ?? "").trim();
-      const fault = reason ? { relay: true, reason } : faultOf(`${ret.error?.message ?? ""}\n${ret.stderr ?? ""}\n${ret.stdout ?? ""}`);
-      if (!fault.relay) return ret;
-      const outcome = await relay(session, repoDir, chain, remote);
-      session.tried = outcome.tried;
-      if (outcome.ok) {
-        session.node = outcome.node.name;
-        session.upToDate = isUpToDate(outcome.stdout);
-        session.changeSummary = session.upToDate ? "" : changeSummaryOf(outcome.stdout, instance?.oldCommitId);
-        session.stdout = outcome.stdout;
-        return { error: null, stdout: outcome.stdout, stderr: "", raw: { stdout: outcome.stdout, stderr: "" } };
-      }
-      session.reason = fault.reason || "打不开目标仓库";
-      Hades.W(`更新接管接力失败 (试了 ${outcome.tried} 个节点): ${session.reason}`);
-      armInstance(instance, session);
-      return ret;
+      return await executeObserve(null);
     } finally {
       InFlight.delete(key);
     }
@@ -558,7 +587,6 @@ export function Takeover(ctx = {}) {
       Patched = patch(entry.class);
       return true;
     } catch (err) {
-      Hades.W(`更新接管钩子没挂上，更新会走原生流程: ${err?.message ?? err}`);
       return false;
     }
   };

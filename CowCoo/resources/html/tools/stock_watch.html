@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>咕咕牛 - 我的自选</title>
+    <style>
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 900;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Rajdhani";
+        font-style: normal;
+        font-weight: 500;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Rajdhani";
+        font-style: normal;
+        font-weight: 600;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-SemiBold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Rajdhani";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Noto Sans SC";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2") format("woff2");
+      }
+      :root {
+        --bg-container: #fcfdff;
+        --container-border: #dbe4f3;
+        --text-primary: #1e293b;
+        --text-secondary: #64748b;
+        --text-muted: #94a3b8;
+        --rise: #ef5b67;
+        --fall: #36ad78;
+        --flat: #94a3b8;
+        --mono: "Orbitron", "Rajdhani", "Noto Sans SC", ui-monospace, Consolas, monospace;
+        --num: "Rajdhani", "Orbitron", "Noto Sans SC", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        background: transparent;
+      }
+      body {
+        width: max-content;
+        min-width: 760px;
+        color: var(--text-primary);
+        font-family: "Noto Sans SC", system-ui, "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      .main-wrapper {
+        position: relative;
+        width: var(--panel-width, 920px);
+        padding: 5px;
+        overflow: hidden;
+        border: 2.5px solid #c5d5ef;
+        border-radius: 32px;
+        background: repeating-linear-gradient(-45deg, #dde5f6 0 8px, #eef2fc 8px 16px);
+        box-shadow: 0 8px 0 #dbe4f3, inset 0 1px 0 #ffffff;
+      }
+      .container {
+        position: relative;
+        z-index: 1;
+        overflow: hidden;
+        border: 2px solid #ffffff;
+        border-radius: 26px;
+        background-color: var(--bg-container);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='1' opacity='.36'%3E%3Cpath d='M18 24h10M23 19v10M101 94l5 5M106 94l-5 5'/%3E%3Ccircle cx='112' cy='31' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: 140px 140px;
+        box-shadow:
+          inset 0 0 0 1.5px #e8eef9,
+          inset 0 4px 12px rgba(59, 130, 246, 0.04);
+      }
+      .header {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        min-height: 136px;
+        padding: 24px 32px 32px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #ebf3ff 0%, #f4f3ff 54%, #fbf3ff 100%);
+      }
+      body.density-dense .header,
+      body.density-dual .header {
+        min-height: 122px;
+        padding: 20px 28px 28px;
+      }
+      .header-bg-scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.78;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .header::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 22px;
+        background: linear-gradient(180deg, rgba(252, 253, 255, 0) 0%, #fcfdff 100%);
+        pointer-events: none;
+        z-index: 1;
+      }
+      .header-wave-mist {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 15px;
+        pointer-events: none;
+        z-index: 2;
+        display: block;
+      }
+      .header-main {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        min-width: 0;
+      }
+      .avatar-frame {
+        position: relative;
+        flex: none;
+        width: 72px;
+        height: 72px;
+        padding: 3px;
+        overflow: hidden;
+        border: 2.5px solid #ffffff;
+        border-radius: 22px;
+        background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%);
+        box-shadow: 0 5px 0 #cbe0fa, inset 0 2px 0 #ffffff;
+      }
+      body.density-dense .avatar-frame,
+      body.density-dual .avatar-frame {
+        width: 62px;
+        height: 62px;
+        border-radius: 19px;
+      }
+      .avatar-frame img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 17px;
+        object-fit: cover;
+      }
+      body.density-dense .avatar-frame img,
+      body.density-dual .avatar-frame img {
+        border-radius: 14px;
+      }
+      .avatar-fallback {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border-radius: 17px;
+        background: linear-gradient(180deg, #eff6ff 0%, #e5f0fd 100%);
+      }
+      body.density-dense .avatar-fallback,
+      body.density-dual .avatar-fallback {
+        border-radius: 14px;
+      }
+      .avatar-fallback svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .header-info h1 {
+        color: #1e3a8a;
+        font-size: 28px;
+        font-weight: 900;
+        line-height: 1.2;
+        letter-spacing: 1.5px;
+        text-shadow: 0 2px 0 #ffffff;
+      }
+      body.density-dense .header-info h1,
+      body.density-dual .header-info h1 {
+        font-size: 26px;
+      }
+      .header-side {
+        position: relative;
+        z-index: 3;
+        flex: none;
+      }
+      .time-telemetry {
+        display: flex;
+        flex-direction: column;
+        min-width: 196px;
+        border-radius: 15px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.85) 100%);
+        border: 1.5px solid #ffffff;
+        box-shadow:
+          0 3px 0 rgba(186, 210, 245, 0.65),
+          inset 0 2px 0 #ffffff;
+        overflow: hidden;
+      }
+      .telemetry-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px 6px 8px;
+        background: rgba(255, 255, 255, 0.34);
+        border-bottom: 1.5px dashed rgba(188, 207, 235, 0.72);
+      }
+      .telemetry-verb {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 21px;
+        padding: 0 10px;
+        border-radius: 9px 4px 9px 4px;
+        background: linear-gradient(180deg, #4b91f7 0%, #2563eb 100%);
+        box-shadow: 0 2px 0 #1d4ed8, inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .telemetry-scope {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #475569;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .telemetry-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+        flex-shrink: 0;
+      }
+      .telemetry-body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        padding: 7px 12px 6px;
+        background: rgba(255, 255, 255, 0.22);
+        white-space: nowrap;
+      }
+      .telemetry-date {
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #64748b;
+        letter-spacing: 0.4px;
+        line-height: 1;
+      }
+      .telemetry-sep {
+        width: 1px;
+        height: 11px;
+        background: #cbd5e1;
+        flex-shrink: 0;
+      }
+      .telemetry-clock {
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 12.5px;
+        font-weight: 900;
+        color: #1d4ed8;
+        letter-spacing: 0.5px;
+        line-height: 1;
+      }
+      .summary-deck {
+        position: relative;
+        z-index: 2;
+        margin: -2px 28px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      body.density-dense .summary-deck,
+      body.density-dual .summary-deck {
+        margin: -2px 24px 12px;
+        gap: 8px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        list-style: none;
+      }
+      .stat-card {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 15px;
+        border: 1.5px solid var(--stat-border, #d8e4f5);
+        border-radius: 15px;
+        background: linear-gradient(180deg, #ffffff 0%, var(--stat-bloom, #f4f8ff) 100%);
+        box-shadow: 0 3px 0 var(--stat-lip, #e3ecf8), inset 0 1.5px 0 #ffffff;
+        min-width: 0;
+      }
+      body.density-dense .stat-card {
+        padding: 9px 14px;
+        border-radius: 13px;
+      }
+      .stat-card--total {
+        --stat-border: #cfe0fa;
+        --stat-bloom: #f1f7ff;
+        --stat-lip: #dbeafe;
+      }
+      .stat-card--rise {
+        --stat-border: #fecdd3;
+        --stat-bloom: #fff3f4;
+        --stat-lip: #ffe4e6;
+      }
+      .stat-card--fall {
+        --stat-border: #a7f3d0;
+        --stat-bloom: #eefcf5;
+        --stat-lip: #d1fae5;
+      }
+      .stat-card--flat {
+        --stat-border: #dbe4f0;
+        --stat-bloom: #f5f8fc;
+        --stat-lip: #e6edf8;
+      }
+      .stat-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+      .stat-label {
+        color: var(--text-secondary);
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+      }
+      .stat-sub {
+        color: var(--text-muted);
+        font-size: 9.5px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .stat-value {
+        font-family: var(--num);
+        font-size: 27px;
+        font-weight: 700;
+        line-height: 1;
+        padding-top: 2px;
+        color: var(--text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+      body.density-dense .stat-value {
+        font-size: 24px;
+      }
+      .stat-value.rise {
+        color: var(--rise);
+      }
+      .stat-value.fall {
+        color: var(--fall);
+      }
+      .stat-value.flat {
+        color: #64748b;
+      }
+      .pulse-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 8px 14px;
+        border: 1.5px solid #e3ebf7;
+        border-radius: 12px;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+        box-shadow: 0 2px 0 #eaeff8, inset 0 1.5px 0 #ffffff;
+      }
+      .pulse-track-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .pulse-caption {
+        flex: none;
+        color: var(--text-secondary);
+        font-size: 10.5px;
+        font-weight: 700;
+      }
+      .pulse-track {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        flex: 1 1 auto;
+        height: 7px;
+        padding: 1px;
+        border-radius: 999px;
+        background: #edf2fa;
+        overflow: hidden;
+      }
+      .pulse-seg {
+        height: 100%;
+        border-radius: 999px;
+      }
+      .pulse-seg.up {
+        background: var(--rise);
+      }
+      .pulse-seg.flat {
+        background: #cbd5e1;
+      }
+      .pulse-seg.unavailable {
+        background: #e2e8f0;
+      }
+      .pulse-seg.down {
+        background: var(--fall);
+      }
+      .market-pills {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: none;
+      }
+      .market-stat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 9px 2px;
+        border: 1px solid var(--mp-border, #dbe4f3);
+        border-radius: 999px;
+        background: var(--mp-bg, #f4f8ff);
+        color: var(--mp-ink, #475569);
+        font-family: var(--num);
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .market-stat-pill.cn {
+        --mp-border: #bfdbfe;
+        --mp-bg: #eff6ff;
+        --mp-ink: #1d4ed8;
+        --mp-dot: #3b82f6;
+      }
+      .market-stat-pill.hk {
+        --mp-border: #fde68a;
+        --mp-bg: #fffbeb;
+        --mp-ink: #92400e;
+        --mp-dot: #d97706;
+      }
+      .market-stat-pill.us {
+        --mp-border: #ddd6fe;
+        --mp-bg: #f5f3ff;
+        --mp-ink: #6d28d9;
+        --mp-dot: #8b5cf6;
+      }
+      .mp-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--mp-dot, #64748b);
+        margin-top: -2px;
+      }
+      .watch-section {
+        position: relative;
+        z-index: 2;
+        padding: 2px 28px 16px;
+      }
+      body.density-dense .watch-section,
+      body.density-dual .watch-section {
+        padding: 0 24px 12px;
+      }
+      .shelf-section + .shelf-section {
+        margin-top: 14px;
+      }
+      body.density-dense .shelf-section + .shelf-section {
+        margin-top: 12px;
+      }
+      .shelf-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 2px 8px;
+      }
+      .shelf-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex: none;
+        background: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+      }
+      .shelf-dot.cn {
+        background: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+      }
+      .shelf-dot.hk {
+        background: #d97706;
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.15);
+      }
+      .shelf-dot.us {
+        background: #8b5cf6;
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+      }
+      .shelf-title {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: var(--text-primary);
+        white-space: nowrap;
+      }
+      .shelf-count {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border: 1px solid #d5e2f5;
+        border-radius: 7px;
+        background: #ffffff;
+        box-shadow: 0 1.5px 0 #e3ecf8;
+        color: #334155;
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .shelf-tally-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+      }
+      .tally-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        height: 20px;
+        padding: 0 7px;
+        border: 1px solid;
+        border-radius: 6px;
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 9.5px;
+        font-weight: 800;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .tally-badge svg {
+        width: 7px;
+        height: 7px;
+        flex: none;
+        display: block;
+      }
+      .tally-badge.is-up {
+        border-color: #fecdd3;
+        background: #fff1f2;
+        color: #e11d48;
+        box-shadow: 0 1.5px 0 #ffe4e6;
+      }
+      .tally-badge.is-down {
+        border-color: #a7f3d0;
+        background: #ecfdf5;
+        color: #059669;
+        box-shadow: 0 1.5px 0 #d1fae5;
+      }
+      .shelf-rail {
+        flex: 1 1 auto;
+        height: 2px;
+        background: repeating-linear-gradient(90deg, #dbe4f3 0, #dbe4f3 6px, transparent 6px, transparent 12px);
+      }
+      .shelf-slash {
+        flex: none;
+        font-family: "Orbitron", sans-serif;
+        font-size: 12px;
+        font-weight: 900;
+        line-height: 1;
+        color: #94a3b8;
+      }
+      .watch-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      body.density-dual .watch-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px 12px;
+      }
+      body.density-dense .watch-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px 11px;
+      }
+      .watch-card {
+        --quote: var(--flat);
+        --quote-soft: #f1f5f9;
+        --quote-lip: #dbe4f0;
+        display: grid;
+        grid-template-columns: minmax(215px, 1fr) minmax(240px, 1.15fr) 156px;
+        align-items: center;
+        gap: 18px;
+        min-height: 92px;
+        padding: 12px 18px;
+        border: 1.5px solid #e1eaf7;
+        border-radius: 15px;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+        box-shadow: 0 3px 0 #e6eef9, inset 0 1.5px 0 #ffffff;
+        min-width: 0;
+      }
+      body.density-dual .watch-card {
+        grid-template-columns: minmax(0, 1fr) 136px 104px;
+        gap: 12px;
+        min-height: 74px;
+        padding: 10px 13px;
+        border-radius: 13px;
+      }
+      body.density-dense .watch-card {
+        grid-template-columns: minmax(0, 1fr) 128px 98px;
+        gap: 10px;
+        min-height: 60px;
+        padding: 7px 12px;
+        border-radius: 12px;
+        box-shadow: 0 2px 0 #e6eef9, inset 0 1.5px 0 #ffffff;
+      }
+      body.density-dual .watch-card:nth-child(4n + 3),
+      body.density-dual .watch-card:nth-child(4n + 4),
+      body.density-dense .watch-card:nth-child(4n + 3),
+      body.density-dense .watch-card:nth-child(4n + 4) {
+        background: linear-gradient(180deg, #fafcff 0%, #f2f7ff 100%);
+      }
+      .watch-card.quote-up {
+        --quote: var(--rise);
+        --quote-soft: #fff1f2;
+        --quote-lip: #fecdd3;
+      }
+      .watch-card.quote-down {
+        --quote: var(--fall);
+        --quote-soft: #ecfdf5;
+        --quote-lip: #a7f3d0;
+      }
+      .stock-ident {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      body.density-dense .stock-ident {
+        gap: 8px;
+      }
+      .watch-rank {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 22px;
+        padding: 4px 5px 2px;
+        border: 1px solid #e1eaf7;
+        border-radius: 7px;
+        background: #f4f8ff;
+        color: #64748b;
+        font-family: var(--num);
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      body.density-dense .watch-rank {
+        min-width: 23px;
+        height: 20px;
+        font-size: 10px;
+        border-radius: 6px;
+      }
+      .stock-body {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .stock-name-row {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      .stock-name {
+        min-width: 0;
+        overflow: hidden;
+        color: #1e293b;
+        font-size: 19px;
+        font-weight: 800;
+        line-height: 1.28;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      body.density-dual .stock-name {
+        font-size: 15.5px;
+      }
+      body.density-dense .stock-name {
+        font-size: 14.5px;
+      }
+      .stock-meta {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 5px;
+        min-width: 0;
+      }
+      body.density-dense .stock-meta {
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .market-badge {
+        --badge-tag-bg: #3b82f6;
+        --badge-border: #bfdbfe;
+        --badge-bg: #eff6ff;
+        --badge-ink: #1d4ed8;
+        flex: none;
+        display: inline-flex;
+        align-items: stretch;
+        height: 18px;
+        border: 1px solid var(--badge-border);
+        border-radius: 5px;
+        background: var(--badge-bg);
+        overflow: hidden;
+      }
+      body.density-dense .market-badge {
+        height: 16px;
+        border-radius: 4.5px;
+      }
+      .badge-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 8px 0 6px;
+        background: var(--badge-tag-bg);
+        color: #ffffff;
+        font-family: var(--mono);
+        font-size: 8.5px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: 0.4px;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+      }
+      body.density-dense .badge-tag {
+        padding: 1px 7px 0 5px;
+        font-size: 8px;
+      }
+      .badge-board {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 6px 0 3px;
+        color: var(--badge-ink);
+        font-size: 9.5px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      body.density-dense .badge-board {
+        padding: 0 5px 0 2.5px;
+        font-size: 9px;
+      }
+      .board-cn-sh {
+        --badge-tag-bg: #3b82f6;
+        --badge-border: #bfdbfe;
+        --badge-bg: #eff6ff;
+        --badge-ink: #1d4ed8;
+      }
+      .board-cn-sz {
+        --badge-tag-bg: #0ea5e9;
+        --badge-border: #bae6fd;
+        --badge-bg: #f0f9ff;
+        --badge-ink: #0369a1;
+      }
+      .board-cn-cyb {
+        --badge-tag-bg: #6366f1;
+        --badge-border: #c7d2fe;
+        --badge-bg: #eef2ff;
+        --badge-ink: #4338ca;
+      }
+      .board-cn-kcb {
+        --badge-tag-bg: #0891b2;
+        --badge-border: #a5f3fc;
+        --badge-bg: #ecfeff;
+        --badge-ink: #0e7490;
+      }
+      .board-cn-bj {
+        --badge-tag-bg: #64748b;
+        --badge-border: #cbd5e1;
+        --badge-bg: #f1f5f9;
+        --badge-ink: #334155;
+      }
+      .board-hk-main {
+        --badge-tag-bg: #d97706;
+        --badge-border: #fde68a;
+        --badge-bg: #fffbeb;
+        --badge-ink: #92400e;
+      }
+      .board-hk-gem {
+        --badge-tag-bg: #b45309;
+        --badge-border: #fcd34d;
+        --badge-bg: #fef3c7;
+        --badge-ink: #78350f;
+      }
+      .board-us-main {
+        --badge-tag-bg: #8b5cf6;
+        --badge-border: #ddd6fe;
+        --badge-bg: #f5f3ff;
+        --badge-ink: #6d28d9;
+      }
+      .board-us-nyse {
+        --badge-tag-bg: #7c3aed;
+        --badge-border: #c4b5fd;
+        --badge-bg: #ede9fe;
+        --badge-ink: #5b21b6;
+      }
+      .board-us-amex {
+        --badge-tag-bg: #9333ea;
+        --badge-border: #e9d5ff;
+        --badge-bg: #faf5ff;
+        --badge-ink: #6b21a8;
+      }
+      .stock-code {
+        min-width: 0;
+        overflow: hidden;
+        color: #7c8ba1;
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.4px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      body.density-dense .stock-code {
+        font-size: 10px;
+      }
+      .trend-wrap {
+        min-width: 0;
+      }
+      .trend-chart {
+        display: block;
+        width: 100%;
+        height: 64px;
+        overflow: visible;
+        color: var(--quote);
+      }
+      body.density-dual .trend-chart {
+        height: 46px;
+      }
+      body.density-dense .trend-chart {
+        height: 36px;
+      }
+      .trend-empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 64px;
+        border-radius: 8px;
+        border: 1px dashed #e2e8f0;
+        background: #f8fafc;
+        color: #94a3b8;
+        font-size: 10px;
+        letter-spacing: 0.6px;
+      }
+      body.density-dual .trend-empty {
+        height: 46px;
+      }
+      body.density-dense .trend-empty {
+        height: 36px;
+        font-size: 9.5px;
+      }
+      .quote-block {
+        text-align: center;
+        min-width: 0;
+      }
+      .pct-pill {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding: 5px 10px 3px;
+        border: 1.5px solid var(--quote-lip);
+        border-radius: 10px;
+        color: #ffffff;
+        background: var(--quote);
+        box-shadow: 0 3px 0 var(--quote-lip), inset 0 1.5px 0 rgba(255, 255, 255, 0.32);
+        font-family: var(--num);
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      body.density-dual .pct-pill {
+        min-height: 30px;
+        padding: 4px 8px 2px;
+        border-radius: 8px;
+        font-size: 16px;
+        box-shadow: 0 2px 0 var(--quote-lip), inset 0 1.5px 0 rgba(255, 255, 255, 0.32);
+      }
+      body.density-dense .pct-pill {
+        min-height: 26px;
+        padding: 4px 7px 2px;
+        border-radius: 8px;
+        font-size: 15px;
+        box-shadow: 0 2px 0 var(--quote-lip), inset 0 1.5px 0 rgba(255, 255, 255, 0.32);
+      }
+      .quote-unavailable .pct-pill {
+        color: #94a3b8;
+        background: #f1f5f9;
+        box-shadow: 0 2px 0 #dbe4f0;
+      }
+      .price-line {
+        margin-top: 7px;
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 3px;
+        color: #475569;
+        font-family: var(--num);
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      body.density-dual .price-line {
+        margin-top: 5px;
+        font-size: 14px;
+      }
+      body.density-dense .price-line {
+        margin-top: 4px;
+        font-size: 13px;
+      }
+      .quote-unit {
+        color: #94a3b8;
+        font-family: var(--mono);
+        font-size: 8.5px;
+        font-weight: 500;
+      }
+      body.density-dense .quote-unit {
+        font-size: 8px;
+      }
+      .meta-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin: 0 28px;
+        padding: 13px 0 16px;
+        border-top: 1.5px dashed #dbe4f3;
+        color: var(--text-muted);
+      }
+      body.density-dense .meta-bar,
+      body.density-dual .meta-bar {
+        margin: 0 24px;
+        padding: 11px 0 14px;
+      }
+      .disclaimer {
+        flex: none;
+        color: #7c8ba1;
+        font-family: "Noto Sans SC", sans-serif;
+        font-size: 10.5px;
+        font-weight: 500;
+      }
+      .copyright-line {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        color: var(--text-muted);
+        font-family: "Orbitron", "Noto Sans SC", sans-serif;
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 0.8px;
+      }
+      .copyright-line svg {
+        width: 15px;
+        height: 15px;
+        fill: currentColor;
+        opacity: 0.72;
+        flex-shrink: 0;
+      }
+    </style>
+  </head>
+  {{ set effectiveRows = rows || [] }}
+  {{ set effectiveDensity = densityMode || (effectiveRows.length <= 8 ? 'spacious' : (effectiveRows.length <= 24 ? 'dual' : 'dense')) }}
+  {{ set effectiveWidth = width || (effectiveRows.length <= 8 ? 920 : 1048) }}
+  {{ set effectiveGroups = groups || [{ id: 'all', label: '自选行情', count: effectiveRows.length, upCount: upCount || 0, downCount: downCount || 0, flatCount: flatCount || 0, rows: effectiveRows }] }}
+  {{ set showGroupHeaders = isGrouped || effectiveGroups.length > 1 || effectiveRows.length > 8 }}
+  {{ set effectivePulse = pulse || { upPct: 0, downPct: 0, flatPct: 0, unavailablePct: 100 } }}
+  {{ set effectiveMarkets = marketSummary || [] }}
+  {{ set timePieces = (timeText || '').split(' ') }}
+  {{ set effectiveDate = dateText || timePieces[0] || '' }}
+  {{ set effectiveClock = clockText || timePieces[1] || '' }}
+  <body class="density-{{effectiveDensity}}" style="--panel-width: {{effectiveWidth}}px; {{RenderMatrix}}">
+    <main class="main-wrapper">
+      <div class="container">
+        <header class="header">
+          <svg class="header-bg-scene" viewBox="0 0 920 136" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <circle cx="712" cy="24" r="56" fill="#dbeafe" opacity="0.55" />
+            <circle cx="808" cy="96" r="42" fill="#f3e8ff" opacity="0.6" />
+            <path d="M558 92h64c8.5 0 15.5-6.9 15.5-15.5 0-7.6-5.5-13.9-12.7-15.2-2.2-10.7-11.6-18.8-23-18.8-10.6 0-19.5 6.9-22.6 16.5-1.3-.4-2.8-.7-4.3-.7-7.9 0-14.5 6.4-14.5 14.3V92z" fill="#ffffff" opacity="0.76" />
+            <path d="M446 24l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#93c5fd" opacity="0.68" />
+            <path d="M674 96l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" fill="#c084fc" opacity="0.62" />
+            <circle cx="310" cy="20" r="3" fill="#bfdbfe" />
+            <circle cx="512" cy="108" r="2.6" fill="#ddd6fe" />
+          </svg>
+          <div class="header-main">
+            <div class="avatar-frame">
+              {{ if avatarUrl }}
+              <img src="{{avatarUrl}}" alt="QQ头像" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'" />
+              <span class="avatar-fallback" style="display: none;">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="32" cy="32" r="24" fill="#dbeafe" opacity="0.65" />
+                  <path d="M51 14l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#60a5fa" opacity="0.85" />
+                  <circle cx="13" cy="20" r="2" fill="#c084fc" opacity="0.75" />
+                  <path d="M16 18C12 13 8 16 10 21C11 24 15 24 16 23" fill="#fde047" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M48 18C52 13 56 16 54 21C53 24 49 24 48 23" fill="#fde047" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                  <rect x="13" y="16" width="38" height="33" rx="14" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+                  <path d="M21 16C25 22 20 27 13 25" fill="#93c5fd" opacity="0.9" />
+                  <circle cx="24.5" cy="30" r="2.4" fill="#1e3a8a" />
+                  <circle cx="39.5" cy="30" r="2.4" fill="#1e3a8a" />
+                  <circle cx="25.2" cy="29.2" r="0.8" fill="#ffffff" />
+                  <circle cx="40.2" cy="29.2" r="0.8" fill="#ffffff" />
+                  <ellipse cx="19" cy="35" rx="2.6" ry="1.4" fill="#fda4af" opacity="0.75" />
+                  <ellipse cx="45" cy="35" rx="2.6" ry="1.4" fill="#fda4af" opacity="0.75" />
+                  <rect x="21" y="35" width="22" height="10" rx="5" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+                  <circle cx="27.5" cy="40" r="1.4" fill="#1e3a8a" />
+                  <circle cx="36.5" cy="40" r="1.4" fill="#1e3a8a" />
+                  <rect x="44" y="42" width="14" height="14" rx="4" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+                  <path d="M47 52v-3M51 52v-5.5M55 52v-7" stroke="#ef5b67" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              {{ else }}
+              <span class="avatar-fallback">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="32" cy="32" r="24" fill="#dbeafe" opacity="0.65" />
+                  <path d="M51 14l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z" fill="#60a5fa" opacity="0.85" />
+                  <circle cx="13" cy="20" r="2" fill="#c084fc" opacity="0.75" />
+                  <path d="M16 18C12 13 8 16 10 21C11 24 15 24 16 23" fill="#fde047" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M48 18C52 13 56 16 54 21C53 24 49 24 48 23" fill="#fde047" stroke="#1e3a8a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                  <rect x="13" y="16" width="38" height="33" rx="14" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.5" />
+                  <path d="M21 16C25 22 20 27 13 25" fill="#93c5fd" opacity="0.9" />
+                  <circle cx="24.5" cy="30" r="2.4" fill="#1e3a8a" />
+                  <circle cx="39.5" cy="30" r="2.4" fill="#1e3a8a" />
+                  <circle cx="25.2" cy="29.2" r="0.8" fill="#ffffff" />
+                  <circle cx="40.2" cy="29.2" r="0.8" fill="#ffffff" />
+                  <ellipse cx="19" cy="35" rx="2.6" ry="1.4" fill="#fda4af" opacity="0.75" />
+                  <ellipse cx="45" cy="35" rx="2.6" ry="1.4" fill="#fda4af" opacity="0.75" />
+                  <rect x="21" y="35" width="22" height="10" rx="5" fill="#fbcfe8" stroke="#1e3a8a" stroke-width="2" />
+                  <circle cx="27.5" cy="40" r="1.4" fill="#1e3a8a" />
+                  <circle cx="36.5" cy="40" r="1.4" fill="#1e3a8a" />
+                  <rect x="44" y="42" width="14" height="14" rx="4" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+                  <path d="M47 52v-3M51 52v-5.5M55 52v-7" stroke="#ef5b67" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+              {{ /if }}
+            </div>
+            <div class="header-info">
+              <h1>我的自选</h1>
+            </div>
+          </div>
+          <div class="header-side">
+            <div class="time-telemetry">
+              <div class="telemetry-top">
+                <span class="telemetry-verb">{{ if hiddenCount > 0 }}{{visibleCount}} / {{totalCount}} 只{{ else }}共 {{totalCount}} 只{{ /if }}</span>
+                <span class="telemetry-scope"><i class="telemetry-dot"></i><span>{{marketCount || 1}} 个市场</span></span>
+              </div>
+              <div class="telemetry-body">
+                <span class="telemetry-date">{{effectiveDate}}</span>
+                <span class="telemetry-sep"></span>
+                <span class="telemetry-clock">{{effectiveClock}}</span>
+              </div>
+            </div>
+          </div>
+          <svg class="header-wave-mist" viewBox="0 0 920 15" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 7 C115 0, 230 14, 345 7 C460 0, 575 14, 690 7 C805 0, 865 10, 920 5 V15 H0 Z" fill="#fcfdff" opacity="0.72" />
+            <path d="M0 10 C145 3, 290 15, 435 10 C580 4, 750 14, 920 8 V15 H0 Z" fill="#fcfdff" />
+          </svg>
+        </header>
+        <section class="summary-deck">
+          <ul class="stats">
+            <li class="stat-card stat-card--total">
+              <div class="stat-meta">
+                <span class="stat-label">自选总数</span>
+                <span class="stat-sub">上限 {{watchCap || 60}} 只</span>
+              </div>
+              <div class="stat-value">{{totalCount}}</div>
+            </li>
+            <li class="stat-card stat-card--rise">
+              <div class="stat-meta">
+                <span class="stat-label">上涨</span>
+                <span class="stat-sub">占比 {{effectivePulse.upPct}}%</span>
+              </div>
+              <div class="stat-value rise">{{upCount}}</div>
+            </li>
+            <li class="stat-card stat-card--fall">
+              <div class="stat-meta">
+                <span class="stat-label">下跌</span>
+                <span class="stat-sub">占比 {{effectivePulse.downPct}}%</span>
+              </div>
+              <div class="stat-value fall">{{downCount}}</div>
+            </li>
+            <li class="stat-card stat-card--flat">
+              <div class="stat-meta">
+                <span class="stat-label">平盘</span>
+                <span class="stat-sub">{{ if unavailableCount > 0 }}待更新 {{unavailableCount}}{{ else }}含休市/平盘{{ /if }}</span>
+              </div>
+              <div class="stat-value flat">{{flatCount}}</div>
+            </li>
+          </ul>
+          {{ if effectiveMarkets.length > 0 || effectiveRows.length > 0 }}
+          <div class="pulse-strip">
+            <div class="pulse-track-wrap">
+              <span class="pulse-caption">涨跌分布</span>
+              <div class="pulse-track">
+                {{ if effectivePulse.upPct > 0 }}<span class="pulse-seg up" style="width: {{effectivePulse.upPct}}%;"></span>{{ /if }}
+                {{ if effectivePulse.flatPct > 0 }}<span class="pulse-seg flat" style="width: {{effectivePulse.flatPct}}%;"></span>{{ /if }}
+                {{ if effectivePulse.unavailablePct > 0 }}<span class="pulse-seg unavailable" style="width: {{effectivePulse.unavailablePct}}%;"></span>{{ /if }}
+                {{ if effectivePulse.downPct > 0 }}<span class="pulse-seg down" style="width: {{effectivePulse.downPct}}%;"></span>{{ /if }}
+              </div>
+            </div>
+            {{ if effectiveMarkets.length > 0 }}
+            <div class="market-pills">
+              {{ each effectiveMarkets marketItem }}
+              <span class="market-stat-pill {{marketItem.id}}"><i class="mp-dot"></i>{{marketItem.label}} {{marketItem.count}}</span>
+              {{ /each }}
+            </div>
+            {{ /if }}
+          </div>
+          {{ /if }}
+        </section>
+        <section class="watch-section">
+          {{ each effectiveGroups group }}
+          <div class="shelf-section">
+            {{ if showGroupHeaders }}
+            <div class="shelf-head">
+              <span class="shelf-dot {{group.id}}"></span>
+              <span class="shelf-title">{{group.label}}</span>
+              <span class="shelf-count">{{group.count}} 只</span>
+              <span class="shelf-tally-group">
+                <span class="tally-badge is-up"><svg viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><path d="M4 1.2L7.5 6.8H0.5L4 1.2Z" /></svg><span>{{group.upCount}}</span></span>
+                <span class="tally-badge is-down"><svg viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><path d="M4 6.8L0.5 1.2H7.5L4 6.8Z" /></svg><span>{{group.downCount}}</span></span>
+              </span>
+              <span class="shelf-rail"></span>
+              <span class="shelf-slash">/</span>
+            </div>
+            {{ /if }}
+            <div class="watch-grid">
+              {{ each group.rows row }}
+              {{ set rowTag = row.marketTag || row.markText || 'A' }}
+              {{ set rowBoard = row.boardLabel || row.marketLabel || 'A股' }}
+              {{ set rowBoardClass = row.boardClass || (row.marketClass === 'hk' ? 'hk-main' : (row.marketClass === 'us' ? 'us-main' : 'cn-sh')) }}
+              <article class="watch-card quote-{{row.quoteClass}}">
+                <div class="stock-ident">
+                  <span class="watch-rank">{{row.indexText}}</span>
+                  <div class="stock-body">
+                    <div class="stock-name-row">
+                      <span class="stock-name">{{row.name}}</span>
+                    </div>
+                    <div class="stock-meta">
+                      <span class="market-badge board-{{rowBoardClass}}"><span class="badge-tag">{{rowTag}}</span><span class="badge-board">{{rowBoard}}</span></span>
+                      <span class="stock-code">{{row.code}}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="trend-wrap">
+                  {{ if row.hasTrend }}
+                  <svg class="trend-chart" viewBox="0 0 320 76" preserveAspectRatio="none" aria-label="{{row.name}}趋势图">
+                    <defs>
+                      <linearGradient id="trend-fill-{{row.indexText}}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="currentColor" stop-opacity="0.24" />
+                        <stop offset="1" stop-color="currentColor" stop-opacity="0.02" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M4 {{row.trendBaseY}}H316" fill="none" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="4 5" />
+                    <path d="{{row.trendArea}}" fill="url(#trend-fill-{{row.indexText}})" />
+                    <path d="{{row.trendPath}}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+                    <circle cx="{{row.trendEndX}}" cy="{{row.trendEndY}}" r="3.4" fill="#ffffff" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" />
+                  </svg>
+                  {{ else }}
+                  <span class="trend-empty">暂无趋势数据</span>
+                  {{ /if }}
+                </div>
+                <div class="quote-block">
+                  <div class="pct-pill">{{row.pctText}}</div>
+                  <div class="price-line"><span>{{row.priceText}}</span><span class="quote-unit">{{row.unitLabel}}</span></div>
+                </div>
+              </article>
+              {{ /each }}
+            </div>
+          </div>
+          {{ /each }}
+        </section>
+        <footer class="meta-bar">
+          <span class="disclaimer">{{disclaimer || '数据仅供参考，不构成投资建议'}}{{ if hiddenCount > 0 }} · 另有 {{hiddenCount}} 只未展开{{ /if }}</span>
+          <div class="copyright-line">
+            <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.66 7.66 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
+            <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+          </div>
+        </footer>
+      </div>
+    </main>
+    <script>
+      window.addEventListener("load", async () => {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        requestAnimationFrame(() => {
+          document.body.setAttribute("data-render-ready", "true");
+          window.__RENDER_READY__ = true;
+          window.CowCooRenderReady = true;
+          window["CowCoo:Morpheus-Ready"] = true;
+          console.log("CowCoo:Morpheus-Ready");
+        });
+      });
+    </script>
+  </body>
+</html>

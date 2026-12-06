@@ -1,4 +1,4 @@
-const Default_Cap = 50;
+const Default_Cap = 60;
 const Default_Add_Per_Call = 10;
 const Default_Text_Limit = 15;
 

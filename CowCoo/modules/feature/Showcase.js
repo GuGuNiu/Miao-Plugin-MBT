@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { statfs } from "node:fs/promises";
+import { stat, statfs } from "node:fs/promises";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 const Vis_Supported_Exts = new Set([".jpg", ".png", ".jpeg", ".webp", ".bmp"]);
@@ -64,6 +64,7 @@ export function Showcase(ctx = {}) {
     toBase64Url
   } = ctx;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
+  const panelOf = () => (typeof ctx.getPanel === "function" ? ctx.getPanel() : null) ?? null;
   const tianshuOf = () => (typeof ctx.getTianshu === "function" ? ctx.getTianshu() : null) ?? null;
   const creFaceOf = () => (typeof ctx.getCreFace === "function" ? ctx.getCreFace() : null) ?? null;
   const mapTileOf = () => (typeof ctx.getMapTile === "function" ? ctx.getMapTile() : null) ?? null;
@@ -512,6 +513,13 @@ export function Showcase(ctx = {}) {
       const aliasResult = await tianshu?.NormalizeName?.(roleNameInput);
       primaryName = aliasResult?.mainName || roleNameInput;
 
+      const panel = panelOf();
+      let poolImages = [];
+      if (panel?.snapshot?.().mode === "M2" && typeof panel?.roleImages === "function") {
+        const result = await panel.roleImages(primaryName);
+        if (result?.mode === "M2" && Array.isArray(result.items)) poolImages = result.items;
+      }
+
       let roleFolderPath = null;
       for (const targetDir of getCreTargets()) {
         if (!targetDir) continue;
@@ -522,30 +530,45 @@ export function Showcase(ctx = {}) {
         }
       }
 
-      if (!roleFolderPath) {
-        Hades.W(`未在目标插件目录找到角色 '${primaryName}' 文件夹。`);
+      if (!roleFolderPath && poolImages.length === 0) {
+        Hades.W(`没有找到角色文件夹: ${primaryName}`);
         return Pheme.emptyResult(e, "role", primaryName);
       }
 
       let allImgFiles = [];
-      try {
-        const entries = await Ananke.readDir(roleFolderPath);
-        allImgFiles = entries.filter((entry) => entry.isFile() && Vis_Supported_Exts.has(path.extname(entry.name).toLowerCase())).map((entry) => entry.name);
-      } catch (readErr) {
-        Hades.E(`读取角色文件夹失败: ${roleFolderPath}`, readErr);
-        await docHub?.report?.(e, `可视化角色 ${primaryName}`, readErr, "读取角色文件夹失败");
-        return true;
+      if (roleFolderPath) {
+        try {
+          const entries = await Ananke.readDir(roleFolderPath);
+          allImgFiles = entries
+            .filter((entry) => entry.isFile() && Vis_Supported_Exts.has(path.extname(entry.name).toLowerCase()))
+            .map((entry) => ({ fileName: entry.name, absolute: path.join(roleFolderPath, entry.name) }));
+        } catch (readErr) {
+          if (poolImages.length === 0) {
+            Hades.E(`读取角色文件夹失败: ${roleFolderPath}`, readErr);
+            await docHub?.report?.(e, `可视化角色 ${primaryName}`, readErr, "读取角色文件夹失败");
+            return true;
+          }
+        }
+      }
+      const fileKeys = new Set(allImgFiles.map(item => item.fileName.toLowerCase()));
+      for (const item of poolImages) {
+        const fileName = String(item?.fileName ?? "");
+        const absolute = String(item?.absolute ?? "");
+        const key = fileName.toLowerCase();
+        if (!absolute || !Vis_Supported_Exts.has(path.extname(fileName).toLowerCase()) || fileKeys.has(key)) continue;
+        fileKeys.add(key);
+        allImgFiles.push({ fileName, absolute });
       }
 
       if (allImgFiles.length === 0) {
-        Hades.W(`角色文件夹 ${roleFolderPath} 为空或不包含支持的图片格式。`);
+        Hades.W(`角色文件夹没有可用图片: ${roleFolderPath}`);
         return Pheme.emptyResult(e, "folder", primaryName);
       }
 
       allImgFiles.sort((a, b) => {
-        const numA = parseInt(a.match(/(\d+)\.\w+$/)?.[1] || "0", 10);
-        const numB = parseInt(b.match(/(\d+)\.\w+$/)?.[1] || "0", 10);
-        return numA === numB ? a.localeCompare(b) : numA - numB;
+        const numA = parseInt(a.fileName.match(/(\d+)\.\w+$/)?.[1] || "0", 10);
+        const numB = parseInt(b.fileName.match(/(\d+)\.\w+$/)?.[1] || "0", 10);
+        return numA === numB ? a.fileName.localeCompare(b.fileName) : numA - numB;
       });
 
       const Page_Size = MBTPagination.getPageSize("Vis");
@@ -559,7 +582,7 @@ export function Showcase(ctx = {}) {
       await Pheme.wait(e, waitMsg);
       await common.sleep(500);
 
-      const pluginRolePath = toPosix(roleFolderPath).toLowerCase();
+      const pluginRolePath = toPosix(roleFolderPath ?? allImgFiles[0]?.absolute ?? "").toLowerCase();
       const origins = [
         [toPosix(MiaoPluginMBT.Paths.MiaoPluginPath).toLowerCase(), "Miao-Plugin", "miao"],
         [toPosix(MiaoPluginMBT.Paths.ZZZPluginPath).toLowerCase(), "ZZZ-Plugin", "zzz"],
@@ -569,7 +592,15 @@ export function Showcase(ctx = {}) {
       const originPlugin = matchedOrigin ? matchedOrigin[1] : null;
       const originPluginKey = matchedOrigin ? matchedOrigin[2] : null;
 
-      const folderSizeBytes = await Ananke.measure(roleFolderPath);
+      let folderSizeBytes = 0;
+      if (poolImages.length > 0) {
+        for (const item of allImgFiles) {
+          const stats = await stat(item.absolute).catch(() => null);
+          if (stats?.isFile()) folderSizeBytes += Number(stats.size ?? 0);
+        }
+      } else {
+        folderSizeBytes = await Ananke.measure(roleFolderPath);
+      }
       const folderSizeFormatted = await Ananke.measure(folderSizeBytes, true);
       const totalDigits = String(splashCount).split("");
 
@@ -577,11 +608,11 @@ export function Showcase(ctx = {}) {
         await MiaoPluginMBT.OpsGate(e, "VisRoleSplashes_Page");
         const startIndex = (pageNum - 1) * Page_Size;
         const currentFiles = allImgFiles.slice(startIndex, startIndex + Page_Size);
-        const visCharacterData = currentFiles.map((fileName, index) => ({
-          fileName: fileName.replace(/\.\w+$/, ""),
-          filePath: toFileUrl(path.join(roleFolderPath, fileName)),
+        const visCharacterData = currentFiles.map((item, index) => ({
+          fileName: item.fileName.replace(/\.\w+$/, ""),
+          filePath: toFileUrl(item.absolute),
           originalIndex: startIndex + index,
-          isGu: /gu/i.test(fileName)
+          isGu: /gu/i.test(item.fileName)
         }));
 
         const imgBuffer = await Morpheus.shot(`Vis-${primaryName}-P${pageNum}`, {

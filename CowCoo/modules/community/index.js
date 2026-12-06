@@ -16,6 +16,20 @@ import { Owner_Repo_Of, Platform_Of, Branch_Probe, UpdateRepo, isShallowGitDir, 
 import { Resolve_Hades } from "../infra/Hades.js";
 import { RawProbe } from "../infra/RawProbe.js";
 import { Stream_Fetcher_Of, Json_Fetcher_Of, Hermes_Json_Fetch, Require_Hermes } from "../infra/Hermes_Gate.js";
+import { Unseal_Text } from "../infra/Calypso.js";
+
+const Gh_Host_Name = Unseal_Text(["NJM6BB6o", "YryLjePn"]);
+const Gh_Origin_Url = Unseal_Text(["PZoLqmcJH", "nc0jihHk7", "tg4LHvFLY"]);
+const Gh_Origin_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
+const Gh_Api_Repos = Unseal_Text(["WP_Uq6p00f_c_l", "qR7QWpbz6-e9_b", "TFoRpqJMqIlOSw"]);
+const Gt_Api_Repos = Unseal_Text(["hSLqsYhuLISJvMM", "MPh3KHymUvQpjd3", "yk3tvubMxFKpfG"]);
+const Gc_Api_Repos = Unseal_Text(["shV_HahWufPXsZ02", "Vz4EmfJb6pp5t6DK", "e4UwNZyKd5faMzI"]);
+const Gc_Api_Users = Unseal_Text(["uxx8fz4DJV7IdX-Mrp9t", "Oe8OND7ZhyT5OejeBJhW", "9Vr6gmV7g9jiaJ6rzKI"]);
+const Gh_Raw_Base = Unseal_Text(["YcZ_gm7-WKQaq37z", "RCyakBixTfmCu3sv", "vSkDm5lZfDTqoMdQ"]);
+const Gh_Host_Esc = Gh_Host_Name.replace(/\./g, "\\.");
+const Gh_Domain_Pat = new RegExp(`(^|\\.)${Gh_Host_Esc}$`, "i");
+const Gh_Owner_Pat = new RegExp(`${Gh_Host_Esc}\\/([^/]+)`, "i");
+const Gh_Repo_Pat = new RegExp(`${Gh_Host_Esc}\\/([^/]+\\/[^/.]+)`, "i");
 
 const Community_Headless_Symbol = Symbol.for("Yz.CowCoo.MBT.Community.Headless.v1");
 const Community_Metis_Symbol = Symbol.for("Yz.CowCoo.MBT.Community.Mutex.1");
@@ -26,6 +40,7 @@ export const Batch_Target_Bytes = 50 * 1024 ** 2;
 export const Batch_Concurrency = 3;
 export const File_Retry_Max = 3;
 export const No_Progress_Fuse_Ms = 15 * 60 * 1000;
+const Community_Cron_Jitter_Max_Ms = 60 * 60 * 1000;
 export { Raw_Probe_Bytes } from "../infra/RawProbe.js";
 export const Progress_Quote_Interval_Ms = 60 * 1000;
 
@@ -53,6 +68,7 @@ export function Community(ctx) {
     getHades,
     MBTProcPool,
     Cerberus,
+    QuantumFlux = null,
     common,
     Proteus,
     Hermes,
@@ -90,12 +106,29 @@ export function Community(ctx) {
   mutex[Community_Owner_Key] = ownerToken;
   globalThis[Community_Metis_Symbol] = mutex;
 
+  let communityCronFlight = null;
+  const Community_Cron_Schedule = (taskFn) => {
+    if (terminated) return Promise.resolve(false);
+    if (communityCronFlight) return communityCronFlight;
+    const configured = Number(DFC?.Comm_Cron_Jitter_Max_Ms);
+    const maxMs = Number.isFinite(configured) ? Math.max(0, configured) : Community_Cron_Jitter_Max_Ms;
+    const flight = typeof QuantumFlux?.Schedule === "function"
+      ? QuantumFlux.Schedule(taskFn, { key: "community:cron", minMs: 0, maxMs })
+      : Promise.resolve().then(taskFn);
+    communityCronFlight = flight;
+    const clearFlight = () => {
+      if (communityCronFlight === flight) communityCronFlight = null;
+    };
+    flight.then(clearFlight, clearFlight);
+    return flight;
+  };
+
   class CommunityMBT extends plugin {
     static mutex = mutex;
     static taskQueue = new CommunityTaskQueue(
       "CommunityRepo",
       CommunityMBT.mutex,
-      { cooldownMs: 5 * 60 * 1000, maxQueueSize: 5 },
+      { cooldownMs: 5 * 60 * 1000, maxQueueSize: 5, cerberus: Cerberus },
       Pheme
     );
 
@@ -133,7 +166,7 @@ export function Community(ctx) {
         reinstall: (Alias, Entry, Signal) => this._reinstallSilent(Alias, Entry, Signal),
         batchWorkTree: MiaoPluginMBT.Paths.Target.MiaoCRE
       });
-      this.task = { name: "『咕咕牛』社区图库定时同步", cron: "0 4 */2 * *", fnc: () => this.CommCronUp(), log: true };
+      this.task = { name: "『咕咕牛』社区图库定时同步", cron: "0 4 */2 * *", fnc: () => Community_Cron_Schedule(() => this.CommCronUp()), log: true };
     }
 
     async _loadConfig() {
@@ -176,7 +209,7 @@ export function Community(ctx) {
               } catch (Err) {
                 this.logger.E(`定时更新 ${Alias} 失败:`, Err);
                 const Report = DocHub._diagnose(`社区定时更新 ${Alias}`, Err, "");
-                this.logger.E(`社区定时更新诊断: ${Report.summary.replace(/\n+/g, " | ")} ${Report.suggestions.replace(/\n+/g, " | ")}`);
+                this.logger.D(`社区定时更新诊断: ${Report.summary.replace(/\n+/g, " | ")}`);
               }
             }
           },
@@ -291,11 +324,11 @@ export function Community(ctx) {
       try {
         Host = new URL(Url).hostname;
       } catch {}
-      const IsGh = /(^|\.)github\.com$/i.test(Host);
+      const IsGh = Gh_Domain_Pat.test(Host);
       if (IsGh) {
         Chain = await this._senseChain(Hades);
         if (!Chain?.vector) {
-          if (!(await this._probeUrl("https://github.com", 1))) {
+          if (!(await this._probeUrl(Gh_Origin_Url, 1))) {
             Issues.push("连不上 GitHub，也没检测到可用的代理");
           }
         }
@@ -334,7 +367,6 @@ export function Community(ctx) {
           return { pass: false, chain: null, interacted: true };
         }
         if (result?.msg?.trim() === "强制安装") {
-          Hades.W(`直连连不上，用户选择强制安装: ${Issues.join("；")}`);
           await Pheme.quote(e, BatchGoverned ? "好，那就继续装。下载按 50MB 一批推进，断了也能接着下。" : "好，那就继续装。中途重试可能会多占一些硬盘空间，留意下剩余空间。");
           return { pass: true, chain: null, interacted: true };
         }
@@ -348,7 +380,7 @@ export function Community(ctx) {
 
     async _CommMetaAC(Url, Plat) {
       const Emp = { description: "", ownerAvatarUrl: "" };
-      const GhAvFallback = (owner) => ({ description: "", ownerAvatarUrl: `https://github.com/${owner}.png` });
+      const GhAvFallback = (owner) => ({ description: "", ownerAvatarUrl: `${Gh_Origin_Prefix}${owner}.png` });
       try {
         const Urp = Owner_Repo_Of(Url);
         if (!Urp) return Emp;
@@ -356,13 +388,13 @@ export function Community(ctx) {
         let ApiU;
         switch (Plat) {
           case "github":
-            ApiU = `https://api.github.com/repos/${Owner}/${Repo}`;
+            ApiU = `${Gh_Api_Repos}${Owner}/${Repo}`;
             break;
           case "gitee":
-            ApiU = `https://gitee.com/api/v5/repos/${Owner}/${Repo}`;
+            ApiU = `${Gt_Api_Repos}${Owner}/${Repo}`;
             break;
           case "gitcode":
-            ApiU = `https://gitcode.com/api/v5/repos/${Owner}/${Repo}`;
+            ApiU = `${Gc_Api_Repos}${Owner}/${Repo}`;
             break;
           default:
             return Emp;
@@ -370,7 +402,7 @@ export function Community(ctx) {
         const Res = await Hermes_Json_Fetch(hermes, ApiU);
         if (!Res.ok) {
           if (Plat === "gitcode") {
-            const URes = await Hermes_Json_Fetch(hermes, `https://gitcode.com/api/v4/users?username=${Owner}`);
+            const URes = await Hermes_Json_Fetch(hermes, `${Gc_Api_Users}${Owner}`);
             if (URes.ok) {
               const UData = await URes.json();
               const AvUrl = Array.isArray(UData) && UData[0]?.avatar_url ? UData[0].avatar_url : "";
@@ -384,7 +416,7 @@ export function Community(ctx) {
         return { description: Data.description || "", ownerAvatarUrl: Data.owner?.avatar_url || "" };
       } catch {
         if (Plat === "github") {
-          const Owner = Url.match(/github\.com\/([^/]+)/i)?.[1]?.replace(/\.git$/i, "");
+          const Owner = Url.match(Gh_Owner_Pat)?.[1]?.replace(/\.git$/i, "");
           if (Owner) return GhAvFallback(Owner);
         }
         return Emp;
@@ -393,11 +425,11 @@ export function Community(ctx) {
 
     async _resolveUltraLarge(Url) {
       const Res = { isUltraLarge: false, manifest: null, sizeBytes: 0, blobCount: 0, sizeSource: "unknown" };
-      const Urp = String(Url || "").match(/github\.com\/([^/]+\/[^/.]+)/i)?.[1]?.replace(/\.git$/i, "");
+      const Urp = String(Url || "").match(Gh_Repo_Pat)?.[1]?.replace(/\.git$/i, "");
       if (!Urp) return Res;
       const [Owner, Repo] = Urp.split("/");
       try {
-        const TR = await Hermes_Json_Fetch(hermes, `https://api.github.com/repos/${Owner}/${Repo}/git/trees/HEAD?recursive=1`);
+        const TR = await Hermes_Json_Fetch(hermes, `${Gh_Api_Repos}${Owner}/${Repo}/git/trees/HEAD?recursive=1`);
         if (TR.ok) {
           const Data = await TR.json();
           if (!Data.truncated && Array.isArray(Data.tree)) {
@@ -408,7 +440,7 @@ export function Community(ctx) {
         }
       } catch {}
       try {
-        const MR = await Hermes_Json_Fetch(hermes, `https://api.github.com/repos/${Owner}/${Repo}`);
+        const MR = await Hermes_Json_Fetch(hermes, `${Gh_Api_Repos}${Owner}/${Repo}`);
         if (MR.ok) {
           const Data = await MR.json();
           if (typeof Data.size === "number") {
@@ -584,7 +616,7 @@ export function Community(ctx) {
       const HttpResultMap = await MiaoPluginMBT.TestCaVoice(Hades);
       let validNodes = HttpResultMap.filter((r) => r.speed !== Infinity).sort((a, b) => a.speed - b.speed);
       if (validNodes.length === 0) {
-        validNodes = [{ name: "GitHub", ClonePrefix: "https://github.com/", protocol: "HTTPS", speed: Infinity }];
+        validNodes = [{ name: "GitHub", ClonePrefix: Gh_Origin_Prefix, protocol: "HTTPS", speed: Infinity }];
       }
       const globalSenseChain = SenseChain ? null : await this._senseChain(Hades);
       let TheGrid = MiaoPluginMBT._PruneFatigue(validNodes);
@@ -667,7 +699,7 @@ export function Community(ctx) {
           const Rst = await LadonInst.Run({
             entries: Plan.pending,
             workTree: WorkTree,
-            rawBase: `https://raw.githubusercontent.com/${OwnerRepo}`,
+            rawBase: `${Gh_Raw_Base}${OwnerRepo}`,
             branch: Br,
             nodes: Rows,
             ...(BatchConcurrency !== null ? { batchConcurrency: BatchConcurrency } : {}),
@@ -905,7 +937,7 @@ export function Community(ctx) {
           const Rst = await LadonInst.Run({
             entries: Need,
             workTree,
-            rawBase: `https://raw.githubusercontent.com/${OwnerRepo}`,
+            rawBase: `${Gh_Raw_Base}${OwnerRepo}`,
             branch: Br,
             nodes: Rows,
             ...(BatchConcurrency !== null ? { batchConcurrency: BatchConcurrency } : {}),
@@ -1529,9 +1561,12 @@ export function Community(ctx) {
   }
 
   let terminated = false;
-  const Terminate = () => {
+  const Terminate = async () => {
     if (terminated) return;
     terminated = true;
+    const activeCron = communityCronFlight;
+    QuantumFlux?.Cancel?.("community:cron");
+    if (activeCron) await activeCron.catch(() => false);
     CommunityMBT.taskQueue.terminate();
     if (global[Aeacus_Symbol] === AeacusInst) delete global[Aeacus_Symbol];
     if (global[Community_Headless_Symbol] === CommunityMBT.HeadlessInstall) delete global[Community_Headless_Symbol];

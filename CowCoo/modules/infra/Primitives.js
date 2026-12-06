@@ -1,14 +1,38 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Unseal_List, Unseal_Text } from "./Calypso.js";
 import { Silent_Hades } from "./Hades.js";
 
-const Plat_Pat = /(?:github\.com|gitee\.com|gitcode\.com|codeberg\.org|gitlab\.com|bitbucket\.org)/i;
+const Esc_Host = (host) => String(host).replace(/\./g, "\\.");
+const Git_Host_List = Unseal_List([
+  ["NJM6BB6o", "YryLjePn"],
+  ["as2NLqU0", "95JJrOM"],
+  ["jinIB5Ssq", "uVCWfUatA"],
+  ["33hXI760fx", "zMqb8EZY0"],
+  ["zWoJAe-P", "UKCTTpE5"],
+  ["J4CSrwQOTF", "p8OrxbOMOC"]
+]);
+const Git_Host_Group = Git_Host_List.map(Esc_Host).join("|");
+const Gh_Host_Name = Git_Host_List[0];
+const Gh_Host_Esc = Esc_Host(Gh_Host_Name);
 
-const Owner_Repo_Of = (url) => String(url || "").match(/(?:github\.com|gitee\.com|gitcode\.com|codeberg\.org|gitlab\.com|bitbucket\.org)\/([^/]+\/[^/.]+)/i)?.[1]?.replace(/\.git$/i, "") || "";
+const Plat_Pat = new RegExp(`(?:${Git_Host_Group})`, "i");
+const Owner_Repo_Pat = new RegExp(`(?:${Git_Host_Group})\\/([^/]+\\/[^/.]+)`, "i");
+const Repo_Path_Pat = new RegExp(`${Gh_Host_Esc}\\/([^/\\s]+\\/[^/\\s]+?)(?:\\.git)?(?:[/?#].*)?$`, "i");
+const Gh_Host_Pat = new RegExp(Gh_Host_Esc, "i");
+const Git_Platform_Stems = Unseal_List([
+  ["KY4t_2", "5C1AA"],
+  ["Ko1W_", "NeJLQ"],
+  ["K4y3X-", "FWq1MN"],
+  ["LIvHM", "bPnxw"]
+]);
+const Git_Platform_Pat = new RegExp(`(${Git_Platform_Stems.join("|")})`, "i");
 
-const Repo_Path_Of = (url) => String(url || "").match(/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?(?:[/?#].*)?$/i)?.[1] || "";
+const Owner_Repo_Of = (url) => String(url || "").match(Owner_Repo_Pat)?.[1]?.replace(/\.git$/i, "") || "";
 
-const Platform_Of = (url) => String(url || "").match(/(github|gitee|gitcode|gitea)/i)?.[0]?.toLowerCase() || "unknown";
+const Repo_Path_Of = (url) => String(url || "").match(Repo_Path_Pat)?.[1] || "";
+
+const Platform_Of = (url) => String(url || "").match(Git_Platform_Pat)?.[0]?.toLowerCase() || "unknown";
 
 const Mirror_Join = (prefix, target) => {
   const cleanTarget = String(target || "").trim();
@@ -18,9 +42,9 @@ const Mirror_Join = (prefix, target) => {
 
 const Mirror_Clone_Url = (prefix, url) => {
   const cleanPrefix = String(prefix || "").replace(/\/+$/, "");
-  if (!/github\.com/i.test(url)) return `${cleanPrefix}/${url.replace(/^https?:\/\//, "")}`;
+  if (!Gh_Host_Pat.test(url)) return `${cleanPrefix}/${url.replace(/^https?:\/\//, "")}`;
   const repoPath = Repo_Path_Of(url);
-  return repoPath ? `${cleanPrefix}/github.com/${repoPath}.git` : url;
+  return repoPath ? `${cleanPrefix}/${Gh_Host_Name}/${repoPath}.git` : url;
 };
 
 const Branch_Of_LsRemote = (stdout) => String(stdout || "").match(/ref:\s+refs\/heads\/([^\s]+)/)?.[1] || null;

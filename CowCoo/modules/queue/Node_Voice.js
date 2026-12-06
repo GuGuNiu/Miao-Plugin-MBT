@@ -1,4 +1,7 @@
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Resolve_Hades } from "../infra/Hades.js";
+
+const Gh_Clone_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
 
 export function Node_Voice(ctx = {}) {
   const { Hermes, DFC } = ctx;
@@ -10,12 +13,12 @@ export function Node_Voice(ctx = {}) {
 
     const AllNodes = (DFC.F2Pool || []).slice().sort((a, b) => (a.priority || 999) - (b.priority || 999));
     if (AllNodes.length === 0) {
-      return [{ name: "GitHub", ClonePrefix: "https://github.com/", protocol: "HTTPS", speed: Infinity }];
+      return [{ name: "GitHub", ClonePrefix: Gh_Clone_Prefix, protocol: "HTTPS", speed: Infinity }];
     }
 
     const targetRawUrl = await Hermes.getRandomRawTarget(Hades);
     if (!targetRawUrl) {
-      return [{ name: "GitHub", ClonePrefix: "https://github.com/", protocol: "HTTPS", speed: Infinity }];
+      return [{ name: "GitHub", ClonePrefix: Gh_Clone_Prefix, protocol: "HTTPS", speed: Infinity }];
     }
 
     for (let i = 0; i < AllNodes.length; i += BatchSize) {
@@ -56,7 +59,7 @@ export function Node_Voice(ctx = {}) {
       }
     }
 
-    return [{ name: "GitHub", ClonePrefix: "https://github.com/", protocol: "HTTPS", speed: Infinity }];
+    return [{ name: "GitHub", ClonePrefix: Gh_Clone_Prefix, protocol: "HTTPS", speed: Infinity }];
   };
 
   return { Test_Voice_3x3 };

@@ -5,6 +5,76 @@ import path from "node:path";
 import fsPromises from "node:fs/promises";
 import { spawn } from "node:child_process";
 
+const Endpoint_Key_Bytes = Buffer.from("CwClp#7vN4qR9!xM2zL8pT", "utf8")
+const Endpoint_Magic_Mask = 0xa7
+const Endpoint_Mix_Seed = 0x6d2b79f5
+
+function Next_Endpoint_Word(stateRef) {
+  let word = stateRef.value >>> 0
+  word ^= word << 13
+  word ^= word >>> 17
+  word ^= word << 5
+  stateRef.value = (word >>> 0) || 1
+  return stateRef.value
+}
+
+function Init_Endpoint_State(seedByte, length) {
+  const mixed = (((seedByte + 1) * 0x9e3779b1) ^ (length * 0x85ebca6b) ^ Endpoint_Mix_Seed) >>> 0
+  return { value: mixed || 1 }
+}
+
+function Build_Endpoint_Mask_And_Perm(length, seedByte) {
+  const stateRef = Init_Endpoint_State(seedByte, length)
+  const keyLen = Endpoint_Key_Bytes.length
+  const masks = new Uint8Array(length)
+  for (let i = 0; i < length; i++) {
+    const step = Next_Endpoint_Word(stateRef) & 0xff
+    masks[i] = (step ^ Endpoint_Key_Bytes[(i + seedByte) % keyLen]) & 0xff
+  }
+  const perm = new Int32Array(length)
+  for (let i = 0; i < length; i++) perm[i] = i
+  for (let i = length - 1; i > 0; i--) {
+    const j = Next_Endpoint_Word(stateRef) % (i + 1)
+    const swap = perm[i]
+    perm[i] = perm[j]
+    perm[j] = swap
+  }
+  return { masks, perm }
+}
+
+function Unseal_Endpoint_Text(sealed) {
+  const token = Array.isArray(sealed) ? sealed.join("") : String(sealed ?? "")
+  if (!token) return ""
+  let raw
+  try {
+    raw = Buffer.from(token, "base64url")
+  } catch {
+    return ""
+  }
+  if (raw.length < 2) return ""
+  const seedByte = raw[0]
+  if (raw[1] !== ((seedByte ^ Endpoint_Magic_Mask) & 0xff)) return ""
+  const len = raw.length - 2
+  if (len === 0) return ""
+  const { masks, perm } = Build_Endpoint_Mask_And_Perm(len, seedByte)
+  const plain = Buffer.allocUnsafe(len)
+  for (let i = 0; i < len; i++) {
+    const byteVal = raw[2 + perm[i]]
+    const rot = ((i + seedByte) % 7) + 1
+    const unrot = ((byteVal >>> rot) | (byteVal << (8 - rot))) & 0xff
+    plain[i] = unrot ^ masks[i]
+  }
+  return plain.toString("utf8")
+}
+
+const Ip_Check_Service_Hosts = [
+  ["H7hQMTN2OM", "_ssyj1WEqh"],
+  ["IIcFWFW", "TWzFuHA"],
+  ["IYZC4TeHx", "xSjYzH3mL", "LrFCutMAQ"],
+].map(Unseal_Endpoint_Text)
+const Proxy_Probe_Host = Unseal_Endpoint_Text(["IoVAWGfq", "W5bn_8W5", "VUCLQw"])
+const Socks_Probe_Host = Unseal_Endpoint_Text(["Xfp_J0", "uXjCoH"])
+
 export function Nyx(ctx = {}) {
   class Nyx {
     static Proxy_Pro = [
@@ -309,7 +379,7 @@ export function Nyx(ctx = {}) {
       });
     }
 
-    static _probeS5Tun(port, probeHost = "1.1.1.1", probePort = 80, timeout = 3000) {
+    static _probeS5Tun(port, probeHost = Socks_Probe_Host, probePort = 80, timeout = 3000) {
       return new Promise((resolve) => {
         const socket = new net.Socket();
         socket.setTimeout(timeout);
@@ -355,9 +425,9 @@ export function Nyx(ctx = {}) {
 
     static async _probeS5RealIP(port, nativeIP, timeout = 5000) {
       const ipCheckServices = [
-        { host: "api.ipify.org", path: "/?format=json", field: "ip" },
-        { host: "ipapi.co", path: "/json/", field: "ip" },
-        { host: "free.freeipapi.com", path: "/api/json/", field: "ipAddress" }
+        { host: Ip_Check_Service_Hosts[0], path: "/?format=json", field: "ip" },
+        { host: Ip_Check_Service_Hosts[1], path: "/json/", field: "ip" },
+        { host: Ip_Check_Service_Hosts[2], path: "/api/json/", field: "ipAddress" }
       ];
 
       for (const service of ipCheckServices) {
@@ -425,7 +495,7 @@ export function Nyx(ctx = {}) {
                   rejectUnauthorized: false
                 },
                 () => {
-                  tlsSocket.write(`GET ${targetPath} HTTP/1.1\r\nHost: ${targetHost}\r\nUser-Agent: CowCoo/1.0\r\nConnection: close\r\n\r\n`);
+                  tlsSocket.write(`GET ${targetPath} HTTP/1.1\r\nHost: ${targetHost}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n`);
                 }
               );
 
@@ -477,7 +547,7 @@ export function Nyx(ctx = {}) {
         };
 
         socket.on("connect", () => {
-          socket.write("CONNECT www.google.com:80 HTTP/1.1\r\nHost: www.google.com:80\r\n\r\n");
+          socket.write(`CONNECT ${Proxy_Probe_Host}:80 HTTP/1.1\r\nHost: ${Proxy_Probe_Host}:80\r\n\r\n`);
         });
         socket.on("data", (data) => {
           const str = data.toString();

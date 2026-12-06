@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咕咕牛 - 城市天气</title>
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    :root {
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --sky: #7eb3f7;
+      --sky-deep: #5b98ee;
+      --sky-lip: #cbe0fa;
+      --apricot: #e0912f;
+      --mint: #6ee7b7;
+      --mint-deep: #34d399;
+      --float-shadow-sm: 0 4px 0 #e8eff9, 0 12px 24px -8px rgba(148, 163, 184, 0.2);
+      --card-alpha: 1;
+      --glass-shadow: 12px 14px 30px -12px rgba(100, 116, 139, 0.26), -10px -10px 24px -8px rgba(255, 255, 255, 0.94), inset 0 2px 0 rgba(255, 255, 255, 0.96), inset 0 -3px 8px rgba(148, 163, 184, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      font-family: 'Noto Sans SC', sans-serif;
+      color: var(--text-primary);
+      width: 1280px;
+      height: 756px;
+      position: relative;
+      margin: 0;
+      padding: 24px 36px 20px 36px;
+      background: linear-gradient(160deg, #f5f9ff 0%, #fdfcff 52%, #f4f9ff 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .icon-sprite {
+      position: absolute;
+      width: 0;
+      height: 0;
+      overflow: hidden;
+    }
+
+    .float-head {
+      --tone-glow: #dbeafe;
+      position: relative;
+      flex: 0 0 64px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .float-head::before {
+      content: '';
+      position: absolute;
+      left: -150px;
+      top: -210px;
+      width: 660px;
+      height: 470px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, var(--tone-glow) 0%, rgba(255, 255, 255, 0) 72%);
+      opacity: 0.72;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .float-head[data-tone="sunny"] {
+      --tone-glow: #fde7a8;
+    }
+
+    .float-head[data-tone="partly"] {
+      --tone-glow: #fdebc0;
+    }
+
+    .float-head[data-tone="cloudy"] {
+      --tone-glow: #dbe7fb;
+    }
+
+    .float-head[data-tone="rain"] {
+      --tone-glow: #cbe1fb;
+    }
+
+    .float-head[data-tone="snow"] {
+      --tone-glow: #dfe6ff;
+    }
+
+    .float-head[data-tone="storm"] {
+      --tone-glow: #e9d5ff;
+    }
+
+    .float-head[data-tone="fog"] {
+      --tone-glow: #e2e8f0;
+    }
+
+    .head-left {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .city-heading {
+      font-size: 36px;
+      font-weight: 900;
+      color: #1e3a8a;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+
+    .city-data {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1;
+    }
+
+    .city-owner {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .city-owner svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+    }
+
+    .city-data-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .city-data-key {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .city-data-val {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .head-right {
+      position: relative;
+      z-index: 1;
+      flex: 0 0 auto;
+    }
+
+    .telemetry {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .telemetry-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .telemetry-verb {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--sky-deep);
+      letter-spacing: 0.5px;
+      line-height: 1;
+    }
+
+    .telemetry-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.25);
+    }
+
+    .telemetry-body {
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+    }
+
+    .telemetry-date {
+      padding: 4px 0 2px 0;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+
+    .telemetry-clock {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #1e3a8a;
+      line-height: 1;
+    }
+
+    .float-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      margin-top: 14px;
+    }
+
+    .chart-head {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+
+    .chart-title {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+    }
+
+    .chart-title .category-title {
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .category-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      letter-spacing: 0.3px;
+      line-height: 1;
+    }
+
+    .micro-scene {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      background: rgba(255, 255, 255, var(--card-alpha));
+      border-radius: 15px;
+      box-shadow: var(--float-shadow-sm);
+    }
+
+    .micro-scene svg {
+      width: 38px;
+      height: 38px;
+      display: block;
+    }
+
+    .overview-band {
+      flex: 0 0 184px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 0;
+      margin-bottom: 22px;
+    }
+
+    .now-card {
+      position: relative;
+      flex: 0 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 26px;
+    }
+
+    .hero-scene {
+      width: 116px;
+      height: 116px;
+      border-radius: 32px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(236, 244, 255, 0.78) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.98);
+      box-shadow: var(--glass-shadow);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+
+    .hero-scene svg {
+      width: 84px;
+      height: 84px;
+    }
+
+    .now-main {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .now-temp {
+      display: flex;
+      align-items: flex-start;
+      flex: 0 0 auto;
+    }
+
+    .temp-num {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 80px;
+      font-weight: 700;
+      color: #1e3a8a;
+      line-height: 1;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9), 0 10px 24px rgba(100, 116, 139, 0.16);
+    }
+
+    .temp-unit {
+      margin-top: 11px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--sky);
+      line-height: 1;
+    }
+
+    .now-cond {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .cond-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 14px 5px 13px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #f4f8ff 0%, #eaf2ff 100%);
+      box-shadow: 0 2px 0 var(--sky-lip);
+      font-size: 16px;
+      font-weight: 800;
+      color: #1e3a8a;
+      line-height: 1;
+    }
+
+    .stale-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px 3px 8px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #fef9e7 0%, #fffdf5 100%);
+      box-shadow: 0 2px 0 #faeab4;
+      font-size: 11px;
+      font-weight: 700;
+      color: #b45309;
+      line-height: 1;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      align-self: center;
+      gap: 10px;
+      max-width: 100%;
+      padding: 7px 14px 6px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      box-shadow: inset 2px 2px 5px rgba(148, 163, 184, 0.22), inset -2px -2px 5px rgba(255, 255, 255, 0.92);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      backdrop-filter: blur(12px) saturate(140%);
+    }
+
+    .meta-key {
+      flex: 0 0 auto;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    .meta-val {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      color: #334155;
+      line-height: 1;
+    }
+
+    .meta-val > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .metric-grid {
+      flex: 0 0 auto;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 150px);
+      grid-template-rows: 72px;
+      gap: 16px;
+    }
+
+    .metric-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .metric-scene {
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .metric-scene svg {
+      width: 44px;
+      height: 44px;
+    }
+
+    .metric-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      line-height: 1;
+    }
+
+    .metric-value {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-note {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-card {
+      position: relative;
+      z-index: 0;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 26px 14px 26px;
+      border-radius: 28px;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+    .chart-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.52) 100%);
+      box-shadow: 14px 16px 34px -18px rgba(71, 85, 105, 0.38), -14px -14px 30px -14px rgba(255, 255, 255, 0.96), inset 0 2px 0 rgba(255, 255, 255, 1), inset 0 -3px 12px rgba(148, 163, 184, 0.22);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+
+    .chart-legend {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 16px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      line-height: 1;
+    }
+
+    .swatch {
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .swatch-line {
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .swatch-max {
+      background: var(--apricot);
+    }
+
+    .swatch-min {
+      background: var(--sky-deep);
+    }
+
+    .swatch-bar {
+      width: 11px;
+      height: 13px;
+      border-radius: 3px;
+      background: var(--mint);
+      border: 1.5px solid var(--mint-deep);
+    }
+
+    .range-pill {
+      flex: 0 0 auto;
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      height: 26px;
+      padding: 0 14px 0 13px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.6);
+      box-shadow: inset 2px 2px 5px rgba(148, 163, 184, 0.3), inset -2px -2px 5px rgba(255, 255, 255, 0.94);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      backdrop-filter: blur(12px) saturate(140%);
+    }
+
+    .range-pill .pill-key {
+      font-size: 11px;
+      font-weight: 800;
+      color: #475569;
+      letter-spacing: 0.5px;
+      line-height: 1;
+    }
+
+    .range-pill .pill-min,
+    .range-pill .pill-max {
+      padding: 2px 0 0 0;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .range-pill .pill-min {
+      color: #1e3a8a;
+    }
+
+    .range-pill .pill-max {
+      color: #b45309;
+    }
+
+    .range-pill .pill-track {
+      width: 34px;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--sky-deep) 0%, var(--apricot) 100%);
+    }
+
+    .band {
+      position: relative;
+      min-height: 0;
+    }
+
+    .band-temp {
+      flex: 1 1 auto;
+      min-height: 92px;
+    }
+
+    .band-precip {
+      flex: 0 0 44px;
+      margin-top: 6px;
+    }
+
+    .band-plot {
+      position: absolute;
+      left: 0;
+      right: 0;
+    }
+
+    .band-temp .band-plot {
+      top: 26px;
+      bottom: 26px;
+    }
+
+    .band-precip .band-plot {
+      top: 18px;
+      bottom: 0;
+    }
+
+    .chart-lines {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .seg {
+      fill: none;
+      stroke-width: 2.6;
+      stroke-linecap: round;
+    }
+
+    .seg-max {
+      stroke: var(--apricot);
+    }
+
+    .seg-min {
+      stroke: var(--sky-deep);
+    }
+
+    .pt {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2.4px solid;
+    }
+
+    .pt-max {
+      border-color: var(--apricot);
+    }
+
+    .pt-min {
+      border-color: var(--sky-deep);
+    }
+
+    .pt-val {
+      position: absolute;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .val-max {
+      transform: translate(-50%, -100%);
+      margin-top: -11px;
+      color: #78350f;
+    }
+
+    .val-min {
+      transform: translate(-50%, 0);
+      margin-top: 11px;
+      color: #1e3a8a;
+    }
+
+    .bar {
+      position: absolute;
+      bottom: 0;
+      width: 30px;
+      margin-left: -15px;
+      border-radius: 8px 8px 3px 3px;
+      background: linear-gradient(180deg, #86efc1 0%, #6ee7b7 100%);
+      border: 2px solid var(--mint-deep);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65);
+    }
+
+    .bar-val {
+      position: absolute;
+      transform: translate(-50%, 0);
+      margin-bottom: 4px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: #065f46;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .band-base {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 1px;
+      background: #eef2f7;
+    }
+
+    .chart-axis {
+      flex: 0 0 auto;
+      display: flex;
+      margin-top: 6px;
+    }
+
+    .day-cell {
+      flex: 1 1 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .day-tile {
+      width: 30px;
+      height: 30px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .day-tile svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .day-week {
+      font-size: 12px;
+      font-weight: 800;
+      color: #334155;
+      line-height: 14px;
+    }
+
+    .day-date {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 11px;
+    }
+
+    .day-cell.is-today .day-week {
+      color: #1e3a8a;
+    }
+
+    .day-cell.is-today .day-tile {
+      box-shadow: 0 0 0 2px rgba(126, 179, 247, 0.55);
+    }
+
+    .chart-empty {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .footer {
+      flex: 0 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 20px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+      line-height: 1;
+      white-space: nowrap;
+      text-shadow: -1px 0 0 #0f172a, 1px 0 0 #0f172a, 0 -1px 0 #0f172a, 0 1px 0 #0f172a, -1px -1px 0 #0f172a, 1px -1px 0 #0f172a, -1px 1px 0 #0f172a, 1px 1px 0 #0f172a, 0 0 3px rgba(15, 23, 42, 0.35);
+    }
+
+    .footer svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+    }
+
+    .wx-scene,
+    .wx-fx {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .wx-scene {
+      z-index: -1;
+    }
+
+    .wx-fx {
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    body[data-luma="dark"] .city-heading,
+    body[data-luma="dark"] .city-heading * {
+      color: #f8fafc;
+    }
+
+    body[data-luma="dark"] .city-data,
+    body[data-luma="dark"] .city-data * {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .telemetry-date {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .telemetry-clock {
+      color: #f8fafc;
+    }
+
+    body[data-luma="dark"] .temp-num {
+      color: #f8fafc;
+      text-shadow: 0 2px 0 rgba(2, 6, 23, 0.5), 0 10px 24px rgba(2, 6, 23, 0.35);
+    }
+
+    body[data-luma="dark"] .meta-row {
+      background: rgba(15, 23, 42, 0.74);
+      border-color: rgba(148, 163, 184, 0.44);
+      box-shadow: inset 2px 2px 5px rgba(2, 6, 23, 0.5), inset -2px -2px 5px rgba(148, 163, 184, 0.22);
+    }
+
+    body[data-luma="dark"] .meta-key {
+      color: #94a3b8;
+    }
+
+    body[data-luma="dark"] .meta-val {
+      color: #e2e8f0;
+    }
+
+    body[data-luma="dark"] .footer {
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(2, 6, 23, 0.55);
+    }
+
+    body[data-luma="dark"] .footer svg circle {
+      fill: rgba(248, 250, 252, 0.14);
+      stroke: #f8fafc;
+    }
+
+    body[data-luma="dark"] .footer svg path {
+      fill: #f8fafc;
+      stroke: none;
+    }
+
+    body[data-luma="dark"] .metric-card {
+      text-shadow: 0 1px 3px rgba(2, 6, 23, 0.6);
+    }
+
+    body[data-luma="dark"] .metric-label {
+      color: #e2e8f0;
+    }
+
+    body[data-luma="dark"] .metric-value {
+      color: #f8fafc;
+    }
+
+    body[data-luma="dark"] .metric-note {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .metric-scene svg {
+      filter: drop-shadow(0 2px 6px rgba(2, 6, 23, 0.5));
+    }
+
+    body[data-luma="dark"] .chart-card {
+      text-shadow: 0 1px 3px rgba(2, 6, 23, 0.6);
+    }
+    body[data-luma="dark"] .chart-card::before {
+      background: linear-gradient(145deg, rgba(51, 65, 85, 0.58) 0%, rgba(15, 23, 42, 0.44) 100%);
+      box-shadow: 14px 16px 34px -18px rgba(2, 6, 23, 0.7), -14px -14px 30px -14px rgba(148, 163, 184, 0.16), inset 0 1px 0 rgba(226, 232, 240, 0.3), inset 0 -3px 12px rgba(2, 6, 23, 0.34);
+    }
+
+    body[data-luma="dark"] .range-pill {
+      background: rgba(15, 23, 42, 0.5);
+      box-shadow: inset 2px 2px 5px rgba(2, 6, 23, 0.55), inset -2px -2px 5px rgba(148, 163, 184, 0.2);
+    }
+
+    body[data-luma="dark"] .range-pill .pill-key {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .range-pill .pill-min {
+      color: #93c5fd;
+    }
+
+    body[data-luma="dark"] .range-pill .pill-max {
+      color: #fdba74;
+    }
+
+    body[data-luma="dark"] .category-title,
+    body[data-luma="dark"] .legend-item {
+      color: #e2e8f0;
+    }
+
+    body[data-luma="dark"] .seg-min {
+      stroke: #93c5fd;
+    }
+
+    body[data-luma="dark"] .pt-min {
+      border-color: #93c5fd;
+    }
+
+    body[data-luma="dark"] .swatch-min {
+      background: #93c5fd;
+    }
+
+    body[data-luma="dark"] .val-max {
+      color: #fdba74;
+    }
+
+    body[data-luma="dark"] .val-min {
+      color: #93c5fd;
+    }
+
+    body[data-luma="dark"] .bar-val {
+      color: #6ee7b7;
+    }
+
+    body[data-luma="dark"] .band-base {
+      background: rgba(226, 232, 240, 0.32);
+    }
+
+    body[data-luma="dark"] .day-week {
+      color: #f1f5f9;
+    }
+
+    body[data-luma="dark"] .day-cell.is-today .day-week {
+      color: #93c5fd;
+    }
+
+    body[data-luma="dark"] .day-date {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .day-cell.is-today .day-tile {
+      box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.5);
+    }
+
+    body[data-luma="dark"] .chart-empty {
+      color: #cbd5e1;
+    }
+
+    body[data-luma="dark"] .float-head::before {
+      opacity: 0.2;
+    }
+  </style>
+</head>
+
+<body data-luma="{{luma}}" style="{{RenderMatrix}}">
+  {{ if sceneSvg }}{{@sceneSvg}}{{ /if }}
+  {{ if fxSvg }}
+    <svg class="wx-fx" viewBox="0 0 1280 720" width="1280" height="720" preserveAspectRatio="none" aria-hidden="true">{{@fxSvg}}</svg>
+  {{ /if }}
+  <svg class="icon-sprite" aria-hidden="true" width="0" height="0">
+    <symbol id="wx-sunny" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#fbe7b2" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <g stroke="#78350f" stroke-width="2.2" stroke-linecap="round">
+        <path d="M24 14V10.5M24 36V39.5M13 25H9.5M35 25H38.5M31.8 17.2L34.3 14.7M16.2 17.2L13.7 14.7M31.8 32.8L34.3 35.3M16.2 32.8L13.7 35.3" />
+      </g>
+      <circle cx="24" cy="25" r="8" fill="#f3c862" stroke="#78350f" stroke-width="2.2" />
+      <path d="M19.5 22.5a5.5 5.5 0 0 1 4.5-3.4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+    </symbol>
+    <symbol id="wx-partly" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#fbe7b2" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
+      <g stroke="#78350f" stroke-width="2.2" stroke-linecap="round">
+        <path d="M31 8.5V6M22.5 17H20M39.5 17H42M25 11L23.2 9.2M36 11L38.8 9.2" />
+      </g>
+      <circle cx="31" cy="17" r="6" fill="#f3c862" stroke="#78350f" stroke-width="2.2" />
+      <path d="M15 35C10.5 35 8 32 8 28.5C8 25.2 10.6 22.8 13.8 22.6C14.6 18.4 18.4 15.5 22.8 15.5C27.8 15.5 31.8 19 32.4 23.6C35.6 24 38 26.6 38 29.8C38 32.8 35.6 35 32.6 35Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M13 27.5C13.6 25 15.6 23.4 18 23.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+    </symbol>
+    <symbol id="wx-cloudy" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#dbe7fb" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
+      <g transform="translate(4 -5)">
+        <path d="M20 27C16.5 27 14.5 24.8 14.5 22C14.5 19.4 16.6 17.4 19.2 17.2C19.9 13.8 22.9 11.5 26.4 11.5C30.4 11.5 33.6 14.4 34 18.2C36.6 18.6 38.5 20.8 38.5 23.4C38.5 25.6 36.8 27 34.6 27Z" fill="#eaf2ff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+      </g>
+      <path d="M15 35C10.5 35 8 32 8 28.5C8 25.2 10.6 22.8 13.8 22.6C14.6 18.4 18.4 15.5 22.8 15.5C27.8 15.5 31.8 19 32.4 23.6C35.6 24 38 26.6 38 29.8C38 32.8 35.6 35 32.6 35Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M13 27.5C13.6 25 15.6 23.4 18 23.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+    </symbol>
+    <symbol id="wx-rain" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#cfe3fb" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <g transform="translate(0 -6)">
+        <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      </g>
+      <g stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round">
+        <path d="M16 31l-2.2 5.5M24 32l-2.2 5.5M32 31l-2.2 5.5" />
+      </g>
+    </symbol>
+    <symbol id="wx-snow" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#e0e7ff" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <g transform="translate(0 -6)">
+        <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      </g>
+      <g stroke="#1e3a8a" stroke-width="2" stroke-linecap="round">
+        <path d="M16 31v6M13.4 32.5l5.2 3M18.6 32.5l-5.2 3M24 32v6M21.4 33.5l5.2 3M26.6 33.5l-5.2 3M32 31v6M29.4 32.5l5.2 3M34.6 32.5l-5.2 3" />
+      </g>
+    </symbol>
+    <symbol id="wx-storm" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#e9d5ff" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <g transform="translate(0 -7)">
+        <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="#4c1d95" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      </g>
+      <path d="M26 26L19 35H24L21 44L30 33H25L28 26Z" fill="#f3c862" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="wx-fog" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#e2e8f0" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <g transform="translate(0 -7)">
+        <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      </g>
+      <g stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 32h24M15 37h18M18 42h12" />
+      </g>
+    </symbol>
+    <symbol id="wx-temp" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#fbe7b2" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
+      <path d="M21 27.7V17.5a3.5 3.5 0 0 1 7 0V27.7a6.5 6.5 0 1 1-7 0Z" fill="#fff7e6" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M24.5 19.5v11.5" fill="none" stroke="#e0912f" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="24.5" cy="33.5" r="3.6" fill="#e0912f" />
+      <path d="M22.2 31.6a3 3 0 0 1 2.2-2" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+      <g stroke="#78350f" stroke-width="1.8" stroke-linecap="round">
+        <path d="M30.5 19h3M30.5 23h2.2M30.5 27h3" />
+      </g>
+    </symbol>
+    <symbol id="wx-humid" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#cfe3fb" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <path d="M24 11C24 11 14 22.5 14 29.5a10 10 0 0 0 20 0C34 22.5 24 11 24 11Z" fill="#7eb3f7" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M18.5 29.5a6 6 0 0 1 4-5.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+    </symbol>
+    <symbol id="wx-wind" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#d1fae5" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
+      <g fill="none" stroke="#065f46" stroke-width="2.2" stroke-linecap="round">
+        <path d="M10 20h16a4.5 4.5 0 1 0-4.2-6" />
+        <path d="M10 27h22a5 5 0 1 1-4.7 6.6" />
+        <path d="M14 34h9" />
+      </g>
+      <path d="M36 15c3-3 6-3 8-1-1 4-4 6-8 4z" fill="#6ee7b7" stroke="#065f46" stroke-width="2" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="wx-precip" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#cfe3fb" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <path d="M9 24a15 15 0 0 1 30 0z" fill="#7eb3f7" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+      <path d="M24 24v13a3.2 3.2 0 0 1-6.4 0" fill="none" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M13.5 22.5a11 11 0 0 1 5.5-6.8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      <circle cx="24" cy="8" r="1.8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+    </symbol>
+    <symbol id="wx-now" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#dbe7fb" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
+      <path d="M11 30a14 14 0 1 1 26 0" fill="none" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M24 30l7-9" fill="none" stroke="#e0912f" stroke-width="2.4" stroke-linecap="round" />
+      <circle cx="24" cy="30" r="2.6" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" />
+      <g stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round">
+        <path d="M24 19v2.6M17 35h14" />
+      </g>
+    </symbol>
+    <symbol id="wx-trend" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="18" fill="#d1fae5" opacity="0.6" />
+      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
+      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
+      <path d="M11 13v20h27" fill="none" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="15" y="24" width="5" height="9" rx="1.5" fill="#6ee7b7" stroke="#065f46" stroke-width="1.8" />
+      <rect x="23" y="19" width="5" height="14" rx="1.5" fill="#6ee7b7" stroke="#065f46" stroke-width="1.8" />
+      <rect x="31" y="27" width="5" height="6" rx="1.5" fill="#6ee7b7" stroke="#065f46" stroke-width="1.8" />
+      <path d="M14 21l7-6 6 4 8-8" fill="none" stroke="#e0912f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="35" cy="11" r="1.8" fill="#ffffff" stroke="#e0912f" stroke-width="1.8" />
+    </symbol>
+  </svg>
+
+  <header class="float-head" data-tone="{{tone}}">
+    <div class="head-left">
+      <div class="city-heading">{{city}}</div>
+      <div class="city-data">
+        <span class="city-owner">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" fill="#eaf2ff" stroke="#5b98ee" stroke-width="1.8" stroke-linejoin="round" />
+            <circle cx="12" cy="10" r="2.6" fill="#ffffff" stroke="#5b98ee" stroke-width="1.8" />
+          </svg>
+          <span>{{regionText}}</span>
+        </span>
+        <span class="city-data-item"><span class="city-data-key">坐标</span><span class="city-data-val">{{coordsText}}</span></span>
+        <span class="city-data-item"><span class="city-data-key">来源</span><span class="city-data-val">{{sourceName}}</span></span>
+      </div>
+    </div>
+
+    <div class="head-right">
+      <div class="telemetry">
+        <div class="telemetry-top">
+          <span class="telemetry-verb">实况</span>
+          <i class="telemetry-dot"></i>
+        </div>
+        <div class="telemetry-body">
+          <span class="telemetry-date">{{updateDate}}</span>
+          <span class="telemetry-clock">{{updateClock}}</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="float-body">
+    {{ set trend = (days || []).slice(0, 7) }}
+    <div class="overview-band">
+      <section class="now-card">
+        <span class="micro-scene hero-scene"><svg viewBox="0 0 48 48"><use href="#wx-{{tone}}" /></svg></span>
+        <div class="now-main">
+          <div class="now-temp">
+            <span class="temp-num">{{tempText}}</span>
+            <span class="temp-unit">°C</span>
+          </div>
+          <div class="now-cond">
+            <span class="cond-pill">{{condition}}</span>
+            {{ if stale }}
+              <span class="stale-pill">{{staleText}}</span>
+            {{ /if }}
+            <div class="meta-row"><span class="meta-key">今日</span><span class="meta-val"><span>{{todayRange}}</span></span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="metric-grid">
+        <div class="metric-card">
+          <span class="micro-scene metric-scene"><svg viewBox="0 0 48 48"><use href="#wx-temp" /></svg></span>
+          <div class="metric-body">
+            <span class="metric-label">体感温度</span>
+            <span class="metric-value">{{feelsText}}</span>
+            <span class="metric-note">{{feelsNote}}</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <span class="micro-scene metric-scene"><svg viewBox="0 0 48 48"><use href="#wx-humid" /></svg></span>
+          <div class="metric-body">
+            <span class="metric-label">相对湿度</span>
+            <span class="metric-value">{{humidityText}}</span>
+            <span class="metric-note">{{humidityNote}}</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <span class="micro-scene metric-scene"><svg viewBox="0 0 48 48"><use href="#wx-wind" /></svg></span>
+          <div class="metric-body">
+            <span class="metric-label">风速风向</span>
+            <span class="metric-value">{{windText}}</span>
+            <span class="metric-note">{{windNote}}</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <span class="micro-scene metric-scene"><svg viewBox="0 0 48 48"><use href="#wx-precip" /></svg></span>
+          <div class="metric-body">
+            <span class="metric-label">降水</span>
+            <span class="metric-value">{{precipText}}</span>
+            <span class="metric-note">{{precipNote}}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="chart-card">
+      <div class="chart-head">
+        <div class="chart-title">
+          <span class="category-title">{{ if trend.length }}近 {{trend.length}} 日趋势{{ else }}逐日趋势{{ /if }}</span>
+        </div>
+        {{ if trend.length }}
+          <div class="chart-legend">
+            <span class="legend-item"><span class="swatch swatch-line swatch-max"></span>最高气温</span>
+            <span class="legend-item"><span class="swatch swatch-line swatch-min"></span>最低气温</span>
+            <span class="legend-item"><span class="swatch swatch-bar"></span>降水概率</span>
+          </div>
+          <span class="range-pill"><span class="pill-key">范围</span><span class="pill-min">{{chart.tMin}}°</span><span class="pill-track"></span><span class="pill-max">{{chart.tMax}}°</span></span>
+        {{ /if }}
+      </div>
+      {{ if trend.length }}
+        {{ set tSpan = (chart.tMax - chart.tMin) > 0 ? (chart.tMax - chart.tMin) : 1 }}
+
+        <div class="band band-temp">
+          <div class="band-plot">
+            <svg class="chart-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              {{ each trend d i }}
+                {{ if i < trend.length - 1 }}
+                  <line class="seg seg-max" x1="{{ ((i + 0.5) / trend.length * 100).toFixed(2) }}" y1="{{ ((chart.tMax - d.tMax) / tSpan * 100).toFixed(2) }}" x2="{{ ((i + 1.5) / trend.length * 100).toFixed(2) }}" y2="{{ ((chart.tMax - trend[i + 1].tMax) / tSpan * 100).toFixed(2) }}" vector-effect="non-scaling-stroke" />
+                  <line class="seg seg-min" x1="{{ ((i + 0.5) / trend.length * 100).toFixed(2) }}" y1="{{ ((chart.tMax - d.tMin) / tSpan * 100).toFixed(2) }}" x2="{{ ((i + 1.5) / trend.length * 100).toFixed(2) }}" y2="{{ ((chart.tMax - trend[i + 1].tMin) / tSpan * 100).toFixed(2) }}" vector-effect="non-scaling-stroke" />
+                {{ /if }}
+              {{ /each }}
+            </svg>
+            {{ each trend d i }}
+              <span class="pt pt-max" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; top: {{ ((chart.tMax - d.tMax) / tSpan * 100).toFixed(2) }}%;"></span>
+              <span class="pt pt-min" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; top: {{ ((chart.tMax - d.tMin) / tSpan * 100).toFixed(2) }}%;"></span>
+              <span class="pt-val val-max" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; top: {{ ((chart.tMax - d.tMax) / tSpan * 100).toFixed(2) }}%;">{{d.tMax}}°</span>
+              <span class="pt-val val-min" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; top: {{ ((chart.tMax - d.tMin) / tSpan * 100).toFixed(2) }}%;">{{d.tMin}}°</span>
+            {{ /each }}
+          </div>
+        </div>
+
+        <div class="band band-precip">
+          <div class="band-plot">
+            {{ each trend d i }}
+              {{ if d.precipProb !== null }}
+                <span class="bar" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; height: {{d.precipProb}}%;"></span>
+                <span class="bar-val" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; bottom: {{d.precipProb}}%;">{{d.precipProb}}%</span>
+              {{ else }}
+                <span class="bar-val" style="left: {{ ((i + 0.5) / trend.length * 100).toFixed(2) }}%; bottom: 0;">--</span>
+              {{ /if }}
+            {{ /each }}
+          </div>
+          <span class="band-base"></span>
+        </div>
+
+        <div class="chart-axis">
+          {{ each trend d i }}
+            <div class="day-cell{{ if d.isToday }} is-today{{ /if }}">
+              <span class="micro-scene day-tile"><svg viewBox="0 0 48 48"><use href="#wx-{{d.icon}}" /></svg></span>
+              <span class="day-week">{{d.weekday}}</span>
+              <span class="day-date">{{d.dateText}}</span>
+            </div>
+          {{ /each }}
+        </div>
+      {{ else }}
+        <div class="chart-empty">暂无逐日预报</div>
+      {{ /if }}
+    </section>
+  </main>
+
+  <footer class="footer">
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="12" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" />
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#0f172a" />
+    </svg>
+    <span>Github库: Miao-Plugin-MBT & CowCoo 面板图库 © 2026</span>
+  </footer>
+
+  <script>
+    window.addEventListener('load', function () {
+      Promise.resolve(document.fonts && document.fonts.ready).then(function () {
+        requestAnimationFrame(function () {
+          console.log('CowCoo:Morpheus-Ready');
+        });
+      });
+    });
+  </script>
+</body>
+
+</html>

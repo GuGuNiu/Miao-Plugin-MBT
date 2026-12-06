@@ -420,7 +420,7 @@ export function Filter(ctx = {}) {
           Hades.E(`${actionVerb}没保存上:`, err);
           await Pheme.quote(e, `这次${actionVerb}没保存上，名单还是原样，稍后再发一次指令就行。`);
         } else {
-          Hades.E(`${actionVerb}操作异常:`, err);
+          Hades.E(`${actionVerb}执行出错:`, err);
           await docHub?.report?.(e, `${actionVerb}图片`, err);
           await Pheme.quote(e, `这次没做成，稍后再发一次指令就行。`);
         }
@@ -439,7 +439,7 @@ export function Filter(ctx = {}) {
         const pluginLabel = err.plugin || "miao-plugin";
         return Pheme.quote(e, `图库数据无记录: ${rawInput}。\n(插件 ${pluginLabel} 未安装)`);
       }
-      Hades.E(`${actionVerb}未知异常:`, err);
+      Hades.E(`${actionVerb}执行出错:`, err);
       await docHub?.report?.(e, `${actionVerb}图片`, err, `输入: ${rawInput}`);
       await Pheme.quote(e, `这次没做成，稍后再发一次指令就行。`);
     }

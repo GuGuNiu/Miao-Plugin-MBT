@@ -13,6 +13,7 @@ class CommunityTaskQueue {
     this._Pheme = Pheme;
     this._cooldownMs = options.cooldownMs ?? 300000;
     this._maxQueueSize = options.maxQueueSize ?? 5;
+    this._cerberus = options.cerberus ?? null;
     this._lastReleaseTime = 0;
     this._pendingCount = 0;
     this._totalProcessed = 0;
@@ -167,6 +168,19 @@ class CommunityTaskQueue {
       };
 
       started = true;
+      const scheduleCommunity = this._cerberus?.getInstance?.()?.schedule;
+      if (typeof scheduleCommunity === "function") {
+        return await scheduleCommunity(
+          {
+            channel: options.channel || "network_git",
+            priority: options.priority ?? "P2",
+            orderingKey: options.orderingKey || `community:${id}`,
+            kind: options.kind || `community:${id}`,
+            signal: controller.signal
+          },
+          (taskCtx) => taskFn(taskCtx?.signal || controller.signal, ctx)
+        );
+      }
       return await taskFn(controller.signal, ctx);
     } catch (err) {
       if (controller.signal.aborted && controller.signal.reason === "TTL_Expired") {

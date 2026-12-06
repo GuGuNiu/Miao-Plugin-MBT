@@ -60,6 +60,7 @@ export async function Hermes_Json_Fetch(Hermes, Url, Opts = {}) {
     ok: Res.status >= 200 && Res.status < 300,
     status: Res.status,
     headers: { get: Header_Lookup_Of(Res.headers) },
+    finalUrl: Res.finalUrl || Url,
     json: async () => JSON.parse(Res.body),
     text: async () => String(Res.body ?? "")
   };

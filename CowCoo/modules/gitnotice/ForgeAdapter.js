@@ -6,11 +6,18 @@ import { Build_Request_Headers, Read_Host_Session, Solve_Waf_Session, isLoopback
 const Request_Timeout_Ms = 8000;
 const Max_Asset_Count = 8;
 const Max_Label_Count = 3;
+const Max_Commit_File_Count = 30;
 
 const Silence_Status_List = [403, 404, 429];
 
+import { Unseal_Text } from "../infra/Calypso.js";
+
+const Gh_Api_Repos = Unseal_Text(["WP_Uq6p00f_c_l", "qR7QWpbz6-e9_b", "TFoRpqJMqIlOSw"]);
+const Gc_Api_Repos = Unseal_Text(["xGNHXETni5yMsBd5gc", "58GyZWtNfFWbgcpuau", "Eb7_NDZawBfLroOa"]);
+const Gh_Host_Name = Unseal_Text(["NJM6BB6o", "YryLjePn"]);
+
 const Release_Endpoint_Builder = {
-  github: (host, repoName, tag) => `https://api.github.com/repos/${repoName}/releases${tag ? `/tags/${encodeURIComponent(tag)}` : ""}`,
+  github: (host, repoName, tag) => `${Gh_Api_Repos}${repoName}/releases${tag ? `/tags/${encodeURIComponent(tag)}` : ""}`,
   gitea: (host, repoName, tag) => `https://${host}/api/v1/repos/${repoName}/releases${tag ? `/tags/${encodeURIComponent(tag)}` : ""}`,
   gitee: (host, repoName, tag) =>
     tag
@@ -22,21 +29,21 @@ const Release_Endpoint_Builder = {
       : `https://${host}/api/v4/projects/${encodeURIComponent(repoName)}/releases?per_page=1`,
   gitcode: (host, repoName, tag) =>
     tag
-      ? `https://api.gitcode.com/api/v5/repos/${repoName}/releases/tags/${encodeURIComponent(tag)}`
-      : `https://api.gitcode.com/api/v5/repos/${repoName}/releases?per_page=1`
+      ? `${Gc_Api_Repos}${repoName}/releases/tags/${encodeURIComponent(tag)}`
+      : `${Gc_Api_Repos}${repoName}/releases?per_page=1`
 };
 
 const Commit_Endpoint_Builder = {
-  github: (host, repoName, sha) => `https://api.github.com/repos/${repoName}/commits/${encodeURIComponent(sha)}`,
+  github: (host, repoName, sha) => `${Gh_Api_Repos}${repoName}/commits/${encodeURIComponent(sha)}`,
   gitee: (host, repoName, sha) => `https://${host}/api/v5/repos/${repoName}/commits/${encodeURIComponent(sha)}`,
   gitea: (host, repoName, sha) => `https://${host}/api/v1/repos/${repoName}/git/commits/${encodeURIComponent(sha)}`,
   gitlab: (host, repoName, sha) =>
     `https://${host}/api/v4/projects/${encodeURIComponent(repoName)}/repository/commits/${encodeURIComponent(sha)}`,
-  gitcode: (host, repoName, sha) => `https://api.gitcode.com/api/v5/repos/${repoName}/commits/${encodeURIComponent(sha)}`
+  gitcode: (host, repoName, sha) => `${Gc_Api_Repos}${repoName}/commits/${encodeURIComponent(sha)}`
 };
 
 const Compare_Endpoint_Builder = {
-  github: (host, repoName, oldSha, newSha) => `https://api.github.com/repos/${repoName}/compare/${encodeURIComponent(oldSha)}...${encodeURIComponent(newSha)}`,
+  github: (host, repoName, oldSha, newSha) => `${Gh_Api_Repos}${repoName}/compare/${encodeURIComponent(oldSha)}...${encodeURIComponent(newSha)}`,
   gitee: (host, repoName, oldSha, newSha) => `https://${host}/api/v5/repos/${repoName}/compare/${encodeURIComponent(oldSha)}...${encodeURIComponent(newSha)}`,
   gitea: (host, repoName, oldSha, newSha) => `https://${host}/api/v1/repos/${repoName}/compare/${encodeURIComponent(oldSha)}...${encodeURIComponent(newSha)}`,
   gitlab: (host, repoName, oldSha, newSha) =>
@@ -44,11 +51,26 @@ const Compare_Endpoint_Builder = {
 };
 
 const Pull_Endpoint_Builder = {
-  github: (host, repoName, prId) => `https://api.github.com/repos/${repoName}/pulls/${encodeURIComponent(prId)}`,
+  github: (host, repoName, prId) => `${Gh_Api_Repos}${repoName}/pulls/${encodeURIComponent(prId)}`,
+  gitea: (host, repoName, prId) => `https://${host}/api/v1/repos/${repoName}/pulls/${encodeURIComponent(prId)}`,
   gitee: (host, repoName, prId) => `https://${host}/api/v5/repos/${repoName}/pulls/${encodeURIComponent(prId)}`,
   gitlab: (host, repoName, prId) =>
     `https://${host}/api/v4/projects/${encodeURIComponent(repoName)}/merge_requests/${encodeURIComponent(prId)}`,
-  gitcode: (host, repoName, prId) => `https://api.gitcode.com/api/v5/repos/${repoName}/pulls/${encodeURIComponent(prId)}`
+  gitcode: (host, repoName, prId) => `${Gc_Api_Repos}${repoName}/pulls/${encodeURIComponent(prId)}`
+};
+
+const Pull_Files_Endpoint_Builder = {
+  github: (host, repoName, prId) => `${Gh_Api_Repos}${repoName}/pulls/${encodeURIComponent(prId)}/files?per_page=30`,
+  gitea: (host, repoName, prId) => `https://${host}/api/v1/repos/${repoName}/pulls/${encodeURIComponent(prId)}/files`,
+  gitee: (host, repoName, prId) => `https://${host}/api/v5/repos/${repoName}/pulls/${encodeURIComponent(prId)}/files`,
+  gitlab: (host, repoName, prId) =>
+    `https://${host}/api/v4/projects/${encodeURIComponent(repoName)}/merge_requests/${encodeURIComponent(prId)}/diffs`,
+  gitcode: (host, repoName, prId) => `${Gc_Api_Repos}${repoName}/pulls/${encodeURIComponent(prId)}/files`
+};
+
+const Commit_Diff_Endpoint_Builder = {
+  gitlab: (host, repoName, sha) =>
+    `https://${host}/api/v4/projects/${encodeURIComponent(repoName)}/repository/commits/${encodeURIComponent(sha)}/diff`
 };
 
 const To_Timestamp = (value) => (value ? new Date(value).getTime() || 0 : 0);
@@ -56,15 +78,16 @@ const To_Timestamp = (value) => (value ? new Date(value).getTime() || 0 : 0);
 export function Resolve_Host(repoUrl = "") {
   try {
     const parsed = new URL(repoUrl.startsWith("http") ? repoUrl : `https://${repoUrl}`);
-    return parsed.host || "github.com";
+    return parsed.host || Gh_Host_Name;
   } catch {
-    return "github.com";
+    return Gh_Host_Name;
   }
 }
 
 async function Request_Json(targetUrl, options = {}) {
-  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, Hades = null, Morpheus = null, repoUrl = "" } = options;
-  const cached = Read_Cached_Payload(targetUrl);
+  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, Hades = null, Morpheus = null, repoUrl = "", cacheable = true, cacheKey = "" } = options;
+  const resolvedCacheKey = cacheable ? cacheKey || targetUrl : "";
+  const cached = resolvedCacheKey ? Read_Cached_Payload(resolvedCacheKey) : null;
   if (cached) {
     return { ok: true, status: 200, data: cached, cached: true };
   }
@@ -108,7 +131,7 @@ async function Request_Json(targetUrl, options = {}) {
     }
     try {
       const data = JSON.parse(res.body);
-      Write_Cached_Payload(targetUrl, data);
+      if (resolvedCacheKey) Write_Cached_Payload(resolvedCacheKey, data);
       return { ok: true, status, data };
     } catch {
       return { ok: false, status, data: null };
@@ -147,6 +170,76 @@ function Normalize_Labels(rawLabels = []) {
     .map((label) => (typeof label === "string" ? label : label?.name ?? ""))
     .filter(Boolean)
     .slice(0, Max_Label_Count);
+}
+
+function Parse_Unified_Diff_Stats(diffText = "") {
+  const source = String(diffText || "");
+  if (!source) return { additions: 0, deletions: 0 };
+  let additions = 0;
+  let deletions = 0;
+  for (const line of source.split("\n")) {
+    if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@") || line.startsWith("\\")) continue;
+    if (line.startsWith("+")) additions += 1;
+    else if (line.startsWith("-")) deletions += 1;
+  }
+  return { additions, deletions };
+}
+
+function Sum_Unified_Diff_Stats(diffs = []) {
+  if (!Array.isArray(diffs)) return { additions: 0, deletions: 0 };
+  let additions = 0;
+  let deletions = 0;
+  for (const item of diffs) {
+    if (item?.additions !== undefined || item?.deletions !== undefined) {
+      additions += Number(item?.additions) || 0;
+      deletions += Number(item?.deletions) || 0;
+      continue;
+    }
+    const parsed = Parse_Unified_Diff_Stats(item?.diff);
+    additions += parsed.additions;
+    deletions += parsed.deletions;
+  }
+  return { additions, deletions };
+}
+
+function Normalize_Commit_Files(rawFiles = []) {
+  const list = Array.isArray(rawFiles) ? rawFiles : [];
+  return list
+    .map((file) => {
+      const path = String(file?.filename ?? file?.path ?? file?.new_path ?? file?.old_path ?? "").trim();
+      if (!path) return null;
+      const status = file?.status ?? file?.state ?? (file?.new_file ? "added" : file?.deleted_file ? "removed" : file?.renamed_file ? "renamed" : "modified");
+      const hasCounts = file?.additions !== undefined || file?.deletions !== undefined;
+      const patch = String(file?.patch ?? file?.diff ?? "");
+      const parsedStats = hasCounts ? null : Parse_Unified_Diff_Stats(patch);
+      return {
+        path,
+        status: String(status || "modified"),
+        additions: hasCounts ? Number(file?.additions) || 0 : parsedStats.additions,
+        deletions: hasCounts ? Number(file?.deletions) || 0 : parsedStats.deletions,
+        patch
+      };
+    })
+    .filter(Boolean)
+    .slice(0, Max_Commit_File_Count);
+}
+
+function Normalize_Compare_Commit(item = {}) {
+  const message = String(item?.commit?.message ?? item?.message ?? item?.title ?? "");
+  const rawParents = Array.isArray(item?.parents) ? item.parents : Array.isArray(item?.parent_ids) ? item.parent_ids : [];
+  const parents = rawParents
+    .map((parent) => (typeof parent === "string" ? parent : parent?.sha ?? parent?.id ?? ""))
+    .map((value) => String(value || "").trim())
+    .filter(Boolean);
+  return {
+    sha: item?.sha ?? item?.id ?? "",
+    parents,
+    title: String(item?.title || message).split("\n")[0].trim(),
+    body: message,
+    author: item?.commit?.author?.name || item?.author?.login || item?.author?.name || item?.author_name || "",
+    avatarUrl: item?.author?.avatar_url ?? "",
+    committedAt: To_Timestamp(item?.commit?.author?.date || item?.commit?.committer?.date || item?.authored_date || item?.committed_date)
+  };
 }
 
 const Release_Shape_Table = {
@@ -207,7 +300,9 @@ const Commit_Shape_Table = {
     committedAt: To_Timestamp(raw.commit?.committer?.date || raw.commit?.author?.date),
     additions: Number(raw.stats?.additions) || 0,
     deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : Number(raw.stats?.total) > 0 ? 1 : 0
+    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+    apiFilesCapped: Array.isArray(raw.files) && raw.files.length >= 300,
+    files: Normalize_Commit_Files(raw.files)
   }),
   gitee: (raw) => ({
     sha: raw.sha ?? "",
@@ -218,7 +313,9 @@ const Commit_Shape_Table = {
     committedAt: To_Timestamp(raw.commit?.committer?.date || raw.commit?.author?.date),
     additions: Number(raw.stats?.additions) || 0,
     deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
+    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+    filesTruncated: false,
+    files: Normalize_Commit_Files(raw.files)
   }),
   gitea: (raw) => ({
     sha: raw.sha ?? "",
@@ -229,7 +326,9 @@ const Commit_Shape_Table = {
     committedAt: To_Timestamp(raw.commit?.created || raw.created),
     additions: Number(raw.stats?.additions) || 0,
     deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
+    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+    filesTruncated: false,
+    files: Normalize_Commit_Files(raw.files)
   }),
   gitlab: (raw) => ({
     sha: raw.id ?? "",
@@ -240,7 +339,9 @@ const Commit_Shape_Table = {
     committedAt: To_Timestamp(raw.committed_date || raw.created_at),
     additions: Number(raw.stats?.additions) || 0,
     deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: 0
+    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+    filesTruncated: false,
+    files: Normalize_Commit_Files(raw.files)
   }),
   gitcode: (raw) => ({
     sha: raw.sha ?? "",
@@ -251,7 +352,9 @@ const Commit_Shape_Table = {
     committedAt: To_Timestamp(raw.commit?.committer?.date || raw.created_at),
     additions: Number(raw.stats?.additions) || 0,
     deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
+    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+    filesTruncated: false,
+    files: Normalize_Commit_Files(raw.files)
   })
 };
 
@@ -273,15 +376,32 @@ const Pull_Shape_Table = {
     updatedAt: To_Timestamp(raw.updated_at || raw.created_at),
     state: raw.state || ""
   }),
+  gitea: (raw) => ({
+    title: raw.title || "",
+    author: raw.user?.login || raw.user?.username || raw.user?.full_name || "",
+    avatarUrl: raw.user?.avatar_url ?? "",
+    labels: Normalize_Labels(raw.labels),
+    merged: raw.merged === true || Boolean(raw.merged_at),
+    additions: Number(raw.additions) || 0,
+    deletions: Number(raw.deletions) || 0,
+    changedFiles: Number(raw.changed_files) || 0,
+    sourceBranch: raw.head?.ref ?? "",
+    targetBranch: raw.base?.ref ?? "",
+    merger: raw.merged_by?.login || raw.merged_by?.username || "",
+    mergerAvatarUrl: raw.merged_by?.avatar_url ?? "",
+    mergedAt: To_Timestamp(raw.merged_at),
+    updatedAt: To_Timestamp(raw.updated_at || raw.created_at),
+    state: raw.state || ""
+  }),
   gitee: (raw) => ({
     title: raw.title || "",
     author: raw.user?.login || raw.user?.name || "",
     avatarUrl: raw.user?.avatar_url ?? "",
     labels: Normalize_Labels(raw.labels),
     merged: Boolean(raw.merged_at),
-    additions: 0,
-    deletions: 0,
-    changedFiles: 0,
+    additions: Number(raw.additions) || 0,
+    deletions: Number(raw.deletions) || 0,
+    changedFiles: Number(raw.changed_files) || 0,
     sourceBranch: raw.head?.ref ?? "",
     targetBranch: raw.base?.ref ?? "",
     merger: raw.merged_by?.login || raw.merged_by?.name || "",
@@ -313,9 +433,9 @@ const Pull_Shape_Table = {
     avatarUrl: raw.user?.avatar_url ?? "",
     labels: Normalize_Labels(raw.labels),
     merged: Boolean(raw.merged_at),
-    additions: 0,
-    deletions: 0,
-    changedFiles: 0,
+    additions: Number(raw.additions) || 0,
+    deletions: Number(raw.deletions) || 0,
+    changedFiles: Number(raw.changed_files) || 0,
     sourceBranch: raw.source_branch ?? raw.head?.ref ?? "",
     targetBranch: raw.target_branch ?? raw.base?.ref ?? "",
     merger: raw.merged_by?.login || raw.merged_by?.name || "",
@@ -326,59 +446,73 @@ const Pull_Shape_Table = {
   })
 };
 
+function Sum_File_Stats(files = [], field = "") {
+  if (!Array.isArray(files)) return 0;
+  return files.reduce((total, file) => total + (Number(file?.[field]) || 0), 0);
+}
+
 const Compare_Shape_Table = {
-  github: (raw) => ({
-    totalCommits: Number(raw.total_commits) || (Array.isArray(raw.commits) ? raw.commits.length : 0),
-    commits: (Array.isArray(raw.commits) ? raw.commits : []).map((item) => ({
-      sha: item.sha ?? "",
-      title: String(item.commit?.message ?? "").split("\n")[0].trim(),
-      author: item.commit?.author?.name || item.author?.login || "",
-      avatarUrl: item.author?.avatar_url ?? "",
-      committedAt: To_Timestamp(item.commit?.author?.date || item.commit?.committer?.date)
-    })),
-    additions: Number(raw.stats?.additions) || 0,
-    deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
-  }),
-  gitea: (raw) => ({
-    totalCommits: Number(raw.total_commits) || (Array.isArray(raw.commits) ? raw.commits.length : 0),
-    commits: (Array.isArray(raw.commits) ? raw.commits : []).map((item) => ({
-      sha: item.sha ?? "",
-      title: String(item.commit?.message ?? "").split("\n")[0].trim(),
-      author: item.commit?.author?.name || item.author?.login || "",
-      avatarUrl: item.author?.avatar_url ?? "",
-      committedAt: To_Timestamp(item.commit?.author?.date || item.commit?.committer?.date)
-    })),
-    additions: 0,
-    deletions: 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
-  }),
-  gitee: (raw) => ({
-    totalCommits: Number(raw.total_commits) || (Array.isArray(raw.commits) ? raw.commits.length : 0),
-    commits: (Array.isArray(raw.commits) ? raw.commits : []).map((item) => ({
-      sha: item.sha ?? "",
-      title: String(item.commit?.message ?? "").split("\n")[0].trim(),
-      author: item.commit?.author?.name || "",
-      avatarUrl: "",
-      committedAt: To_Timestamp(item.commit?.author?.date)
-    })),
-    additions: 0,
-    deletions: 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0
-  }),
-  gitlab: (raw) => ({
-    totalCommits: Array.isArray(raw.commits) ? raw.commits.length : 0,
-    commits: (Array.isArray(raw.commits) ? raw.commits : []).map((item) => ({
-      sha: item.id ?? "",
-      title: String(item.title || item.message || "").split("\n")[0].trim(),
-      author: item.author_name || "",
-      avatarUrl: item.author?.avatar_url ?? "",
-      committedAt: To_Timestamp(item.authored_date || item.committed_date)
-    })),
-    additions: 0,
-    deletions: 0,
-    changedFiles: Array.isArray(raw.diffs) ? raw.diffs.length : 0
-  })
+  github: (raw) => {
+    const commits = (Array.isArray(raw.commits) ? raw.commits : []).map(Normalize_Compare_Commit);
+    const totalCommits = Number(raw.total_commits) || commits.length;
+    return {
+      compareStatus: String(raw.status || ""),
+      totalCommits,
+      commitsTruncated: totalCommits > commits.length,
+      commits,
+      additions: Number(raw.stats?.additions) || Sum_File_Stats(raw.files, "additions"),
+      deletions: Number(raw.stats?.deletions) || Sum_File_Stats(raw.files, "deletions"),
+      changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+      apiFilesCapped: Array.isArray(raw.files) && raw.files.length >= 300,
+      files: Normalize_Commit_Files(raw.files)
+    };
+  },
+  gitea: (raw) => {
+    const commits = (Array.isArray(raw.commits) ? raw.commits : []).map(Normalize_Compare_Commit);
+    const totalCommits = Number(raw.total_commits) || commits.length;
+    return {
+      compareStatus: "",
+      totalCommits,
+      commitsTruncated: totalCommits > commits.length,
+      commits,
+      additions: Sum_File_Stats(raw.files, "additions"),
+      deletions: Sum_File_Stats(raw.files, "deletions"),
+      changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+      filesTruncated: false,
+      files: Normalize_Commit_Files(raw.files)
+    };
+  },
+  gitee: (raw) => {
+    const commits = (Array.isArray(raw.commits) ? raw.commits : []).map(Normalize_Compare_Commit);
+    const totalCommits = Number(raw.total_commits) || commits.length;
+    return {
+      compareStatus: "",
+      totalCommits,
+      commitsTruncated: totalCommits > commits.length,
+      commits,
+      additions: Sum_File_Stats(raw.files, "additions"),
+      deletions: Sum_File_Stats(raw.files, "deletions"),
+      changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+      filesTruncated: false,
+      files: Normalize_Commit_Files(raw.files)
+    };
+  },
+  gitlab: (raw) => {
+    const commits = (Array.isArray(raw.commits) ? raw.commits : []).map(Normalize_Compare_Commit);
+    const diffs = Array.isArray(raw.diffs) ? raw.diffs : [];
+    const totals = Sum_Unified_Diff_Stats(diffs);
+    return {
+      compareStatus: "",
+      totalCommits: commits.length,
+      commitsTruncated: false,
+      commits,
+      additions: totals.additions,
+      deletions: totals.deletions,
+      changedFiles: diffs.length,
+      filesTruncated: false,
+      files: Normalize_Commit_Files(diffs)
+    };
+  }
 };
 
 function Empty_Release(tag = "") {
@@ -423,13 +557,29 @@ export async function Fetch_Commit_Stats(options = {}) {
     return null;
   }
 
-  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url });
+  const host = Resolve_Host(url);
+  const res = await Request_Json(buildEndpoint(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url });
   if (!res.ok || !res.data || typeof res.data !== "object") {
     Report_Failure(res, Hades, "提交统计");
     return null;
   }
 
-  return shapeOf(res.data);
+  const shaped = shapeOf(res.data);
+  const diffBuilder = Commit_Diff_Endpoint_Builder[provider];
+  if (diffBuilder && shaped.files.length === 0) {
+    const diffRes = await Request_Json(diffBuilder(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url });
+    if (diffRes.ok && Array.isArray(diffRes.data)) {
+      shaped.files = Normalize_Commit_Files(diffRes.data);
+      shaped.changedFiles = diffRes.data.length;
+      if (shaped.additions === 0 && shaped.deletions === 0) {
+        const totals = Sum_Unified_Diff_Stats(diffRes.data);
+        shaped.additions = totals.additions;
+        shaped.deletions = totals.deletions;
+      }
+    }
+  }
+
+  return shaped;
 }
 
 export async function Fetch_Compare_Bundle(options = {}) {
@@ -451,7 +601,7 @@ export async function Fetch_Compare_Bundle(options = {}) {
 }
 
 export async function Fetch_Pull_Metadata(options = {}) {
-  const { provider = "github", repoName = "", url = "", prId = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Pull_Endpoint_Builder[provider];
   const shapeOf = Pull_Shape_Table[provider];
@@ -459,7 +609,15 @@ export async function Fetch_Pull_Metadata(options = {}) {
     return null;
   }
 
-  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, prId), { Hermes, Morpheus, Hades, repoUrl: url });
+  const endpoint = buildEndpoint(Resolve_Host(url), repoName, prId);
+  const res = await Request_Json(endpoint, {
+    Hermes,
+    Morpheus,
+    Hades,
+    repoUrl: url,
+    cacheable: Boolean(headSha),
+    cacheKey: headSha ? `${endpoint}#${headSha}` : ""
+  });
   if (!res.ok || !res.data || typeof res.data !== "object") {
     Report_Failure(res, Hades, "合并请求信息");
     return null;
@@ -468,11 +626,43 @@ export async function Fetch_Pull_Metadata(options = {}) {
   return shapeOf(res.data);
 }
 
+export async function Fetch_Pull_Files(options = {}) {
+  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const Hades = Resolve_Hades(options, HadesInjected);
+  const buildEndpoint = Pull_Files_Endpoint_Builder[provider];
+  if (!buildEndpoint || !repoName || !prId) {
+    return null;
+  }
+
+  const endpoint = buildEndpoint(Resolve_Host(url), repoName, prId);
+  const res = await Request_Json(endpoint, {
+    Hermes,
+    Morpheus,
+    Hades,
+    repoUrl: url,
+    cacheable: Boolean(headSha),
+    cacheKey: headSha ? `${endpoint}#${headSha}` : ""
+  });
+  if (!res.ok || !Array.isArray(res.data)) {
+    Report_Failure(res, Hades, "合并请求文件");
+    return null;
+  }
+
+  const totals = Sum_Unified_Diff_Stats(res.data);
+  return {
+    files: Normalize_Commit_Files(res.data),
+    changedFiles: res.data.length,
+    additions: totals.additions,
+    deletions: totals.deletions
+  };
+}
+
 export default {
   Resolve_Host,
   Normalize_Assets,
   Fetch_Release_Enrichment,
   Fetch_Commit_Stats,
   Fetch_Compare_Bundle,
-  Fetch_Pull_Metadata
+  Fetch_Pull_Metadata,
+  Fetch_Pull_Files
 };

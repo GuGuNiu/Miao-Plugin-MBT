@@ -1,8 +1,9 @@
 import { Probe_Repo_Refs, Diff_Snapshot, Serialize_Snapshot } from "./GitSentinel.js";
-import { Fetch_Release_Detail, Fetch_Commit_Detail, Fetch_Pull_Request_Detail } from "./ContentFetcher.js";
+import { Fetch_Release_Detail, Fetch_Commit_Detail, Fetch_Pull_Request_Detail, Build_Commit_Digest_Data } from "./ContentFetcher.js";
+import { Fetch_Pull_Files } from "./ForgeAdapter.js";
 import { Fetch_Ci_Badge } from "./StatusBadge.js";
 import { NoticeRouter } from "./NoticeRouter.js";
-import { Render_Event_Card, Render_Help_Panel, Render_Event_Switch_Panel, Render_Target_Board_Panel } from "./NoticePresenter.js";
+import { Render_Event_Card, Render_Help_Panel, Render_Event_Switch_Panel, Render_Target_Board_Panel, Split_Commit_Type } from "./NoticePresenter.js";
 import { CommandDispatcher, Command_Prefix, Command_Rule_Table, Standalone_Command_Word_List } from "./CommandDispatcher.js";
 import { GitNotice_Intent_Spec } from "./IntentSpec.js";
 import path from "node:path";
@@ -114,7 +115,8 @@ export function GitNotice(ctx = {}) {
     HotModule = null,
     AgentSource = null,
     PoseidonSpear = null,
-    Proteus = null
+    Proteus = null,
+    Cerberus = null
   } = ctx;
 
   const Hades = Resolve_Hades(ctx);
@@ -123,18 +125,22 @@ export function GitNotice(ctx = {}) {
 
   const runtimeMap = new Map();
 
+  const injectedStore = ctx.CowStore ?? ctx.store ?? null;
+  const ownsStore = !injectedStore;
   const storeConfig = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
   const storeDir = String(storeConfig.CowStore_Dir || MiaoPluginMBT?.Paths?.ComResPath || path.join(resolvedYzPath, "resources", "CowCoos", "CowCoo"));
-  const store = CowStore({
-    dir: storeDir,
-    enabled: storeConfig.CowStore_Enabled !== false,
-    walLimitMB: Number(storeConfig.CowStore_Wal_Limit_MB) || 32,
-    pruneHour: storeConfig.CowStore_Prune_Hour,
-    Hestia,
-    Metis,
-    Hades,
-    DocHub
-  });
+  const store =
+    injectedStore ||
+    CowStore({
+      dir: storeDir,
+      enabled: storeConfig.CowStore_Enabled !== false,
+      walLimitMB: Number(storeConfig.CowStore_Wal_Limit_MB) || 32,
+      pruneHour: storeConfig.CowStore_Prune_Hour,
+      Hestia,
+      Metis,
+      Hades,
+      DocHub
+    });
 
   const state = {
     running: false,
@@ -172,8 +178,7 @@ export function GitNotice(ctx = {}) {
         Morpheus,
         Hades,
         width: 920,
-        checkInterval: router.Interval_Minutes(),
-        version: MiaoPluginMBT?.Version ? `v${MiaoPluginMBT.Version}` : ""
+        checkInterval: router.Interval_Minutes()
       }),
     Render_Event_Switch_Panel: () =>
       Render_Event_Switch_Panel({
@@ -222,10 +227,7 @@ export function GitNotice(ctx = {}) {
     try {
       return await repoLock.run(taskFn, { id: repoKey, ...options });
     } catch (err) {
-      if (err?.name === "MetisError") {
-        Hades?.D?.("仓库推送本轮跳过: 上一轮巡检仍在执行中");
-        return undefined;
-      }
+      if (err?.name === "MetisError") return undefined;
       throw err;
     }
   };
@@ -235,10 +237,7 @@ export function GitNotice(ctx = {}) {
     try {
       return await configLock.run(taskFn, { id: "config", ttl: Config_Lock_Ttl_Ms });
     } catch (err) {
-      if (err?.name === "MetisError") {
-        Hades?.D?.("仓库推送配置写入正在排队，本轮跳过");
-        return undefined;
-      }
+      if (err?.name === "MetisError") return undefined;
       throw err;
     }
   };
@@ -315,7 +314,7 @@ export function GitNotice(ctx = {}) {
     try {
       return await presenter.Render_Event_Card(eventData);
     } catch (err) {
-      Hades?.W?.(`画报渲染失败: ${repoKey} ${err?.message ?? err}`);
+
     }
     const plainText = Build_Plain_Notice(eventData);
     if (!plainText) return null;
@@ -323,8 +322,22 @@ export function GitNotice(ctx = {}) {
   };
 
   const Route_Event_Safe = async (repoKey, eventType, payload) => {
+    const deliverDirect = () => router.RouteEvent(repoKey, eventType, payload);
     try {
-      return await router.RouteEvent(repoKey, eventType, payload);
+      const deliverOutbox = Cerberus?.getInstance?.()?.deliverOutbox;
+      if (typeof deliverOutbox === "function") {
+        const outboxRes = await deliverOutbox(
+          {
+            taskId: `gn:${repoKey}:${eventType}`,
+            channel: "gitnotice",
+            target: repoKey,
+            payload: { eventType, suppressOnRestart: true }
+          },
+          deliverDirect
+        );
+        return outboxRes?.result !== undefined ? outboxRes.result : outboxRes;
+      }
+      return await deliverDirect();
     } catch (err) {
       Hades?.W?.(`仓库推送分发失败: ${repoKey} ${err?.message ?? err}`);
       return { ok: false, reason: "dispatch_failed" };
@@ -337,7 +350,7 @@ export function GitNotice(ctx = {}) {
     const shownList = labelList.slice(0, Tag_Merge_Limit - 1);
     const restCount = labelList.length - shownList.length;
     const suffix = restCount > 0 ? ` 等 ${labelList.length} 个` : "";
-    return `\n本轮还有版本发布: ${shownList.join("、")}${suffix}`;
+    return `\n还有版本：${shownList.join("、")}${suffix}`;
   };
 
   const Dispatch_Tag_Events = async (repoConfig, tagChanges = []) => {
@@ -388,6 +401,7 @@ export function GitNotice(ctx = {}) {
 
   const Dispatch_Commit_Events = async (repoConfig, commitChanges = [], tagShaSet = new Set()) => {
     if (state.stopping || !isEventSwitchOn("commit")) return;
+    const commitDetails = [];
     for (const commitChange of commitChanges) {
       if (state.stopping) return;
       if (commitChange?.newSha && tagShaSet.has(commitChange.newSha)) continue;
@@ -419,19 +433,186 @@ export function GitNotice(ctx = {}) {
           },
           commitChange?.branch || commitChange?.newSha || ""
         );
-
         if (state.stopping) return;
-        const card = await Render_Event_Safe(repoConfig.key, eventData);
-        if (!card || state.stopping) continue;
-        await Route_Event_Safe(repoConfig.key, "commit", card);
+        commitDetails.push(eventData.data);
       } catch (err) {
         Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
+    if (state.stopping || commitDetails.length === 0) return;
+    try {
+      const singleDetail = commitDetails[0];
+      const singleCommitCount = Number(singleDetail?.commitCount) || (Array.isArray(singleDetail?.commits) ? singleDetail.commits.length : 0) || 1;
+      const detail = commitDetails.length === 1 && singleCommitCount === 1 ? singleDetail : Build_Commit_Digest_Data(commitDetails);
+      if (!detail) return;
+      const card = await Render_Event_Safe(repoConfig.key, {
+        provider: repoConfig.provider,
+        repoName: repoConfig.repoName,
+        url: repoConfig.url,
+        eventType: "commit",
+        data: detail
+      });
+      if (!card || state.stopping) return;
+      await Route_Event_Safe(repoConfig.key, "commit", card);
+    } catch (err) {
+      Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
+    }
+  };
+
+  const Bot_Author_Reg = /(?:^\[bot\]$|\[bot\]$|-bot$|^dependabot|^renovate|^github-actions|^pre-commit-ci|^greenkeeper|^snyk-bot|^allcontributors|^imgbot|^codefactor|^deepsource)/i;
+  const Bot_Branch_Prefix_Reg = /^(?:dependabot|renovate|github-actions|pre-commit-ci|greenkeeper|buildkite|snyk-|deepsource|imgbot|all-contributors)\//i;
+  const Bot_Digest_Title_Limit = 3;
+  const Bot_Digest_Row_Limit = 12;
+  const Bot_Digest_Cooldown_Ms = Math.max(0, Number(ctx.botDigestCooldownMs ?? 30 * 60 * 1000));
+  const botDigestSentMap = new Map();
+  const botDigestQueueMap = new Map();
+
+  const isBot_Pull = (detail = {}) => Bot_Author_Reg.test(String(detail?.author || "")) || Bot_Branch_Prefix_Reg.test(String(detail?.sourceBranch || ""));
+
+  const isSuppressed_Bot_Sync = (pullChange = {}, detail = {}) =>
+    pullChange?.action === "synchronize" && detail?.merged !== true && detail?.state !== "closed";
+
+  const Read_Bot_Last_Sent_At = async (repoKey) => {
+    const cached = botDigestSentMap.get(repoKey);
+    if (typeof cached === "number") return cached;
+    const raw = await store?.Meta_Get?.("gitnotice", `bot_digest_sent:${repoKey}`).catch(() => null);
+    const parsed = Number(raw) || 0;
+    botDigestSentMap.set(repoKey, parsed);
+    return parsed;
+  };
+
+  const Write_Bot_Last_Sent_At = async (repoKey, timestamp) => {
+    botDigestSentMap.set(repoKey, timestamp);
+    await store?.Meta_Set?.("gitnotice", `bot_digest_sent:${repoKey}`, String(timestamp)).catch(() => {});
+  };
+
+  const Read_Bot_Queue = async (repoKey) => {
+    const cached = botDigestQueueMap.get(repoKey);
+    if (Array.isArray(cached)) return cached;
+    const raw = await store?.Meta_Get?.("gitnotice", `bot_digest_queue:${repoKey}`).catch(() => null);
+    if (!raw) {
+      botDigestQueueMap.set(repoKey, []);
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : [];
+      botDigestQueueMap.set(repoKey, list);
+      return list;
+    } catch {
+      botDigestQueueMap.set(repoKey, []);
+      return [];
+    }
+  };
+
+  const Write_Bot_Queue = async (repoKey, queue = []) => {
+    const list = Array.isArray(queue) ? queue : [];
+    botDigestQueueMap.set(repoKey, list);
+    await store?.Meta_Set?.("gitnotice", `bot_digest_queue:${repoKey}`, list.length > 0 ? JSON.stringify(list) : "").catch(() => {});
+  };
+
+  const Merge_Bot_Entries = (existingList = [], incomingList = []) => {
+    const byPrId = new Map();
+    for (const entry of [...existingList, ...incomingList]) {
+      const detail = entry?.detail || {};
+      const key = String(detail?.prId ?? entry?.pullChange?.prId ?? "");
+      if (!key) continue;
+      byPrId.set(key, { pullChange: entry?.pullChange || { prId: key }, detail });
+    }
+    return [...byPrId.values()];
+  };
+
+  const Build_Bot_Digest_Data = (botDetails = []) => {
+    const items = botDetails
+      .map((entry) => {
+        const detail = entry?.detail || {};
+        const parts = Split_Commit_Type(detail?.title || "");
+        return {
+          prId: detail?.prId,
+          title: parts.message || detail?.title || "",
+          type: parts.type,
+          scope: parts.scope,
+          author: detail?.author,
+          merged: detail?.merged === true,
+          state: detail?.state,
+          updatedAt: detail?.updatedAt
+        };
+      })
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    const authors = [...new Set(items.map((item) => item.author).filter(Boolean))];
+    const mergedCount = items.filter((item) => item.merged).length;
+    const pendingCount = items.length - mergedCount;
+    const parts = [`机器人合并请求 ${items.length} 个`];
+    if (pendingCount > 0) parts.push(`${pendingCount} 个待评审`);
+    if (mergedCount > 0) parts.push(`${mergedCount} 个已合并`);
+    const visibleItems = items.slice(0, Bot_Digest_Row_Limit);
+    const overflowCount = Math.max(0, items.length - visibleItems.length);
+    return {
+      eventType: "bot_pr_digest",
+      data: {
+        count: items.length,
+        items: visibleItems,
+        overflowCount,
+        authors,
+        title: `${authors.join("、") || "机器人"} · ${items.length} 个依赖更新`,
+        summary: `${parts.join("，")}，已合并成一张卡片`,
+        updatedAt: items[0]?.updatedAt
+      }
+    };
+  };
+
+  const Build_Bot_Digest_Note = (botDetails = []) => {
+    if (botDetails.length === 0) return "";
+    const shownList = botDetails
+      .slice(0, Bot_Digest_Title_Limit)
+      .map((entry) => `#${entry?.detail?.prId ?? ""} ${Split_Commit_Type(entry?.detail?.title || "").message}`.trim());
+    const restCount = botDetails.length - shownList.length;
+    return `\n还有 ${botDetails.length} 个机器人合并请求：${shownList.join("、")}${restCount > 0 ? ` 等 ${restCount} 个` : ""}`;
+  };
+
+  const Send_Bot_Digest = async (repoConfig, entries = []) => {
+    if (state.stopping || entries.length === 0) return false;
+    try {
+      const digest = Build_Bot_Digest_Data(entries);
+      const eventData = await Attach_Ci_Badge(
+        {
+          provider: repoConfig.provider,
+          repoName: repoConfig.repoName,
+          url: repoConfig.url,
+          eventType: digest.eventType,
+          data: digest.data
+        },
+        ""
+      );
+      if (state.stopping) return false;
+      const card = await Render_Event_Safe(repoConfig.key, eventData);
+      const note = Build_Bot_Digest_Note(entries);
+      await Route_Event_Safe(repoConfig.key, "pull_request", card ? (note ? [card, note] : card) : note.trim());
+      await Write_Bot_Last_Sent_At(repoConfig.key, Date.now());
+      await Write_Bot_Queue(repoConfig.key, []);
+
+      return true;
+    } catch (err) {
+      Hades?.W?.(`仓库推送机器人合并请求汇总失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
+      return false;
+    }
+  };
+
+  const Flush_Pending_Bot_Digest = async (repoConfig) => {
+    if (state.stopping || !isEventSwitchOn("pull_request")) return false;
+    const queued = await Read_Bot_Queue(repoConfig.key);
+    if (queued.length === 0) return false;
+    const lastSentAt = await Read_Bot_Last_Sent_At(repoConfig.key);
+    if (Bot_Digest_Cooldown_Ms > 0 && lastSentAt > 0 && Date.now() - lastSentAt < Bot_Digest_Cooldown_Ms) {
+      return false;
+    }
+    return Send_Bot_Digest(repoConfig, queued);
   };
 
   const Dispatch_Pull_Events = async (repoConfig, pullChanges = []) => {
     if (state.stopping || !isEventSwitchOn("pull_request")) return;
+    const humanList = [];
+    const botList = [];
     for (const pullChange of pullChanges) {
       if (state.stopping) return;
       if (!(await Claim_Event(repoConfig.key, "pull_request", pullChange?.prId, pullChange?.headSha))) continue;
@@ -443,6 +624,7 @@ export function GitNotice(ctx = {}) {
           prId: pullChange?.prId || "",
           action: pullChange?.action || "opened",
           headSha: pullChange?.headSha || "",
+          includeFiles: false,
           Hermes,
           DFC,
           PoseidonSpear,
@@ -451,25 +633,81 @@ export function GitNotice(ctx = {}) {
           Hades
         });
         if (state.stopping) return;
+        if (isBot_Pull(detail)) {
+          if (isSuppressed_Bot_Sync(pullChange, detail)) {
+            continue;
+          }
+          botList.push({ pullChange, detail });
+          continue;
+        }
+        humanList.push({ pullChange, detail });
+      } catch (err) {
+        Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
+      }
+    }
+    if (state.stopping) return;
+
+    for (const { pullChange, detail } of humanList) {
+      if (state.stopping) return;
+      try {
+        let enrichedDetail = detail;
+        if (
+          detail?.fromApi &&
+          (!Array.isArray(detail.files) || detail.files.length === 0) &&
+          (detail.changedFiles > 0 || (detail.additions === 0 && detail.deletions === 0))
+        ) {
+          const pullFiles = await Fetch_Pull_Files({
+            provider: repoConfig.provider,
+            repoName: repoConfig.repoName,
+            url: repoConfig.url,
+            prId: pullChange?.prId || detail.prId || "",
+            headSha: pullChange?.headSha || "",
+            Hermes,
+            Morpheus,
+            Hades
+          });
+          if (state.stopping) return;
+          if (pullFiles) {
+            enrichedDetail = {
+              ...detail,
+              files: pullFiles.files,
+              changedFiles: detail.changedFiles > 0 ? detail.changedFiles : pullFiles.changedFiles,
+              additions: detail.additions > 0 || detail.deletions > 0 ? detail.additions : pullFiles.additions,
+              deletions: detail.additions > 0 || detail.deletions > 0 ? detail.deletions : pullFiles.deletions
+            };
+          }
+        }
         const eventData = await Attach_Ci_Badge(
           {
             provider: repoConfig.provider,
             repoName: repoConfig.repoName,
             url: repoConfig.url,
             eventType: "pull_request",
-            data: detail
+            data: enrichedDetail
           },
-          detail?.sourceBranch || pullChange?.headSha || ""
+          enrichedDetail?.sourceBranch || pullChange?.headSha || ""
         );
-
         if (state.stopping) return;
         const card = await Render_Event_Safe(repoConfig.key, eventData);
-        if (!card || state.stopping) continue;
+        if (!card) continue;
         await Route_Event_Safe(repoConfig.key, "pull_request", card);
       } catch (err) {
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
+
+    if (state.stopping) return;
+    const queued = await Read_Bot_Queue(repoConfig.key);
+    const mergedBots = Merge_Bot_Entries(queued, botList);
+    if (mergedBots.length === 0) return;
+
+    const lastSentAt = await Read_Bot_Last_Sent_At(repoConfig.key);
+    const inCooldown = Bot_Digest_Cooldown_Ms > 0 && lastSentAt > 0 && Date.now() - lastSentAt < Bot_Digest_Cooldown_Ms;
+    if (inCooldown) {
+      await Write_Bot_Queue(repoConfig.key, mergedBots);
+      return;
+    }
+    await Send_Bot_Digest(repoConfig, mergedBots);
   };
 
   const Repo_Label_Of = (repoConfig) => String(repoConfig?.repoName || repoConfig?.key || "未知仓库");
@@ -483,7 +721,7 @@ export function GitNotice(ctx = {}) {
   };
 
   const Dispatch_Changes = async (repoConfig, changes) => {
-    const tagShaSet = new Set(changes.tags.map((item) => item?.sha).filter(Boolean));
+    const tagShaSet = isEventSwitchOn("release") ? new Set(changes.tags.map((item) => item?.sha).filter(Boolean)) : new Set();
     await Run_Dispatch_Stage(repoConfig, "release", () => Dispatch_Tag_Events(repoConfig, changes.tags));
     if (state.stopping) return;
     await Sleep_Ms(Dispatch_Throttle_Ms);
@@ -590,6 +828,7 @@ export function GitNotice(ctx = {}) {
               };
             }
           }
+          await Flush_Pending_Bot_Digest({ ...repoConfig, key });
           meta.nextPollAt = Date.now() + Resolve_Next_Poll_Interval(meta);
           await Persist_Meta(key, meta, nextSnapshot);
           return undefined;
@@ -597,6 +836,7 @@ export function GitNotice(ctx = {}) {
 
         const changes = Diff_Snapshot(lastSnapshot, currentRefs);
         if (changes.isInitial || !changes.hasChanges) {
+          if (!changes.isInitial) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
           meta.nextPollAt = Date.now() + Resolve_Next_Poll_Interval(meta);
           await Persist_Meta(key, meta, Serialize_Snapshot(currentRefs));
           return undefined;
@@ -641,20 +881,35 @@ export function GitNotice(ctx = {}) {
 
   const Poll_All_Repos = async () => {
     if (state.stopping) return;
-    if (state.busy) {
-      Hades?.D?.("上一轮巡检仍在执行中，跳过本轮");
-      return;
-    }
+    if (state.busy) return;
     state.busy = true;
     const task = (async () => {
       try {
-        const list = router.ListTargets();
-        const repos = Array.isArray(list?.repos) ? list.repos.filter((repo) => repo?.key && repo?.url) : [];
-        const pollList = await Plan_Poll_Round(repos);
-        if (pollList.length > 0 && !state.stopping) {
-          await Run_Concurrent_Pool(pollList, Concurrency_Limit, Poll_Single_Repo);
+        const runPollBody = async (taskCtx = null) => {
+          if (taskCtx?.signal?.aborted || state.stopping) return;
+          const list = router.ListTargets();
+          const repos = Array.isArray(list?.repos) ? list.repos.filter((repo) => repo?.key && repo?.url) : [];
+          const pollList = await Plan_Poll_Round(repos);
+          if (pollList.length > 0 && !state.stopping && !taskCtx?.signal?.aborted) {
+            await Run_Concurrent_Pool(pollList, Concurrency_Limit, Poll_Single_Repo);
+          }
+        };
+        const schedulePoll = Cerberus?.getInstance?.()?.schedule;
+        if (typeof schedulePoll === "function") {
+          await schedulePoll(
+            {
+              channel: "periodic_bg",
+              priority: "P3",
+              orderingKey: "gitnotice:poll",
+              kind: "gitnotice_poll"
+            },
+            runPollBody
+          );
+        } else {
+          await runPollBody();
         }
       } catch (err) {
+        if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return;
         const advice = Diagnose_Advice("仓库推送巡检", err);
         Hades?.E?.(`仓库推送巡检失败${advice ? `，可尝试 ${advice}` : ""}:`, err);
       } finally {
@@ -689,10 +944,10 @@ export function GitNotice(ctx = {}) {
     const retiredPath = configPath + ".merged-" + Date.now();
     try {
       fsSync.renameSync(configPath, retiredPath);
-      Hades?.O?.("仓库推送旧配置文件已退役: " + retiredPath);
+
       return retiredPath;
     } catch (err) {
-      Hades?.W?.("仓库推送旧配置退役失败: " + (err?.message ?? err));
+
       return "";
     }
   };
@@ -724,7 +979,7 @@ export function GitNotice(ctx = {}) {
           await store.Meta_Set("gitnotice", "auto_check", parsed?.autoCheck === false ? "0" : "1");
         }
         await store.Meta_Set("gitnotice", "gitnotice_migrated", "1");
-        Hades?.O?.("仓库推送配置已迁入共用库");
+
         Retire_Legacy_Config(router.ConfigFile);
       } catch (err) {
         Hades?.W?.("仓库推送配置迁移失败，下次启动重试: " + (err?.message ?? err));
@@ -751,7 +1006,7 @@ export function GitNotice(ctx = {}) {
 
       const acquired = await instanceLock.Acquire();
       if (!acquired.ok) {
-        Hades?.D?.("仓库推送未启动: 本机已有进程持有巡检锁");
+
         return GitNoticeSource;
       }
 
@@ -773,7 +1028,7 @@ export function GitNotice(ctx = {}) {
         Register_Runtime();
         globalThis[GitNotice_Server_Symbol] = GitNoticeSource;
       } catch (err) {
-        if (storeOpened) {
+        if (storeOpened && ownsStore) {
           try {
             await store.Close();
           } catch {}
@@ -793,7 +1048,6 @@ export function GitNotice(ctx = {}) {
 
   const stop = () => {
     if (state.stopPromise) return state.stopPromise;
-    const wasRunning = state.running;
     state.stopping = true;
     const attempt = (async () => {
       const starting = state.starting;
@@ -827,10 +1081,6 @@ export function GitNotice(ctx = {}) {
 
       await instanceLock.Release();
       state.controller = null;
-
-      if (wasRunning) {
-        Hades?.D?.("仓库推送监听已停止");
-      }
       return true;
     })();
     state.stopPromise = attempt;
@@ -896,7 +1146,7 @@ export function GitNotice(ctx = {}) {
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
       if (typeof factory !== "function") return null;
-      cachedAgent = factory({ Ananke, Hermes });
+      cachedAgent = factory({ Ananke, Hermes, Cerberus });
       return cachedAgent;
     } catch {
       return null;
@@ -952,7 +1202,7 @@ export function GitNotice(ctx = {}) {
         if (!explicitCommand) return false;
         await Pheme?.quote?.(
           e,
-          "仓库推送现在还用不了，图库还没装好。先发 #下载咕咕牛，装完再发一次这条指令，比如 #咕咕牛订阅https://github.com/yo1001/miao-plugin。"
+          "仓库推送还没装好。先发 #下载咕咕牛，装完再发一次订阅指令。"
         );
         return true;
       }
@@ -963,12 +1213,12 @@ export function GitNotice(ctx = {}) {
           if (!explicitCommand) return false;
           await Pheme?.quote?.(
             e,
-            "没认出这条指令。可用：#咕咕牛订阅<仓库地址>、#咕咕牛退订<仓库别名>、#咕咕牛推送列表"
+            "没认出这条指令。可用 #咕咕牛订阅<仓库>、#咕咕牛退订<仓库>、#咕咕牛推送列表"
           );
         }
       } catch (err) {
         if (!explicitCommand) {
-          Hades?.W?.(`仓库推送语义兜底异常: ${err?.message ?? err}`);
+
           return false;
         }
         if (DocHub?.report) {
@@ -978,7 +1228,7 @@ export function GitNotice(ctx = {}) {
         } else {
           Hades?.E?.("仓库推送指令处理失败:", err);
         }
-        await Pheme?.quote?.(e, "仓库推送这条指令没处理成功，稍后再发一次就行；一直不行的话看下后台日志。");
+        await Pheme?.quote?.(e, "没处理成功，稍后再试；一直不行就看下后台日志");
       }
 
       return true;

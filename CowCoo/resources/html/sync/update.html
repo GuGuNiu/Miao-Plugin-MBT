@@ -35,8 +35,7 @@
             font-style: normal;
             font-weight: 400;
             font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype'),
-            url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
         }
 
         @font-face {
@@ -299,6 +298,7 @@
         }
 
         .badge-update {
+            height: 20px;
             font-size: 10px;
             color: #ffffff;
             letter-spacing: 1.5px;
@@ -320,10 +320,41 @@
         }
 
         .badge-version {
-            background: #ffffff;
-            color: #16a34a;
-            letter-spacing: 0.5px;
-            border: 1.5px solid #bbf7d0;
+            --version-accent: #3b82f6;
+            --version-deep: #1e40af;
+            --version-soft: #eff6ff;
+            display: inline-flex;
+            align-items: stretch;
+            height: 20px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 var(--version-soft);
+            color: var(--version-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            line-height: 17px;
+            white-space: nowrap;
+        }
+
+        .badge-version::before {
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
         }
 
         
@@ -1875,7 +1906,7 @@
                             </div>
                             <div class="header-subtitle-row">
                                 <div class="mbt-badge badge-update">/UPDATE/</div>
-                                <div class="mbt-badge badge-version">v{{ Version }}</div>
+                                <div class="mbt-badge badge-version">{{ Version }}</div>
                             </div>
                         </div>
 

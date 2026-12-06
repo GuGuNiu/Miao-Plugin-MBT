@@ -1,6 +1,70 @@
 import path from "node:path";
 import { Resolve_Hades } from "./Hades.js";
 
+const Endpoint_Key_Bytes = Buffer.from("CwClp#7vN4qR9!xM2zL8pT", "utf8")
+const Endpoint_Magic_Mask = 0xa7
+const Endpoint_Mix_Seed = 0x6d2b79f5
+
+function Next_Endpoint_Word(stateRef) {
+  let word = stateRef.value >>> 0
+  word ^= word << 13
+  word ^= word >>> 17
+  word ^= word << 5
+  stateRef.value = (word >>> 0) || 1
+  return stateRef.value
+}
+
+function Init_Endpoint_State(seedByte, length) {
+  const mixed = (((seedByte + 1) * 0x9e3779b1) ^ (length * 0x85ebca6b) ^ Endpoint_Mix_Seed) >>> 0
+  return { value: mixed || 1 }
+}
+
+function Build_Endpoint_Mask_And_Perm(length, seedByte) {
+  const stateRef = Init_Endpoint_State(seedByte, length)
+  const keyLen = Endpoint_Key_Bytes.length
+  const masks = new Uint8Array(length)
+  for (let i = 0; i < length; i++) {
+    const step = Next_Endpoint_Word(stateRef) & 0xff
+    masks[i] = (step ^ Endpoint_Key_Bytes[(i + seedByte) % keyLen]) & 0xff
+  }
+  const perm = new Int32Array(length)
+  for (let i = 0; i < length; i++) perm[i] = i
+  for (let i = length - 1; i > 0; i--) {
+    const j = Next_Endpoint_Word(stateRef) % (i + 1)
+    const swap = perm[i]
+    perm[i] = perm[j]
+    perm[j] = swap
+  }
+  return { masks, perm }
+}
+
+function Unseal_Endpoint_Text(sealed) {
+  const token = Array.isArray(sealed) ? sealed.join("") : String(sealed ?? "")
+  if (!token) return ""
+  let raw
+  try {
+    raw = Buffer.from(token, "base64url")
+  } catch {
+    return ""
+  }
+  if (raw.length < 2) return ""
+  const seedByte = raw[0]
+  if (raw[1] !== ((seedByte ^ Endpoint_Magic_Mask) & 0xff)) return ""
+  const len = raw.length - 2
+  if (len === 0) return ""
+  const { masks, perm } = Build_Endpoint_Mask_And_Perm(len, seedByte)
+  const plain = Buffer.allocUnsafe(len)
+  for (let i = 0; i < len; i++) {
+    const byteVal = raw[2 + perm[i]]
+    const rot = ((i + seedByte) % 7) + 1
+    const unrot = ((byteVal >>> rot) | (byteVal << (8 - rot))) & 0xff
+    plain[i] = unrot ^ masks[i]
+  }
+  return plain.toString("utf8")
+}
+
+const Github_Host = Unseal_Endpoint_Text(["I4TD78cr", "Fwpd-MrH"])
+
 export function Tianshu(ctx = {}) {
   const { MiaoPluginMBT, Nomos, Ananke, DFC, Valid_Tags, toPosix, toFileUrl, getCore, HotModule } = ctx;
 
@@ -183,7 +247,7 @@ export function Tianshu(ctx = {}) {
       if (!remoteUrl) return "未知";
       const matchedProxy = DFC.F2Pool.find((p) => p.ClonePrefix && remoteUrl.startsWith(p.ClonePrefix));
       if (matchedProxy) return matchedProxy.name;
-      return remoteUrl.includes("github.com") ? "GitHub" : "未知";
+      return remoteUrl.includes(Github_Host) ? "GitHub" : "未知";
     }
 
     static async ScanSplashes(sourceDir) {

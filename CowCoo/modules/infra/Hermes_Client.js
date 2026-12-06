@@ -7,6 +7,70 @@ import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { Resolve_Hades } from "./Hades.js";
 
+const Endpoint_Key_Bytes = Buffer.from("CwClp#7vN4qR9!xM2zL8pT", "utf8")
+const Endpoint_Magic_Mask = 0xa7
+const Endpoint_Mix_Seed = 0x6d2b79f5
+
+function Next_Endpoint_Word(stateRef) {
+  let word = stateRef.value >>> 0
+  word ^= word << 13
+  word ^= word >>> 17
+  word ^= word << 5
+  stateRef.value = (word >>> 0) || 1
+  return stateRef.value
+}
+
+function Init_Endpoint_State(seedByte, length) {
+  const mixed = (((seedByte + 1) * 0x9e3779b1) ^ (length * 0x85ebca6b) ^ Endpoint_Mix_Seed) >>> 0
+  return { value: mixed || 1 }
+}
+
+function Build_Endpoint_Mask_And_Perm(length, seedByte) {
+  const stateRef = Init_Endpoint_State(seedByte, length)
+  const keyLen = Endpoint_Key_Bytes.length
+  const masks = new Uint8Array(length)
+  for (let i = 0; i < length; i++) {
+    const step = Next_Endpoint_Word(stateRef) & 0xff
+    masks[i] = (step ^ Endpoint_Key_Bytes[(i + seedByte) % keyLen]) & 0xff
+  }
+  const perm = new Int32Array(length)
+  for (let i = 0; i < length; i++) perm[i] = i
+  for (let i = length - 1; i > 0; i--) {
+    const j = Next_Endpoint_Word(stateRef) % (i + 1)
+    const swap = perm[i]
+    perm[i] = perm[j]
+    perm[j] = swap
+  }
+  return { masks, perm }
+}
+
+function Unseal_Endpoint_Text(sealed) {
+  const token = Array.isArray(sealed) ? sealed.join("") : String(sealed ?? "")
+  if (!token) return ""
+  let raw
+  try {
+    raw = Buffer.from(token, "base64url")
+  } catch {
+    return ""
+  }
+  if (raw.length < 2) return ""
+  const seedByte = raw[0]
+  if (raw[1] !== ((seedByte ^ Endpoint_Magic_Mask) & 0xff)) return ""
+  const len = raw.length - 2
+  if (len === 0) return ""
+  const { masks, perm } = Build_Endpoint_Mask_And_Perm(len, seedByte)
+  const plain = Buffer.allocUnsafe(len)
+  for (let i = 0; i < len; i++) {
+    const byteVal = raw[2 + perm[i]]
+    const rot = ((i + seedByte) % 7) + 1
+    const unrot = ((byteVal >>> rot) | (byteVal << (8 - rot))) & 0xff
+    plain[i] = unrot ^ masks[i]
+  }
+  return plain.toString("utf8")
+}
+
+const Gitcode_Host = Unseal_Endpoint_Text(["JIPlvGK1h", "pd4CL_-gA"])
+
 const Default_Max_Body_Bytes = 1024 * 1024;
 const Default_Max_Handshake_Bytes = 64 * 1024;
 const Default_Ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36";
@@ -21,6 +85,21 @@ const Backoff_Cap = 2000;
 const Breaker_Fails = 5;
 const Breaker_Cool = 30 * 1000;
 const Sample_Size = 256;
+const Traffic_Window_Ms = 30 * 1000;
+const Traffic_Sample_Cap = 32;
+const Traffic_Ewma_Alpha = 0.2;
+const Cold_Start_Rate_Bps = 32 * 1024;
+const Min_Chunk_Bytes = 256 * 1024;
+const Max_Chunk_Bytes = 4 * 1024 * 1024;
+const Cold_Start_Ttfb_Budget_Ms = 15 * 1000;
+const Min_Ttfb_Budget_Ms = 5 * 1000;
+const Max_Ttfb_Budget_Ms = 30 * 1000;
+const Min_Chunk_Timeout_Ms = 15 * 1000;
+const Max_Chunk_Timeout_Ms = 120 * 1000;
+const Eval_Epoch_Ms = 5 * 1000;
+const Min_Window_Limit = 1;
+const Max_Window_Limit = 8;
+const Retry_After_Cap_Sec = 30;
 const Pool_Limit = 8;
 const Pool_Ttl = 10 * 60 * 1000;
 const Agent_Opts = { keepAlive: true, keepAliveMsecs: 1000, maxSockets: 6, maxTotalSockets: 24, maxFreeSockets: 4, scheduling: "lifo", timeout: 30000 };
@@ -139,13 +218,30 @@ const Build_Decoder = (encoding) => {
   return false;
 };
 
+const Parse_Retry_After_Ms = (val, now = Date.now()) => {
+  const raw = Array.isArray(val) ? val[0] : val;
+  if (raw === undefined || raw === null || raw === "") return 0;
+  const trimmed = String(raw).trim();
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    if (!Number.isFinite(secs) || secs <= 0) return 0;
+    return Math.min(secs, Retry_After_Cap_Sec) * 1000;
+  }
+  const at = Date.parse(trimmed);
+  if (!Number.isFinite(at)) return 0;
+  const deltaSec = Math.ceil((at - now) / 1000);
+  if (deltaSec <= 0) return 0;
+  return Math.min(deltaSec, Retry_After_Cap_Sec) * 1000;
+};
+
 const Collect_Body_Limit = (stream, maxBodyBytes, asBuffer = false, headers = null) => {
   const bodyLimit = Resolve_Byte_Limit(maxBodyBytes, Default_Max_Body_Bytes);
   return new Promise((resolve, reject) => {
     const chunks = [];
     let totalBytes = 0;
     let settled = false;
-    const cleanup = () => {
+    let ended = false;
+    const clearListeners = () => {
       stream.off("data", onData);
       stream.off("end", onEnd);
       stream.off("error", onError);
@@ -155,13 +251,13 @@ const Collect_Body_Limit = (stream, maxBodyBytes, asBuffer = false, headers = nu
     const fail = (err) => {
       if (settled) return;
       settled = true;
-      cleanup();
+      clearListeners();
       reject(err);
     };
     const finish = () => {
       if (settled) return;
       settled = true;
-      cleanup();
+      clearListeners();
       const buffer = Buffer.concat(chunks);
       try {
         resolve(asBuffer ? buffer : Decode_Text(buffer, headers));
@@ -178,10 +274,18 @@ const Collect_Body_Limit = (stream, maxBodyBytes, asBuffer = false, headers = nu
       }
       chunks.push(chunk);
     };
-    const onEnd = () => finish();
+    const onEnd = () => {
+      ended = true;
+      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+      finish();
+    };
     const onError = (err) => fail(err);
     const onAborted = () => fail(Build_Limit_Error("E_Http_Aborted", "响应传输中断，已终止本次请求"));
-    const onClose = () => fail(Build_Limit_Error("E_Http_Aborted", "响应连接提前关闭，已终止本次请求"));
+    const onClose = () => {
+      if (settled) return;
+      if (!ended || stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应连接提前关闭，已终止本次请求"));
+      else finish();
+    };
     stream.on("data", onData);
     stream.on("end", onEnd);
     stream.on("error", onError);
@@ -196,7 +300,19 @@ const Collect_Decoded = (stream, decoder, maxBodyBytes, asBuffer, headers) => {
     const chunks = [];
     let totalBytes = 0;
     let settled = false;
+    let resEnded = false;
+    const clearListeners = () => {
+      decoder.off("data", onDecoderData);
+      decoder.off("end", onDecoderEnd);
+      decoder.off("error", onDecoderError);
+      stream.off("end", onStreamEnd);
+      stream.off("error", onStreamError);
+      stream.off("aborted", onStreamAborted);
+      stream.off("close", onStreamClose);
+    };
     const stop = () => {
+      clearListeners();
+      if (typeof stream.unpipe === "function") stream.unpipe(decoder);
       if (typeof stream.destroy === "function") stream.destroy();
       if (typeof decoder.destroy === "function") decoder.destroy();
     };
@@ -209,6 +325,7 @@ const Collect_Decoded = (stream, decoder, maxBodyBytes, asBuffer, headers) => {
     const finish = () => {
       if (settled) return;
       settled = true;
+      clearListeners();
       const buffer = Buffer.concat(chunks);
       try {
         resolve(asBuffer ? buffer : Decode_Text(buffer, headers));
@@ -216,15 +333,33 @@ const Collect_Decoded = (stream, decoder, maxBodyBytes, asBuffer, headers) => {
         reject(err);
       }
     };
-    decoder.on("data", (chunk) => {
+    const onDecoderData = (chunk) => {
       totalBytes += chunk.length;
       if (totalBytes > bodyLimit) return fail(Build_Limit_Error("E_Http_Body_Limit", `HTTP响应体超限(${totalBytes}/${bodyLimit})`));
       chunks.push(chunk);
-    });
-    decoder.on("end", finish);
-    decoder.on("error", (err) => fail(Build_Limit_Error("E_Http_Decompress_Failed", `响应解压没有完成: ${err.message}`)));
-    stream.on("error", (err) => fail(err));
-    stream.on("aborted", () => fail(Build_Limit_Error("E_Http_Aborted", "响应传输中断，已终止本次请求")));
+    };
+    const onDecoderEnd = () => {
+      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+      finish();
+    };
+    const onDecoderError = (err) => fail(Build_Limit_Error("E_Http_Decompress_Failed", `响应解压没有完成: ${err.message}`));
+    const onStreamEnd = () => {
+      resEnded = true;
+      if (stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+    };
+    const onStreamError = (err) => fail(err);
+    const onStreamAborted = () => fail(Build_Limit_Error("E_Http_Aborted", "响应传输中断，已终止本次请求"));
+    const onStreamClose = () => {
+      if (settled) return;
+      if (!resEnded || stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应连接提前关闭，已终止本次请求"));
+    };
+    decoder.on("data", onDecoderData);
+    decoder.on("end", onDecoderEnd);
+    decoder.on("error", onDecoderError);
+    stream.on("end", onStreamEnd);
+    stream.on("error", onStreamError);
+    stream.on("aborted", onStreamAborted);
+    stream.on("close", onStreamClose);
     stream.pipe(decoder);
   });
 };
@@ -366,12 +501,14 @@ const Tunnel_Watch = (raw, tlsSocket, opts) => {
 export function HermesClient(ctx = {}) {
   const { Hestia, Proteus, Nomos } = ctx;
   const Hades = Resolve_Hades(ctx);
+  const nowMs = typeof ctx.now === "function" ? ctx.now : Date.now;
   const pools = typeof ctx.getPools === "function" ? ctx.getPools() : new Map();
   const hosts = new Map();
   const retryBudget = new Map();
   const flight = new Map();
   const dnsCache = new Map();
   const uaCache = new Map();
+  const activeOps = new Set();
   const socksRest = new WeakMap();
   let blockV4 = null;
   let blockV6 = null;
@@ -458,7 +595,7 @@ export function HermesClient(ctx = {}) {
         return Build_Fail("E_Http_Target_Refused", "目标地址指向本机或内网，已拒绝访问", "guard", false);
       }
     } catch {
-      return Build_Fail("E_Http_Url_Invalid", "请求地址无法解析，请确认地址完整，例如 https://example.com/path", "guard", false);
+      return Build_Fail("E_Http_Url_Invalid", "地址没认出来，要填完整的链接，例如 https://example.com/path", "guard", false);
     }
     return null;
   };
@@ -732,7 +869,14 @@ export function HermesClient(ctx = {}) {
   const Build_Headers = async (target, opts, profile = "") => {
     const headers = {};
     if (opts.stealth) Object.assign(headers, buildStealthHeaders(target.href, opts));
-    for (const [key, value] of Object.entries(opts.headers || {})) headers[key] = value;
+    const setHeaderCI = (name, value) => {
+      const lower = name.toLowerCase();
+      for (const existing of Object.keys(headers)) {
+        if (existing.toLowerCase() === lower) delete headers[existing];
+      }
+      headers[name] = value;
+    };
+    for (const [key, value] of Object.entries(opts.headers || {})) setHeaderCI(key, value);
     const isHeaderSet = (name) => Object.keys(headers).some((key) => key.toLowerCase() === name);
     if (!isHeaderSet("host")) headers.Host = target.host;
     if (!isHeaderSet("user-agent") && !opts.skipUAPool) {
@@ -748,28 +892,258 @@ export function HermesClient(ctx = {}) {
     if (!isHeaderSet("connection")) headers.Connection = "keep-alive";
     if (opts.etag) headers["If-None-Match"] = opts.etag;
     if (opts.lastModified) headers["If-Modified-Since"] = opts.lastModified;
-    if (opts.body !== null && opts.body !== undefined && !isHeaderSet("content-length")) headers["Content-Length"] = String(Buffer.byteLength(opts.body));
+    if (opts.body !== null && opts.body !== undefined && typeof opts.body?.pipe !== "function" && !isHeaderSet("content-length")) {
+      headers["Content-Length"] = String(Buffer.byteLength(opts.body));
+    }
     return headers;
   };
 
+  const Create_Direction_Traffic = (now) => ({
+    samples: [],
+    rateEwma: null,
+    ttfbEwmaMs: null,
+    jitterEwmaMs: null,
+    lastActiveMs: null,
+    windowLimit: Min_Window_Limit,
+    active: 0,
+    waiters: [],
+    epochStart: now,
+    epochBytes: 0,
+    epochActiveMs: 0,
+    epochHadFault: false,
+    epochSaturated: false,
+    prevEpochThroughput: 0,
+    consecutiveGainWindows: 0
+  });
+
+  const Normalize_Direction = (direction) => (direction === "upload" ? "upload" : "download");
+
   const Host_State = (host) => {
     let slot = hosts.get(host);
+    const now = nowMs();
     if (!slot) {
-      slot = { requests: 0, success: 0, failures: 0, retries: 0, limited: 0, reused: 0, consecutive: 0, samples: [], last_code: null, last_at: 0, breaker: { state: "closed", at: 0 } };
+      slot = {
+        requests: 0,
+        success: 0,
+        failures: 0,
+        retries: 0,
+        limited: 0,
+        reused: 0,
+        consecutive: 0,
+        samples: [],
+        last_code: null,
+        last_at: 0,
+        breaker: { state: "closed", at: 0 },
+        traffic: {
+          download: Create_Direction_Traffic(now),
+          upload: Create_Direction_Traffic(now)
+        }
+      };
       hosts.set(host, slot);
     }
     if (hosts.size > 64) {
-      const entries = Array.from(hosts.entries()).sort((left, right) => left[1].last_at - right[1].last_at);
-      const overflow = entries.length - 64;
-      for (let index = 0; index < overflow; index += 1) hosts.delete(entries[index][0]);
+      const entries = Array.from(hosts.entries())
+        .filter(([, entry]) => entry.traffic.download.active === 0 && entry.traffic.upload.active === 0 && entry.traffic.download.waiters.length === 0 && entry.traffic.upload.waiters.length === 0)
+        .sort((left, right) => left[1].last_at - right[1].last_at);
+      const overflow = hosts.size - 64;
+      for (let index = 0; index < Math.min(overflow, entries.length); index += 1) hosts.delete(entries[index][0]);
     }
     return slot;
   };
 
+  const Prune_Traffic_Samples = (dir, now) => {
+    while (dir.samples.length > 0 && now - dir.samples[0].at > Traffic_Window_Ms) dir.samples.shift();
+    while (dir.samples.length > Traffic_Sample_Cap) dir.samples.shift();
+  };
+
+  const Drain_Gate = (dir) => {
+    while (dir.active < dir.windowLimit && dir.waiters.length > 0) {
+      const waiter = dir.waiters.shift();
+      waiter.wake();
+    }
+  };
+
+  const Eval_Traffic_Epoch = (dir, now) => {
+    if (now - dir.epochStart < Eval_Epoch_Ms) return;
+    if (dir.epochBytes > 0) {
+      const epochSec = Math.max(0.001, dir.epochActiveMs / 1000);
+      const throughput = dir.epochBytes / epochSec;
+      if (!dir.epochHadFault && dir.epochSaturated && dir.prevEpochThroughput > 0 && throughput >= dir.prevEpochThroughput * 1.1) {
+        dir.consecutiveGainWindows += 1;
+        if (dir.consecutiveGainWindows >= 2 && dir.windowLimit < Max_Window_Limit) {
+          dir.windowLimit = Math.min(Max_Window_Limit, dir.windowLimit * 2);
+          dir.consecutiveGainWindows = 0;
+          Drain_Gate(dir);
+        }
+      } else if (dir.prevEpochThroughput > 0 && throughput <= dir.prevEpochThroughput * 0.75) {
+        dir.windowLimit = Math.max(Min_Window_Limit, Math.floor(dir.windowLimit / 2));
+        dir.consecutiveGainWindows = 0;
+      } else if (dir.prevEpochThroughput > 0 && throughput < dir.prevEpochThroughput * 1.1) {
+        dir.consecutiveGainWindows = 0;
+      }
+      dir.prevEpochThroughput = throughput;
+    }
+    dir.epochStart = now;
+    dir.epochBytes = 0;
+    dir.epochActiveMs = 0;
+    dir.epochHadFault = false;
+    dir.epochSaturated = dir.active >= dir.windowLimit || dir.waiters.length > 0;
+  };
+
+  const Record_Ttfb = (host, direction, ttfbMs) => {
+    if (!Number.isFinite(ttfbMs) || ttfbMs < 0) return;
+    const slot = Host_State(host);
+    const dir = slot.traffic[Normalize_Direction(direction)];
+    dir.ttfbEwmaMs = dir.ttfbEwmaMs === null ? ttfbMs : Traffic_Ewma_Alpha * ttfbMs + (1 - Traffic_Ewma_Alpha) * dir.ttfbEwmaMs;
+  };
+
+  const isFaultOutcome = (status, errCode, hasRetryAfter = false) => {
+    const code = Number(status) || 0;
+    if (code === 408 || code === 429 || (code === 503 && hasRetryAfter)) return true;
+    return errCode === "E_Http_Total_Timeout" || errCode === "E_Http_Header_Timeout" || errCode === "E_Http_Idle_Timeout" || errCode === "E_Http_Connect_Timeout";
+  };
+
+  const Record_Transfer = (host, direction, info = {}) => {
+    const slot = Host_State(host);
+    const dir = slot.traffic[Normalize_Direction(direction)];
+    const now = nowMs();
+    Prune_Traffic_Samples(dir, now);
+    Eval_Traffic_Epoch(dir, now);
+    const bytes = Math.max(0, Number(info.bytes) || 0);
+    const activeMs = Number(info.activeMs) || 0;
+    if (bytes > 0) {
+      const durMs = Math.max(1, activeMs);
+      dir.samples.push({ at: now, bytes, activeMs: durMs });
+      Prune_Traffic_Samples(dir, now);
+      const sampleRate = bytes / (durMs / 1000);
+      dir.rateEwma = dir.rateEwma === null ? sampleRate : Traffic_Ewma_Alpha * sampleRate + (1 - Traffic_Ewma_Alpha) * dir.rateEwma;
+      if (dir.lastActiveMs !== null) {
+        const diff = Math.abs(durMs - dir.lastActiveMs);
+        dir.jitterEwmaMs = dir.jitterEwmaMs === null ? diff : Traffic_Ewma_Alpha * diff + (1 - Traffic_Ewma_Alpha) * dir.jitterEwmaMs;
+      }
+      dir.lastActiveMs = durMs;
+      dir.epochBytes += bytes;
+      dir.epochActiveMs += durMs;
+    }
+    if (info.fault) {
+      dir.epochHadFault = true;
+      dir.windowLimit = Math.max(Min_Window_Limit, Math.floor(dir.windowLimit / 2));
+      dir.consecutiveGainWindows = 0;
+    }
+  };
+
+  const Snapshot_Direction = (host, direction, dir, slot = null) => {
+    const now = nowMs();
+    const valid = dir ? dir.samples.filter((sample) => now - sample.at <= Traffic_Window_Ms).slice(-Traffic_Sample_Cap) : [];
+    let windowRateBps = Cold_Start_Rate_Bps;
+    let ewmaRateBps = Cold_Start_Rate_Bps;
+    let conservativeRateBps = Cold_Start_Rate_Bps;
+    if (valid.length > 0) {
+      let sumBytes = 0;
+      let sumMs = 0;
+      for (const sample of valid) {
+        sumBytes += sample.bytes;
+        sumMs += sample.activeMs;
+      }
+      windowRateBps = sumBytes / Math.max(0.001, sumMs / 1000);
+      ewmaRateBps = dir.rateEwma ?? windowRateBps;
+      conservativeRateBps = Math.max(Cold_Start_Rate_Bps, 0.75 * Math.min(ewmaRateBps, windowRateBps));
+    }
+    const chunkBytes = Math.round(Math.min(Max_Chunk_Bytes, Math.max(Min_Chunk_Bytes, 2 * conservativeRateBps)));
+    const ttfbBudgetMs = dir?.ttfbEwmaMs === null || dir?.ttfbEwmaMs === undefined ? Cold_Start_Ttfb_Budget_Ms : Math.min(Max_Ttfb_Budget_Ms, Math.max(Min_Ttfb_Budget_Ms, Math.round(2 * dir.ttfbEwmaMs)));
+    const jitterMs = dir?.jitterEwmaMs === null || dir?.jitterEwmaMs === undefined ? 0 : Math.round(dir.jitterEwmaMs);
+    const chunkTimeoutMs = Math.min(Max_Chunk_Timeout_Ms, Math.max(Min_Chunk_Timeout_Ms, Math.round(ttfbBudgetMs + (chunkBytes / conservativeRateBps) * 1000 + 2 * jitterMs)));
+    return {
+      host,
+      direction,
+      conservativeRateBps: Math.round(conservativeRateBps),
+      ewmaRateBps: Math.round(ewmaRateBps),
+      windowRateBps: Math.round(windowRateBps),
+      chunkBytes,
+      concurrency: dir ? dir.windowLimit : Min_Window_Limit,
+      ttfbBudgetMs,
+      jitterMs,
+      chunkTimeoutMs,
+      sampleCount: valid.length,
+      hasSamples: valid.length > 0,
+      breakerState: slot?.breaker?.state || "closed"
+    };
+  };
+
+  const getTrafficSnapshot = (target = "", direction = "download") => {
+    const dirName = Normalize_Direction(direction);
+    if (!target) return Snapshot_Direction("", dirName, null, null);
+    let host = String(target || "");
+    if (host.includes("://")) host = Host_Key(host);
+    const slot = hosts.get(host) || null;
+    return Snapshot_Direction(host, dirName, slot ? slot.traffic[dirName] : null, slot);
+  };
+
+  const Acquire_Host_Gate = (host, direction, signal) => {
+    if (signal?.aborted) {
+      return Promise.resolve({ acquired: false, error: From_Error(signal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "queue") });
+    }
+    const slot = Host_State(host);
+    const dir = slot.traffic[Normalize_Direction(direction)];
+    if (dir.active < dir.windowLimit) {
+      dir.active += 1;
+      if (dir.active >= dir.windowLimit) dir.epochSaturated = true;
+      let released = false;
+      return Promise.resolve({
+        acquired: true,
+        release: () => {
+          if (released) return;
+          released = true;
+          dir.active = Math.max(0, dir.active - 1);
+          Drain_Gate(dir);
+        }
+      });
+    }
+    dir.epochSaturated = true;
+    return new Promise((resolve) => {
+      let settled = false;
+      const waiter = {
+        wake: () => {
+          if (settled) return;
+          settled = true;
+          if (signal) signal.removeEventListener("abort", onAbort);
+          dir.active += 1;
+          if (dir.active >= dir.windowLimit) dir.epochSaturated = true;
+          let released = false;
+          resolve({
+            acquired: true,
+            release: () => {
+              if (released) return;
+              released = true;
+              dir.active = Math.max(0, dir.active - 1);
+              Drain_Gate(dir);
+            }
+          });
+        },
+        cancel: (err) => {
+          if (settled) return;
+          settled = true;
+          if (signal) signal.removeEventListener("abort", onAbort);
+          resolve({ acquired: false, error: From_Error(err || Build_Err("E_Http_Aborted", "请求已取消"), "queue") });
+        }
+      };
+      const onAbort = () => {
+        const idx = dir.waiters.indexOf(waiter);
+        if (idx >= 0) dir.waiters.splice(idx, 1);
+        waiter.cancel(signal?.reason || Build_Err("E_Http_Aborted", "请求已取消"));
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      dir.waiters.push(waiter);
+    });
+  };
+
   const Host_Note = (host, ok, result) => {
     const slot = Host_State(host);
+    const now = nowMs();
     slot.requests += 1;
-    slot.last_at = Date.now();
+    slot.last_at = now;
+    const ttfbMs = result?.timings?.firstByte;
+    if (Number.isFinite(ttfbMs) && ttfbMs >= 0) Record_Ttfb(host, "download", ttfbMs);
     if (ok) {
       slot.success += 1;
       slot.consecutive = 0;
@@ -787,23 +1161,28 @@ export function HermesClient(ctx = {}) {
     slot.consecutive += 1;
     slot.last_code = result?.status || result?.error?.code || null;
     if (result?.status === 429) slot.limited += 1;
+    const hasRetryAfter = Boolean(result?.headers?.["retry-after"]);
+    if (isFaultOutcome(result?.status, result?.error?.code, hasRetryAfter)) {
+      const dirName = result?.direction === "upload" ? "upload" : "download";
+      Record_Transfer(host, dirName, { bytes: 0, activeMs: 0, ok: false, fault: true, status: result?.status || 0 });
+    }
     const ratioOpen = slot.requests >= 10 && slot.failures / slot.requests >= 0.5;
     if (slot.breaker.state === "half" || slot.consecutive >= Breaker_Fails || ratioOpen) {
       slot.breaker.state = "open";
-      slot.breaker.at = Date.now();
+      slot.breaker.at = now;
     }
   };
 
   const isBreakerBlocked = (host) => {
     const slot = hosts.get(host);
     if (!slot || slot.breaker.state === "closed" || slot.breaker.state === "half") return false;
-    if (Date.now() - slot.breaker.at < Breaker_Cool) return true;
+    if (nowMs() - slot.breaker.at < Breaker_Cool) return true;
     slot.breaker.state = "half";
     return false;
   };
 
   const Budget_Take = (host) => {
-    const now = Date.now();
+    const now = nowMs();
     const slot = retryBudget.get(host) || { retry: 0, minute: 0, minute_at: now };
     if (now - slot.minute_at >= 60000) {
       slot.minute = 0;
@@ -820,7 +1199,21 @@ export function HermesClient(ctx = {}) {
     return allowed;
   };
 
+  const Track_Wire_Push = (res) => {
+    let wireBytes = 0;
+    const origPush = res.push.bind(res);
+    res.push = (chunk, encoding) => {
+      if (Buffer.isBuffer(chunk)) wireBytes += chunk.length;
+      else if (typeof chunk === "string") wireBytes += Buffer.byteLength(chunk, encoding || "utf8");
+      return origPush(chunk, encoding);
+    };
+    return () => wireBytes;
+  };
+
   const Dispatch_Response = (res, url, opts, redirects, finish, req) => {
+    const host = Host_Key(url);
+    const transferStarted = performance.now();
+    const readWireBytes = Track_Wire_Push(res);
     Store_Response_Cookies(url, res, opts);
     if (Redirect_Codes.has(Number(res.statusCode)) && res.headers.location && opts.followRedirects !== false) {
       res.resume();
@@ -832,11 +1225,69 @@ export function HermesClient(ctx = {}) {
         res.resume();
         return finish(Build_Fail("E_Http_Content_Encoding", `原始下载收到了 ${encoding} 压缩数据，已停止写入`, "response", false));
       }
+      let rawSettled = false;
+      let resEnded = false;
+      const gateCallbacks = new Set();
+      const settleStream = (ok, err = null) => {
+        if (rawSettled) return;
+        rawSettled = true;
+        res.off("end", onEnd);
+        res.off("close", onClose);
+        res.off("error", onError);
+        res.off("aborted", onAborted);
+        const fault = !ok && isFaultOutcome(res.statusCode, Error_Code_Of(err), Boolean(res.headers?.["retry-after"]));
+        Record_Transfer(host, "download", {
+          bytes: readWireBytes(),
+          activeMs: Math.max(1, performance.now() - transferStarted),
+          ok,
+          fault,
+          status: res.statusCode
+        });
+        for (const fn of gateCallbacks) fn();
+        gateCallbacks.clear();
+      };
+      const onEnd = () => {
+        resEnded = true;
+        settleStream(res.complete !== false);
+      };
+      const onClose = () => settleStream(resEnded && res.complete !== false);
+      const onError = (err) => settleStream(false, err);
+      const onAborted = () => settleStream(false);
+      res.on("end", onEnd);
+      res.on("close", onClose);
+      res.on("error", onError);
+      res.on("aborted", onAborted);
+      res._cowcooOnSettle = (fn) => {
+        if (rawSettled) fn();
+        else gateCallbacks.add(fn);
+      };
+      const hasRetryAfter = Boolean(res.headers?.["retry-after"]);
+      if (isFaultOutcome(res.statusCode, "", hasRetryAfter)) {
+        Record_Transfer(host, "download", { bytes: 0, activeMs: 0, ok: false, fault: true, status: res.statusCode });
+      }
       return finish({ success: true, status: res.statusCode, headers: res.headers, stream: res, finalUrl: url, notModified: res.statusCode === 304, attempts: 1 });
     }
     Collect_Response(res, opts)
-      .then((body) => finish({ success: true, status: res.statusCode, headers: res.headers, body, notModified: res.statusCode === 304, attempts: 1, finalUrl: url }))
+      .then((body) => {
+        const hasRetryAfter = Boolean(res.headers?.["retry-after"]);
+        const statusFault = isFaultOutcome(res.statusCode, "", hasRetryAfter);
+        Record_Transfer(host, "download", {
+          bytes: readWireBytes(),
+          activeMs: Math.max(1, performance.now() - transferStarted),
+          ok: !statusFault,
+          fault: statusFault,
+          status: res.statusCode
+        });
+        finish({ success: true, status: res.statusCode, headers: res.headers, body, notModified: res.statusCode === 304, attempts: 1, finalUrl: url });
+      })
       .catch((err) => {
+        Record_Transfer(host, "download", {
+          bytes: readWireBytes(),
+          activeMs: Math.max(1, performance.now() - transferStarted),
+          ok: false,
+          fault: isFaultOutcome(res.statusCode, Error_Code_Of(err), Boolean(res.headers?.["retry-after"])),
+          status: res.statusCode
+        });
         if (!req.destroyed) req.destroy();
         finish(From_Error(err, "body"));
       });
@@ -866,7 +1317,7 @@ export function HermesClient(ctx = {}) {
       nextOptions.method = "GET";
       nextOptions.body = null;
     }
-    return request(nextUrl, nextOptions, redirects + 1);
+    return request(nextUrl, nextOptions, redirects + 1, { holdGate: true, signal: opts.opSignal });
   };
 
   const Read_Exact = (socket, size, timeout, signal, maxHandshakeBytes) => {
@@ -877,7 +1328,7 @@ export function HermesClient(ctx = {}) {
     return new Promise((resolve, reject) => {
       let settled = false;
       let timer = null;
-      const cleanupHandlers = () => {
+      const clearListeners = () => {
         if (timer) clearTimeout(timer);
         socket.off("data", onData);
         socket.off("error", onError);
@@ -887,7 +1338,7 @@ export function HermesClient(ctx = {}) {
       const fail = (err) => {
         if (settled) return;
         settled = true;
-        cleanupHandlers();
+        clearListeners();
         reject(err);
       };
       const succeed = () => {
@@ -896,7 +1347,7 @@ export function HermesClient(ctx = {}) {
         const out = buffer.slice(0, size);
         const rest = buffer.slice(size);
         if (rest.length) socksRest.set(socket, rest);
-        cleanupHandlers();
+        clearListeners();
         socket.pause();
         resolve(out);
       };
@@ -961,44 +1412,103 @@ export function HermesClient(ctx = {}) {
       });
       socket.on("error", reject);
       socket.once("close", clearConnectWatch);
-      connectTimer = setTimeout(() => socket.destroy(Build_Err("E_Http_Connect_Timeout", "代理连接超时，请检查代理是否可用")), timeout);
+      connectTimer = setTimeout(() => socket.destroy(Build_Err("E_Http_Connect_Timeout", "代理没连上，看看代理设置对不对")), timeout);
       connectTimer.unref?.();
       if (signal?.aborted) onAbort();
       else signal?.addEventListener("abort", onAbort, { once: true });
     });
 
+  const Write_Request_Body = (req, opts, host) => {
+    const body = opts.body;
+    if (body === null || body === undefined) {
+      req.end();
+      return;
+    }
+    const uploadStart = performance.now();
+    let uploadedBytes = 0;
+    let settled = false;
+    const settleUpload = (ok, err = null) => {
+      if (settled) return;
+      settled = true;
+      req.off("finish", onFinish);
+      req.off("error", onError);
+      req.off("close", onClose);
+      const fault = !ok && isFaultOutcome(0, Error_Code_Of(err), false);
+      Record_Transfer(host, "upload", {
+        bytes: uploadedBytes,
+        activeMs: Math.max(1, performance.now() - uploadStart),
+        ok,
+        fault
+      });
+    };
+    const onFinish = () => {
+      if (typeof body?.pipe !== "function") uploadedBytes = Buffer.isBuffer(body) ? body.length : Buffer.byteLength(String(body));
+      settleUpload(true);
+    };
+    const onError = (err) => settleUpload(false, err);
+    const onClose = () => {
+      if (!settled) settleUpload(Boolean(req.writableFinished));
+    };
+    req.on("finish", onFinish);
+    req.on("error", onError);
+    req.on("close", onClose);
+    if (typeof body?.pipe === "function") {
+      const onData = (chunk) => {
+        uploadedBytes += Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+      };
+      const onStreamError = (err) => {
+        body.off("data", onData);
+        if (!req.destroyed) req.destroy(err);
+      };
+      body.on("data", onData);
+      body.once("end", () => body.off("data", onData));
+      body.once("error", onStreamError);
+      body.pipe(req);
+      return;
+    }
+    req.end(body);
+  };
+
   const Http_Via_Proxy = (url, opts, proxy, redirects) =>
     new Promise((resolve) => {
       const target = new URL(url);
+      const started = performance.now();
+      const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
       const headers = { ...opts.headers, Host: target.host };
       if (proxy?.auth) headers["Proxy-Authorization"] = `Basic ${Buffer.from(String(proxy.auth)).toString("base64")}`;
       let settled = false;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        timings.total = Math.round(performance.now() - started);
+        if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
       };
       const req = http.request({ host: proxy.host, port: proxy.port, method: opts.method, timeout: opts.idleTimeout, headers, path: url, family: opts.family, signal: opts.signal }, (res) => {
+        timings.firstByte = Math.round(performance.now() - started);
         if (res.statusCode === 407) {
           res.resume();
-          return finish(Build_Fail("E_Http_Proxy_Auth", "代理需要身份校验，请检查代理账号与密码", "connect", false));
+          return finish(Build_Fail("E_Http_Proxy_Auth", "代理要账号密码，看看代理账号和密码填得对不对", "connect", false));
         }
         return Dispatch_Response(res, url, opts, redirects, finish, req);
       });
       req.on("error", (err) => finish(From_Error(err, "connect")));
       req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
-      if (opts.body === null || opts.body === undefined) req.end();
-      else req.end(opts.body);
+      Write_Request_Body(req, opts, Host_Key(url));
     });
 
   const Https_Via_Proxy = (url, opts, proxy, redirects) =>
     new Promise((resolve) => {
       const target = new URL(url);
+      const started = performance.now();
+      const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
       const targetPort = target.port ? Number(target.port) : 443;
       let settled = false;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        timings.total = Math.round(performance.now() - started);
+        if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
       };
       const connectHeaders = { Host: `${target.hostname}:${targetPort}`, Connection: "keep-alive", "Proxy-Connection": "keep-alive" };
@@ -1013,9 +1523,10 @@ export function HermesClient(ctx = {}) {
         signal: opts.signal
       });
       connectReq.on("connect", (res, socket) => {
+        timings.connect = Math.round(performance.now() - started);
         if (res.statusCode === 407) {
           socket.destroy();
-          return finish(Build_Fail("E_Http_Proxy_Auth", "代理需要身份校验，请检查代理账号与密码", "connect", false));
+          return finish(Build_Fail("E_Http_Proxy_Auth", "代理要账号密码，看看代理账号和密码填得对不对", "connect", false));
         }
         if (res.statusCode !== 200) {
           socket.destroy();
@@ -1024,6 +1535,9 @@ export function HermesClient(ctx = {}) {
         const tlsSocket = tls.connect({ socket, servername: target.hostname, ...(opts.tls || {}) });
         Tunnel_Watch(socket, tlsSocket, opts);
         socket.resume();
+        tlsSocket.once("secureConnect", () => {
+          timings.tls = Math.round(performance.now() - started);
+        });
         tlsSocket.once("error", (err) => finish(From_Error(err, "tls")));
         const req = https.request(
           {
@@ -1037,36 +1551,46 @@ export function HermesClient(ctx = {}) {
             timeout: opts.idleTimeout,
             signal: opts.signal
           },
-          (res2) => Dispatch_Response(res2, url, opts, redirects, finish, req)
+          (res2) => {
+            timings.firstByte = Math.round(performance.now() - started);
+            return Dispatch_Response(res2, url, opts, redirects, finish, req);
+          }
         );
         req.on("error", (err) => finish(From_Error(err, "connect")));
         req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
         if (opts.signal?.aborted) return finish(From_Error(Build_Err("E_Http_Aborted", "请求已取消"), "abort"));
-        if (opts.body === null || opts.body === undefined) req.end();
-        else req.end(opts.body);
+        Write_Request_Body(req, opts, Host_Key(url));
       });
       connectReq.on("error", (err) => finish(From_Error(err, "connect")));
-      connectReq.on("timeout", () => connectReq.destroy(Build_Err("E_Http_Connect_Timeout", "代理连接超时，请检查代理是否可用")));
+      connectReq.on("timeout", () => connectReq.destroy(Build_Err("E_Http_Connect_Timeout", "代理没连上，看看代理设置对不对")));
       connectReq.end();
     });
 
   const Via_Socks = (url, opts, proxy, redirects, isHttp) =>
     new Promise(async (resolve) => {
+      const started = performance.now();
+      const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
       let settled = false;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        timings.total = Math.round(performance.now() - started);
+        if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
       };
       try {
         const target = new URL(url);
         const port = target.port ? Number(target.port) : isHttp ? 80 : 443;
         const rawSocket = await Socks_Connect(target.hostname, port, proxy, opts.connectTimeout, opts.signal, opts.max_handshake_bytes);
+        timings.connect = Math.round(performance.now() - started);
         let connSocket = rawSocket;
         if (!isHttp) {
           const tlsSocket = tls.connect({ socket: rawSocket, servername: target.hostname, ...(opts.tls || {}) });
           Tunnel_Watch(rawSocket, tlsSocket, opts);
           rawSocket.resume();
+          tlsSocket.once("secureConnect", () => {
+            timings.tls = Math.round(performance.now() - started);
+          });
           tlsSocket.once("error", (err) => finish(From_Error(err, "tls")));
           connSocket = tlsSocket;
         }
@@ -1083,12 +1607,14 @@ export function HermesClient(ctx = {}) {
             timeout: opts.idleTimeout,
             signal: opts.signal
           },
-          (res) => Dispatch_Response(res, url, opts, redirects, finish, req)
+          (res) => {
+            timings.firstByte = Math.round(performance.now() - started);
+            return Dispatch_Response(res, url, opts, redirects, finish, req);
+          }
         );
         req.on("error", (err) => finish(From_Error(err, "connect")));
         req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
-        if (opts.body === null || opts.body === undefined) req.end();
-        else req.end(opts.body);
+        Write_Request_Body(req, opts, Host_Key(url));
       } catch (err) {
         finish(From_Error(err, "connect"));
       }
@@ -1165,7 +1691,7 @@ export function HermesClient(ctx = {}) {
               body: null,
               notModified: false,
               attempts: 1,
-              error: { code: "E_Http_Gitcode_Gate", message: "目标站点返回 418，请稍后重试", phase: "response", retriable: true }
+              error: { code: "E_Http_Gitcode_Gate", message: "站点这会儿限流了，过会儿再试", phase: "response", retriable: true }
             });
           }
           return Dispatch_Response(res, url, opts, redirects, finish, req);
@@ -1183,7 +1709,7 @@ export function HermesClient(ctx = {}) {
             });
           }
           const timer = setTimeout(() => {
-            req.destroy(Build_Err("E_Http_Connect_Timeout", `连接超时(${Math.round(opts.connectTimeout / 1000)}s)，请检查网络或代理设置`));
+            req.destroy(Build_Err("E_Http_Connect_Timeout", `连了 ${Math.round(opts.connectTimeout / 1000)}s 一直没连上，看看网络或代理设置`));
           }, opts.connectTimeout);
           timer.unref?.();
           const clear = () => clearTimeout(timer);
@@ -1205,8 +1731,7 @@ export function HermesClient(ctx = {}) {
       }, Math.min(opts.headerTimeout, opts.timeout));
       headerTimer.unref?.();
 
-      if (opts.body === null || opts.body === undefined) req.end();
-      else req.end(opts.body);
+      Write_Request_Body(req, opts, Host_Key(url));
     });
   };
 
@@ -1215,13 +1740,13 @@ export function HermesClient(ctx = {}) {
     try {
       target = new URL(url);
     } catch {
-      return Build_Fail("E_Http_Url_Invalid", "请求地址无法解析，请确认地址完整，例如 https://example.com/path", "parse", false);
+      return Build_Fail("E_Http_Url_Invalid", "地址没认出来，要填完整的链接，例如 https://example.com/path", "parse", false);
     }
     if (target.protocol !== "http:" && target.protocol !== "https:") {
       return Build_Fail("E_Http_Protocol_Refused", `仅支持 http 与 https 地址，当前地址以 ${target.protocol} 开头`, "parse", false);
     }
     const isHttp = target.protocol === "http:";
-    const isGitcode = url.includes("gitcode.com");
+    const isGitcode = url.includes(Gitcode_Host);
     const controller = new AbortController();
     const signals = [controller.signal];
     let timer = null;
@@ -1233,6 +1758,7 @@ export function HermesClient(ctx = {}) {
       signals.push(AbortSignal.timeout(opts.timeout));
     }
     if (opts.signal) signals.push(opts.signal);
+    if (opts.opSignal) signals.push(opts.opSignal);
     const budgetSignal = AbortSignal.any(signals);
     try {
       const lookup = opts.allowPrivate ? null : await Lookup_Pinned(target.hostname);
@@ -1247,7 +1773,7 @@ export function HermesClient(ctx = {}) {
         tls: Tls_Profiles[route.profile] || Tls_Profiles.native
       };
       if (route.useProxy) return await Proxy_Request(url, sendOpts, route.proxy, redirects);
-      sendOpts.agent = Acquire_Agent(isHttp, route.profile);
+      sendOpts.agent = opts.agent || Acquire_Agent(isHttp, route.profile);
       return await Send_Direct(url, target, sendOpts, redirects, isGitcode);
     } catch (err) {
       return From_Error(err, "connect");
@@ -1256,12 +1782,29 @@ export function HermesClient(ctx = {}) {
     }
   };
 
+  const Sleep_Abortable = (ms, signal) =>
+    new Promise((resolve) => {
+      if (signal?.aborted) return resolve(false);
+      const onAbort = () => {
+        clearTimeout(timer);
+        resolve(false);
+      };
+      const timer = setTimeout(() => {
+        if (signal) signal.removeEventListener("abort", onAbort);
+        resolve(true);
+      }, Math.max(0, ms));
+      timer.unref?.();
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    });
+
   const Run_With_Retry = async (url, opts, redirects) => {
     const host = Host_Key(url);
     const maxAttempts = opts.retries + 1;
+    const sleepSignal = opts.opSignal && opts.signal ? AbortSignal.any([opts.opSignal, opts.signal]) : opts.signal || opts.opSignal || null;
     let attempt = 0;
     let result = null;
     while (attempt < maxAttempts) {
+      if (sleepSignal?.aborted) return From_Error(sleepSignal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort");
       if (isBreakerBlocked(host)) {
         const open = Build_Fail("E_Http_Breaker_Open", `${host} 连续失败，先暂停访问，30s 后再放一个请求试试`, "breaker", false);
         open.attempts = attempt;
@@ -1277,27 +1820,15 @@ export function HermesClient(ctx = {}) {
       const isReplayable = opts.retryOnPost || opts.method === "GET" || opts.method === "HEAD" || opts.method === "OPTIONS";
       if (!isReplayable || !Budget_Take(host)) return result;
       Host_State(host).retries += 1;
-      const val = result?.headers?.["retry-after"];
-      let retryAfter = 0;
-      if (val) {
-        const secs = Number(val);
-        if (Number.isFinite(secs) && secs > 0) retryAfter = Math.min(secs, 30);
-        else {
-          const at = Date.parse(String(val));
-          if (Number.isFinite(at)) retryAfter = Math.max(0, Math.min(30, Math.ceil((at - Date.now()) / 1000)));
-        }
-      }
-      const delayMs = retryAfter > 0 ? retryAfter * 1000 : Math.round(Math.random() * Math.min(Backoff_Cap, Backoff_Base * 2 ** (attempt - 1)));
-      await new Promise((resolve) => {
-        const t = setTimeout(resolve, delayMs);
-        t.unref?.();
-      });
+      const retryAfterMs = Parse_Retry_After_Ms(result?.headers?.["retry-after"], nowMs());
+      const delayMs = retryAfterMs > 0 ? retryAfterMs : Math.round(Math.random() * Math.min(Backoff_Cap, Backoff_Base * 2 ** (attempt - 1)));
+      const waited = await Sleep_Abortable(delayMs, sleepSignal);
+      if (!waited) return From_Error(sleepSignal?.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort");
     }
     return result;
   };
 
-  const Normalize_Options = (options = {}) => {
-    const timeout = Num_Or(options.timeout, Default_Timeout);
+  const Normalize_Options = (options = {}, url = "", internal = null) => {
     const headers = {};
     for (const [name, value] of Object.entries(options.headers || {})) {
       if (value === undefined || value === null) continue;
@@ -1308,18 +1839,42 @@ export function HermesClient(ctx = {}) {
       body = JSON.stringify(body);
       if (!Object.keys(headers).some((name) => /^content-type$/i.test(name))) headers["Content-Type"] = "application/json; charset=utf-8";
     }
+    const direction = body !== null && body !== undefined ? "upload" : "download";
+    const snapshot = url ? getTrafficSnapshot(url, direction) : null;
+    const hasTimeout = options.timeout !== undefined && options.timeout !== null && Number.isFinite(Number(options.timeout)) && Number(options.timeout) > 0;
+    const hasConnect = options.connectTimeout !== undefined && options.connectTimeout !== null && Number.isFinite(Number(options.connectTimeout)) && Number(options.connectTimeout) > 0;
+    const hasHeader = options.headerTimeout !== undefined && options.headerTimeout !== null && Number.isFinite(Number(options.headerTimeout)) && Number(options.headerTimeout) > 0;
+    const hasIdle = options.idleTimeout !== undefined && options.idleTimeout !== null && Number.isFinite(Number(options.idleTimeout)) && Number(options.idleTimeout) > 0;
+    const dynamicBudget = snapshot?.chunkTimeoutMs || Default_Timeout;
+    const ttfbBudget = snapshot?.ttfbBudgetMs || Default_Header_Timeout;
+    let timeout;
+    if (hasTimeout) timeout = Number(options.timeout);
+    else {
+      const explicitMax = Math.max(
+        hasConnect ? Number(options.connectTimeout) : 0,
+        hasHeader ? Number(options.headerTimeout) : 0,
+        hasIdle ? Number(options.idleTimeout) : 0
+      );
+      timeout = Math.max(dynamicBudget, explicitMax);
+    }
+    const connectTimeout = hasConnect ? (hasTimeout ? Math.min(Number(options.connectTimeout), timeout) : Number(options.connectTimeout)) : Math.min(Default_Connect_Timeout, timeout);
+    const headerTimeout = hasHeader ? (hasTimeout ? Math.min(Number(options.headerTimeout), timeout) : Number(options.headerTimeout)) : Math.min(ttfbBudget, timeout);
+    const idleTimeout = hasIdle ? (hasTimeout ? Math.min(Number(options.idleTimeout), timeout) : Number(options.idleTimeout)) : Math.min(dynamicBudget, timeout);
     const retries = Number.isInteger(options.retries) && options.retries > 0 ? Math.min(options.retries, Max_Retries) : 0;
     return {
       ...options,
       raw: options,
+      direction,
+      opSignal: internal?.signal || null,
+      holdGate: Boolean(internal?.holdGate),
       timeout,
       retries,
       method: String(options.method || "GET").toUpperCase(),
       headers,
       body,
-      connectTimeout: Math.min(Num_Or(options.connectTimeout, Default_Connect_Timeout), timeout),
-      headerTimeout: Math.min(Num_Or(options.headerTimeout, Default_Header_Timeout), timeout),
-      idleTimeout: Math.min(Num_Or(options.idleTimeout, Default_Idle_Timeout), timeout),
+      connectTimeout,
+      headerTimeout,
+      idleTimeout,
       max_body_bytes: Resolve_Byte_Limit(options.max_body_bytes ?? options.maxBodyBytes, Default_Max_Body_Bytes),
       max_handshake_bytes: Resolve_Byte_Limit(options.max_handshake_bytes ?? options.maxHandshakeBytes, Default_Max_Handshake_Bytes),
       asBuffer: Boolean(options.buffer || options.binary)
@@ -1369,18 +1924,64 @@ export function HermesClient(ctx = {}) {
     return `${url}|${crypto.createHash("sha256").update(fingerprint).digest("hex")}`;
   };
 
-  const request = async (url, options = {}, redirects = 0) => {
-    const opts = Normalize_Options(options);
+  const request = async (url, options = {}, redirects = 0, internal = null) => {
+    const opCtrl = internal?.signal ? null : new AbortController();
+    const opts = Normalize_Options(options, url, internal || (opCtrl ? { signal: opCtrl.signal, holdGate: false } : null));
     if (redirects > Max_Redirects) return Build_Fail("E_Http_Redirect_Limit", `重定向次数超过 ${Max_Redirects} 次，已停止`, "redirect", false);
     if (!opts.allowPrivate) {
       const blocked = Block_Private(url);
       if (blocked) return blocked;
     }
     const key = Flight_Key(url, opts, redirects);
-    if (!key) return Run_With_Retry(url, opts, redirects);
-    const running = flight.get(key);
-    if (running) return running;
-    const task = Run_With_Retry(url, opts, redirects);
+    if (key) {
+      const running = flight.get(key);
+      if (running) return running;
+    }
+    const execute = async () => {
+      const host = Host_Key(url);
+      let gate = null;
+      let opEntry = null;
+      let gateHandedOff = false;
+      try {
+        if (!opts.holdGate && redirects === 0) {
+          const gateSignal = opts.opSignal && opts.signal ? AbortSignal.any([opts.opSignal, opts.signal]) : opts.signal || opts.opSignal || null;
+          gate = await Acquire_Host_Gate(host, opts.direction, gateSignal);
+          if (!gate.acquired) return gate.error;
+        }
+        if (opCtrl) {
+          let settleOp;
+          const donePromise = new Promise((resolve) => {
+            settleOp = resolve;
+          });
+          opEntry = {
+            abort: (reason) => opCtrl.abort(Build_Err("E_Http_Aborted", String(reason || "请求已取消"))),
+            donePromise,
+            settle: settleOp
+          };
+          activeOps.add(opEntry);
+        }
+        const res = await Run_With_Retry(url, opts, redirects);
+        if (gate?.release && opts.streamRaw && res?.success && res?.stream && typeof res.stream._cowcooOnSettle === "function") {
+          gateHandedOff = true;
+          res.stream._cowcooOnSettle(() => {
+            gate.release();
+            if (opEntry) {
+              activeOps.delete(opEntry);
+              opEntry.settle();
+            }
+          });
+        }
+        return res;
+      } finally {
+        if (gate?.release && !gateHandedOff) gate.release();
+        if (opEntry && !gateHandedOff) {
+          activeOps.delete(opEntry);
+          opEntry.settle();
+        }
+      }
+    };
+    if (!key) return execute();
+    const task = execute();
     flight.set(key, task);
     try {
       return await task;
@@ -1389,17 +1990,56 @@ export function HermesClient(ctx = {}) {
     }
   };
 
-  const cleanup = () => {
+  const cleanup = async (options = {}) => {
+    const timeoutMs = Num_Or(options?.timeoutMs, 2000);
+    let cancelled = 0;
+    for (const slot of hosts.values()) {
+      for (const dir of [slot.traffic.download, slot.traffic.upload]) {
+        while (dir.waiters.length > 0) {
+          const waiter = dir.waiters.shift();
+          cancelled += 1;
+          waiter.cancel(Build_Err("E_Http_Aborted", "网络客户端正在清理，请求已取消"));
+        }
+      }
+    }
+    const pending = [];
+    for (const op of Array.from(activeOps)) {
+      cancelled += 1;
+      try {
+        op.abort("Hermes_Cleanup");
+      } catch {}
+      pending.push(op.donePromise);
+    }
+    for (const key of Array.from(pools.keys())) Release_Agent(key);
+    pools.clear();
+    if (pending.length > 0 && timeoutMs > 0) {
+      let timer = null;
+      await Promise.race([
+        Promise.allSettled(pending),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, timeoutMs);
+          timer.unref?.();
+        })
+      ]);
+      if (timer) clearTimeout(timer);
+    }
+    const remaining = activeOps.size;
     flight.clear();
     hosts.clear();
     retryBudget.clear();
     dnsCache.clear();
     uaCache.clear();
-    for (const key of Array.from(pools.keys())) Release_Agent(key);
-    pools.clear();
+    return {
+      stopped: remaining === 0,
+      closed: remaining === 0 && pools.size === 0,
+      socketsDone: remaining === 0 && pools.size === 0,
+      cancelled,
+      remaining,
+      failed: remaining > 0 ? [`hermes_in_flight:${remaining}`] : []
+    };
   };
 
-  const HermesClientSource = { request, createCookieJar, buildStealthHeaders, cleanup };
+  const HermesClientSource = { request, createCookieJar, buildStealthHeaders, getTrafficSnapshot, cleanup };
   return HermesClientSource;
 }
 

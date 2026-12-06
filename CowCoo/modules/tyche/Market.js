@@ -79,7 +79,7 @@ const Default_Board_Map = { cn: "all", us: "us", hk: "hk" };
 
 export class Market {
   constructor(options = {}) {
-    const { enabledList = ["cn", "us", "hk"], defaultMarket = "cn" } = options;
+    const { enabledList = ["cn", "us"], defaultMarket = "cn" } = options;
     this._Enabled = enabledList.filter((id) => !!Market_Profiles[id]);
     if (this._Enabled.length === 0) this._Enabled = ["cn"];
     this._Default = this._Enabled.includes(defaultMarket) ? defaultMarket : this._Enabled[0];
@@ -131,11 +131,38 @@ export class Market {
 
   matchBoard(code, boardId) {
     const board = this.boardOf(boardId);
-    if (!board) return true;
+    if (!board) return false;
     const text = String(code || "").toLowerCase();
+    if (!text) return false;
     if (board.excludeList.some((prefix) => text.startsWith(prefix))) return false;
-    if (board.includeList.length === 0) return true;
-    return board.includeList.some((prefix) => text.startsWith(prefix));
+    if (board.includeList.length > 0) return board.includeList.some((prefix) => text.startsWith(prefix));
+    const prefixList = Market_Profiles[board.market]?.prefixList ?? [];
+    if (prefixList.some((prefix) => text.startsWith(prefix))) return true;
+    return board.market === "cn" && /^\d{6}$/.test(text);
+  }
+
+  validateSelection(selection = {}) {
+    const reqMarket = String(selection.market ?? "").trim().toLowerCase();
+    const reqBoard = String(selection.board ?? "").trim().toLowerCase();
+    const reqUniverse = String(selection.universe ?? "").trim().toLowerCase();
+    const resolvedMarket = reqMarket || this._Default;
+    if (!this.isSupported(resolvedMarket)) {
+      return { ok: false, reason: "invalid_market", market: resolvedMarket, message: "该市场当前未开启" };
+    }
+    const resolvedBoard = reqBoard || Default_Board_Map[resolvedMarket] || "all";
+    const boardInfo = this.boardOf(resolvedBoard);
+    if (!boardInfo || boardInfo.market !== resolvedMarket) {
+      return { ok: false, reason: "invalid_board", market: resolvedMarket, board: resolvedBoard, message: "板块与市场不匹配" };
+    }
+    if (reqUniverse && reqUniverse !== "all") {
+      if ((reqUniverse === "ndx100" || reqUniverse === "sp500") && resolvedMarket !== "us") {
+        return { ok: false, reason: "invalid_universe", market: resolvedMarket, universe: reqUniverse, message: "指数成分域与市场不匹配" };
+      }
+      if (!["ndx100", "sp500", "top500", "top200", "top100"].includes(reqUniverse)) {
+        return { ok: false, reason: "invalid_universe", market: resolvedMarket, universe: reqUniverse, message: "股票范围参数不支持" };
+      }
+    }
+    return { ok: true, market: resolvedMarket, board: resolvedBoard, universe: reqUniverse };
   }
 
   boardLabelOf(id) {

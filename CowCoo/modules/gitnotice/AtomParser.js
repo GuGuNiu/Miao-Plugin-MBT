@@ -102,13 +102,15 @@ export function Parse_Atom_Entries(atomXml = "") {
 
     const images = Extract_Image_Urls(content);
     const plainContent = Strip_Html_Tags(content);
+    const parsedTime = updated ? new Date(updated).getTime() : 0;
+    const updatedAt = Number.isFinite(parsedTime) && parsedTime > 0 ? parsedTime : 0;
 
     entries.push({
       id,
       sha: sha ? sha.slice(0, 15) : "",
       fullSha: sha || "",
       title: Strip_Html_Tags(title),
-      updatedAt: updated ? new Date(updated).getTime() : Date.now(),
+      updatedAt,
       author: authorName,
       avatarUrl,
       link,

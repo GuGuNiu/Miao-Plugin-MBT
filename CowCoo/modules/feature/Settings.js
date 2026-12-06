@@ -188,6 +188,16 @@ export function Settings(ctx = {}) {
 
   const Setting_Rule_Map = new Map(Setting_Rule_List.map((rule) => [rule.key.toLowerCase(), rule]));
   const Setting_Sub_Reg = new RegExp(`^#咕咕牛设置(${Setting_Rule_List.map((rule) => rule.key).join("|")})(开启|关闭|[0-9M]+(?:\\+[0-9M]+)?)$`, "i");
+  const Validate_Setting_Value = (key, value) => {
+    const strategy = Setting_Rule_Map.get(String(key ?? "").toLowerCase());
+    if (!strategy || typeof value !== "string") return false;
+    try {
+      strategy.parse(value);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   async function MBTOpsDeck(e, StatusMsg = "", rawLogger = Hades) {
     const logger = Resolve_Hades(ctx, rawLogger);
@@ -355,7 +365,7 @@ export function Settings(ctx = {}) {
     return true;
   }
 
-  return { MBTOpsDeck, RouteOpsHub, MutateSubState };
+  return { MBTOpsDeck, RouteOpsHub, MutateSubState, Validate_Setting_Value };
 }
 
 export default { Settings };

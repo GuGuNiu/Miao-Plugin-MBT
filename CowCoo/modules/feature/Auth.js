@@ -158,7 +158,6 @@ export function Auth(ctx = {}) {
         }
         return { ok: true, seed: state.seed, reused: true, fingerprint: fingerprintOf(state.seed) };
       }
-      if (existing.corrupt) warnOnce("seed:corrupt", `CowStudio 密钥文件损坏，将重新生成: ${existing.reason}`);
     }
 
     const seed = crypto.randomBytes(Seed_Bytes).toString("hex");

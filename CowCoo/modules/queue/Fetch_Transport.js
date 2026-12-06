@@ -1,6 +1,9 @@
 import { statfs } from "node:fs/promises";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Repo_Path_Of, Platform_Of, Mirror_Clone_Url } from "../infra/Primitives.js";
 import { Resolve_Hades } from "../infra/Hades.js";
+
+const Gh_Raw_Base = Unseal_Text(["YcZ_gm7-WKQaq37z", "RCyakBixTfmCu3sv", "vSkDm5lZfDTqoMdQ"]);
 
 export function Fetch_Transport(ctx = {}) {
   const {
@@ -18,6 +21,14 @@ export function Fetch_Transport(ctx = {}) {
     Resolve_Transport,
     Extract_Net_Facts
   } = ctx;
+
+  const Run_Scheduled = (spec, taskFn) => {
+    const schedule = Cerberus?.getInstance?.()?.schedule;
+    if (typeof schedule === "function") {
+      return schedule(spec, taskFn);
+    }
+    return taskFn({ signal: spec?.signal ?? null });
+  };
 
   return {
     async _fetchWithAlgorithm(e, url, targetPath, signal) {
@@ -43,19 +54,25 @@ export function Fetch_Transport(ctx = {}) {
         if (!Rst.success) throw Rst.error || new Error("下载任务没调度起来");
         return Rst;
       } finally {
-        MBTP.killAll("SIGTERM", "下载器流程结束");
+        await Promise.resolve(MBTP.killAll("SIGTERM", "下载器流程结束")).catch(() => {});
       }
     },
 
     async _fetchWithMirror(url, mirrorPrefix, gitArgs, targetPath, signal) {
       const actualUrl = Mirror_Clone_Url(mirrorPrefix, url);
       const cloneArgs = ["clone", ...gitArgs, actualUrl, targetPath];
-      await MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal, caWhitelist: [actualUrl, url] }, DFC.GitTimeout || 900000);
+      await Run_Scheduled(
+        { channel: "network_git", priority: "P2", kind: "fetch_mirror", signal },
+        (taskCtx) => MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal: taskCtx?.signal || signal, caWhitelist: [actualUrl, url] }, DFC.GitTimeout || 900000)
+      );
     },
 
     async _fetchDirect(url, gitArgs, targetPath, signal) {
       const cloneArgs = ["clone", ...gitArgs, url, targetPath];
-      await MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal, caWhitelist: [url] }, DFC.GitTimeout || 900000);
+      await Run_Scheduled(
+        { channel: "network_git", priority: "P2", kind: "fetch_direct", signal },
+        (taskCtx) => MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal: taskCtx?.signal || signal, caWhitelist: [url] }, DFC.GitTimeout || 900000)
+      );
     },
 
     async _resolveFetchTransport(parsed, Hades) {
@@ -137,26 +154,36 @@ export function Fetch_Transport(ctx = {}) {
       let ok = false;
       try {
         if (Plan.pending.length > 0) {
-          const Rst = await LadonInst.Run({
-            entries: Plan.pending,
-            workTree: targetPath,
-            rawBase: `https://raw.githubusercontent.com/${OwnerRepo}`,
-            branch: Br,
-            nodes: Rows,
-            sessionId: SID,
-            cerberus: Cbr,
-            signal,
-            atlas: AtlasInst,
-            ledgerUrl: url,
-            ...(Number.isFinite(batchConcurrency) ? { batchConcurrency } : {}),
-            onFileDone: (Entry) => {
-              Ledger.done[Entry.path] = Entry.sha;
+          const Rst = await Run_Scheduled(
+            {
+              channel: "network_media",
+              priority: "P2",
+              orderingKey: `batch:${targetPath}`,
+              kind: "fetch_batch",
+              signal
             },
-            onBatchDone: () => {
-              Ledger.updatedAt = Date.now();
-              return AtlasInst.SaveManifest(url, Ledger);
-            }
-          });
+            (taskCtx) =>
+              LadonInst.Run({
+                entries: Plan.pending,
+                workTree: targetPath,
+                rawBase: `${Gh_Raw_Base}${OwnerRepo}`,
+                branch: Br,
+                nodes: Rows,
+                sessionId: SID,
+                cerberus: Cbr,
+                signal: taskCtx?.signal || signal,
+                atlas: AtlasInst,
+                ledgerUrl: url,
+                ...(Number.isFinite(batchConcurrency) ? { batchConcurrency } : {}),
+                onFileDone: (Entry) => {
+                  Ledger.done[Entry.path] = Entry.sha;
+                },
+                onBatchDone: () => {
+                  Ledger.updatedAt = Date.now();
+                  return AtlasInst.SaveManifest(url, Ledger);
+                }
+              })
+          );
           if (!Rst.success) throw new Error(`分批下载没走完：${Rst.reason}（已完成 ${Rst.doneCount}/${Rst.total}），重发一次会从断点接着下`);
 
         }

@@ -67,7 +67,7 @@ export class Cache {
           return { hit: true, value: parsed, layer: "redis" };
         }
       } catch (err) {
-        this._Hades?.D?.(`缓存读取失败: ${err?.message ?? err}`);
+
       }
     }
     if (allowDb && typeof dbReader === "function") {
@@ -109,8 +109,8 @@ export class Cache {
     return "Quote:" + [marketId, boardId, sizeById, topN, tradingDate].join(":");
   }
 
-  Layout_Key(marketId, universeId, sizeById, topN, tradingDate) {
-    return "Layout:" + [marketId, universeId, sizeById, topN, tradingDate].join(":");
+  Layout_Key(marketId, boardId, universeId, sizeById, topN, tradingDate) {
+    return "Layout:v2:" + [marketId, boardId, universeId, sizeById, topN, tradingDate].join(":");
   }
 
   Watch_Key(uid) {

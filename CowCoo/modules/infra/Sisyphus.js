@@ -130,7 +130,7 @@ export function Sisyphus(ctx = {}) {
         await fileFd.close();
         fileFd = null;
         await fsp.rm(pendingPath, { force: true }).catch(() => {});
-        return { nodeHits: [{ name: urlItem.name, ok: false, status: res.status, kind: "sha-mismatch", error: `sha1 校验失败: ${digest}` }] };
+        return { nodeHits: [{ name: urlItem.name, ok: false, status: res.status, kind: "sha-mismatch", error: `SHA-1 校验失败: ${digest}` }] };
       }
       await fileFd.close();
       fileFd = null;

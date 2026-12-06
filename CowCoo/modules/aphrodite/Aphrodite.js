@@ -1,4 +1,13 @@
 import { Resolve_Hades } from "../infra/Hades.js";
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
+
+const Esc_Host = (host) => String(host).replace(/\./g, "\\.");
+const Ouo_Host_Group = Unseal_List([
+  ["MJfEFw", "jwvac"],
+  ["MZZZaInS", "hXARI0o"]
+]).map(Esc_Host).join("|");
+const Ouo_Host_Pat = new RegExp(`(?:${Ouo_Host_Group})`, "i");
+const Mediafire_Host_Pat = new RegExp(Esc_Host(Unseal_Text(["MpUoeBwGnS", "ulpvhhL_5q"])), "i");
 import { Resolve_Aphrodite_Config } from "./Config.js";
 import { Query_Download_Eligibility, Resolve_Mediafire_Direct, Resolve_Ouo_Shortlink } from "./Eligibility.js";
 import { Domain_Health_Tracker, Domain_Pool, Is_Same_Site_Mirror, Rotate_Domain_Execution, Swap_Origin } from "./Health.js";
@@ -246,7 +255,6 @@ export function Aphrodite(ctx = {}) {
       tplName: "help/aphrodite_help.html",
       data: {
         width: 920,
-        version: Version_Label,
         mirrorCount: poolSnap.domains.length,
         pageSize: config.defaultPageSize,
         maxPages: config.maxGalleryPages
@@ -426,11 +434,11 @@ export function Aphrodite(ctx = {}) {
         if (eligibility.requiresEmail) archive.requiresEmail = true;
       }
       let finalLink = archive.downloadUrl || archive.ouoUrl;
-      if (parsed.resolveDirect && config.allowArchiveResolve && config.allowBrowserFallback !== false && archive.ouoUrl && /ouo\./i.test(archive.ouoUrl)) {
+      if (parsed.resolveDirect && config.allowArchiveResolve && config.allowBrowserFallback !== false && archive.ouoUrl && Ouo_Host_Pat.test(archive.ouoUrl)) {
         const ouoStep = await Resolve_Ouo_Shortlink(archive.ouoUrl, { Morpheus, Hades });
         if (ouoStep.ok) {
           finalLink = ouoStep.url;
-          if (/mediafire\.com/i.test(finalLink)) {
+          if (Mediafire_Host_Pat.test(finalLink)) {
             const mfStep = await Resolve_Mediafire_Direct(finalLink, { Hermes, cookieJar: activeJar });
             if (mfStep.ok) finalLink = mfStep.directUrl;
           }

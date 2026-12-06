@@ -200,7 +200,9 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 3px 10px 3px 11px;
+            height: 22px;
+            padding: 0 10px 0 11px;
+            line-height: 1;
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 9px;
             font-weight: 900;
@@ -222,32 +224,41 @@
         }
 
         .vercap {
+            --version-accent: #ea580c;
+            --version-deep: #7c2d12;
+            --version-soft: #ffedd5;
             display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 10px 4px 8px;
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 10px;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 var(--version-soft);
+            color: var(--version-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
             font-weight: 800;
-            line-height: 1;
-            letter-spacing: 0.3px;
-            font-variant-numeric: tabular-nums;
-            color: #334155;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 1.5px solid #cbd5e1;
-            border-radius: 999px;
-            box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+            letter-spacing: 0.6px;
+            line-height: 19px;
             white-space: nowrap;
         }
 
         .vercap::before {
-            content: '';
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            flex: 0 0 auto;
-            background: #10b981;
-            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
         }
 
         .rail-line {
@@ -1011,7 +1022,7 @@
                         <h1 class="brand-line">咕咕牛的秘密基地</h1>
                         <div class="badge-row">
                             <span class="nameplate">/STOCK TERMINAL/</span>
-                            <span class="vercap">{{ version }}</span>
+                            <span class="vercap">{{ Version }}</span>
                             <span class="rail-line"></span>
                         </div>
                     </div>
@@ -1027,7 +1038,7 @@
                         </svg>
                         A股 / 港股 / 美股行情速查
                     </span>
-                    <span class="count-pill">自选上限 {{ watchCap }} 只</span>
+                    <span class="count-pill">自选上限 {{ watchCap || 60 }} 只</span>
                 </div>
             </div>
 
@@ -1121,7 +1132,7 @@
                             </div>
                             <div class="option-item">
                                 <span class="option-label">数量</span>
-                                <span class="option-examples">可填 1–5000<br>不写时默认前 {{ topN }} 名</span>
+                                <span class="option-examples">可填 1–5000<br>不写时默认前 {{ topN || 1000 }} 名</span>
                             </div>
                             <div class="option-item">
                                 <span class="option-label">指数</span>
@@ -1197,7 +1208,7 @@
                         <div class="command-primary">
                             <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
                             <code>#大盘 <span class="slot">&lt;自选操作&gt; [股票代码]</span></code>
-                            <span class="command-note">每人最多 {{ watchCap }} 只，单次最多添加 {{ addPerCall }} 只；添加与删除支持多只代码。</span>
+                            <span class="command-note">每人最多 {{ watchCap || 60 }} 只，单次最多添加 {{ addPerCall || 10 }} 只；添加与删除支持多只代码。</span>
                         </div>
                         <div class="option-list">
                             <div class="option-item">

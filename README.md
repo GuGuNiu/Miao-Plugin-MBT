@@ -1,7 +1,7 @@
 ![](https://files.seeusercontent.com/2026/10/26/1paE/Generated-Image-October-26-2026-.jpg)
 
   
- Yunzai的插件角色面板图资源补充，创建于2023年10月，目前涵盖了**原神&星铁&绝区零&鸣潮**的面板图资源，项目使用自研工作流二次创作面板图能在减少占用体积的前提下提升相对清晰度，希望能够提供更优质的面板图资源，留学移民可进群交流：<a href="https://qm.qq.com/q/cyXMqRBzY6" target="_blank" style="text-decoration: none;">
+ Yunzai的插件角色面板图资源补充，图库创建于2023年10月目前涵盖了**原神&星铁&绝区零&鸣潮**的面板图资源，图库使用自研工作流二次创作面板图能在减少占用体积的前提下提升相对清晰度，希望能够提供更优质的面板图资源，留学移民可进群交流：<a href="https://qm.qq.com/q/cyXMqRBzY6" target="_blank" style="text-decoration: none;">
   <button style="
     padding: 10px 20px;
     font-size: 16px;
@@ -41,16 +41,6 @@
 - #咕咕牛封禁 / 解禁 ```黑丝/白丝/比基尼``` (二级标签) 
 ```
 
-## 社区面板图库
-
-使用一键部署命令 `#咕咕牛安装 作者名` 完成自动安装，社区图库会每隔两天自动更新一次。
-
-| 作者 | 仓库地址 | 说明 | 预估体积 |
-| :--- | :--- | :--- | :--- |
-| 何日见 | [查看仓库](https://github.com/herijian1/characterpic1) | 喵喵插件原神星铁高质量面板图 | 650MB + |
-| 夜 | [查看仓库](https://github.com/ye3011/normal-character) | 喵喵插件面板图 | 5.5GB + |
-| 阿修 | [查看仓库](https://github.com/AxiuCN/miao-plugin-ProfileImg) | Yunzai 的原神与星铁面板图图库 | 700MB + |
-
 ## 调用与Api服务
 
 咕咕牛图库支持多态模式的运行方式：M0、M1、M1+M0、M2+M0，自动评估会为你选择合适模式，具体如下：
@@ -64,7 +54,7 @@
 > [!NOTE]
 > - **层级机制**：本工作链是在文件系统层（直接 Hook `fs.readdirSync` / `fs.readdir` / `fs.promises.readdir`），与通过 Miao 图源配置接入图库的插件**不在同一层级**，二者互不感知，因此本链路的过滤 / 去重 / 比例规则不会作用于后者。[PR #1291](https://github.com/yoimiya-kokomi/miao-plugin/pull/1291)
 > - **角色共用**：模式二和 Api 支持星铁角色Pro、强化体角色的面板图共用一个图集文件夹，且不会受到来自 Miao-Plugin 的角色共用选项控制。 [PR #1296](https://github.com/yoimiya-kokomi/miao-plugin/pull/1296)
-> - **传输优化**：HTTP API 内置了基于 `Accept-Encoding` 的无损压缩传输（支持 Brotli / Gzip / Deflate 自动协商），并支持通过文件名或逻辑路径精准取图。
+> - **传输优化**：HTTP API 内置了基于 `Accept-Encoding` 的无损压缩传输（Brotli / Gzip / Deflate 自动协商）。
 
 <details>
 <summary>展开：调用链路示意</summary>
@@ -110,24 +100,28 @@
 
 </details>
 
-## 附赠功能🐍🐉🐏🐂🐖🐕
+### 对社区图库的支持项
 
-| 功能 | 说明 |
+使用一键部署命令 `#咕咕牛安装 作者名` 完成自动安装与管理，社区图库会每隔两天自动更新一次，社区图库同样支持挂载 M0、M2 的供图模式。
+
+| 作者 | 仓库地址 | 说明 | 预估体积 |
+| :--- | :--- | :--- | :--- |
+| 何日见 | [查看仓库](https://github.com/herijian1/characterpic1) | 喵喵插件原神星铁高质量面板图 | 650MB + |
+| 夜 | [查看仓库](https://github.com/ye3011/normal-character) | 喵喵插件面板图 | 5.5GB + |
+| 阿修 | [查看仓库](https://github.com/AxiuCN/miao-plugin-ProfileImg) | Yunzai 的原神与星铁面板图图库 | 700MB + |
+
+
+## 子模块中心
+
+| 模块 | 说明 |
 | :--- | :--- |
 | 更新接力 | Yunzai的插件更新遭遇网络异常或断流时自动静默接力完成更新 |
 | 通用下载 | 只要是Git协议都可以下载，如果是插件还能自动安装依赖 |
 | 股票大盘 | A股、港股、美股行情查询，支持板块排序、个股周期图、自选清单与大盘推送 |
-| 仓库推送 | 免账户登录的仓库动态信息获取，支持常用平台 |
-| 视频解析 | 免账户登录，主页、直播、搜索这类页面不解析，B站解析默认关闭 |
-| CowStudio | 内容管理工作站，发送 `#咕咕牛登录`可获取入口|
-
-## 侧栏水印说明
-
-在保障 **作者** 数字图像版权、咕咕牛图库权益的前提下图片均都带有标识信息且渲染后不会看到，介意请勿安装！
-
-<p align="center">
-  <img src="./gs-character/桑多涅/桑多涅Gu8.webp" width="100%">
-</p>
+| 仓库推送 | 免账户登录的仓库动态信息获取，动态获取的更快 |
+| 全球天气 | 免账户登录的获取全球天气数据 |
+| 视频解析 | 免账户登录，主页、直播、搜索这类页面不解析，B站默认关闭，最轻量 |
+| CowStudio | 内容管理工作站，发送 `#咕咕牛登录`可获取入口 |
 
 ## 图库的安装方式
 
@@ -142,8 +136,7 @@ curl -o "./plugins/example/咕咕牛图库管理器.js" -L "https://cdn.jsdelivr
 
 ### ⚠️ 使用须知 · 请务必仔细阅读
 
-- **图库使用付费的商业资源严禁用于任何商业用途**，**商业资源**仅用于展示用途且仓库持有者不拥有其版权**后续使用或传播行为与本项目无关**。如认为图库存在侵权行为请在 issues 建帖联系删除。
-- **Paid commercial assets included in the gallery must not be used for any commercial purposes.** These assets are provided for display purposes only, and the repository owner does not hold the copyright to them. **Any subsequent use or redistribution of these assets is unrelated to this project.** If you believe the gallery contains copyright-infringing content, please open an issue to request its removal.
+- **图库使用付费的商业资源严禁用于任何商业用途**，**商业资源**仅用于展示用途且仓库持有者不拥有其版权**后续使用或传播行为与本项目无关**。
 
 ---
 

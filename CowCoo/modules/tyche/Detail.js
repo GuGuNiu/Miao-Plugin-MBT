@@ -1,6 +1,11 @@
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Prefix_Code, Prefix_Code_Us, Prefix_Code_Hk } from "./Feed.js";
 import { Fetch_News_List, Short_Name_Of } from "./News.js";
 import { Fetch_Digest_List } from "./Digest.js";
+
+const Detail_Quote_Host = Unseal_Text(["yW5LvpmgZ80", "ZXt1bFIuyoh", "_Y0woRvtfF"]);
+const Detail_Qq_Referer = Unseal_Text(["03SHIlZ3xpD", "vLKmHYBeDCb", "gy5WMAzhsg"]);
+const Detail_Nasdaq_Quote_Base = Unseal_Text(["BaL3nxFtsr1IduiN", "osQ4du2QEHqjllFF", "6eSWJG2BT4i5Ong"]);
 
 const Detail_Width_Default = 820;
 const Detail_Period_Default = "3m";
@@ -42,15 +47,15 @@ const Detail_Hk_KLine_Text = "腾讯行情";
 const Detail_Hk_Zone_Text = "香港时间";
 const Detail_Hk_Amount_Unit_Text = "亿港元";
 const Detail_Hk_Share_Unit_Text = "亿股";
-const Detail_Hk_Strip_Url = "https://qt.gtimg.cn/q=hkHSI";
+const Detail_Hk_Strip_Url = Unseal_Text(["vxg6cpUN1JqPQ", "CEwz18VtQzect", "9A7ND6AkZESaE"]);
 const Detail_Nasdaq_Referer = {
   Accept: "application/json",
-  Referer: "https://www.nasdaq.com/"
+  Referer: Unseal_Text(["-1zSBLiEIj6A", "dvFY_-KKiAve", "obCzYUBkuw"])
 };
 const Detail_Sina_Referer = {
-  Referer: "https://finance.sina.com.cn"
+  Referer: Unseal_Text(["2H-uTHyqCtxe6", "5RTdMAnHNTaR_", "kZ6bT_gM5xICc"])
 };
-const Detail_Exchange_Strip_Url = "https://qt.gtimg.cn/q=sh000001,sz399106";
+const Detail_Exchange_Strip_Url = Unseal_Text(["xGPdlbWNUFy94W2oFDQ", "bsOMEzgMYSrJ1SEO7ce", "7yh2dhSoTq2FPlY0g"]);
 const Detail_Weekday_Index_Map = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 const Detail_Month_Name_List = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const Detail_Brand_Name_Map = {
@@ -593,7 +598,7 @@ const Cn_Session_Of = async (sessionEngine, profile, extended) => {
 const Fetch_Us_Extended_Price = async (feed, code, marketType) => {
   const bare = String(code ?? "").split(".")[0];
   if (!bare) return null;
-  const url = "https://api.nasdaq.com/api/quote/" + bare + "/extended-trading?assetclass=stocks&markettype=" + marketType;
+  const url = Detail_Nasdaq_Quote_Base + bare + "/extended-trading?assetclass=stocks&markettype=" + marketType;
   const result = await feed.Request(url, Detail_Nasdaq_Referer, { timeout: 30000 });
   if (!result?.ok) return null;
   let payload = null;
@@ -731,7 +736,7 @@ export async function Build_Detail_View(options = {}) {
   if (typeof feed?.Request !== "function" || !market) return { ok: false, reason: "runtime" };
   const symbol = Resolve_Detail_Symbol(options.token ?? options.symbol ?? "");
   if (!symbol) return { ok: false, reason: "symbol" };
-  const quoteResult = await feed.Request("https://qt.gtimg.cn/q=" + symbol, { Referer: "https://finance.qq.com" });
+  const quoteResult = await feed.Request(Detail_Quote_Host + symbol, { Referer: Detail_Qq_Referer });
   if (!quoteResult?.ok) return { ok: false, reason: "quote" };
   const extended = Parse_Extended_Quote(symbol, quoteResult.body);
   if (!extended) return { ok: false, reason: "quote" };

@@ -38,9 +38,9 @@ const AgentFn = agentMod?.Agent ?? agentMod?.default?.Agent;
 check('基础', '诊断入口可调用', typeof AgentFn === 'function');
 
     const isStub = DocHub?._consultOracle?.toString()?.includes('不可用') && !DocHub?.report?.toString()?.includes('try');
-    check('基础', '诊断服务已就绪', !isStub && !!DocHub?.report);
+    check('基础', '诊断服务已准备好', !isStub && !!DocHub?.report);
 
-    check('基础', '本地知识库已就绪', !!ErrDoc?.diagnose && ErrDoc?.diagnose?.toString()?.length > 10);
+    check('基础', '本地知识库已准备好', !!(ErrDoc?.diagnose && ErrDoc?.diagnose?.toString()?.length > 10));
 
     try {
         let promptPath = null;
@@ -164,9 +164,9 @@ check('适配器', '协议适配入口可调用', typeof ProtocolFn === 'functio
 
     try {
         const nonPng = protocolInst?.adaptImgType?.('jpg');
-        check('适配器', '非 png 图片原样返回', nonPng === 'jpg');
+        check('适配器', '非 PNG 图片原样返回', nonPng === 'jpg');
     } catch (err) {
-        check('适配器', '非 png 图片原样返回', false, err?.message);
+        check('适配器', '非 PNG 图片原样返回', false, err?.message);
     }
 
 
@@ -488,7 +488,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
         check('热更新', '模块注册检查', false, err?.message);
     }
 
-    check('热更新', '诊断服务代际刷新就绪', typeof DocHub?._resetAgent === 'function');
+    check('热更新', '诊断服务换新后能接上', typeof DocHub?._resetAgent === 'function');
 
     try {
         const src = Core_Src;

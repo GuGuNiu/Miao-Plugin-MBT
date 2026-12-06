@@ -351,10 +351,7 @@ export function NoticeRouter(ctx = {}) {
   };
 
   const RouteEvent = async (repoKey, eventType, msgPayload) => {
-    if (!msgPayload) {
-      Hades?.W?.(`事件分发跳过: ${repoKey} 画报渲染产物为空`);
-      return { ok: false, reason: "render_failed" };
-    }
+    if (!msgPayload) return { ok: false, reason: "render_failed" };
     const config = state.repos[repoKey];
     if (!config) return { ok: false, reason: "untracked_repo" };
 

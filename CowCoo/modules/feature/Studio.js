@@ -156,7 +156,6 @@ export function Studio(ctx = {}) {
         const text = line.trim();
         if (!text) continue;
         if (sink && !sink.destroyed && !sink.writableEnded) sink.write(`${new Date().toISOString()} ${text}\n`);
-        if (level === "error") Hades.W(`CowStudio 服务进程输出错误: ${text.slice(0, 120)}`);
       }
     };
     stream.on("data", onChunk);
@@ -662,7 +661,6 @@ export function Studio(ctx = {}) {
       return;
     }
     const Hades = Resolve_Hades(ctx, logger);
-    Hades.W(`CowStudio 异常退出 (code=${code} signal=${signal})`);
     report?.({ code: "studio.crashed", level: "warn", message: `CowStudio 异常退出 (code=${code} signal=${signal})`, data: { code, signal } });
     markStatus("crashed", `code=${code} signal=${signal}`);
     scheduleRestart(logger, state.operation);
@@ -874,7 +872,6 @@ export function Studio(ctx = {}) {
     const allowUnauth = Config().StudioAllowUnauth === true;
     if (!Gate?.ensureSeed) {
       if (allowUnauth) {
-        Resolve_Hades(ctx, logger).W("CowStudio 登录验证模块未部署，已按 StudioAllowUnauth 允许无验证启动");
         return { ok: true, fingerprint: "", degraded: true, reason: "登录验证模块未部署" };
       }
       Resolve_Hades(ctx, logger).E("CowStudio 登录验证模块未部署，已拒绝启动:", new Error("发 #更新咕咕牛 同步 CowCoo/modules，或在配置里打开 StudioAllowUnauth"));
@@ -883,7 +880,6 @@ export function Studio(ctx = {}) {
     const result = await Gate.ensureSeed().catch(err => ({ ok: false, reason: err?.message ?? String(err) }));
     if (!result.ok) {
       if (result.degraded && allowUnauth) {
-        Resolve_Hades(ctx, logger).W(`CowStudio 登录验证模块不可用，已按 StudioAllowUnauth 允许无验证启动: ${result.reason}`);
         return { ok: true, fingerprint: "", degraded: true, reason: result.reason ?? "登录验证模块未部署" };
       }
       Resolve_Hades(ctx, logger).E("CowStudio 登录验证初始化失败，已拒绝启动:", new Error(String(result.reason ?? "原因还不清楚")));
@@ -902,7 +898,6 @@ export function Studio(ctx = {}) {
     if (!remote || remote === fingerprint) return false;
     const Hades = Resolve_Hades(ctx, logger);
     if (data?.auth?.enabled === false) return false;
-    Hades.W(`CowStudio 登录指纹不一致 (服务端 ${remote} / 本地 ${fingerprint})，重启实例以同步密钥`);
     report?.({ code: "studio.auth-drift", level: "warn", message: "CowStudio 登录指纹不一致，已准备重启实例同步密钥" });
     await stop(logger, { silent: true }).catch(() => {});
     return true;

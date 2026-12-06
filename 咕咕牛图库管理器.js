@@ -27,6 +27,7 @@ const Dominus_Slot = "dominus";
 const Hestia_Slot = "hestia";
 const Lethe_Slot = "lethe";
 const Cer_Slot = "cerberus";
+const Store_Slot = "cowstore";
 const BotExit_Slot = "botExit";
 const Boot_Slot = "bootCtrl";
 const Spear_State_Slot = "spearState";
@@ -67,10 +68,71 @@ const Allowed_Render_Option_Keys = new Set([
   "Transparent_Background",
   "MorpheusSignal",
   "logger",
-  "backend"
+  "backend",
+  "signal"
 ]);
 
-const Width_Fallback_Warned = new Set();
+const Next_Op_Identity = (prefix = "OP") => `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+
+const Build_Settlement_Receipt = ({
+  operationId = Next_Op_Identity("OP"),
+  attemptId = Next_Op_Identity("AT"),
+  resource = "unknown",
+  instanceId = null,
+  generation = Moirai.currentGen,
+  stopped = false,
+  exited = "notApplicable",
+  closed = "notApplicable",
+  descendantsDone = "notApplicable",
+  socketsDone = "notApplicable",
+  registryCleared = false,
+  unsupported = [],
+  failed = []
+} = {}) => ({
+  operationId,
+  attemptId,
+  resource,
+  instanceId,
+  generation,
+  stopped: Boolean(stopped),
+  exited,
+  closed,
+  descendantsDone,
+  socketsDone,
+  registryCleared: Boolean(registryCleared),
+  unsupported: Array.isArray(unsupported) ? unsupported : [],
+  failed: Array.isArray(failed) ? failed : [],
+  settled: Boolean(stopped) && (!Array.isArray(failed) || failed.length === 0)
+});
+
+const Sleep_Abortable = (ms, signal = null) =>
+  new Promise((resolve, reject) => {
+    const duration = Math.max(0, Number(ms) || 0);
+    if (signal?.aborted) {
+      const err = new Error(String(signal.reason || "任务已中止"));
+      err.code = "ABORT_ERR";
+      err.name = "AbortError";
+      return reject(err);
+    }
+    if (duration === 0) return resolve();
+    let timer = null;
+    const onAbort = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      signal?.removeEventListener("abort", onAbort);
+      const err = new Error(String(signal?.reason || "任务已中止"));
+      err.code = "ABORT_ERR";
+      err.name = "AbortError";
+      reject(err);
+    };
+    timer = setTimeout(() => {
+      timer = null;
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, duration);
+    timer.unref?.();
+    if (signal) signal.addEventListener("abort", onAbort);
+  });
 
 const Parse_Body_Width = (html) => {
   const text = String(html || "");
@@ -85,12 +147,6 @@ const Parse_Body_Width = (html) => {
     if (declared) return Number(declared[1]);
   }
   return null;
-};
-
-const Warn_Width_Fallback = (businessName, width, Hades) => {
-  if (Width_Fallback_Warned.has(businessName)) return;
-  Width_Fallback_Warned.add(businessName);
-  Hades.W(`画报「${businessName}」未指定宽度，已按模板声明的 ${width} 像素渲染`);
 };
 
 const isShallowRepo = (cwd) => fs.existsSync(path.join(String(cwd || ""), ".git", "shallow"));
@@ -252,16 +308,24 @@ class BootRuntime {
     this.enteredGen = null;
   }
 
-  retire(logger = console) {
-    this.retired = true;
-    this.dispose();
+  async retire(logger = console) {
     if (!this.teardownPromise) {
-      this.teardownPromise =
+      const donePromise = (
         typeof this.teardown === "function"
           ? Promise.resolve().then(() => this.teardown(logger))
-          : Promise.resolve(false);
+          : Promise.resolve({ ok: true })
+      ).finally(() => {
+        if (this.teardownPromise === donePromise) this.teardownPromise = null;
+      });
+      this.teardownPromise = donePromise;
     }
-    return this.teardownPromise;
+    const result = await this.teardownPromise;
+    const ok = Array.isArray(result) ? true : result?.ok !== false;
+    if (ok) {
+      this.retired = true;
+      this.dispose();
+    }
+    return result;
   }
 }
 
@@ -789,7 +853,7 @@ class Pheme {
     return this.quote(e, "咕咕牛的图库你还没下载呢！");
   }
   static async initFail(e) {
-    return this.quote(e, "咕咕牛管理器没有初始化起来，详情可以看后台日志。");
+    return this.quote(e, "咕咕牛还没启动完，过一会儿再试。");
   }
   static async notReady(e) {
     return this.quote(e, "咕咕牛还没启动完，大部分功能现在用不了，过一会儿再试。");
@@ -845,6 +909,7 @@ class Metis {
     this.name = name;
     this.logger = getHades(logger);
     this._locks = new Map();
+    this._activeTasks = new Set();
     this._dead = false;
     this._deadReason = null;
     this._perId = perId;
@@ -885,17 +950,18 @@ class Metis {
 
   async run(taskFn, options = {}) {
     this._GuardAlive();
-    const { ttl = 0, wait = 0, id = "Unknown", instant = false } = options;
+    const { ttl = 0, wait = 0, id = "Unknown", instant = false, signal = null } = options;
     const rid = `[Metis:${this.name}:${id}]`;
+    if (signal?.aborted) {
+      throw new MetisError(`还没开始就收到取消：${String(signal.reason || "Abort")}`, "Metis_Aborted");
+    }
 
     let ticket = null;
     try {
-      ticket = await this._acquire(id, wait, instant);
+      ticket = await this._acquire(id, wait, instant, signal);
     } catch (err) {
       if (err.code === "Metis_Busy") {
-        this.logger.debug(`${rid} 锁被占用`);
       } else if (err.code === "Metis_Wait_Timeout") {
-        this.logger.debug(`${rid} 等待锁超时 (${wait}ms)`);
       }
       throw err;
     }
@@ -911,14 +977,28 @@ class Metis {
     lock.controller = controller;
     let timeoutTimer = null;
     let abortListener = null;
+    let externalAbortListener = null;
+    if (signal) {
+      if (signal.aborted) {
+        controller.abort("Metis_Aborted");
+      } else {
+        externalAbortListener = () => controller.abort("Metis_Aborted");
+        signal.addEventListener("abort", externalAbortListener);
+      }
+    }
     const abortError = () => {
       if (controller.signal.reason === "Metis_TTL_Expired") {
         return new MetisError(`任务跑了超过 ${ttl}ms 还没结束，本次调用已中止`, "Metis_TTL_Expired");
       }
+      if (controller.signal.reason === "Metis_Aborted") {
+        return new MetisError(`任务收到取消信号：${String(signal?.reason || "Abort")}`, "Metis_Aborted");
+      }
       return new MetisError(`任务随锁重置中止：${lock.resetReason || "锁已失效"}`, "Metis_Reset");
     };
     const taskPromise = (async () => taskFn(controller.signal))();
+    this._activeTasks?.add(taskPromise);
     const releaseTask = () => {
+      this._activeTasks?.delete(taskPromise);
       const current = this._locks.get(lockKey);
       if (current?.token === token && current.controller === controller) {
         current.controller = null;
@@ -929,13 +1009,16 @@ class Metis {
     taskPromise.then(releaseTask, releaseTask);
     const cancellation = new Promise((_, reject) => {
       abortListener = () => reject(abortError());
-      controller.signal.addEventListener("abort", abortListener, { once: true });
+      if (controller.signal.aborted) {
+        abortListener();
+        return;
+      }
+      controller.signal.addEventListener("abort", abortListener);
     });
 
-    if (ttl > 0) {
+    if (ttl > 0 && !controller.signal.aborted) {
       timeoutTimer = setTimeout(() => {
         const elapsed = performance.now() - startedAt;
-        this.logger.debug(`${rid} 任务超时 (设:${ttl}ms|实:${elapsed.toFixed(1)}ms)`);
         controller.abort("Metis_TTL_Expired");
       }, ttl);
     }
@@ -948,19 +1031,48 @@ class Metis {
     } finally {
       if (timeoutTimer) clearTimeout(timeoutTimer);
       if (abortListener) controller.signal.removeEventListener("abort", abortListener);
+      if (signal && externalAbortListener) signal.removeEventListener("abort", externalAbortListener);
     }
   }
 
-  async acquire(id = "Unknown", waitTime = 0, instant = false) {
+  async settle(timeoutMs = 5000) {
+    const active = this._activeTasks ? [...this._activeTasks] : [];
+    if (active.length === 0) return { settled: true, pending: 0 };
+    const limit = Math.max(0, Number(timeoutMs) || 0);
+    if (limit === 0) {
+      await Promise.allSettled(active);
+      const left = this._activeTasks ? this._activeTasks.size : 0;
+      return { settled: left === 0, pending: left };
+    }
+    let timer = null;
+    try {
+      await Promise.race([
+        Promise.allSettled(active),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, limit);
+          timer.unref?.();
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    const left = this._activeTasks ? this._activeTasks.size : 0;
+    return { settled: left === 0, pending: left };
+  }
+
+  async acquire(id = "Unknown", waitTime = 0, instant = false, signal = null) {
     this._GuardAlive();
-    return this._acquire(id, waitTime, instant);
+    return this._acquire(id, waitTime, instant, signal);
   }
 
   release(key, token) {
     this._release(key, token);
   }
 
-  async _acquire(id, waitTime, instant) {
+  async _acquire(id, waitTime, instant, signal = null) {
+    if (signal?.aborted) {
+      throw new MetisError(`等锁前收到取消信号：${String(signal.reason || "Abort")}`, "Metis_Aborted");
+    }
     const key = this._perId ? id : "";
     const waitMs = waitTime === true || waitTime === Infinity ? 0 : Math.max(0, Number(waitTime) || 0);
     const lock = this._locks.get(key);
@@ -970,6 +1082,7 @@ class Metis {
 
       const { promise, resolve, reject } = withResolvers();
       let waitTimer = null;
+      let onSignalAbort = null;
       if (waitMs > 0) {
         waitTimer = setTimeout(() => {
           const idx = lock.waiters.findIndex((item) => item.resolve === resolve);
@@ -977,10 +1090,23 @@ class Metis {
           reject(new MetisError(`等锁超过 ${waitMs}ms 还没轮到`, "Metis_Wait_Timeout"));
         }, waitMs);
       }
+      if (signal) {
+        onSignalAbort = () => {
+          if (waitTimer) clearTimeout(waitTimer);
+          const idx = lock.waiters.findIndex((item) => item.resolve === resolve);
+          if (idx !== -1) lock.waiters.splice(idx, 1);
+          reject(new MetisError(`等锁期间收到取消：${String(signal.reason || "Abort")}`, "Metis_Aborted"));
+        };
+        signal.addEventListener("abort", onSignalAbort);
+      }
 
       lock.waiters.push({ resolve, reject, timer: waitTimer, timestamp: performance.now() });
       lock.waiters.sort((a, b) => a.timestamp - b.timestamp);
-      await promise;
+      try {
+        await promise;
+      } finally {
+        if (signal && onSignalAbort) signal.removeEventListener("abort", onSignalAbort);
+      }
       lock.start = performance.now();
       return { key, token: lock.token };
     }
@@ -1005,12 +1131,6 @@ class Metis {
   }
 
   emergencyReset(reason) {
-    const isHMR = reason.includes("HMR") || reason.includes("热重载") || reason.includes("GEN_SYNC");
-    if (isHMR) {
-      this.logger.debug(`Metis:${this.name} | ${reason}`);
-    } else {
-      this.logger.warn(`[Metis:${this.name}] 强制重置: ${reason}`);
-    }
     for (const [key, lock] of this._locks) {
       for (const item of lock.waiters) {
         if (item.timer) clearTimeout(item.timer);
@@ -1051,14 +1171,27 @@ class Metis {
   }
 }
 
+let QuantumFlux_Key_Id = 0;
+
 const QuantumFlux = (fn, min = 0, max = 3600000) => {
-  return () => {
+  QuantumFlux_Key_Id += 1;
+  const key = `quantum_flux:compat:${QuantumFlux_Key_Id}`;
+  return (...args) => {
+    if (typeof QuantumFluxMod?.Schedule === "function") {
+      return QuantumFluxMod.Schedule(() => fn(...args), { key, minMs: min, maxMs: max }).catch((error) => {
+        Hades.D(`任务执行失败: ${error?.message ?? error}`);
+        return false;
+      });
+    }
     const _delta = MBTMath.Range(min, max);
-    setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
-        await fn();
-      } catch {}
+        await fn(...args);
+      } catch (error) {
+        Hades.D(`任务执行失败: ${error?.message ?? error}`);
+      }
     }, _delta);
+    timer.unref?.();
   };
 };
 
@@ -1078,6 +1211,8 @@ class Hermes {
     if (!global[slot]) global[slot] = new Map();
     return global[slot];
   })();
+  static #activeFlights = new Set();
+  static #raceControllers = new Set();
   static #proxyCache = { value: undefined, at: 0, pending: null };
   static #PROXY_TTL = 30 * 1000;
   static #PROXY_TTL_HARD = 5 * 60 * 1000;
@@ -1090,40 +1225,40 @@ class Hermes {
     return this.#envCache && Date.now() - this.#envCacheTime < this.#ENV_TTL ? this.#envCache : null;
   }
 
-  static async #ensureDir(filePath) {
-    try {
-      const dir = path.dirname(filePath);
-      await fsPromises.mkdir(dir, { recursive: true });
-    } catch {}
-  }
-
-  static async #loadEnvFromDisk(Hades = null) {
-    try {
-      const content = await fsPromises.readFile(this.#CACHE_PATH, "utf-8");
-      const data = JSON.parse(content);
-      const updateTime = data?.meta?.updateTime || data?.updateTime;
-      if (updateTime && Date.now() - new Date(updateTime).getTime() < 2 * 60 * 60 * 1000) {
-        return data;
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  static async #saveEnvToDisk(data, Hades = null) {
-    try {
-      await this.#ensureDir(this.#CACHE_PATH);
-      await fsPromises.writeFile(this.#CACHE_PATH, JSON.stringify(data, null, 2), "utf-8");
-    } catch {}
-  }
-
-  static cleanup() {
+  static async cleanup(options = {}) {
+    const timeoutMs = Number.isFinite(Number(options?.timeoutMs)) ? Math.max(0, Number(options.timeoutMs)) : 3000;
+    const failed = [];
     this.#cache.clear();
     this.#envCache = null;
     this.#envCacheTime = 0;
     this.#proxyCache.value = undefined;
     this.#proxyCache.at = 0;
     this.#proxyCache.pending = null;
-    HermesClientMod?.cleanup?.();
+    for (const ctrl of Array.from(this.#raceControllers)) {
+      try {
+        ctrl.abort("Hermes_Cleanup");
+      } catch {}
+    }
+    this.#raceControllers.clear();
+    for (const flight of Array.from(this.#activeFlights)) {
+      try {
+        flight.abort?.("Hermes_Cleanup");
+      } catch {}
+    }
+    let clientReceipt = null;
+    try {
+      clientReceipt = await HermesClientMod?.cleanup?.(options);
+    } catch (err) {
+      failed.push(String(err?.message ?? err));
+    }
+    if (this.#activeFlights.size > 0 && timeoutMs > 0) {
+      const deadline = performance.now() + timeoutMs;
+      while (this.#activeFlights.size > 0 && performance.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    }
+    const socketsDone = this.#activeFlights.size === 0 && (clientReceipt?.socketsDone !== false);
+    if (!socketsDone) failed.push(`hermes_in_flight:${this.#activeFlights.size}`);
     for (const [key, pool] of Array.from(this.#pools.entries())) {
       this.#pools.delete(key);
       try {
@@ -1131,6 +1266,14 @@ class Hermes {
       } catch {}
     }
     this.#pools.clear();
+    return Build_Settlement_Receipt({
+      resource: "hermes",
+      stopped: failed.length === 0,
+      closed: socketsDone,
+      socketsDone,
+      registryCleared: this.#pools.size === 0 && this.#activeFlights.size === 0,
+      failed
+    });
   }
 
   static enterSense() {
@@ -1555,13 +1698,59 @@ class Hermes {
       } catch {
         return resolve({ success: false, status: 0, headers: null, body: null, error: { code: "E_Http_Url_Invalid", message: "请求地址无法解析", phase: "parse", retriable: false } });
       }
+      const extSignal = options.signal || null;
+      if (extSignal?.aborted) {
+        return resolve({ success: false, status: 0, headers: null, body: null, error: { code: "ABORT_ERR", message: "请求已取消", phase: "abort", retriable: false } });
+      }
       const lib = target.protocol === "http:" ? http : https;
-      const req = lib.request(url, { method: String(options.method || "GET").toUpperCase(), timeout: Number(options.timeout) || 5000, headers: options.headers || {} }, (res) => {
+      let settled = false;
+      let activeRes = null;
+      let req = null;
+      const flight = {
+        abort: (reason) => {
+          const err = new Error(String(reason || "请求已取消"));
+          err.code = "ABORT_ERR";
+          try { req?.destroy(err); } catch {}
+          try { activeRes?.destroy(err); } catch {}
+        }
+      };
+      this.#activeFlights.add(flight);
+      const cleanupFlight = () => {
+        if (extSignal && onAbort) extSignal.removeEventListener("abort", onAbort);
+        this.#activeFlights.delete(flight);
+      };
+      const done = (payload) => {
+        if (settled) return;
+        settled = true;
+        cleanupFlight();
+        resolve(payload);
+      };
+      const onAbort = () => {
+        flight.abort(extSignal?.reason || "ABORT_ERR");
+        done({ success: false, status: 0, headers: null, body: null, error: { code: "ABORT_ERR", message: "请求已取消", phase: "abort", retriable: false } });
+      };
+      if (extSignal) extSignal.addEventListener("abort", onAbort);
+      req = lib.request(url, { method: String(options.method || "GET").toUpperCase(), timeout: Number(options.timeout) || 5000, headers: options.headers || {} }, (res) => {
+        activeRes = res;
         const chunks = [];
+        let endedClean = false;
         res.on("data", (c) => chunks.push(c));
-        res.on("end", () => resolve({ success: true, status: res.statusCode, headers: res.headers, body: options.buffer ? Buffer.concat(chunks) : Buffer.concat(chunks).toString("utf8") }));
+        res.on("end", () => {
+          endedClean = res.complete === true;
+          if (!endedClean) {
+            return done({ success: false, status: res.statusCode || 0, headers: res.headers, body: null, complete: false, error: { code: "E_Http_Truncated", message: "响应流未完整结束", phase: "body", retriable: true } });
+          }
+          const rawBuf = Buffer.concat(chunks);
+          done({ success: true, status: res.statusCode, headers: res.headers, body: options.buffer ? rawBuf : rawBuf.toString("utf8"), complete: true, finalUrl: url });
+        });
+        res.on("close", () => {
+          if (!settled && !endedClean) {
+            done({ success: false, status: res.statusCode || 0, headers: res.headers, body: null, complete: Boolean(res.complete), error: { code: "E_Http_Aborted", message: "响应连接提前关闭", phase: "body", retriable: true } });
+          }
+        });
+        res.on("error", (err) => done({ success: false, status: res.statusCode || 0, headers: res.headers, body: null, complete: false, error: { code: err?.code || "E_Http_Network", message: err?.message || "响应读取失败", phase: "body", retriable: true } }));
       });
-      req.on("error", (err) => resolve({ success: false, status: 0, headers: null, body: null, error: { code: err?.code || "E_Http_Network", message: err?.message || "网络请求失败", phase: "connect", retriable: true } }));
+      req.on("error", (err) => done({ success: false, status: 0, headers: null, body: null, error: { code: err?.code || "E_Http_Network", message: err?.message || "网络请求失败", phase: "connect", retriable: true } }));
       req.on("timeout", () => req.destroy(new Error("请求超时")));
       req.end();
     });
@@ -1581,6 +1770,34 @@ class Hermes {
   static buildStealthHeaders(targetUrl, options = {}) {
     if (HermesClientMod?.buildStealthHeaders) return HermesClientMod.buildStealthHeaders(targetUrl, options);
     throw new MetisError("网络客户端还没加载完成，请求头生成器暂时用不了", "E_Hermes_Not_Ready");
+  }
+
+  static getTrafficSnapshot(target = "", direction = "download") {
+    if (HermesClientMod?.getTrafficSnapshot) return HermesClientMod.getTrafficSnapshot(target, direction);
+    const dirName = direction === "upload" ? "upload" : "download";
+    let host = String(target || "");
+    if (host.includes("://")) {
+      try {
+        host = new URL(host).host.toLowerCase();
+      } catch {
+        host = host.slice(0, 64);
+      }
+    }
+    return {
+      host,
+      direction: dirName,
+      conservativeRateBps: 32 * 1024,
+      ewmaRateBps: 32 * 1024,
+      windowRateBps: 32 * 1024,
+      chunkBytes: 256 * 1024,
+      concurrency: 1,
+      ttfbBudgetMs: 15000,
+      jitterMs: 0,
+      chunkTimeoutMs: 23000,
+      sampleCount: 0,
+      hasSamples: false,
+      breakerState: "closed"
+    };
   }
 
   static async getEnvSnapshot(Hades = console) {
@@ -1624,21 +1841,53 @@ class Hermes {
         };
         const [v4Result, v6Result] = await Promise.all([detect(HermesMatrix.Sources.IPv4, 4), detect(HermesMatrix.Sources.IPv6, 6)]);
         return { v4: v4Result, v6: v6Result };
-      }, Hades);
+      }, Hades, { isProbe: true });
 
       return { v4, v6 };
-    } catch (e) {
-      if (Hades && typeof Hades.W === "function") Hades.W(`Pupp 感知失败: ${e.message}`);
+    } catch {
       return { v4: null, v6: null };
     }
   }
 
-  static async getNativeIPStack(Hades = console) {
+  static async getNativeIPStack(Hades = console, options = {}) {
+    const extSignal = options?.signal || null;
     const race = async (sources, family) => {
+      if (extSignal?.aborted) return null;
+      const raceCtrl = new AbortController();
+      this.#raceControllers.add(raceCtrl);
+      let onExtAbort = null;
+      if (extSignal) {
+        onExtAbort = () => raceCtrl.abort("external_abort");
+        extSignal.addEventListener("abort", onExtAbort);
+      }
       const promises = sources.map((src) => {
         const lib = src.url.startsWith("https") ? https : http;
         return new Promise((resolve, reject) => {
-          const req = lib.request(
+          if (raceCtrl.signal.aborted) return reject(new Error("竞速已取消"));
+          let req = null;
+          let activeRes = null;
+          let settled = false;
+          const flight = {
+            abort: (reason) => {
+              const abortErr = new Error(String(reason || "竞速已结束"));
+              try { req?.destroy(abortErr); } catch {}
+              try { activeRes?.destroy(abortErr); } catch {}
+            }
+          };
+          this.#activeFlights.add(flight);
+          const onRaceAbort = () => {
+            flight.abort(raceCtrl.signal.reason || "race_settled");
+            done(reject, new Error("竞速已取消"));
+          };
+          const done = (fn, arg) => {
+            if (settled) return;
+            settled = true;
+            raceCtrl.signal.removeEventListener("abort", onRaceAbort);
+            this.#activeFlights.delete(flight);
+            fn(arg);
+          };
+          raceCtrl.signal.addEventListener("abort", onRaceAbort);
+          req = lib.request(
             src.url,
             {
               method: "GET",
@@ -1648,28 +1897,36 @@ class Hermes {
               headers: { "User-Agent": "curl/7.68.0" }
             },
             (res) => {
+              activeRes = res;
               if (res.statusCode !== 200) {
                 res.resume();
-                return reject(new Error(`状态 ${res.statusCode}`));
+                return done(reject, new Error(`状态 ${res.statusCode}`));
               }
               let data = "";
+              let ended = false;
               res.on("data", (chunk) => (data += chunk));
               res.on("end", () => {
+                ended = true;
+                if (res.complete !== true) return done(reject, new Error("响应流未完整结束"));
                 try {
                   const json = JSON.parse(data);
                   const ip = json[src.field];
                   if (!ip) throw new Error(`接口 ${src.url} 的返回里没有 ${src.field} 字段`);
-                  resolve({ ip, data: json, src });
+                  done(resolve, { ip, data: json, src });
                 } catch (e) {
-                  reject(e);
+                  done(reject, e);
                 }
               });
+              res.on("close", () => {
+                if (!ended) done(reject, new Error("连接提前关闭"));
+              });
+              res.on("error", (err) => done(reject, err));
             }
           );
-          req.on("error", reject);
+          req.on("error", (err) => done(reject, err));
           req.on("timeout", () => {
             req.destroy();
-            reject(new Error("超时"));
+            done(reject, new Error("超时"));
           });
           req.end();
         });
@@ -1678,6 +1935,11 @@ class Hermes {
         return await Promise.any(promises);
       } catch {
         return null;
+      } finally {
+        if (!raceCtrl.signal.aborted) raceCtrl.abort("race_finished");
+        if (extSignal && onExtAbort) extSignal.removeEventListener("abort", onExtAbort);
+        this.#raceControllers.delete(raceCtrl);
+        await Promise.allSettled(promises);
       }
     };
 
@@ -1693,22 +1955,9 @@ class Hermes {
   }
 
   static async getEnvInfo(Hades = console) {
+    await fsPromises.rm(this.#CACHE_PATH, { force: true }).catch(() => {});
     if (this.#envCache && Date.now() - this.#envCacheTime < this.#ENV_TTL) {
       return this.#envCache;
-    }
-
-    const diskCache = await this.#loadEnvFromDisk(Hades);
-    if (diskCache && diskCache.inference && typeof diskCache.inference.nativeCN === "boolean") {
-      const freshSysProxy = await this.getSystemProxy(Hades);
-      if (diskCache.network) {
-        diskCache.network.proxy = freshSysProxy;
-      }
-      if (!freshSysProxy && diskCache.network?.proxy) {
-        diskCache.network.proxy = null;
-      }
-      this.#envCache = diskCache;
-      this.#envCacheTime = Date.now();
-      return diskCache;
     }
 
     const [browserSnapshot, nativeSnapshot, hostProfile, sysProxy] = await Promise.all([
@@ -1752,7 +2001,6 @@ class Hermes {
 
     this.#envCache = result;
     this.#envCacheTime = Date.now();
-    await this.#saveEnvToDisk(result, Hades);
 
     return result;
   }
@@ -1796,9 +2044,16 @@ class HermesMatrix {
     ]
   };
 
-  static async race(sources, family, requestFn, Hades = null, timeout = 3000) {
+  static async race(sources, family, requestFn, Hades = null, timeout = 3000, extSignal = null) {
+    if (extSignal?.aborted) return null;
+    const ctrl = new AbortController();
+    let onExtAbort = null;
+    if (extSignal) {
+      onExtAbort = () => ctrl.abort("external_abort");
+      extSignal.addEventListener("abort", onExtAbort);
+    }
     const promises = sources.map((src) =>
-      requestFn(src.url, { timeout, family }).then((res) => {
+      requestFn(src.url, { timeout, family, signal: ctrl.signal }).then((res) => {
         if (!res.success || res.status !== 200) throw new Error(`IP 接口 ${src.url} 返回 HTTP ${res.status}`);
         const data = JSON.parse(res.body);
         const ip = data[src.field];
@@ -1811,6 +2066,10 @@ class HermesMatrix {
       return await Promise.any(promises);
     } catch (e) {
       return null;
+    } finally {
+      if (!ctrl.signal.aborted) ctrl.abort("race_finished");
+      if (extSignal && onExtAbort) extSignal.removeEventListener("abort", onExtAbort);
+      await Promise.allSettled(promises);
     }
   }
 
@@ -2268,6 +2527,9 @@ class MBTProcPool {
     this.logger = HadesEntry({}, Hades || console);
     this._activeGen = Moirai.currentGen;
     this._trap = null;
+    this._genSyncPromise = null;
+    this._killedGens = new Set();
+    this._lastSettlement = null;
 
     this._shutdownTrapListener = async () => {
       await this.killAll("SIGTERM", "shutdown", { preserveReload: false });
@@ -2289,26 +2551,70 @@ class MBTProcPool {
 
   syncGen(newGen, trap = MBTSignalTrap.getInstance()) {
     const targetGen = newGen ?? Moirai.currentGen;
-    if (this._activeGen !== targetGen && this.pool.size > 0) {
-      this.killAll("SIGTERM", `GenSync ${this._activeGen}->${targetGen}`, { preserveReload: true }).catch(() => {});
+    if (this._activeGen !== targetGen) {
+      this._killedGens.add(this._activeGen);
+      if (this.pool.size > 0) {
+        const pendingKill = this.killAll("SIGTERM", `GenSync ${this._activeGen}->${targetGen}`, { preserveReload: true }).catch(() => {});
+        this._genSyncPromise = pendingKill;
+        pendingKill.finally(() => {
+          if (this._genSyncPromise === pendingKill) this._genSyncPromise = null;
+        });
+      }
     }
     this._activeGen = targetGen;
     this._bindTrapListeners(trap);
+    return this._genSyncPromise || Promise.resolve(true);
   }
 
-  register(p) {
+  register(p, opts = {}) {
+    const regGen = opts?.gen ?? this._activeGen;
+    if (this._killedGens.has(regGen)) {
+      MBTProcPool.kill(p, "SIGTERM", null).catch(() => {});
+      return false;
+    }
     if (p?.pid && !this.pool.has(p)) {
       this.preserved.delete(p);
-      this.pool.set(p, {
+      const hasStdio = Boolean(p.stdout || p.stderr || p.stdin || (Array.isArray(p.stdio) && p.stdio.some(Boolean)));
+      const detached = typeof opts?.detached === "boolean" ? opts.detached : Boolean(p.detached);
+      const meta = {
         state: MBTProcPool.STATE.ACTIVE,
         pid: p.pid,
-        startTime: Date.now()
-      });
-
+        pgid: detached && process.platform !== "win32" ? -p.pid : p.pid,
+        detached,
+        gen: regGen,
+        startTime: Date.now(),
+        hasStdio,
+        exitObserved: false,
+        closeObserved: hasStdio ? false : "notApplicable",
+        stdoutClosed: p.stdout ? false : "notApplicable",
+        stderrClosed: p.stderr ? false : "notApplicable",
+        descendantsDone: false,
+        killPromise: null
+      };
+      this.pool.set(p, meta);
+      if (p.stdout && typeof p.stdout.once === "function") {
+        p.stdout.once("close", () => {
+          meta.stdoutClosed = true;
+        });
+      }
+      if (p.stderr && typeof p.stderr.once === "function") {
+        p.stderr.once("close", () => {
+          meta.stderrClosed = true;
+        });
+      }
       p.once("exit", () => {
-        this.unregister(p);
+        meta.exitObserved = true;
+        if (!meta.hasStdio) this.unregister(p);
       });
+      if (typeof p.once === "function") {
+        p.once("close", () => {
+          meta.closeObserved = true;
+          this.unregister(p);
+        });
+      }
+      return true;
     }
+    return false;
   }
 
   preserve(p) {
@@ -2329,23 +2635,69 @@ class MBTProcPool {
   }
 
   async killAll(sig = "SIGTERM", reason = "shutdown", options = {}) {
-    if (!this.pool.size) return;
-
-    this.logger.warn(`进程池正在终止 ${this.pool.size} 个进程 (${reason})`);
-
     const ops = [];
+    if (this._genSyncPromise) ops.push(this._genSyncPromise);
+    const targets = [];
     for (const [p, meta] of this.pool) {
       if (options.preserveReload && this.preserved.has(p)) continue;
       if (meta.state === MBTProcPool.STATE.ACTIVE) {
+        targets.push([p, meta]);
         ops.push(this.kill(p, sig));
+      } else if (meta.state === MBTProcPool.STATE.KILLING && meta.killPromise) {
+        targets.push([p, meta]);
+        ops.push(meta.killPromise);
       }
     }
-
-    const settled = await Promise.allSettled(ops);
-    const failed = settled.filter((r) => r.status === "rejected" || r.value !== true).length;
-    if (failed > 0) {
-      this.logger.warn(`进程池终止完成，但 ${failed}/${ops.length} 个进程终止失败 (${reason})`);
+    if (ops.length === 0) {
+      this._lastSettlement = {
+        resource: "proc",
+        generation: this._activeGen,
+        stopped: true,
+        exited: true,
+        closed: true,
+        descendantsDone: true,
+        stdoutClosed: true,
+        stderrClosed: true,
+        registryCleared: this.pool.size === 0,
+        failed: []
+      };
+      return this._lastSettlement;
     }
+    const results = await Promise.allSettled(ops);
+    const failed = [];
+    let failCount = 0;
+    const totalCount = targets.length;
+    for (let i = 0; i < targets.length; i++) {
+      const idx = this._genSyncPromise ? i + 1 : i;
+      const r = results[idx];
+      if (!r || r.status !== "fulfilled" || r.value !== true) {
+        failCount++;
+        failed.push(`pid:${targets[i][1]?.pid ?? "unknown"}`);
+      }
+    }
+    if (failCount > 0) {
+      this.logger?.warn?.(`[ProcPool:${reason}] ${failCount}/${totalCount} 个子进程未确认退出`);
+    }
+    const settled = failCount === 0;
+    const allExited = targets.every(([, m]) => m.exitObserved);
+    const allClosed = targets.every(([, m]) => m.closeObserved === true || m.closeObserved === "notApplicable");
+    const allDescendants = targets.every(([, m]) => m.descendantsDone === true || m.descendantsDone === "notApplicable");
+    this._lastSettlement = {
+      resource: "proc",
+      generation: this._activeGen,
+      stopped: settled,
+      exited: totalCount > 0 ? allExited : "notApplicable",
+      closed: totalCount > 0 ? allClosed : "notApplicable",
+      descendantsDone: totalCount > 0 ? allDescendants : "notApplicable",
+      registryCleared: this.pool.size === 0,
+      failed
+    };
+    return this._lastSettlement;
+  }
+
+  async drain(options = {}) {
+    const { sig = "SIGTERM", reason = "drain" } = options;
+    return this.killAll(sig, reason, { preserveReload: Boolean(options.preserveReload) });
   }
 
   async kill(proc, signal = "SIGTERM") {
@@ -2357,24 +2709,42 @@ class MBTProcPool {
     let meta = null;
     if (poolRef && poolRef.has(proc)) {
       meta = poolRef.get(proc);
-      if (meta.state >= MBTProcPool.STATE.KILLING) return false;
+      if (meta.state >= MBTProcPool.STATE.KILLING) {
+        return meta.killPromise ? meta.killPromise : false;
+      }
       meta.state = MBTProcPool.STATE.KILLING;
     } else if (proc.exitCode !== null || proc.signalCode !== null) {
-      return false;
+      const hasOpenStdio = Boolean(
+        (proc.stdout && proc.stdout.closed === false && !proc.stdout.destroyed) ||
+          (proc.stderr && proc.stderr.closed === false && !proc.stderr.destroyed)
+      );
+      if (!hasOpenStdio) return false;
     }
 
     const pid = proc.pid;
+    const waitClose = Boolean(meta?.hasStdio || proc.stdout || proc.stderr || proc.stdin || (Array.isArray(proc.stdio) && proc.stdio.some(Boolean)));
 
-    return new Promise((resolve) => {
+    const killP = new Promise((resolve) => {
       let killTimer = null;
       let safetyTimer = null;
       let settled = false;
       let killer = null;
+      let exitDone = proc.exitCode !== null || proc.signalCode !== null;
+      let closeDone = !waitClose;
+      let stdoutDone = !proc.stdout || Boolean(proc.stdout.closed);
+      let stderrDone = !proc.stderr || Boolean(proc.stderr.closed);
+      const tryComplete = () => {
+        if (settled) return;
+        if (exitDone && closeDone && stdoutDone && stderrDone) settle(true);
+      };
       const cleanup = () => {
         if (safetyTimer) clearTimeout(safetyTimer);
         if (killTimer) clearTimeout(killTimer);
         proc.removeListener("exit", onExit);
+        proc.removeListener("close", onClose);
         proc.removeListener("error", onError);
+        proc.stdout?.removeListener?.("close", onStdoutClose);
+        proc.stderr?.removeListener?.("close", onStderrClose);
         if (killer) {
           killer.removeListener("error", onKillerError);
           killer.removeListener("exit", onKillerExit);
@@ -2382,13 +2752,42 @@ class MBTProcPool {
       };
       const settle = (confirmed = false) => {
         if (settled) return;
-        const exited = confirmed || proc.exitCode !== null || proc.signalCode !== null;
+        const exited = exitDone || proc.exitCode !== null || proc.signalCode !== null;
+        const closed = closeDone && stdoutDone && stderrDone;
+        const ok = Boolean(confirmed && exited && closed);
         settled = true;
         cleanup();
-        if (meta) meta.state = exited ? MBTProcPool.STATE.DEAD : MBTProcPool.STATE.ACTIVE;
-        resolve(exited);
+        if (meta) {
+          meta.exitObserved = exited;
+          meta.closeObserved = waitClose ? closed : "notApplicable";
+          if (proc.stdout) meta.stdoutClosed = stdoutDone;
+          if (proc.stderr) meta.stderrClosed = stderrDone;
+          meta.state = ok ? MBTProcPool.STATE.DEAD : MBTProcPool.STATE.ACTIVE;
+          meta.killPromise = null;
+        }
+        resolve(ok);
       };
-      const onExit = () => settle(true);
+      const onExit = () => {
+        exitDone = true;
+        if (meta) meta.exitObserved = true;
+        tryComplete();
+      };
+      const onClose = () => {
+        closeDone = true;
+        exitDone = exitDone || proc.exitCode !== null || proc.signalCode !== null || !waitClose;
+        if (meta) meta.closeObserved = true;
+        tryComplete();
+      };
+      const onStdoutClose = () => {
+        stdoutDone = true;
+        if (meta) meta.stdoutClosed = true;
+        tryComplete();
+      };
+      const onStderrClose = () => {
+        stderrDone = true;
+        if (meta) meta.stderrClosed = true;
+        tryComplete();
+      };
       const onError = () => settle(false);
       const armSafety = () => {
         if (settled || safetyTimer) return;
@@ -2397,16 +2796,22 @@ class MBTProcPool {
       const onKillerError = () => settle(false);
       const onKillerExit = (code) => {
         if (code !== 0) {
+          if (meta) meta.descendantsDone = false;
           settle(false);
           return;
         }
+        if (meta) meta.descendantsDone = true;
         if (safetyTimer) {
           clearTimeout(safetyTimer);
           safetyTimer = null;
         }
         armSafety();
+        tryComplete();
       };
       proc.once("exit", onExit);
+      if (waitClose) proc.once("close", onClose);
+      proc.stdout?.once?.("close", onStdoutClose);
+      proc.stderr?.once?.("close", onStderrClose);
       proc.once("error", onError);
       armSafety();
 
@@ -2422,12 +2827,18 @@ class MBTProcPool {
         return;
       }
 
-      armSafety();
-      const targetPid = proc.spawnargs?.includes("detached") || proc.detached ? -pid : pid;
+      const useGroup = meta ? Boolean(meta.detached) : Boolean(proc.detached);
+      const targetPid = useGroup ? -pid : pid;
       try {
         process.kill(targetPid, signal);
+        if (meta && !useGroup) meta.descendantsDone = "notApplicable";
       } catch (e) {
         if (e.code === "ESRCH") {
+          exitDone = true;
+          closeDone = true;
+          stdoutDone = true;
+          stderrDone = true;
+          if (meta) meta.descendantsDone = true;
           settle(true);
           return;
         }
@@ -2436,6 +2847,11 @@ class MBTProcPool {
             process.kill(pid, signal);
           } catch (fallbackError) {
             if (fallbackError.code === "ESRCH") {
+              exitDone = true;
+              closeDone = true;
+              stdoutDone = true;
+              stderrDone = true;
+              if (meta) meta.descendantsDone = true;
               settle(true);
               return;
             }
@@ -2448,8 +2864,14 @@ class MBTProcPool {
           if (proc.exitCode === null && proc.signalCode === null) {
             try {
               process.kill(targetPid, "SIGKILL");
+              if (meta && useGroup) meta.descendantsDone = true;
             } catch (e) {
               if (e.code === "ESRCH") {
+                exitDone = true;
+                closeDone = true;
+                stdoutDone = true;
+                stderrDone = true;
+                if (meta) meta.descendantsDone = true;
                 settle(true);
                 return;
               }
@@ -2457,7 +2879,14 @@ class MBTProcPool {
                 try {
                   process.kill(pid, "SIGKILL");
                 } catch (fallbackError) {
-                  if (fallbackError.code === "ESRCH") settle(true);
+                  if (fallbackError.code === "ESRCH") {
+                    exitDone = true;
+                    closeDone = true;
+                    stdoutDone = true;
+                    stderrDone = true;
+                    if (meta) meta.descendantsDone = true;
+                    settle(true);
+                  }
                 }
               }
             }
@@ -2465,6 +2894,8 @@ class MBTProcPool {
         }, 2000);
       }
     });
+    if (meta) meta.killPromise = killP;
+    return killP;
   }
 }
 
@@ -2483,10 +2914,10 @@ class MBTQuoCRS {
     this.pendingTimers = new Map();
     this.closed = false;
     this._state = MBTQuoCRS.CRS_State.Init;
-    this.lastHB = Date.now();
     this._startAt = Date.now();
     this._graceTimer = null;
     this._graceErr = null;
+    this._loserPromises = [];
     this._activeGen = Moirai.currentGen;
     this._cerSessionId = cerSessionId;
     ({ promise: this.promise, resolve: this.resolve, reject: this.reject } = withResolvers());
@@ -2575,7 +3006,7 @@ class MBTQuoCRS {
     const name = meta?.nodeName || id;
 
     const task = {
-      id, name, BPP, context, start: now,
+      id, name, BPP, context, start: now, promise,
       curr: 0, prev: 0, speed: 0,
       active: now, lastUpdate: now,
       bytesTotal: 0, byteIdleMs: 0, bytes: 0,
@@ -2638,9 +3069,8 @@ class MBTQuoCRS {
         const _tt = task.context?.telemetry;
         const _ts = _tt?.ewma_speed ?? 0;
         const _tActive = (now - (task.active || task.start)) < 60000;
-        if (_ts > 100 * 1024 && _tActive && taskRuntime < 50 * 60 * 1000) {
-        } else {
-          this.logger.warn(`${this.uiRid} | [Quo] 任务 [${task.name}] 超过最大运行时限`);
+        const withinActiveGrace = _ts > 100 * 1024 && _tActive && taskRuntime < 50 * 60 * 1000;
+        if (!withinActiveGrace) {
           this._kill(task, "Quo_Runtime_Limit_Exceeded");
           continue;
         }
@@ -2672,14 +3102,6 @@ class MBTQuoCRS {
       leaderStall: leader?.context?.telemetry?.stall_ms ?? 0
     };
 
-    if (leader && now - this.lastHB > 240000) {
-      const durMins = ((now - leader.start) / 60000).toFixed(1);
-      const _eta = leader?.context?.telemetry?.eta_ms ?? 0;
-      const _etaText = _eta > 0 ? `, 预计剩余 ${Math.round(_eta / 1000)}秒` : "";
-      this.logger.info(`${this.uiRid} 💓 节点:${leader.name} ... (已耗时 ${durMins}分钟, 当前进度: ${leader.curr}%, 速率 ${((leader?.context?.telemetry?.ewma_speed ?? 0) / 1024).toFixed(1)}KB/s${_etaText}) - 请耐心等待`);
-      this.lastHB = now;
-    }
-
     if (!leader || (this.tasks.size === 1 && now - leader.active < 60000)) return;
 
     for (const task of snapshot) {
@@ -2708,7 +3130,7 @@ class MBTQuoCRS {
 
       let reason = `起步失败(15s无进度, 状态:${t.connection_state || "UNKNOWN"})`;
       if (runtime > grace * 0.55 && (t.payload_bytes ?? 0) < 102400 && (task.name.includes("GitHub") || task.name.includes("Direct"))) {
-        reason = "流量欺诈 (虚假连接)";
+        reason = "流量异常";
       }
       this._kill(task, reason);
       return;
@@ -2751,7 +3173,6 @@ class MBTQuoCRS {
 
     const checkout100Timeout = tObj > 10000 ? 180000 : 120000;
     if (leader && task.id === leader.id && task.curr >= 99 && now - task.active > checkout100Timeout) {
-      this.logger.debug(`${this.uiRid} | [Quo] 裁决: [${task.name}] 进度${task.curr}%后停滞${Math.floor((now - task.active) / 1000)}s，Checkout阶段卡死`);
       this._kill(task, "进度100%后停滞超过2分钟(Cleanup/Checkout阶段卡死)");
       return;
     }
@@ -2850,6 +3271,7 @@ class MBTQuoCRS {
     this.pendingTimers.clear();
 
     for (const task of this.tasks.values()) {
+      if (task.promise) this._loserPromises.push(task.promise.catch(() => {}));
       this._kill(task, "Race finished");
       task.state = MBTQuoCRS.Task_State.Dead;
     }
@@ -2857,6 +3279,24 @@ class MBTQuoCRS {
 
     this._state = MBTQuoCRS.CRS_State.Closed;
     error ? this.reject(error) : this.resolve(result);
+  }
+
+  async settle(timeoutMs = 3000) {
+    if (this._loserPromises.length === 0) return { settled: true, pending: 0 };
+    const pending = [...this._loserPromises];
+    let timer = null;
+    try {
+      await Promise.race([
+        Promise.allSettled(pending),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, Math.max(0, Number(timeoutMs) || 0));
+          timer.unref?.();
+        })
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return { settled: true, totalLosers: pending.length };
   }
 
   _signalCleanup() {
@@ -2949,16 +3389,34 @@ class MBTSignalTrap extends EventEmitter {
   static async HMR_Entry(logger) {
     const Hades = getHades(logger);
     const oldWrapper = Moirai.slot(Trap_Slot);
-    const newGen = Moirai.bump("HMR_Entry");
 
     if (oldWrapper?.value) {
       const oldInstance = oldWrapper.value;
+      const listeners = oldInstance.listeners("reload");
+      const failedListeners = [];
+      for (const fn of listeners) {
+        try {
+          const out = await Promise.resolve(fn(Moirai.currentGen + 1));
+          if (out && typeof out === "object" && out.ok === false) {
+            failedListeners.push(out);
+          }
+        } catch (err) {
+          failedListeners.push({ error: String(err?.message ?? err) });
+          Hades?.E?.(`reload 监听器执行失败:`, err);
+        }
+      }
+      if (failedListeners.length > 0) {
+        const abortErr = new Error("热重载准备没完成，这次热重载已取消");
+        abortErr.code = "E_HMR_Prepare_Failed";
+        abortErr.details = failedListeners;
+        throw abortErr;
+      }
       oldInstance._isShuttingDown = true;
-      await oldInstance._emitAdvance(newGen);
       oldInstance.dispose();
       oldInstance.removeAllListeners();
     }
 
+    const newGen = Moirai.bump("HMR_Entry");
     const instance = new MBTSignalTrap(newGen);
     Moirai.stamp(Trap_Slot, instance);
     return instance;
@@ -2966,13 +3424,17 @@ class MBTSignalTrap extends EventEmitter {
 
   async _emitAdvance(newGen) {
     const listeners = this.listeners("reload");
+    const failed = [];
     for (const fn of listeners) {
       try {
-        await Promise.resolve(fn(newGen));
+        const out = await Promise.resolve(fn(newGen));
+        if (out && typeof out === "object" && out.ok === false) failed.push(out);
       } catch (err) {
+        failed.push({ error: String(err?.message ?? err) });
         this.logger?.E?.(`reload 监听器执行失败:`, err);
       }
     }
+    return failed;
   }
 
   _forceCleanup() {
@@ -2982,10 +3444,7 @@ class MBTSignalTrap extends EventEmitter {
   }
 
   _onShutdownSignal(signal) {
-    if (this._isShuttingDown) {
-      this.logger?.W?.(`退出流程进行中，忽略重复的 ${signal} 信号`);
-      return;
-    }
+    if (this._isShuttingDown) return;
     this._isShuttingDown = true;
     this.emit("shutdown", signal);
     const exitDelayMs = Number(MiaoPluginMBT.MBTConfig?.ShutdownExitDelayMs ?? Shutdown_Exit_Delay_Ms);
@@ -3264,6 +3723,22 @@ class Cerberus {
     this.#sessions.clear();
   }
 
+  get store() {
+    return CerberusStoreMod;
+  }
+
+  get outbox() {
+    return CerberusOutboxMod;
+  }
+
+  get adaptive() {
+    return CerberusAdaptiveMod;
+  }
+
+  get scheduler() {
+    return CerberusSchedulerMod;
+  }
+
   static reset() {
     const wrapper = Moirai.slot(Cer_Slot);
     if (wrapper?.value) {
@@ -3309,7 +3784,7 @@ class Cerberus {
 
   pulse(sessionId, patch = {}) {
     const sess = this.#sessions.get(sessionId);
-    if (!sess || sess.state !== "running") return;
+    if (!sess || sess.state !== "running" || sess.localKilled) return;
     const now = Date.now();
     sess.lastPulseAt = now;
     if (typeof patch.progress === "number" && Number.isFinite(patch.progress)) {
@@ -3369,6 +3844,84 @@ class Cerberus {
     return this.tier === 1 ? 1 : this.tier === 2 ? 2 : 5;
   }
 
+  getQuotaSnapshot() {
+    const adaptive = CerberusAdaptiveMod?.Snapshot?.() || null;
+    const scheduler = CerberusSchedulerMod?.Snapshot?.() || null;
+    const tier = this.tier === 1 ? 1 : this.tier === 2 ? 2 : 3;
+    const mediaCap = tier === 1 ? 2 : tier === 2 ? 10 : 30;
+    return {
+      tier,
+      freeMemMB: Math.round(Number(this.freeMemMB) || 0),
+      gitConcurrency: this.getGitConcurrency(),
+      adaptiveCap: adaptive?.currentCap ?? null,
+      gradient: adaptive?.gradient ?? 1,
+      mediaQueueCap: mediaCap,
+      mediaFanoutCap: mediaCap,
+      scheduler
+    };
+  }
+
+  schedule(spec = {}, taskFn = null) {
+    if (CerberusSchedulerMod?.Run) {
+      return CerberusSchedulerMod.Run(spec, taskFn);
+    }
+    if (typeof taskFn !== "function") {
+      return Promise.reject(new Error("缺少任务执行器"));
+    }
+    if (Nomos.isDeployed) {
+      const error = new Error("任务调度器不可用，已拒绝绕过调度执行");
+      error.code = "E_Cerberus_Scheduler_Unavailable";
+      return Promise.reject(error);
+    }
+    const signal = spec?.signal ?? null;
+    if (signal?.aborted) {
+      const abortErr = new Error(String(signal.reason || "任务取消"));
+      abortErr.name = "AbortError";
+      abortErr.code = "ABORT_ERR";
+      return Promise.reject(abortErr);
+    }
+    return Promise.resolve().then(() =>
+      taskFn({
+        taskId: String(spec?.taskId || "direct"),
+        channel: String(spec?.channel || "direct"),
+        priority: spec?.priority ?? 2,
+        fencingToken: 0,
+        signal,
+        heartbeat: () => ({ ok: true })
+      })
+    );
+  }
+
+  static schedule(spec = {}, taskFn = null) {
+    return this.getInstance().schedule(spec, taskFn);
+  }
+
+  async deliverOutbox(entry = {}, senderFn = null) {
+    if (typeof senderFn !== "function") {
+      return { ok: false, reason: "missing_sender" };
+    }
+    if (CerberusOutboxMod?.Deliver) {
+      return CerberusOutboxMod.Deliver(entry, senderFn);
+    }
+    if (Nomos.isDeployed) {
+      return { ok: false, via: "outbox", reason: "outbox_unavailable" };
+    }
+    const result = await senderFn({
+      outboxId: String(entry?.outboxId || ""),
+      taskId: String(entry?.taskId || ""),
+      channel: String(entry?.channel || ""),
+      target: String(entry?.target || ""),
+      payload: entry?.payload ?? {},
+      attempts: 1,
+      fencingToken: 0
+    });
+    return { ok: result !== false && result?.ok !== false, via: "direct", duplicated: false, result };
+  }
+
+  static deliverOutbox(entry = {}, senderFn = null) {
+    return this.getInstance().deliverOutbox(entry, senderFn);
+  }
+
   async throttle(timeoutMs = 10000) {
     if (this.tier > 1) return;
 
@@ -3385,7 +3938,7 @@ const __dirname = path.dirname(__filename);
 const YzPath = path.resolve(__dirname, "..", "..");
 const Version = "5.3.0";
 const Capability_Map = {
-  Aphrodite: { Enabled: false, Hot_Modules: ["aphrodite"] }
+  Aphrodite: { Enabled: true, Hot_Modules: ["aphrodite"] }
 };
 const isCapabilityOn = capabilityName => Capability_Map[capabilityName]?.Enabled === true;
 const Disabled_Hot_Module_Set = new Set(
@@ -3444,6 +3997,7 @@ const DFC = {
   LargeRepoNums: [2, 5],
   Depth: 1,
   CronUpdate: "0 */3 * * *",
+  Comm_Cron_Jitter_Max_Ms: 3600000,
   Repo_Ops: true,
   PFL_Ops: PFL.NONE,
   RenderScale: 300,
@@ -3465,6 +4019,8 @@ const DFC = {
   MorpheusWaitUntil: "load",
   MorpheusTimeout: 30000,
   MorpheusCacheDir: "",
+  MorpheusShotiumReleaseEvery: 100,
+  MorpheusShotiumReleaseMinIntervalMs: 300000,
   IRMs: -1,
   FileUrl_Threshold: 2097152,
   Harma_IdleMs: 300000,
@@ -3482,7 +4038,6 @@ const DFC = {
   PanelApiHost: "127.0.0.1",
   PanelApiPort: 3323,
   PanelApiMax: 10,
-  PanelApiToken: "",
   PanelApiDebug: false,
   PanelApiGames: ["gs", "sr"],
   PanelPatchEnabled: true,
@@ -3493,11 +4048,27 @@ const DFC = {
   Takeover_Ops: false,
   Takeover_Stall_Ms: 120000,
   Takeover_ByteIdle_Ms: 45000,
+  Weather_Enabled: true,
+  Weather_Fields: "forecast",
+  Weather_Pool_Mode: "layered",
+  Weather_Browser_Fallback: true,
+  Weather_Default_Units: "metric",
+  Weather_Request_Timeout_Ms: 8000,
+  Weather_Total_Budget_Ms: 12000,
+  Weather_Cache_TTL_S: 1800,
+  Weather_Geocode_TTL_S: 604800,
+  Weather_Snapshot_TTL_S: 604800,
+  Weather_Db_Cache_Enabled: true,
+  Weather_Cache_Max_Entries: 2048,
+  Weather_Cache_Payload_Max_Bytes: 131072,
+  Weather_Cmd_Cooldown_S: 15,
+  Weather_Max_Concurrency: 2,
+  Weather_Providers: ["openmeteo", "wttr", "noaa", "metno", "qweather", "weaoo", "weathercn", "baidu", "bing"],
   Stock_Enabled: true,
   Stock_Default_Market: "all",
   Stock_Markets: ["cn", "us"],
   Stock_Size_By: "amount",
-  Stock_Top_N: 800,
+  Stock_Top_N: 1000,
   Stock_Clamp_Pct: 10,
   Stock_Us_Clamp_Pct: 5,
   Stock_Us_Universe: "ndx100",
@@ -3518,7 +4089,7 @@ const DFC = {
   Stock_Cmd_Cooldown_S: 15,
   Stock_Watch_Cmd_Cooldown_S: 5,
   Stock_Watch_List_Cooldown_S: 10,
-  Stock_Watch_Cap: 50,
+  Stock_Watch_Cap: 60,
   Stock_Watch_Add_Per_Call: 10,
   Stock_Watch_Text_Limit: 15,
   Stock_Db_Mode: "auto",
@@ -3535,7 +4106,15 @@ const DFC = {
   Stock_Push_Delay_Min: 3,
   Stock_Push_Window_Min: 30,
   Stock_Push_Tick_Ms: 60000,
-  Stock_Push_Group_Max: 40
+  Stock_Push_Jitter_Max_Ms: 900000,
+  Stock_Prewarm_Jitter_Max_Ms: 300000,
+  Stock_Push_Group_Max: 40,
+  Cerberus_Max_Global: 16,
+  Cerberus_Adaptive_Enabled: true,
+  Cerberus_Adaptive_Tick_Ms: 5000,
+  Cerberus_Disk_Floor_MB: 512,
+  Cerberus_Outbox_Max_Age_Ms: 3600000,
+  Cerberus_Store_Prune_Days: 7
 };
 
 const Legacy_Data_File_Map = {
@@ -3883,7 +4462,7 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
       const spawnOptions = { stdio: "pipe", ...spawnRest, env: runEnv, shell: false, detached: process.platform === "win32", windowsHide: true };
       currentState = STATE.RUNNING;
       proc = spawn(command, args, spawnOptions);
-      MBTProcc?.register?.(proc);
+      MBTProcc?.register?.(proc, { detached: spawnOptions.detached });
     } catch (spawnError) {
       Hades.E(`${RidTag} 启动失败 [${command}${args?.[0] ? ` ${args[0]}` : ""}]:`, spawnError);
       return reject(spawnError);
@@ -4003,7 +4582,7 @@ function MBTPipeControl(command, args, options = {}, timeout = 0, onStdErr, onSt
       }
 
       if (telemetry.io_bytes > 0 && now - lastActiveTime > constraints.stallThreshold) {
-        killProcess("E_Git_Io_Stall", `检测到进程假死 (超过 ${constraints.stallThreshold / 1000} 秒无 IO 交互)`);
+        killProcess("E_Git_Io_Stall", `检测到进程假死 (超过 ${constraints.stallThreshold / 1000} 秒无 I/O 交互)`);
         return;
       }
 
@@ -4370,15 +4949,22 @@ let MBTCapsuleAss = null;
 let PanelMod = null;
 let PanelApiMod = null;
 let SettingsMod = null;
+let SettingsIntentMod = null;
 let DepsMod = null;
 let TakeoverMod = null;
+let QuantumFluxMod = null;
 let GitNoticeMod = null;
 let IrisMod = null;
 let TycheMod = null;
+let WeatherMod = null;
 let AphroditeMod = null;
 let FilterMod = null;
 let ShowcaseMod = null;
 let HermesClientMod = null;
+let CerberusStoreMod = null;
+let CerberusOutboxMod = null;
+let CerberusAdaptiveMod = null;
+let CerberusSchedulerMod = null;
 let IrisMounted = false;
 let Nyx = _NyxStub;
 let Tianshu = _TianshuStub;
@@ -4510,7 +5096,6 @@ const PanelPatch = {
   provider: null,
   targets: ["readdirSync", "readdir"],
   promiseHolder: null,
-  warnedAt: 0,
   install(provider) {
     if (typeof provider !== "function") return false;
     this.provider = provider;
@@ -4566,11 +5151,7 @@ const PanelPatch = {
       const mod = this.provider();
       if (!mod?.arbitrate) return null;
       return mod.arbitrate(dir, options ?? {});
-    } catch (err) {
-      if (!this.warnedAt || Date.now() - this.warnedAt > 60000) {
-        this.warnedAt = Date.now();
-        getCore().warn?.(`目录仲裁 provider 异常，回落原始 readdir: ${err?.message ?? err}`);
-      }
+    } catch {
       return null;
     }
   },
@@ -4579,12 +5160,10 @@ const PanelPatch = {
     for (const name of this.targets) {
       const current = fs[name];
       if (current?.__MBTPatched && current.__MBTOrig) fs[name] = current.__MBTOrig;
-      else if (current?.__MBTPatched) getCore().debug?.(`目录仲裁补丁已被外层包装，暂不还原: ${name}`);
     }
     if (this.promiseHolder) {
       const current = this.promiseHolder.readdir;
       if (current?.__MBTPatched && current.__MBTOrig) this.promiseHolder.readdir = current.__MBTOrig;
-      else if (current?.__MBTPatched) getCore().debug?.(`目录仲裁补丁已被外层包装，暂不还原: promises.readdir`);
       this.promiseHolder = null;
     }
     this.installed = false;
@@ -4748,8 +5327,29 @@ class HotModule {
 
   static snapshot() {
     const snap = {};
-    for (const [name, spec] of this.#entries) snap[name] = { loaded: !!spec.instance, path: spec.path, gen: spec.gen, moiraiGen: spec.moiraiGen };
+    for (const [name, spec] of this.#entries) {
+      snap[name] = {
+        loaded: !!spec.instance,
+        path: spec.path,
+        gen: spec.gen,
+        moiraiGen: spec.moiraiGen,
+        resourceReady: Boolean(spec.instance),
+        entryActive: Boolean(spec.instance && spec.moiraiGen === Moirai.currentGen),
+        restartRequired: Boolean(spec.instance && spec.moiraiGen !== Moirai.currentGen)
+      };
+    }
     return snap;
+  }
+
+  static assessMount(name, { entryActive = false, restartRequired = false } = {}) {
+    const spec = this.#entries.get(name);
+    const resourceReady = Boolean(spec?.instance);
+    return {
+      name,
+      resourceReady,
+      entryActive: Boolean(resourceReady && entryActive),
+      restartRequired: Boolean(restartRequired)
+    };
   }
 
   static async terminate(name) {
@@ -4785,7 +5385,7 @@ async function HermesClientModule() {
       : null;
   } catch (err) {
     HermesClientMod = null;
-    Hades.E("网络客户端模块加载失败:", err);
+    Hades.E("网络请求通道加载失败:", err);
   }
   return HermesClientMod;
 }
@@ -4799,13 +5399,13 @@ async function DocHubModule() {
       return;
     }
     const fn = getFactory(mod, "DocHub");
-    const result = fn?.({ ...Log_Bundle(), Ananke, Nomos, MiaoPluginMBT, Morpheus, Pheme, Version, HotModule, PoseidonSpear, Hermes });
+    const result = fn?.({ ...Log_Bundle(), Ananke, Nomos, MiaoPluginMBT, Morpheus, Pheme, Version, HotModule, PoseidonSpear, Hermes, Cerberus });
     if (result) {
       DocHub = result.DocHub;
       ErrDoc = result.ErrDoc;
     }
   } catch (err) {
-    Hades.E("错误报告模块加载失败:", err);
+    Hades.E("诊断报告服务加载失败:", err);
     DocHub = _DocHubStub;
     ErrDoc = _ErrDocStub;
   }
@@ -4816,7 +5416,7 @@ async function NyxModule() {
     const fn = getFactory(await HotModule.load("nyx"), "Nyx");
     if (fn) Nyx = fn({ ...Log_Bundle() });
   } catch (err) {
-    Hades.E("端口探测模块加载失败:", err);
+    Hades.E("端口探测加载失败:", err);
   }
 }
 
@@ -4829,7 +5429,7 @@ async function TianshuModule() {
       if (MiaoPluginMBT._AliasData) Tianshu.BuildAliasIndex(MiaoPluginMBT._AliasData).catch(() => {});
     }
   } catch (err) {
-    Hades.E("索引搜索模块加载失败:", err);
+    Hades.E("图库索引搜索加载失败:", err);
   }
 }
 
@@ -4841,7 +5441,7 @@ async function DockerModule() {
       DockerMod.applyRuntimeTunings?.();
     }
   } catch (err) {
-    Hades.E("Docker检测模块加载失败:", err);
+    Hades.E("Docker 环境检测加载失败:", err);
   }
 }
 
@@ -4850,7 +5450,7 @@ async function ProtocolModule() {
     const fn = getFactory(await HotModule.load("protocol"), "Protocol");
     if (fn) ProtocolMod = fn({ ...Log_Bundle(), DockerMod });
   } catch (err) {
-    Hades.E("协议适配模块加载失败:", err);
+    Hades.E("协议适配加载失败:", err);
   }
 }
 
@@ -4859,7 +5459,7 @@ async function MasterMsgModule() {
     const fn = getFactory(await HotModule.load("mastermsg"), "MasterMsg");
     if (fn) MasterMsg = fn({ ...Log_Bundle(), common, yaml, getYzPath: () => MiaoPluginMBT.Paths.YzPath });
   } catch (err) {
-    Hades.E("通知主人模块加载失败:", err);
+    Hades.E("主人通知推送加载失败:", err);
   }
 }
 
@@ -4871,7 +5471,7 @@ async function NoticeModule() {
       const fn = getFactory(await HotModule.load("notice"), "Notice");
       if (fn) NoticeMod = fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, common, Hestia, Moirai, oshirase: (msg, options) => MasterMsg?.oshirase?.(msg, null, 0, options) });
     } catch (err) {
-      Hades.E("公告通知模块加载失败:", err);
+      Hades.E("群公告推送加载失败:", err);
     }
     return NoticeMod;
   });
@@ -4882,7 +5482,7 @@ async function CreFaceModule() {
     const fn = getFactory(await HotModule.load("creface"), "CreFace");
     CreFaceMod = fn ? fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, toFileUrl }) : _CreFaceStub;
   } catch (err) {
-    Hades.E("角色头像模块加载失败:", err);
+    Hades.E("角色头像加载失败:", err);
     CreFaceMod = _CreFaceStub;
   }
 }
@@ -4892,7 +5492,7 @@ async function MapTileModule() {
     const fn = getFactory(await HotModule.load("maptile"), "MapTile");
     MBTMapTileAss = fn ? fn({ ...Log_Bundle(), Tianshu, Cerberus, MBTSignalTrap, Morpheus, Nomos, MiaoPluginMBT, Ananke }) : _MapTileStub;
   } catch (err) {
-    Hades.E("图库游戏地图模块加载失败:", err);
+    Hades.E("图库游戏地图加载失败:", err);
     MBTMapTileAss = _MapTileStub;
   }
 }
@@ -4902,7 +5502,7 @@ async function CapsuleModule() {
     const fn = getFactory(await HotModule.load("capsule"), "Capsule");
     MBTCapsuleAss = fn ? fn({ ...Log_Bundle() }) : _CapsuleStub;
   } catch (err) {
-    Hades.E("胶囊算法模块加载失败:", err);
+    Hades.E("图片胶囊标签加载失败:", err);
     MBTCapsuleAss = _CapsuleStub;
   }
 }
@@ -4961,7 +5561,7 @@ async function PanelModule() {
       }
       PanelMod = candidate;
     } catch (err) {
-      Hades.E("图库供给模块加载失败:", err);
+      Hades.E("图库图片供给加载失败:", err);
       if (gen === Moirai.currentGen) PanelMod = _PanelFallback;
     }
     return PanelMod;
@@ -4995,7 +5595,7 @@ async function PanelApiModule() {
       }
       PanelApiMod = candidate;
     } catch (err) {
-      Hades.E("面板图API模块加载失败:", err);
+      Hades.E("面板图 API 加载失败:", err);
       await ModuleDispose(candidate);
       if (gen === Moirai.currentGen && PanelApiMod === candidate) PanelApiMod = null;
     }
@@ -5033,11 +5633,93 @@ async function FetcherModule() {
   }
 }
 
+async function CowStoreModule(logger = Hades) {
+  const existing = Moirai.slot(Store_Slot);
+  if (existing && existing.Backend !== "none") return existing;
+  return ModuleFlight("cowstore", async () => {
+    const current = Moirai.slot(Store_Slot);
+    if (current && current.Backend !== "none") return current;
+    const mod = await HotModule.load("cowstore");
+    const fn = getFactory(mod, "CowStore");
+    if (!fn) return null;
+    const cfg = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
+    const comResPath = MiaoPluginMBT?.Paths?.ComResPath ?? path.join(MiaoPluginMBT.Paths.YzPath, "resources", "CowCoos", "CowCoo");
+    const storeDir = String(cfg.CowStore_Dir || comResPath);
+    const store = fn({
+      dir: storeDir,
+      enabled: cfg.CowStore_Enabled !== false,
+      walLimitMB: Number(cfg.CowStore_Wal_Limit_MB) || 32,
+      pruneHour: cfg.CowStore_Prune_Hour ?? 9,
+      Hestia,
+      Metis,
+      Hades: getHades(logger),
+      DocHub
+    });
+    await store.Open();
+    Moirai.setSlot(Store_Slot, store);
+    return store;
+  });
+}
+
+async function CerberusModule(logger = Hades) {
+  if (CerberusSchedulerMod || !Nomos.isDeployed) return CerberusSchedulerMod;
+  return ModuleFlight("cerberus_scheduler", async () => {
+    if (CerberusSchedulerMod || !Nomos.isDeployed) return CerberusSchedulerMod;
+    try {
+      const cfg = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
+      const sharedStore = await CowStoreModule(logger).catch(() => null);
+      const storeFn = getFactory(await HotModule.load("cerberus_store"), "CerberusStore");
+      const outboxFn = getFactory(await HotModule.load("cerberus_outbox"), "CerberusOutbox");
+      const adaptiveFn = getFactory(await HotModule.load("cerberus_adaptive"), "CerberusAdaptive");
+      const schedFn = getFactory(await HotModule.load("cerberus_scheduler"), "CerberusScheduler");
+      const logFacade = getHades(logger);
+      if (storeFn && sharedStore) {
+        CerberusStoreMod = storeFn({ Store: sharedStore, Hades: logFacade });
+        try {
+          CerberusStoreMod.Prune_History?.(cfg.Cerberus_Store_Prune_Days ?? DFC.Cerberus_Store_Prune_Days);
+        } catch (error) {
+          logFacade.W(`调度历史清理失败: ${error?.message ?? error}`);
+        }
+      }
+      if (outboxFn && CerberusStoreMod) {
+        CerberusOutboxMod = outboxFn({ CerberusStore: CerberusStoreMod, Store: sharedStore, Hades: logFacade });
+        CerberusOutboxMod.Recover_On_Boot?.({
+          maxAgeMs: Number(cfg.Cerberus_Outbox_Max_Age_Ms) || 3600000
+        });
+      }
+      if (adaptiveFn) {
+        CerberusAdaptiveMod = adaptiveFn({
+          diskPath: MiaoPluginMBT?.Paths?.OpsPath || process.cwd(),
+          diskFloorBytes: (Number(cfg.Cerberus_Disk_Floor_MB) || 512) * 1024 * 1024,
+          tickMs: Number(cfg.Cerberus_Adaptive_Tick_Ms) || 5000,
+          maxCap: Number(cfg.Cerberus_Max_Global) || 16
+        });
+        if (cfg.Cerberus_Adaptive_Enabled !== false) CerberusAdaptiveMod.Start?.();
+      }
+      if (schedFn) {
+        CerberusSchedulerMod = schedFn({
+          CerberusStore: CerberusStoreMod,
+          CerberusAdaptive: CerberusAdaptiveMod,
+          globalCap: Number(cfg.Cerberus_Max_Global) || 16,
+          generationFn: () => Moirai.currentGen,
+          Hades: logFacade
+        });
+        CerberusSchedulerMod.Reconcile?.({ generation: Moirai.currentGen });
+      }
+    } catch (err) {
+      Hades.E("定时任务调度加载失败:", err);
+      CerberusSchedulerMod = null;
+    }
+    return CerberusSchedulerMod;
+  });
+}
+
 async function GitNoticeModule() {
   if (GitNoticeMod || !Nomos.isDeployed) return GitNoticeMod;
   try {
     const fn = getFactory(await HotModule.load("gitnotice"), "GitNotice");
     if (!fn) return null;
+    const sharedStore = await CowStoreModule().catch(() => null);
     GitNoticeMod = fn({
       MiaoPluginMBT,
       Nomos,
@@ -5059,15 +5741,29 @@ async function GitNoticeModule() {
       ErrDoc,
       HotModule,
       PoseidonSpear,
-      Proteus
+      Proteus,
+      Cerberus,
+      CowStore: sharedStore
     });
     await Mount_Plugin(GitNoticeMod?.PluginClass);
     await GitNoticeMod?.start?.();
   } catch (err) {
-    Hades.E("仓库推送模块加载失败:", err);
+    Hades.E("仓库订阅推送加载失败:", err);
     GitNoticeMod = null;
   }
   return GitNoticeMod;
+}
+
+async function QuantumFluxModule() {
+  if (QuantumFluxMod || !Nomos.isDeployed) return QuantumFluxMod;
+  try {
+    const fn = getFactory(await HotModule.load("quantum_flux"), "QuantumFlux");
+    QuantumFluxMod = typeof fn === "function" ? fn() : null;
+  } catch (error) {
+    QuantumFluxMod = null;
+    Hades.W(`自动任务模块加载失败: ${error?.message ?? error}`);
+  }
+  return QuantumFluxMod;
 }
 
 async function TycheModule() {
@@ -5077,6 +5773,7 @@ async function TycheModule() {
   try {
     const fn = getFactory(await HotModule.load("tyche"), "Tyche");
     if (!fn) return null;
+    const sharedStore = await CowStoreModule().catch(() => null);
     TycheMod = fn({
       MiaoPluginMBT,
       Nomos,
@@ -5095,17 +5792,56 @@ async function TycheModule() {
       Hestia,
       Moirai,
       Cerberus,
+      QuantumFlux: QuantumFluxMod,
       DocHub,
       ErrDoc,
-      HotModule
+      HotModule,
+      CowStore: sharedStore
     });
     await Mount_Plugin(TycheMod?.PluginClass);
     await TycheMod?.start?.();
   } catch (err) {
-    Hades.E("股票大盘模块加载失败:", err);
+    Hades.E("股票大盘加载失败:", err);
     TycheMod = null;
   }
   return TycheMod;
+}
+
+async function WeatherModule() {
+  if (WeatherMod || !Nomos.isDeployed) return WeatherMod;
+  const enabled = MiaoPluginMBT?.MBTConfig?.Weather_Enabled ?? DFC?.Weather_Enabled ?? true;
+  if (enabled === false) return null;
+  try {
+    const fn = getFactory(await HotModule.load("auster"), "Auster");
+    if (!fn) return null;
+    const sharedStore = await CowStoreModule().catch(() => null);
+    WeatherMod = fn({
+      MiaoPluginMBT,
+      Nomos,
+      Ananke,
+      ...Log_Bundle(),
+      Hermes,
+      DFC,
+      Morpheus,
+      MasterMsg,
+      Pheme,
+      common,
+      Metis,
+      Hestia,
+      Moirai,
+      Cerberus,
+      DocHub,
+      ErrDoc,
+      HotModule,
+      CowStore: sharedStore
+    });
+    await Mount_Plugin(WeatherMod?.PluginClass);
+    await WeatherMod?.start?.();
+  } catch (err) {
+    Hades.E("天气查询加载失败:", err);
+    WeatherMod = null;
+  }
+  return WeatherMod;
 }
 
 async function AphroditeModule() {
@@ -5138,7 +5874,7 @@ async function AphroditeModule() {
     await Mount_Plugin(AphroditeMod?.PluginClass);
     await AphroditeMod?.start?.();
   } catch (err) {
-    Hades.E("图站鉴赏模块加载失败:", err);
+    Hades.E("图站鉴赏加载失败:", err);
     AphroditeMod = null;
   }
   return AphroditeMod;
@@ -5153,6 +5889,8 @@ async function IrisModule() {
       MiaoPluginMBT,
       DFC,
       Pheme,
+      Ananke,
+      Cerberus,
       ...Log_Bundle(),
       Hermes,
       UA_Pool: (platform) => Nomos.CleanDataPool("UA_Pool", Hades, { randomUA: true, platform })
@@ -5161,7 +5899,7 @@ async function IrisModule() {
       IrisMounted = (await Mount_Plugin(IrisMod.PluginClass)) === true;
     }
   } catch (err) {
-    Hades.E("视频解析模块加载失败:", err);
+    Hades.E("短视频解析加载失败:", err);
     IrisMod = null;
   }
   return IrisMod;
@@ -5180,7 +5918,7 @@ async function DepsModule() {
         })
       : _DepsFallback;
   } catch (err) {
-    Hades.E("依赖安装模块加载失败:", err);
+    Hades.E("系统依赖安装加载失败:", err);
     DepsMod = _DepsFallback;
   }
   return DepsMod;
@@ -5260,7 +5998,7 @@ async function ExtensionModule(Hades) {
     try {
       await inst.Mount({
         MiaoPluginMBT, Ananke, Metis, Tianshu, Morpheus, DocHub, MBTPipeControl,
-        DFC, YzPath, Pheme, ...Log_Bundle(), MBTProcPool, Cerberus, common,
+        DFC, YzPath, Pheme, ...Log_Bundle(), MBTProcPool, Cerberus, QuantumFlux: QuantumFluxMod, common,
         Proteus, Hermes, PoseidonSpear, RuntimeCtx, HotModule, Nomos, Moirai,
         mountPlugin: Extension_Mount, extensionPath
       });
@@ -5284,10 +6022,10 @@ async function SentinelModule() {
     const fn = getFactory(await HotModule.load("sentinel"), "Sentinel");
     if (fn) Sentinel = fn({
       HotModule, DocHub, ErrDoc, Ananke, Nomos, ...Log_Bundle(),
-      MiaoPluginMBT, Pheme
+      MiaoPluginMBT, Pheme, Cerberus
     });
   } catch (err) {
-    Hades.E("哨兵监控模块加载失败:", err);
+    Hades.E("自检巡检服务加载失败:", err);
   }
 }
 
@@ -5302,10 +6040,10 @@ async function FaultRulesModule() {
 async function TakeoverModule() {
   try {
     const fn = getFactory(await HotModule.load("takeover"), "Takeover");
-    if (fn) TakeoverMod = fn({ ...Log_Bundle(), MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, DocHub });
+    if (fn) TakeoverMod = fn({ ...Log_Bundle(), MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, DocHub, Cerberus });
   } catch (err) {
     TakeoverMod = null;
-    Hades.E("更新接管模块加载失败:", err);
+    Hades.E("更新接管加载失败:", err);
   }
 }
 
@@ -5333,9 +6071,22 @@ async function SettingsModule() {
       : null;
   } catch (err) {
     SettingsMod = null;
-    Hades.E("设置面板模块加载失败:", err);
+    Hades.E("设置面板加载失败:", err);
   }
   return SettingsMod;
+}
+
+async function SettingsIntentModule() {
+  if (SettingsIntentMod) return SettingsIntentMod;
+  try {
+    const fn = getFactory(await HotModule.load("settings_intent"), "SettingsIntent");
+    SettingsIntentMod = fn
+      ? fn({ SettingsSource: () => SettingsMod, Ananke, HotModule, Hermes, Cerberus, ...Log_Bundle() })
+      : null;
+  } catch {
+    SettingsIntentMod = null;
+  }
+  return SettingsIntentMod;
 }
 
 async function FilterModule() {
@@ -5363,7 +6114,7 @@ async function FilterModule() {
       : null;
   } catch (err) {
     FilterMod = null;
-    Hades.E("封禁净化模块加载失败:", err);
+    Hades.E("封禁管理加载失败:", err);
   }
   return FilterMod;
 }
@@ -5401,6 +6152,7 @@ async function ShowcaseModule() {
           loadHarma: () => HotModule.load("harma", { dirNames: Nomos.DirNames }),
           getDocHub: () => DocHub,
           getTianshu: () => Tianshu,
+          getPanel: () => PanelMod,
           getCreFace: () => CreFaceMod,
           getMapTile: () => MBTMapTileAss,
           getFilter: () => FilterMod,
@@ -5409,12 +6161,33 @@ async function ShowcaseModule() {
       : null;
   } catch (err) {
     ShowcaseMod = null;
-    Hades.E("状态看板模块加载失败:", err);
+    Hades.E("状态看板加载失败:", err);
   }
   return ShowcaseMod;
 }
 
 async function reloadModules() {
+  const prep = await MiaoPluginMBT.prepareSafePoint(true, Hades);
+  if (!prep.ok) {
+    return {
+      ok: false,
+      resourceReady: false,
+      entryActive: true,
+      restartRequired: true,
+      failed: prep.failed,
+      receipts: prep.receipts
+    };
+  }
+  const activeQuantumFlux = QuantumFluxMod;
+  QuantumFluxMod = null;
+  await activeQuantumFlux?.Terminate?.();
+  await HotModule.reload("quantum_flux");
+  await QuantumFluxModule();
+  await HotModule.reload("cowstore");
+  await HotModule.reload("cerberus_store");
+  await HotModule.reload("cerberus_outbox");
+  await HotModule.reload("cerberus_adaptive");
+  await HotModule.reload("cerberus_scheduler");
   await HotModule.reload("hermes_client");
   await HotModule.reload("nyx");
   await HotModule.reload("tianshu");
@@ -5436,6 +6209,7 @@ async function reloadModules() {
   await HotModule.reload("panel");
   await HotModule.reload("panelapi");
   await HotModule.reload("settings");
+  await HotModule.reload("settings_intent");
   await HotModule.reload("showcase");
   await HotModule.reload("deps");
   await reloadExtensions();
@@ -5448,6 +6222,7 @@ async function reloadModules() {
   await HotModule.reload("takeover");
   await HotModule.reload("gitnotice");
   await HotModule.reload("tyche");
+  await HotModule.reload("auster");
   await HotModule.reload("aphrodite");
   await HotModule.reload("iris");
   PanelMod = null;
@@ -5455,6 +6230,12 @@ async function reloadModules() {
   FilterMod = null;
   ShowcaseMod = null;
   HermesClientMod = null;
+  CerberusSchedulerMod = null;
+  CerberusAdaptiveMod = null;
+  CerberusOutboxMod = null;
+  CerberusStoreMod = null;
+  await CowStoreModule().catch(() => null);
+  await CerberusModule().catch(() => null);
   await HermesClientModule();
   await MasterMsgModule();
   await NoticeModule();
@@ -5465,6 +6246,7 @@ async function reloadModules() {
   await stopPanelApi();
   await PanelApiModule();
   await SettingsModule();
+  SettingsIntentMod = null;
   await ShowcaseModule();
   TakeoverMod = null;
   await TakeoverModule();
@@ -5478,19 +6260,43 @@ async function reloadModules() {
   await Old_Tyche?.terminate?.().catch?.(() => {});
   await TycheModule();
   TycheMod?.syncGen?.(Moirai.currentGen);
+  const Old_Weather = WeatherMod;
+  WeatherMod = null;
+  await Old_Weather?.terminate?.().catch?.(() => {});
+  await WeatherModule();
+  WeatherMod?.syncGen?.(Moirai.currentGen);
   const Old_Aphrodite = AphroditeMod;
   AphroditeMod = null;
   await Old_Aphrodite?.terminate?.().catch?.(() => {});
   await AphroditeModule();
   AphroditeMod?.syncGen?.(Moirai.currentGen);
+  await IrisMod?.dispose?.().catch?.(() => {});
   IrisMod = null;
   await IrisModule();
   await ExtensionModule(Hades);
-  return true;
+  const mounts = [
+    HotModule.assessMount("gitnotice", { entryActive: Boolean(GitNoticeMod) }),
+    HotModule.assessMount("tyche", { entryActive: Boolean(TycheMod) }),
+    HotModule.assessMount("auster", { entryActive: Boolean(WeatherMod) }),
+    HotModule.assessMount("aphrodite", { entryActive: Boolean(AphroditeMod) }),
+    HotModule.assessMount("iris", { entryActive: Boolean(IrisMod) }),
+    HotModule.assessMount("queues", { entryActive: Boolean(FetcherMBT), restartRequired: Boolean(FetcherMBT && !FetcherMounted) })
+  ];
+  return {
+    ok: true,
+    resourceReady: mounts.every((m) => m.resourceReady),
+    entryActive: mounts.some((m) => m.entryActive),
+    restartRequired: mounts.some((m) => m.restartRequired),
+    modules: mounts,
+    receipts: prep.receipts
+  };
 }
 
 async function Post_Deploy_Mount(Hades) {
   try {
+    await CowStoreModule(Hades).catch(() => null);
+    await CerberusModule(Hades).catch(() => null);
+    await QuantumFluxModule();
     await FaultRulesModule();
     await HermesClientModule();
     await FilterModule();
@@ -5499,10 +6305,18 @@ async function Post_Deploy_Mount(Hades) {
     await FetcherModule();
     await GitNoticeModule();
     await TycheModule();
+    await WeatherModule();
     await AphroditeModule();
     await NoticeModule();
+    return {
+      ok: true,
+      resourceReady: true,
+      entryActive: Boolean(GitNoticeMod || TycheMod || WeatherMod || AphroditeMod || NoticeMod),
+      restartRequired: false
+    };
   } catch (err) {
     Hades?.E?.("动态注册模块失败:", err);
+    return { ok: false, resourceReady: false, entryActive: false, restartRequired: true, error: String(err?.message ?? err) };
   }
 }
 
@@ -5510,6 +6324,9 @@ async function initModules() {
   return ModuleFlight("init", async () => {
     const gen = Moirai.currentGen;
     const steps = [
+      () => CowStoreModule(Hades),
+      () => CerberusModule(Hades),
+      QuantumFluxModule,
       HermesClientModule,
       NyxModule,
       TianshuModule,
@@ -5532,7 +6349,7 @@ async function initModules() {
     steps.push(async () => {
       await ExtensionModule(Hades);
     });
-    steps.push(FetcherModule, SentinelModule, TakeoverModule, GitNoticeModule, TycheModule, AphroditeModule);
+    steps.push(FetcherModule, SentinelModule, TakeoverModule, GitNoticeModule, TycheModule, WeatherModule, AphroditeModule);
     for (const step of steps) {
       await step();
       if (gen !== Moirai.currentGen) return false;
@@ -5625,6 +6442,11 @@ const _wFactory = (ctx = {}) => {
   let _idleTimer = null;
   let _pending = 0;
   let _chain = Promise.resolve();
+  let _workerGen = 0;
+  let _instanceId = null;
+  let _terminating = null;
+  let _disposed = false;
+  let _lastSettlement = null;
 
   const _wPath = ctx.modulePath || path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Harma.js");
   const dirNames = ctx.dirNames ?? Nomos.DirNames ?? [];
@@ -5640,42 +6462,100 @@ const _wFactory = (ctx = {}) => {
 
   const _clearIdle = () => { _idleTimer && clearTimeout(_idleTimer); _idleTimer = null; };
 
-  const _spawn = () => {
+  const _kill = async () => {
+    _clearIdle();
+    if (_terminating) return _terminating;
+    const w = _w;
+    const id = _instanceId;
+    _w = null;
+    if (!w) {
+      _lastSettlement = Build_Settlement_Receipt({
+        resource: "harma",
+        instanceId: id,
+        stopped: true,
+        exited: "notApplicable",
+        registryCleared: true
+      });
+      return _lastSettlement;
+    }
+    const p = (async () => {
+      let exited = false;
+      const failed = [];
+      try {
+        await Promise.resolve(w.terminate());
+        exited = true;
+      } catch (err) {
+        failed.push(String(err?.message ?? err));
+      }
+      _lastSettlement = {
+        ...Build_Settlement_Receipt({
+          resource: "harma",
+          instanceId: id,
+          stopped: failed.length === 0,
+          exited,
+          registryCleared: _w === null,
+          failed
+        }),
+        externalResourceRisk: true
+      };
+      return _lastSettlement;
+    })().finally(() => {
+      if (_terminating === p) _terminating = null;
+    });
+    _terminating = p;
+    return p;
+  };
+
+  const _spawn = async () => {
+    if (_terminating) await _terminating.catch(() => {});
+    if (_disposed) {
+      const err = new Error("图片扫描线程池已关闭，不能再派新任务");
+      err.code = "E_Harma_Cancelled";
+      err.cancelled = true;
+      throw err;
+    }
     if (_w) return _w;
+    const gen = ++_workerGen;
+    const id = `Harma:${gen}:${crypto.randomBytes(2).toString("hex")}`;
     const w = new Worker(_wPath, { type: "module", workerData: { dirNames, concurrency: _concurrency() } });
     w.on("error", () => { if (_w === w) _w = null; });
     w.on("exit", () => { if (_w === w) _w = null; });
     w.unref?.();
-    return (_w = w);
-  };
-
-  const _kill = () => {
-    _clearIdle();
-    const w = _w;
-    _w = null;
-    try { w?.terminate(); } catch {}
+    _instanceId = id;
+    _w = w;
+    return w;
   };
 
   const _armIdle = () => {
     _clearIdle();
-    if (_pending > 0 || !_w) return;
-    _idleTimer = setTimeout(() => { if (_pending === 0) _kill(); }, _idleMs());
+    if (_pending > 0 || !_w || _disposed) return;
+    _idleTimer = setTimeout(() => { if (_pending === 0) void _kill(); }, _idleMs());
     _idleTimer?.unref?.();
   };
 
-  const _rawRun = (type, payload) =>
-    new Promise((resolve, reject) => {
-      const w = _spawn();
+  const _rawRun = async (type, payload, signal = null) => {
+    if (signal?.aborted || _disposed) {
+      const cancelErr = new Error(`图片扫描任务已取消: ${type}`);
+      cancelErr.code = "E_Harma_Cancelled";
+      cancelErr.cancelled = true;
+      throw cancelErr;
+    }
+    const w = await _spawn();
+    return new Promise((resolve, reject) => {
       const id = Date.now().toString(36) + MBTMath.Range(100000, 999999).toString(36);
       const timeoutMs = _timeoutOf(type);
       let settled = false;
       let timer = null;
+      let onSignalAbort = null;
       const _done = (fn, arg) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         timer = null;
-        w.off("message", onMsg); w.off("error", onErr); w.off("exit", onExit);
+        if (signal && onSignalAbort) signal.removeEventListener("abort", onSignalAbort);
+        w.off("message", onMsg);
+        w.off("error", onErr);
+        w.off("exit", onExit);
         fn(arg);
       };
       const onMsg = (msg) => {
@@ -5687,42 +6567,116 @@ const _wFactory = (ctx = {}) => {
         msg.type === "ERROR" ? _done(reject, new Error(msg.error)) : _done(resolve, msg.result);
       };
       const onErr = (err) => _done(reject, err);
-      const onExit = (code) => _done(reject, new Error(`Harma 线程异常退出，退出码: ${code}`));
+      const onExit = (code) => {
+        const err = new Error(`图片扫描线程异常退出，退出码: ${code}`);
+        if (_disposed || signal?.aborted) {
+          err.code = "E_Harma_Cancelled";
+          err.cancelled = true;
+        }
+        _done(reject, err);
+      };
       const _arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => { _kill(); _done(reject, new Error(`Harma ${type} 超时(${timeoutMs}ms 无进度)，已硬重置`)); }, timeoutMs);
+        timer = setTimeout(() => {
+          void _kill();
+          const err = new Error(`图片扫描任务超时: ${type} (${timeoutMs}ms 无进度)，已重置线程`);
+          if (signal?.aborted || _disposed) {
+            err.code = "E_Harma_Cancelled";
+            err.cancelled = true;
+          }
+          _done(reject, err);
+        }, timeoutMs);
       };
+      if (signal) {
+        onSignalAbort = () => {
+          void _kill();
+          const cancelErr = new Error(`图片扫描任务被中止: ${type}`);
+          cancelErr.code = "E_Harma_Cancelled";
+          cancelErr.cancelled = true;
+          _done(reject, cancelErr);
+        };
+        signal.addEventListener("abort", onSignalAbort);
+      }
       _arm();
       w.on("message", onMsg);
       w.once("error", onErr);
       w.once("exit", onExit);
       w.postMessage({ type, id, payload });
     });
+  };
 
   return {
-    run: (type, payload) => {
-      const exec = _chain.then(async () => {
-        _clearIdle();
-        _pending++;
-        try {
-          return await _rawRun(type, payload);
-        } catch (err) {
-          Hades?.W?.(`Harma ${type} 失败: ${err?.message}`);
-          const fn = _wFallback[type];
-          return fn ? fn(payload) : Promise.reject(new Error(`未知任务类型: ${type}`));
-        } finally {
-          _pending--;
-          _armIdle();
-        }
-      });
-      _chain = exec.then(() => {}, () => {});
-      return exec;
+    run: (type, payload, opts = {}) => {
+      const signal = opts?.signal ?? null;
+      if (signal?.aborted || _disposed) {
+        const cancelErr = new Error(`图片扫描任务排队时被取消: ${type}`);
+        cancelErr.code = "E_Harma_Cancelled";
+        cancelErr.cancelled = true;
+        return Promise.reject(cancelErr);
+      }
+      const runSerialized = (effSignal) => {
+        const exec = _chain.then(async () => {
+          if (effSignal?.aborted || _disposed) {
+            const cancelErr = new Error(`图片扫描任务开始前被取消: ${type}`);
+            cancelErr.code = "E_Harma_Cancelled";
+            cancelErr.cancelled = true;
+            throw cancelErr;
+          }
+          _clearIdle();
+          _pending++;
+          try {
+            return await _rawRun(type, payload, effSignal);
+          } catch (err) {
+            if (err?.cancelled === true || effSignal?.aborted || _disposed) throw err;
+            if (_terminating) await _terminating.catch(() => {});
+            const fn = _wFallback[type];
+            return fn ? fn(payload) : Promise.reject(new Error(`未知任务类型: ${type}`));
+          } finally {
+            _pending--;
+            _armIdle();
+          }
+        });
+        _chain = exec.then(() => {}, () => {});
+        return exec;
+      };
+      if (typeof CerberusSchedulerMod !== "undefined" && CerberusSchedulerMod?.Run) {
+        return CerberusSchedulerMod.Run(
+          {
+            channel: "disk_io",
+            priority: opts?.priority ?? "P2",
+            kind: `harma:${type}`,
+            signal
+          },
+          (taskCtx) => runSerialized(taskCtx?.signal || signal)
+        );
+      }
+      return runSerialized(signal);
     },
-    terminate: () => { _chain = Promise.resolve(); _pending = 0; _kill(); }
+    terminate: async () => {
+      _disposed = true;
+      const pendingWait = _chain.catch(() => {});
+      const receipt = await _kill();
+      await pendingWait;
+      return receipt;
+    },
+    status: () => ({
+      alive: Boolean(_w),
+      terminating: Boolean(_terminating),
+      disposed: _disposed,
+      pending: _pending,
+      instanceId: _instanceId,
+      lastSettlement: _lastSettlement
+    })
   };
 };
 
 const Hot_Module_Spec_List = [
+  { name: "cowstore", label: "共用数据库", resolvePath: () => modPath("infra", "CowStore.js") },
+  { name: "cerberus_store", label: "调度持久层", resolvePath: () => modPath("infra", "Cerberus_Store.js") },
+  { name: "cerberus_outbox", label: "可靠发件箱", resolvePath: () => modPath("infra", "Cerberus_Outbox.js") },
+  { name: "cerberus_adaptive", label: "自适应过载评估", resolvePath: () => modPath("infra", "Cerberus_Adaptive.js") },
+  { name: "cerberus_scheduler", label: "资源调度器", resolvePath: () => modPath("queue", "Cerberus_Scheduler.js") },
+  { name: "quantum_flux", label: "自动任务", resolvePath: () => modPath("infra", "QuantumFlux.js") },
   { name: "hermes_client", label: "网络客户端", resolvePath: () => modPath("infra", "Hermes_Client.js") },
   { name: "nyx", label: "端口探测", resolvePath: () => modPath("infra", "Nyx.js") },
   { name: "tianshu", label: "索引搜索", resolvePath: () => modPath("infra", "Tianshu.js") },
@@ -5751,10 +6705,12 @@ const Hot_Module_Spec_List = [
   { name: "queues", label: "通用下载器", resolvePath: () => modPath("queue", "Queues.js") },
   { name: "panelapi", label: "面板图API", resolvePath: () => modPath("feature", "PanelApi.js") },
   { name: "settings", label: "设置面板", resolvePath: () => modPath("feature", "Settings.js") },
+  { name: "settings_intent", label: "设置意图路由", resolvePath: () => modPath("feature", "SettingsIntent.js") },
   { name: "deps", label: "依赖安装", resolvePath: () => modPath("queue", "Deps.js"), fallback: _DepsFallback },
   { name: "takeover", label: "更新接管", resolvePath: () => modPath("feature", "Takeover.js") },
   { name: "gitnotice", label: "仓库推送", resolvePath: () => modPath("gitnotice", "GitNotice.js") },
   { name: "tyche", label: "坐吃山空之我是天才交易员", resolvePath: () => modPath("tyche", "Tyche.js") },
+  { name: "auster", label: "全球天气", resolvePath: () => modPath("auster", "Auster.js") },
   { name: "aphrodite", label: "图站鉴赏", resolvePath: () => modPath("aphrodite", "Aphrodite.js") }
 ];
 HotModule.registerAll(Hot_Module_Spec_List.filter(spec => !Disabled_Hot_Module_Set.has(spec.name)));
@@ -5762,16 +6718,203 @@ HotModule.registerAll(Hot_Module_Spec_List.filter(spec => !Disabled_Hot_Module_S
 class Morpheus {
   static #initDone = false;
   static #browserInstance = null;
+  static #browserOwned = false;
+  static #browserGen = 0;
+  static #instanceId = null;
   static #cleanupBindings = new Set();
   static #regToken = null;
   static #shotCount = 0;
-  static #browserInitLock = false;
+  static #browserInitPromise = null;
+  static #browserInitSeq = 0;
+  static #activeBrowserLeases = 0;
+  static #activePages = 0;
+  static #closing = false;
+  static #closePromise = null;
+  static #closeReason = null;
+  static #closeFailed = false;
+  static #pageCloseDegraded = false;
+  static #recyclePending = false;
+  static #pendingCloseReason = null;
+  static #leaseWaiters = new Set();
+  static #closeGateWaiters = new Set();
   static #recovering = null;
   static #lastShotAt = 0;
   static #envThreshold = null;
   static #shotiumEngine = null;
   static #shotiumLoading = null;
   static #shotiumUnavailable = false;
+  static #shotiumActiveShots = 0;
+  static #shotiumClosing = null;
+  static #shotiumWaiters = new Set();
+  static #shotiumCloseFailed = false;
+  static #shotiumSinceRelease = 0;
+  static #shotiumReleasePending = false;
+  static #shotiumReleaseCount = 0;
+  static #shotiumReleaseFailed = false;
+  static #shotiumLastReleaseAt = 0;
+
+  static get browserInitializing() {
+    return Boolean(this.#browserInitPromise);
+  }
+
+  static get browserClosing() {
+    return this.#closing;
+  }
+
+  static get activeBrowserLeases() {
+    return this.#activeBrowserLeases;
+  }
+
+  static get activePages() {
+    return this.#activePages;
+  }
+
+  static get closeReason() {
+    return this.#closeReason;
+  }
+
+  static get degraded() {
+    return this.#closeFailed || this.#shotiumCloseFailed || this.#shotiumReleaseFailed || this.#pageCloseDegraded;
+  }
+
+  static status() {
+    return {
+      browserInitializing: Boolean(this.#browserInitPromise),
+      browserClosing: this.#closing,
+      browserAlive: this.#isBrowserHealthy(),
+      browserOwned: this.#browserOwned,
+      instanceId: this.#instanceId,
+      generation: this.#browserGen,
+      activeBrowserLeases: this.#activeBrowserLeases,
+      activePages: this.#activePages,
+      shotiumActiveShots: this.#shotiumActiveShots,
+      shotiumLoading: Boolean(this.#shotiumLoading),
+      shotiumAlive: Boolean(this.#shotiumEngine),
+      shotiumSinceRelease: this.#shotiumSinceRelease,
+      shotiumReleasePending: this.#shotiumReleasePending,
+      shotiumReleaseCount: this.#shotiumReleaseCount,
+      shotiumReleaseFailed: this.#shotiumReleaseFailed,
+      shotiumLastReleaseAt: this.#shotiumLastReleaseAt,
+      closeReason: this.#closeReason,
+      degraded: this.degraded
+    };
+  }
+
+  static #notifyLeaseDrain() {
+    if (this.#activeBrowserLeases > 0 || this.#activePages > 0) return;
+    for (const wake of Array.from(this.#leaseWaiters)) {
+      this.#leaseWaiters.delete(wake);
+      wake();
+    }
+  }
+
+  static #notifyCloseGate() {
+    if (this.#closing) return;
+    for (const wake of Array.from(this.#closeGateWaiters)) {
+      this.#closeGateWaiters.delete(wake);
+      wake();
+    }
+  }
+
+  static #releaseShotiumMemory() {
+    if (!this.#shotiumReleasePending || this.#shotiumActiveShots > 0 || this.#shotiumClosing || this.#closing) return;
+    const engine = this.#shotiumEngine;
+    this.#shotiumReleasePending = false;
+    this.#shotiumSinceRelease = 0;
+    if (!engine || typeof engine.releaseMemory !== "function") return;
+    this.#shotiumLastReleaseAt = Date.now();
+    try {
+      engine.releaseMemory({ releaseWorkingSet: false });
+      this.#shotiumReleaseCount += 1;
+      this.#shotiumReleaseFailed = false;
+    } catch {
+      this.#shotiumReleaseFailed = true;
+    }
+  }
+
+  static #notifyShotiumDrain() {
+    if (this.#shotiumActiveShots > 0) return;
+    this.#releaseShotiumMemory();
+    for (const wake of Array.from(this.#shotiumWaiters)) {
+      this.#shotiumWaiters.delete(wake);
+      wake();
+    }
+  }
+
+  static #waitCondition(waiterSet, checkFn, timeoutMs = 15000, signal = null) {
+    if (checkFn()) return Promise.resolve(true);
+    if (signal?.aborted) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let done = false;
+      let timer = null;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        waiterSet.delete(check);
+        if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+        resolve(ok);
+      };
+      const check = () => {
+        if (checkFn()) finish(true);
+      };
+      const onAbort = () => finish(false);
+      waiterSet.add(check);
+      if (signal) signal.addEventListener("abort", onAbort);
+      if (Number(timeoutMs) > 0) {
+        timer = setTimeout(() => finish(checkFn()), Number(timeoutMs));
+      }
+    });
+  }
+
+  static async #acquireBrowserLease(logger = console, signal = null) {
+    for (;;) {
+      if (signal?.aborted) {
+        const err = new Error(`浏览器租约获取前已中止：${String(signal.reason || "Abort")}`);
+        err.code = "ABORT_ERR";
+        err.name = "AbortError";
+        throw err;
+      }
+      if (!this.#closing && !this.#closePromise) {
+        this.#activeBrowserLeases += 1;
+        return () => this.#releaseBrowserLease(logger);
+      }
+      const waitTarget = this.#closePromise;
+      if (waitTarget) {
+        let onAbort = null;
+        try {
+          await Promise.race([
+            waitTarget.catch(() => {}),
+            new Promise((_, reject) => {
+              if (!signal) return;
+              onAbort = () => {
+                const err = new Error(`等待浏览器关闭期间收到取消：${String(signal.reason || "Abort")}`);
+                err.code = "ABORT_ERR";
+                err.name = "AbortError";
+                reject(err);
+              };
+              signal.addEventListener("abort", onAbort);
+            })
+          ]);
+        } finally {
+          if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+        }
+      } else {
+        await this.#waitCondition(this.#closeGateWaiters, () => !this.#closing && !this.#closePromise, 15000, signal);
+      }
+    }
+  }
+
+  static #releaseBrowserLease(logger = console) {
+    this.#activeBrowserLeases = Math.max(0, this.#activeBrowserLeases - 1);
+    this.#notifyLeaseDrain();
+    if (this.#activeBrowserLeases === 0 && this.#activePages === 0 && this.#recyclePending && !this.#closing) {
+      const reason = this.#pendingCloseReason || "unhealthy";
+      this.#recyclePending = false;
+      this.#pendingCloseReason = null;
+      void this.closeBrowser(reason, { logger }).catch(() => {});
+    }
+  }
 
   static get RenderDir() {
     return path.join(MiaoPluginMBT.Paths.TempNiuPath, "Render");
@@ -5783,7 +6926,7 @@ class Morpheus {
     if (await Ananke.mkdirs(this.RenderDir)) {
       this.#initDone = true;
     } else {
-      Hades.E(`渲染器无法创建渲染目录`);
+      Hades.W(`渲染目录创建失败: ${this.RenderDir}`);
     }
   }
 
@@ -5857,12 +7000,16 @@ class Morpheus {
     const cfg = MiaoPluginMBT.MBTConfig || {};
     const backend = String(cfg.MorpheusBackend ?? "shotium").trim().toLowerCase();
     const waitUntil = ["load", "networkidle"].includes(String(cfg.MorpheusWaitUntil ?? "").trim()) ? String(cfg.MorpheusWaitUntil).trim() : "load";
+    const releaseEveryValue = Number(cfg.MorpheusShotiumReleaseEvery ?? 100);
+    const releaseMinIntervalValue = Number(cfg.MorpheusShotiumReleaseMinIntervalMs ?? 300000);
     return {
       backend: backend === "shotium" ? "shotium" : "puppeteer",
       fallback: cfg.MorpheusFallback !== false,
       waitUntil,
       timeout: Number(cfg.MorpheusTimeout) > 0 ? Number(cfg.MorpheusTimeout) : 30000,
-      cacheDir: String(cfg.MorpheusCacheDir ?? "").trim()
+      cacheDir: String(cfg.MorpheusCacheDir ?? "").trim(),
+      releaseEvery: Number.isFinite(releaseEveryValue) && releaseEveryValue >= 0 ? Math.floor(releaseEveryValue) : 100,
+      releaseMinIntervalMs: Number.isFinite(releaseMinIntervalValue) && releaseMinIntervalValue >= 0 ? Math.floor(releaseMinIntervalValue) : 300000
     };
   }
 
@@ -5873,10 +7020,11 @@ class Morpheus {
   }
 
   static async #getShotium(Hades) {
+    if (this.#shotiumClosing || this.#closing) return null;
     if (this.#shotiumEngine) return this.#shotiumEngine;
     if (this.#shotiumUnavailable) return null;
     if (!this.#shotiumLoading) {
-      this.#shotiumLoading = (async () => {
+      const loadingPromise = (async () => {
         let mod = null;
         for (const specifier of ["shotium", "@pixel.js/shotium"]) {
           try {
@@ -5897,25 +7045,32 @@ class Morpheus {
         const cacheDir = cfg.cacheDir || path.join(MiaoPluginMBT.Paths.TempNiuPath, "shotium-cache");
         try {
           await Ananke.mkdirs(cacheDir);
-          engine.start({ cacheDir, cacheMaxBytes: 256 * 1024 * 1024 });
+          await Promise.resolve(engine.start({ cacheDir, cacheMaxBytes: 256 * 1024 * 1024 }));
         } catch (err) {
           this.#shotiumUnavailable = true;
-          Hades.W(`shotium 引擎启动失败: ${err.message}`);
+          return null;
+        }
+        if (this.#shotiumClosing || this.#closing) {
+          try {
+            await Promise.resolve(engine.stop?.());
+          } catch {}
           return null;
         }
         this.#shotiumEngine = engine;
         return engine;
       })().finally(() => {
-        this.#shotiumLoading = null;
+        if (this.#shotiumLoading === loadingPromise) this.#shotiumLoading = null;
       });
+      this.#shotiumLoading = loadingPromise;
     }
     return this.#shotiumLoading;
   }
 
   static async #shotiumShot(businessName, htmlPath, options) {
-    const { imgType, Transparent_Background, pageBoundingRect, width, Hades } = options;
+    const { imgType, Transparent_Background, pageBoundingRect, width, Hades, signal } = options;
+    if (signal?.aborted || this.#shotiumClosing || this.#closing) return null;
     const engine = await this.#getShotium(Hades);
-    if (!engine) return null;
+    if (!engine || this.#shotiumClosing || this.#closing || signal?.aborted) return null;
     const cfg = this.#rendererConfig();
     const type = imgType === "jpeg" ? "jpeg" : imgType === "webp" ? "webp" : "png";
     const shotOptions = {
@@ -5928,7 +7083,9 @@ class Morpheus {
     };
     if (type !== "png") shotOptions.quality = type === "webp" ? 90 : 80;
     if (Transparent_Background && type !== "jpeg") shotOptions.omitBackground = true;
+    this.#shotiumActiveShots += 1;
     let result = null;
+    let buffer = null;
     try {
       if (pageBoundingRect?.selector) {
         result = await engine.screenshot({ ...shotOptions, selector: pageBoundingRect.selector });
@@ -5937,23 +7094,97 @@ class Morpheus {
       } else {
         result = await engine.screenshot({ ...shotOptions, fullPage: true });
       }
+      const image = result?.image;
+      if (image) {
+        buffer = Buffer.isBuffer(image) ? image : Buffer.from(image);
+        this.#shotiumSinceRelease += 1;
+        if (cfg.releaseEvery > 0 && this.#shotiumSinceRelease >= cfg.releaseEvery && Date.now() - this.#shotiumLastReleaseAt >= cfg.releaseMinIntervalMs) {
+          this.#shotiumReleasePending = true;
+        }
+      }
     } catch (err) {
-      Hades.W(`[${businessName}] shotium 截图失败: ${err.message}`);
       return null;
+    } finally {
+      this.#shotiumActiveShots = Math.max(0, this.#shotiumActiveShots - 1);
+      this.#notifyShotiumDrain();
     }
-    const image = result?.image;
-    if (!image) return null;
-    return Buffer.isBuffer(image) ? image : Buffer.from(image);
+    return buffer;
   }
 
-  static async stopShotium() {
-    const engine = this.#shotiumEngine;
-    this.#shotiumEngine = null;
-    this.#shotiumUnavailable = false;
-    if (!engine || typeof engine.stop !== "function") return;
-    try {
-      await engine.stop();
-    } catch {}
+  static async stopShotium(options = {}) {
+    if (this.#shotiumClosing) return this.#shotiumClosing;
+    const timeoutMs = Number.isFinite(Number(options?.timeoutMs)) ? Math.max(0, Number(options.timeoutMs)) : 15000;
+    const op = (async () => {
+      if (this.#shotiumLoading) {
+        let timer = null;
+        try {
+          await Promise.race([
+            Promise.allSettled([this.#shotiumLoading]),
+            new Promise((resolve) => {
+              timer = setTimeout(resolve, timeoutMs);
+            })
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      const drained = await this.#waitCondition(this.#shotiumWaiters, () => this.#shotiumActiveShots === 0 && !this.#shotiumLoading, timeoutMs);
+      if (!drained) {
+        this.#shotiumCloseFailed = true;
+        return Build_Settlement_Receipt({
+          resource: "shotium",
+          stopped: false,
+          closed: false,
+          registryCleared: false,
+          failed: [`shotium_in_flight:${this.#shotiumActiveShots}`]
+        });
+      }
+      const engine = this.#shotiumEngine;
+      if (!engine || typeof engine.stop !== "function") {
+        this.#shotiumEngine = null;
+        this.#shotiumUnavailable = false;
+        this.#shotiumCloseFailed = false;
+        this.#shotiumSinceRelease = 0;
+        this.#shotiumReleasePending = false;
+        this.#shotiumReleaseFailed = false;
+        this.#shotiumLastReleaseAt = 0;
+        return Build_Settlement_Receipt({
+          resource: "shotium",
+          stopped: true,
+          closed: true,
+          registryCleared: true
+        });
+      }
+      try {
+        await Promise.resolve(engine.stop());
+        this.#shotiumEngine = null;
+        this.#shotiumUnavailable = false;
+        this.#shotiumCloseFailed = false;
+        this.#shotiumSinceRelease = 0;
+        this.#shotiumReleasePending = false;
+        this.#shotiumReleaseFailed = false;
+        this.#shotiumLastReleaseAt = 0;
+        return Build_Settlement_Receipt({
+          resource: "shotium",
+          stopped: true,
+          closed: true,
+          registryCleared: true
+        });
+      } catch (err) {
+        this.#shotiumCloseFailed = true;
+        return Build_Settlement_Receipt({
+          resource: "shotium",
+          stopped: false,
+          closed: false,
+          registryCleared: false,
+          failed: [String(err?.message ?? err)]
+        });
+      }
+    })().finally(() => {
+      if (this.#shotiumClosing === op) this.#shotiumClosing = null;
+    });
+    this.#shotiumClosing = op;
+    return op;
   }
 
   static async #sweepProfiles() {
@@ -5978,7 +7209,7 @@ class Morpheus {
     return "CowCoo:Morpheus:WSEndpoint";
   }
 
-  static async #reuseBrowser() {
+  static async #reuseBrowser(initSeq) {
     if (typeof redis === "undefined") return null;
     const key = this.#redisKey();
     const ws = await redis.get(key).catch(() => null);
@@ -5988,8 +7219,19 @@ class Morpheus {
       await redis.del(key).catch(() => {});
       return null;
     }
+    if (this.#closing || this.#browserInitSeq !== initSeq) {
+      await browser.disconnect?.().catch(() => {});
+      return null;
+    }
+    const gen = ++this.#browserGen;
     this.#browserInstance = browser;
-    browser.on("disconnected", () => { this.#browserInstance = null; });
+    this.#browserOwned = false;
+    this.#instanceId = `Browser:${gen}:connected`;
+    browser.on("disconnected", () => {
+      if (this.#browserInstance !== browser || this.#browserGen !== gen) return;
+      this.#browserInstance = null;
+      this.#browserOwned = false;
+    });
     this.#bindExitHooks();
     return browser;
   }
@@ -5997,9 +7239,9 @@ class Morpheus {
   static #bindExitHooks() {
     if (this.#hasBoundExit) return;
     const cleanup = () => {
-      if (this.#browserInstance) {
+      if (this.#browserInstance && this.#browserOwned) {
         try {
-          const proc = this.#browserInstance.process();
+          const proc = this.#browserInstance.process?.();
           if (proc && proc.pid) {
             if (process.platform === "win32") {
               spawn("taskkill", ["/pid", proc.pid, "/f", "/t"], { windowsHide: true, stdio: "ignore" });
@@ -6014,8 +7256,9 @@ class Morpheus {
             }
           }
         } catch {}
-        this.#browserInstance = null;
       }
+      this.#browserInstance = null;
+      this.#browserOwned = false;
       try {
         Themis.purgeSync();
       } catch {}
@@ -6032,42 +7275,69 @@ class Morpheus {
     this.#hasBoundExit = true;
   }
 
-  static async #getBrowser(logger = console) {
+  static async #getBrowser(logger = console, options = {}) {
     const Hades = getHades(logger);
+    const signal = options?.signal || null;
+    const initTimeoutMs = Number.isFinite(Number(options?.initTimeoutMs)) ? Math.max(100, Number(options.initTimeoutMs)) : 30000;
+    if (signal?.aborted) {
+      const err = new Error(`获取浏览器前收到取消：${String(signal.reason || "Abort")}`);
+      err.code = "ABORT_ERR";
+      err.name = "AbortError";
+      throw err;
+    }
     if (this.#recovering) await this.#recovering.catch(() => {});
     if (this.#browserInstance) {
       if (this.#isBrowserHealthy()) {
         return this.#browserInstance;
       }
+      if (this.#activeBrowserLeases > 0) {
+        this.#recyclePending = true;
+        this.#pendingCloseReason = "unhealthy";
+        throw new Error("浏览器连接出了点问题，等当前图片任务结束后再试");
+      }
+      await this.closeBrowser("unhealthy", { logger });
+    }
+
+    if (this.#browserInitPromise) {
+      let timer = null;
+      let onAbort = null;
       try {
-        await this.closeBrowser();
-      } catch {
-        this.#browserInstance = null;
+        const result = await Promise.race([
+          this.#browserInitPromise,
+          new Promise((_, reject) => {
+            timer = setTimeout(() => {
+              const err = new Error(`等待浏览器启动超过 ${initTimeoutMs}ms`);
+              err.code = "E_Browser_Init_Timeout";
+              reject(err);
+            }, initTimeoutMs);
+            if (signal) {
+              onAbort = () => {
+                const err = new Error(`等待浏览器启动期间收到取消：${String(signal.reason || "Abort")}`);
+                err.code = "ABORT_ERR";
+                err.name = "AbortError";
+                reject(err);
+              };
+              signal.addEventListener("abort", onAbort);
+            }
+          })
+        ]);
+        if (result && this.#isBrowserHealthy() && this.#browserInstance === result) {
+          return result;
+        }
+        throw new Error("等待中的浏览器实例已失效");
+      } finally {
+        if (timer) clearTimeout(timer);
+        if (signal && onAbort) signal.removeEventListener("abort", onAbort);
       }
     }
 
-    if (this.#browserInitLock) {
-      let waited = 0;
-      while (this.#browserInitLock) {
-        await new Promise((r) => setTimeout(r, 100));
-        waited += 100;
-        if (waited > 30000) {
-          this.#browserInitLock = false;
-          this.#browserInstance = null;
-          return null;
-        }
-        if (this.#isBrowserHealthy()) {
-          return this.#browserInstance;
-        }
-      }
-    }
-    this.#browserInitLock = true;
-
-    this.#sweepProfiles().catch(() => {});
-
-    try {
-      const reused = await this.#reuseBrowser();
+    const initSeq = ++this.#browserInitSeq;
+    const initPromise = (async () => {
+      this.#sweepProfiles().catch(() => {});
+      const reused = await this.#reuseBrowser(initSeq);
       if (reused) return reused;
+      if (this.#closing || this.#browserInitSeq !== initSeq) return null;
+
       const disableDevShm = DockerMod?.needsDisableDevShm ? DockerMod.needsDisableDevShm() : true;
       const launchOptions = {
         headless: "new",
@@ -6093,10 +7363,15 @@ class Morpheus {
 
       DockerMod?.applyBrowserArgs?.(launchOptions.args, { DSProcess: MiaoPluginMBT.MBTConfig?.DSProcess === true });
       if (!process.env.HTTP_PROXY && !process.env.HTTPS_PROXY && !process.env.ALL_PROXY && typeof Hermes?.getSystemProxy === "function") {
+        let proxyTimer = null;
         const sysProxy = await Promise.race([
           Hermes.getSystemProxy(Hades).catch(() => null),
-          new Promise((resolve) => setTimeout(() => resolve(null), 300))
-        ]);
+          new Promise((resolve) => {
+            proxyTimer = setTimeout(() => resolve(null), 300);
+          })
+        ]).finally(() => {
+          if (proxyTimer) clearTimeout(proxyTimer);
+        });
         const proxyEntry = sysProxy?.entries?.[0] || (sysProxy?.host && sysProxy?.port ? sysProxy : null);
         if (proxyEntry?.host && Number.isFinite(Number(proxyEntry.port))) {
           const scheme = String(proxyEntry.scheme || "http").toLowerCase();
@@ -6108,31 +7383,69 @@ class Morpheus {
       if (sysBrowser) {
         launchOptions.executablePath = sysBrowser;
       } else {
-        Hades.W(`渲染器未找到任何浏览器`);
       }
 
-      this.#browserInstance = await PuppCow.launch(launchOptions);
-      if (typeof redis !== "undefined") redis.set(this.#redisKey(), this.#browserInstance.wsEndpoint(), { EX: 60 * 60 * 24 * 30 }).catch(() => {});
+      const launched = await PuppCow.launch(launchOptions);
+      if (this.#closing || this.#browserInitSeq !== initSeq) {
+        try {
+          await launched?.close?.();
+        } catch {}
+        return null;
+      }
+      const gen = ++this.#browserGen;
+      this.#browserInstance = launched;
+      this.#browserOwned = true;
+      this.#instanceId = `Browser:${gen}:owned`;
+      if (typeof redis !== "undefined" && typeof launched.wsEndpoint === "function") {
+        redis.set(this.#redisKey(), launched.wsEndpoint(), { EX: 60 * 60 * 24 * 30 }).catch(() => {});
+      }
 
-      const Launched_Browser = this.#browserInstance;
-      Launched_Browser.on("disconnected", () => {
-        if (this.#browserInstance !== Launched_Browser) return;
+      launched.on("disconnected", () => {
+        if (this.#browserInstance !== launched || this.#browserGen !== gen) return;
         this.#browserInstance = null;
+        this.#browserOwned = false;
       });
 
       this.#bindExitHooks();
+      return launched;
+    })();
 
-      return this.#browserInstance;
-    } catch (err) {
-      this.#browserInstance = null;
-      throw err;
+    const doneInitPromise = initPromise.finally(() => {
+      if (this.#browserInitPromise === doneInitPromise) this.#browserInitPromise = null;
+    });
+    doneInitPromise.catch(() => {});
+    this.#browserInitPromise = doneInitPromise;
+    let initTimer = null;
+    let onAbort = null;
+    try {
+      const winner = await Promise.race([
+        doneInitPromise,
+        new Promise((_, reject) => {
+          initTimer = setTimeout(() => {
+            const err = new Error(`浏览器初始化超过 ${initTimeoutMs}ms`);
+            err.code = "E_Browser_Init_Timeout";
+            reject(err);
+          }, initTimeoutMs);
+          if (signal) {
+            onAbort = () => {
+              const err = new Error(`浏览器初始化期间收到取消：${String(signal.reason || "Abort")}`);
+              err.code = "ABORT_ERR";
+              err.name = "AbortError";
+              reject(err);
+            };
+            signal.addEventListener("abort", onAbort);
+          }
+        })
+      ]);
+      return winner;
     } finally {
-      this.#browserInitLock = false;
+      if (initTimer) clearTimeout(initTimer);
+      if (signal && onAbort) signal.removeEventListener("abort", onAbort);
     }
   }
   static #hasBoundExit = false;
 
-  static async reset() {
+  static async reset(options = {}) {
     if (this.#cleanupBindings.size > 0) {
       for (const binding of this.#cleanupBindings) {
         process.removeListener(binding.event, binding.fn);
@@ -6144,35 +7457,87 @@ class Morpheus {
       Hestia.unregister(this.#regToken);
       this.#regToken = null;
     }
-    await this.closeBrowser();
-    await this.stopShotium();
+    const browserReceipt = await this.closeBrowser("reset", options);
+    const shotiumReceipt = await this.stopShotium(options);
+    if (browserReceipt?.stopped && shotiumReceipt?.stopped) {
+      this.#pageCloseDegraded = false;
+    }
+    return {
+      ok: Boolean(browserReceipt?.stopped && shotiumReceipt?.stopped),
+      stopped: Boolean(browserReceipt?.stopped && shotiumReceipt?.stopped),
+      browser: browserReceipt,
+      shotium: shotiumReceipt,
+      failed: [...(browserReceipt?.failed || []), ...(shotiumReceipt?.failed || [])]
+    };
   }
 
-  static async withPage(task, logger = console) {
-    const Hades = getHades(logger);
-    let context = null;
-    let page = null;
+  static async #closePageSafe(page, context) {
+    const failed = [];
     try {
-      const browser = await this.#getBrowser(Hades);
-      if (typeof browser.createBrowserContext === "function") {
-        context = await browser.createBrowserContext();
-        page = await context.newPage();
-      } else {
-        page = await browser.newPage();
-      }
-      return await task(page);
-    } finally {
       if (page) {
         try {
           await page.close();
-        } catch {}
+        } catch (err) {
+          failed.push(`page.close:${err?.message ?? err}`);
+        }
       }
       if (context) {
         try {
           await context.close();
-        } catch {}
+        } catch (err) {
+          failed.push(`context.close:${err?.message ?? err}`);
+        }
       }
+    } finally {
+      this.#activePages = Math.max(0, this.#activePages - 1);
+      if (failed.length > 0) {
+        this.#closeFailed = true;
+        this.#pageCloseDegraded = true;
+        this.#recyclePending = true;
+        this.#pendingCloseReason = "page_close_failed";
+      }
+      this.#notifyLeaseDrain();
     }
+    return failed;
+  }
+
+  static async withPage(task, logger = console, options = {}) {
+    const Hades = getHades(logger);
+    const signal = options?.signal || null;
+    const executePage = async (effSignal = signal) => {
+      const releaseLease = await this.#acquireBrowserLease(Hades, effSignal);
+      let context = null;
+      let page = null;
+      try {
+        const browser = await this.#getBrowser(Hades, { signal: effSignal, initTimeoutMs: options?.initTimeoutMs });
+        if (!browser) throw new Error("浏览器实例尚未就绪");
+        if (typeof browser.createBrowserContext === "function") {
+          context = await browser.createBrowserContext();
+          page = await context.newPage();
+        } else {
+          page = await browser.newPage();
+        }
+        this.#activePages += 1;
+        return await task(page, effSignal);
+      } finally {
+        if (page || context) {
+          await this.#closePageSafe(page, context);
+        }
+        releaseLease();
+      }
+    };
+    if (!options?.isProbe && typeof CerberusSchedulerMod !== "undefined" && CerberusSchedulerMod?.Run) {
+      return CerberusSchedulerMod.Run(
+        {
+          channel: "browser_render",
+          priority: options?.priority ?? "P2",
+          kind: options?.kind || "morpheus_page",
+          signal
+        },
+        (taskCtx) => executePage(taskCtx?.signal || signal)
+      );
+    }
+    return executePage(signal);
   }
 
   static async shot(businessName, options = {}) {
@@ -6184,22 +7549,42 @@ class Morpheus {
     if (Unknown_Option_Keys.length > 0) {
       throw new Error(`渲染参数里有不认识的：${Unknown_Option_Keys.join("、")}；能用的有 ${Array.from(Allowed_Render_Option_Keys).join("、")}`);
     }
+    const signal = options?.signal || null;
+    if (signal?.aborted) {
+      const err = new Error(`渲染开始前收到取消：${String(signal.reason || "Abort")}`);
+      err.code = "ABORT_ERR";
+      err.name = "AbortError";
+      throw err;
+    }
     this.#lastShotAt = Date.now();
     await this.#ensureDir(Hades);
 
-    this.#shotCount++;
-    if (this.#shotCount >= this.#threshold()) {
-      this.#shotCount = 0;
-      await this.closeBrowser();
-    }
-
     const renderLock = MiaoPluginMBT?.RenderMutex;
     if (renderLock?.run && !options.__renderLocked) {
-      return await renderLock.run(() => this.shot(businessName, { ...options, __renderLocked: true }), {
+      if (!options.__schedLocked && typeof CerberusSchedulerMod !== "undefined" && CerberusSchedulerMod?.Run) {
+        return CerberusSchedulerMod.Run(
+          {
+            channel: "browser_render",
+            priority: options?.__priority ?? "P2",
+            kind: options?.__kind || `render:${businessName}`,
+            signal
+          },
+          (taskCtx) => this.shot(businessName, { ...options, __schedLocked: true, signal: taskCtx?.signal || signal })
+        );
+      }
+      const img = await renderLock.run(() => this.shot(businessName, { ...options, __renderLocked: true }), {
         id: `Morpheus_lock:${businessName}`,
         ttl: 120000,
-        wait: 120000
+        wait: 120000,
+        signal
       });
+      if (this.#recyclePending && !this.#closing && this.#activeBrowserLeases === 0 && this.#activePages === 0) {
+        const reason = this.#pendingCloseReason || "threshold";
+        this.#recyclePending = false;
+        this.#pendingCloseReason = null;
+        await this.closeBrowser(reason, { logger: Hades }).catch(() => {});
+      }
+      return img;
     }
 
     const {
@@ -6265,7 +7650,6 @@ class Morpheus {
         const declaredWidth = Parse_Body_Width(tplSource);
         if (declaredWidth) {
           width = declaredWidth;
-          Warn_Width_Fallback(businessName, declaredWidth, Hades);
         }
       }
       if (!pageBoundingRect) pageBoundingRect = { selector: "body" };
@@ -6284,24 +7668,28 @@ class Morpheus {
           Transparent_Background,
           pageBoundingRect,
           width,
-          Hades
+          Hades,
+          signal
         });
         if (shotiumBuffer) return shotiumBuffer;
-        if (!this.#rendererConfig().fallback) {
+        if (!this.#rendererConfig().fallback || signal?.aborted) {
           return null;
         }
       }
 
+      const releaseLease = await this.#acquireBrowserLease(Hades, signal);
       let context = null;
       let page = null;
       try {
-        const browser = await this.#getBrowser(Hades);
+        const browser = await this.#getBrowser(Hades, { signal });
+        if (!browser) throw new Error("浏览器实例尚未就绪");
         if (typeof browser.createBrowserContext === "function") {
           context = await browser.createBrowserContext();
           page = await context.newPage();
         } else {
           page = await browser.newPage();
         }
+        this.#activePages += 1;
 
         let signalPromise = null;
         if (MorpheusSignal) {
@@ -6329,13 +7717,14 @@ class Morpheus {
         }
 
         if (MorpheusSignal && signalPromise) {
-          const signalResult = await new Promise((resolve) => {
-            signalPromise.then(() => resolve(true));
-            setTimeout(() => resolve(false), 60000);
+          let waitTimer = null;
+          await new Promise((resolve) => {
+            signalPromise.then(() => {
+              if (waitTimer) clearTimeout(waitTimer);
+              resolve(true);
+            });
+            waitTimer = setTimeout(() => resolve(false), 60000);
           });
-          if (!signalResult) {
-            Hades.W(`[${businessName}] 渲染信号超时`);
-          }
         } else {
           await Promise.allSettled([
             page
@@ -6348,7 +7737,17 @@ class Morpheus {
                 { timeout: 3000 }
               )
               .catch(() => false),
-            Promise.race([page.evaluate(() => document.fonts.ready), new Promise((_, reject) => setTimeout(() => reject(new Error("font wait timeout")), 3000))]).catch(() => {})
+            (() => {
+              let fontTimer = null;
+              return Promise.race([
+                page.evaluate(() => document.fonts.ready),
+                new Promise((_, reject) => {
+                  fontTimer = setTimeout(() => reject(new Error("font wait timeout")), 3000);
+                })
+              ]).finally(() => {
+                if (fontTimer) clearTimeout(fontTimer);
+              });
+            })().catch(() => {})
           ]);
         }
 
@@ -6395,24 +7794,30 @@ class Morpheus {
         if (!imgBuffer) {
           imgBuffer = await page.screenshot(screenshotConfig);
         }
+        this.#shotCount += 1;
+        if (this.#shotCount >= this.#threshold()) {
+          this.#shotCount = 0;
+          this.#recyclePending = true;
+          this.#pendingCloseReason = "threshold";
+        }
         return imgBuffer;
       } finally {
-        if (page) {
-          try {
-            await page.close();
-          } catch (e) {}
+        if (page || context) {
+          await this.#closePageSafe(page, context);
         }
-        if (context) {
-          try {
-            await context.close();
-          } catch (e) {}
-        }
+        releaseLease();
       }
     } catch (err) {
       Hades.E(`渲染器截图失败 [${businessName}]:`, err);
       return null;
     } finally {
       if (Need_Disk) fsPromises.unlink(htmlPath).catch(() => {});
+      if (!renderLock && this.#recyclePending && !this.#closing && this.#activeBrowserLeases === 0 && this.#activePages === 0) {
+        const reason = this.#pendingCloseReason || "threshold";
+        this.#recyclePending = false;
+        this.#pendingCloseReason = null;
+        await this.closeBrowser(reason, { logger: Hades }).catch(() => {});
+      }
     }
   }
 
@@ -6523,37 +7928,182 @@ class Morpheus {
     }
   }
 
-  static async closeBrowser() {
-    if (this.#browserInstance) {
-      try {
-        await this.#browserInstance.close();
-      } catch (e) {
-        const Close_Fallback = getHades(getCore());
-        try {
-          const proc = this.#browserInstance.process();
-          if (proc && proc.pid) {
-            if (process.platform === "win32") {
-              spawn("taskkill", ["/pid", proc.pid, "/f", "/t"], { windowsHide: true, stdio: "ignore" });
-            } else {
-              try {
-                process.kill(proc.pid, "SIGTERM");
-              } catch (killErr) {
-                Close_Fallback.D(`浏览器 SIGTERM 失败: ${killErr?.message ?? killErr}`);
-              }
-              const killPid = proc.pid;
-              const escalation = setTimeout(() => {
-                try {
-                  process.kill(-killPid, "SIGKILL");
-                } catch {}
-              }, 3000);
-              if (typeof escalation.unref === "function") escalation.unref();
-            }
-          }
-        } catch {}
-      }
-      this.#browserInstance = null;
+  static async closeBrowser(reason = "manual", options = {}) {
+    if (this.#closePromise) return this.#closePromise;
+    if (reason === "idle" && (this.#activeBrowserLeases > 0 || this.#activePages > 0 || (options?.idleMs > 0 && this.idleAge < options.idleMs))) {
+      return Build_Settlement_Receipt({
+        resource: "morpheus",
+        instanceId: this.#instanceId,
+        generation: this.#browserGen,
+        stopped: false,
+        registryCleared: false,
+        failed: ["idle_guard_active"]
+      });
     }
-    if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
+    this.#closing = true;
+    this.#closeReason = reason;
+    const timeoutMs = Number.isFinite(Number(options?.timeoutMs)) ? Math.max(0, Number(options.timeoutMs)) : 15000;
+    const op = (async () => {
+      if (this.#browserInitPromise) {
+        let timer = null;
+        try {
+          await Promise.race([
+            Promise.allSettled([this.#browserInitPromise]),
+            new Promise((resolve) => {
+              timer = setTimeout(resolve, timeoutMs);
+            })
+          ]);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (this.#browserInitPromise) {
+          this.#closeFailed = true;
+          return Build_Settlement_Receipt({
+            resource: "morpheus",
+            instanceId: this.#instanceId,
+            generation: this.#browserGen,
+            stopped: false,
+            closed: false,
+            registryCleared: false,
+            failed: ["browser_init_pending"]
+          });
+        }
+      }
+      const drained = await this.#waitCondition(
+        this.#leaseWaiters,
+        () => this.#activeBrowserLeases === 0 && this.#activePages === 0,
+        timeoutMs
+      );
+      if (!drained) {
+        this.#closeFailed = true;
+        return Build_Settlement_Receipt({
+          resource: "morpheus",
+          instanceId: this.#instanceId,
+          generation: this.#browserGen,
+          stopped: false,
+          closed: false,
+          registryCleared: false,
+          failed: [`leases:${this.#activeBrowserLeases}`, `pages:${this.#activePages}`]
+        });
+      }
+      if (reason === "idle" && options?.idleMs > 0 && this.idleAge < options.idleMs) {
+        return Build_Settlement_Receipt({
+          resource: "morpheus",
+          instanceId: this.#instanceId,
+          generation: this.#browserGen,
+          stopped: false,
+          registryCleared: false,
+          failed: ["idle_guard_refreshed"]
+        });
+      }
+      const target = this.#browserInstance;
+      const isOwned = this.#browserOwned;
+      const instanceId = this.#instanceId;
+      const gen = this.#browserGen;
+      if (!target) {
+        this.#closeFailed = false;
+        this.#recyclePending = false;
+        this.#pendingCloseReason = null;
+        if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
+        return Build_Settlement_Receipt({
+          resource: "morpheus",
+          instanceId,
+          generation: gen,
+          stopped: true,
+          exited: "notApplicable",
+          closed: true,
+          descendantsDone: "notApplicable",
+          registryCleared: true
+        });
+      }
+      if (!isOwned) {
+        const failed = [];
+        try {
+          await target.disconnect?.();
+          if (this.#browserInstance === target) {
+            this.#browserInstance = null;
+            this.#browserOwned = false;
+            this.#instanceId = null;
+          }
+          if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
+          this.#closeFailed = false;
+          this.#recyclePending = false;
+          this.#pendingCloseReason = null;
+        } catch (err) {
+          this.#closeFailed = true;
+          failed.push(`disconnect:${err?.message ?? err}`);
+        }
+        return Build_Settlement_Receipt({
+          resource: "morpheus",
+          instanceId,
+          generation: gen,
+          stopped: failed.length === 0,
+          exited: "notApplicable",
+          closed: failed.length === 0,
+          descendantsDone: "notApplicable",
+          registryCleared: this.#browserInstance !== target,
+          failed
+        });
+      }
+
+      const failed = [];
+      let exited = false;
+      let closed = false;
+      let descendantsDone = "notApplicable";
+      try {
+        await target.close();
+        closed = true;
+        exited = true;
+        if (this.#browserInstance === target) {
+          this.#browserInstance = null;
+          this.#browserOwned = false;
+          this.#instanceId = null;
+        }
+        if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
+      } catch (closeErr) {
+        failed.push(`browser.close:${closeErr?.message ?? closeErr}`);
+        let proc = null;
+        try {
+          proc = target.process?.();
+        } catch {}
+        if (proc && proc.pid) {
+          const fallbackPool = new Map([[proc, { state: MBTProcPool.STATE.ACTIVE, detached: process.platform !== "win32", hasStdio: Boolean(proc.stdout || proc.stderr), pid: proc.pid }]]);
+          const killedOk = await MBTProcPool.kill(proc, "SIGTERM", fallbackPool).catch(() => false);
+          exited = Boolean(killedOk);
+          closed = Boolean(killedOk);
+          descendantsDone = Boolean(killedOk);
+          if (killedOk && this.#browserInstance === target) {
+            this.#browserInstance = null;
+            this.#browserOwned = false;
+            this.#instanceId = null;
+            if (typeof redis !== "undefined") redis.del(this.#redisKey()).catch(() => {});
+            failed.length = 0;
+          }
+        }
+      }
+      this.#closeFailed = failed.length > 0;
+      if (!this.#closeFailed) {
+        this.#recyclePending = false;
+        this.#pendingCloseReason = null;
+      }
+      return Build_Settlement_Receipt({
+        resource: "morpheus",
+        instanceId,
+        generation: gen,
+        stopped: failed.length === 0,
+        exited,
+        closed,
+        descendantsDone,
+        registryCleared: this.#browserInstance !== target,
+        failed
+      });
+    })().finally(() => {
+      this.#closing = false;
+      if (this.#closePromise === op) this.#closePromise = null;
+      this.#notifyCloseGate();
+    });
+    this.#closePromise = op;
+    return op;
   }
 }
 
@@ -6826,7 +8376,6 @@ class Ananke {
       "PanelApiHost",
       "PanelApiPort",
       "PanelApiMax",
-      "PanelApiToken",
       "PanelApiGames",
       "PanelPatchEnabled",
       "PanelAntiRepeatPerImage",
@@ -6835,7 +8384,28 @@ class Ananke {
       "PanelApiRatioRepo",
       "PanelApiRatioCommunity",
       "PanelApiRatioRepository",
-      "Takeover_Ops"
+      "Takeover_Ops",
+      "Weather_Enabled",
+      "Weather_Pool_Mode",
+      "Weather_Browser_Fallback",
+      "Weather_Default_Units",
+      "Weather_Request_Timeout_Ms",
+      "Weather_Total_Budget_Ms",
+      "Weather_Cache_TTL_S",
+      "Weather_Geocode_TTL_S",
+      "Weather_Snapshot_TTL_S",
+      "Weather_Db_Cache_Enabled",
+      "Weather_Cache_Max_Entries",
+      "Weather_Cache_Payload_Max_Bytes",
+      "Weather_Cmd_Cooldown_S",
+      "Weather_Max_Concurrency",
+      "Weather_Providers",
+      "Cerberus_Max_Global",
+      "Cerberus_Adaptive_Enabled",
+      "Cerberus_Adaptive_Tick_Ms",
+      "Cerberus_Disk_Floor_MB",
+      "Cerberus_Outbox_Max_Age_Ms",
+      "Cerberus_Store_Prune_Days"
     ];
     return Object.fromEntries(allowedKeys.filter((k) => Object.hasOwn(data ?? {}, k) || Object.hasOwn(DFC ?? {}, k)).map((k) => [k, data?.[k] ?? DFC[k]]));
   }
@@ -6868,7 +8438,7 @@ class Ananke {
           try {
             await Ananke.#PersistCfg(configPath, defaultConfig);
           } catch (writeErr) {
-            Hades.E(`初始化配置文件失败: ${writeErr.message}`);
+            Hades.E("配置文件初始化失败:", writeErr);
           }
         }
         return { ...defaultConfig };
@@ -6987,7 +8557,7 @@ class Ananke {
       const result = await worker.run("SYNC_BATCH", tasks);
       return result;
     } catch (err) {
-      Hades?.E?.("Harma SYNC_BATCH 失败，启用回退:", err?.message);
+      Hades?.E?.(`批量同步失败 (任务 ${tasks.length} 个):`, err);
       DocHub?.report?.(null, "Harma同步", err, `任务数: ${tasks?.length || 0}`, Hades).catch(() => {});
       return { success: 0, fail: tasks.length, error: err };
     }
@@ -7229,7 +8799,6 @@ class Nomos {
 
     const ok = shouldEnable ? await this.PackOps(repoPath, [normalized], null) : await this.PackOps(repoPath, null, [normalized]);
 
-    if (!ok) Hades.W(`可选游戏管理未生效 [${gameKey}] (${action || "check"})`);
     return ok;
   }
 
@@ -7318,13 +8887,18 @@ class Nomos {
       ["banlist.html", "filter"],
       ["visualize.html", "filter"],
       ["galleryrmap.html", "tools"],
+      ["git_event_switch.html", "tools"],
       ["git_notice.html", "tools"],
+      ["git_push_list.html", "tools"],
+      ["push_help.html", "help"],
       ["search_helper.html", "tools"],
       ["setpanel.html", "tools"],
       ["status.html", "tools"],
       ["stock_detail.html", "tools"],
       ["stock_help.html", "help"],
       ["stock_market.html", "tools"],
+      ["stock_watch.html", "tools"],
+      ["weather.html", "tools"],
       ["aphrodite_help.html", "help"],
       ["aphrodite_gallery.html", "tools"]
     ].map(([name, localSubPath]) => [name, { localSubPath }])
@@ -7475,7 +9049,7 @@ class Nomos {
         this.#_cacheSet(this.#_configCache, cacheKey, raw, this.#_CONFIG_TTL);
         return config;
       } catch (e) {
-        if (Hades?.W) Hades.W("Prompt 解析失败");
+        if (Hades?.W) Hades.W(`提示词解析失败: ${e?.message ?? e}`);
       }
     }
 
@@ -7536,10 +9110,10 @@ class Nomos {
     "modules/agents/diagnostic/ErrDoc.js",
     "modules/agents/diagnostic/Diagnosis.json",
     "modules/agents/rule/Prompt.json",
-    "modules/agents/rule/Spark.json",
-    "modules/agents/rule/GLM_4.json",
-    "modules/agents/rule/GLM_4.6v.json",
-    "modules/agents/rule/GLM_4.7.json",
+    "modules/agents/rule/mT7uJ4iRMw.json",
+    "modules/agents/rule/MpXRwUk-.json",
+    "modules/agents/rule/4EdU-k2ATnEE.json",
+    "modules/agents/rule/Ca5aoPWxOq8.json",
     "data/CA-MBT.json",
     "data/UA_Pool.json",
     "data/Voice_Repos.json"
@@ -7999,14 +9573,15 @@ class MiaoPluginMBT extends plugin {
     try {
       imgSeg = MiaoPluginMBT.ToImgSeg(input);
       if (!imgSeg) return false;
-      await Pheme.send(e, imgSeg);
+      const sendResult = await Pheme.send(e, imgSeg);
+      if (sendResult === false) throw new Error("图片发送失败");
       return true;
     } catch (sendErr) {
-      Hades.W?.(`图片发送失败: ${sendErr?.code || sendErr?.message || "Send_Fail"}`);
       if (typeof input === "string" && !input.startsWith("http") && path.isAbsolute(input)) {
         try {
           const buffer = fs.readFileSync(input);
-          await Pheme.send(e, segment.image(toBase64Url(buffer)));
+          const retryResult = await Pheme.send(e, segment.image(toBase64Url(buffer)));
+          if (retryResult === false) throw new Error("Base64 重试投递失败");
           return true;
         } catch (retryErr) {
           Hades.W?.(`Base64发送失败: ${retryErr?.message || "Retry_Fail"}`);
@@ -8014,7 +9589,8 @@ class MiaoPluginMBT extends plugin {
       }
       if (fallbackText) {
         try {
-          await Pheme.quote(e, fallbackText);
+          const fallbackResult = await Pheme.quote(e, fallbackText);
+          if (fallbackResult !== false) return true;
         } catch {}
       }
       return false;
@@ -8487,7 +10063,6 @@ class MiaoPluginMBT extends plugin {
             await FaultRulesModule();
             Nomos.warmupResPool(Hades);
           } catch (resPoolErr) {
-            Hades.W(`前置库准备失败，继续使用现有内容: ${resPoolErr?.message ?? resPoolErr}`);
           }
 
           await MiaoPluginMBT._CtxPrep(Hades);
@@ -8543,7 +10118,6 @@ class MiaoPluginMBT extends plugin {
         return MiaoPluginMBT.InitPromise;
       } catch (e) {
         const failState = MiaoPluginMBT._getLifecycleState();
-        Hades.E(`初始化失败，开始回滚半初始化产物 (生命周期状态 ${failState}):`, e);
         if (runtime.immediate) {
           clearImmediate(runtime.immediate);
           runtime.immediate = null;
@@ -8592,6 +10166,15 @@ class MiaoPluginMBT extends plugin {
         return removed;
       });
     }
+    await step("重置调优护卫", async () => {
+      CerberusAdaptiveMod?.Stop?.();
+      await CerberusSchedulerMod?.Dispose?.({ timeoutMs: 1000 });
+      CerberusSchedulerMod = null;
+      CerberusAdaptiveMod = null;
+      CerberusOutboxMod = null;
+      CerberusStoreMod = null;
+      return true;
+    });
     await step("复位锁代际", () => {
       let synced = false;
       for (const mutex of [MiaoPluginMBT.MetaMutex, MiaoPluginMBT.GitMutex, MiaoPluginMBT.InstallMutex, MiaoPluginMBT.RenderMutex, MiaoPluginMBT.CleanMutex, Nomos.ResPoolLock]) {
@@ -8651,10 +10234,24 @@ class MiaoPluginMBT extends plugin {
       await target.terminate?.();
       return true;
     });
+    await step("停止全球天气", async () => {
+      if (!WeatherMod) return false;
+      const target = WeatherMod;
+      WeatherMod = null;
+      await target.terminate?.();
+      return true;
+    });
     await step("停止图站鉴赏", async () => {
       if (!AphroditeMod) return false;
       const target = AphroditeMod;
       AphroditeMod = null;
+      await target.terminate?.();
+      return true;
+    });
+    await step("停止视频解析", async () => {
+      if (!IrisMod) return false;
+      const target = IrisMod;
+      IrisMod = null;
       await target.terminate?.();
       return true;
     });
@@ -8669,7 +10266,6 @@ class MiaoPluginMBT extends plugin {
       notes.push("回收进行中，跳过状态覆写");
     }
     if (notes.length) {
-      Hades?.W?.(`初始化回滚完成: ${notes.join(" / ")}`);
     }
   }
 
@@ -8683,33 +10279,134 @@ class MiaoPluginMBT extends plugin {
     return Morpheus.reset();
   }
 
-  static async _teardown(isReload = false, logger) {
+  static lastPrepareReceipt = null;
+
+  static async prepareSafePoint(isReload = false, logger = getCore(), options = {}) {
     const Hades = getHades(logger);
+    const operationId = Next_Op_Identity("PREP");
+    const timeoutMs = Number.isFinite(Number(options?.timeoutMs)) ? Math.max(200, Number(options.timeoutMs)) : 15000;
+    const receipts = [];
+    const failed = [];
+
+    const record = (resource, receipt) => {
+      const normalized = {
+        resource,
+        operationId,
+        stopped: receipt?.stopped === true,
+        settled: receipt?.settled !== false && receipt?.stopped === true,
+        failed: Array.isArray(receipt?.failed) ? receipt.failed : [],
+        detail: receipt ?? null
+      };
+      receipts.push(normalized);
+      if (!normalized.stopped || !normalized.settled || normalized.failed.length > 0) {
+        failed.push({ resource, failed: normalized.failed, detail: normalized.detail });
+      }
+    };
+
+    const runModStop = async (resource, fn) => {
+      try {
+        const res = await fn();
+        if (res === false) {
+          record(resource, { stopped: false, failed: [`${resource}:stopped_false`] });
+        } else {
+          record(resource, res && typeof res === "object" && "stopped" in res ? res : { stopped: true, settled: true, failed: [] });
+        }
+      } catch (err) {
+        record(resource, { stopped: false, failed: [String(err?.message ?? err)] });
+      }
+    };
+
+    await runModStop("quantum_flux", async () => {
+      const active = QuantumFluxMod;
+      QuantumFluxMod = null;
+      await active?.Terminate?.();
+    });
+    await runModStop("notice", () => NoticeMod?.dispose?.());
+    await runModStop("takeover", () => TakeoverMod?.dispose?.());
+    await runModStop("panelapi", () => stopPanelApi().then(() => PanelApiMod ? { stopped: false, failed: ["panelapi_alive"] } : { stopped: true, failed: [] }));
+    await runModStop("gitnotice", () => GitNoticeMod?.terminate?.());
+    await runModStop("tyche", () => TycheMod?.terminate?.());
+    await runModStop("auster", () => WeatherMod?.terminate?.());
+    await runModStop("aphrodite", () => AphroditeMod?.terminate?.());
+    await runModStop("iris", () => IrisMod?.dispose?.());
+    await runModStop("deps", () => DepsMod?.terminate?.());
+    if (CerberusAdaptiveMod) {
+      CerberusAdaptiveMod.Stop?.();
+    }
+    if (CerberusSchedulerMod) {
+      await runModStop("cerberus_scheduler", () => CerberusSchedulerMod?.Prepare_Safepoint?.({ timeoutMs }));
+    }
+
+    for (const mutex of [MiaoPluginMBT.MetaMutex, MiaoPluginMBT.GitMutex, MiaoPluginMBT.InstallMutex, MiaoPluginMBT.RenderMutex, MiaoPluginMBT.CleanMutex, Nomos.ResPoolLock]) {
+      if (mutex && typeof mutex.settle === "function") {
+        const lockSettled = await mutex.settle(timeoutMs);
+        if (!lockSettled.settled) {
+          record(`metis:${mutex.name}`, { stopped: false, failed: [`pending:${lockSettled.pending}`] });
+        }
+      }
+    }
+
+    if (MiaoPluginMBT.MBTProcc) {
+      await runModStop("proc", () =>
+        MiaoPluginMBT.MBTProcc.drain({
+          sig: "SIGTERM",
+          reason: isReload ? `HMR_Gen${Moirai.currentGen}` : "Shutdown",
+          preserveReload: isReload,
+          timeoutMs
+        })
+      );
+    }
+
+    await runModStop("morpheus", () => Morpheus.reset({ timeoutMs }));
+    await runModStop("hermes", () => Hermes.cleanup({ timeoutMs }));
+
+    const sharedStore = Moirai.slot(Store_Slot);
+    if (sharedStore && sharedStore.Backend === "sql") {
+      if (isReload) {
+        const cpOk = sharedStore.Checkpoint();
+        const detail = sharedStore.Checkpoint_Detail?.() ?? { ok: cpOk };
+        record("cowstore_checkpoint", {
+          stopped: cpOk,
+          settled: cpOk,
+          failed: cpOk ? [] : [detail?.reason || `busy=${detail?.busy},log=${detail?.log},ckpt=${detail?.checkpointed}`],
+          detail
+        });
+      } else {
+        const closedOk = await Promise.resolve(sharedStore.Close({ timeoutMs }));
+        const closeDetail = sharedStore.Close_Detail?.() ?? { ok: closedOk };
+        record("cowstore_close", {
+          stopped: Boolean(closedOk),
+          settled: Boolean(closedOk),
+          failed: closedOk ? [] : [closeDetail?.reason || "store_close_failed"],
+          detail: closeDetail
+        });
+      }
+    }
+
+    const summary = {
+      ok: failed.length === 0,
+      state: failed.length === 0 ? "RESTING" : isReload ? "PREPARE_FAILED" : "DEGRADED_REST",
+      operationId,
+      generation: Moirai.currentGen,
+      isReload,
+      failed,
+      receipts
+    };
+    MiaoPluginMBT.lastPrepareReceipt = summary;
+    if (!summary.ok) {
+      Hades?.W?.(`生命周期安全点准备未完成 (${summary.state}): ${failed.map((f) => f.resource).join(", ")}`);
+    }
+    return summary;
+  }
+
+  static async _teardown(isReload = false, logger, options = {}) {
     const states = MiaoPluginMBT.LifecycleStates;
     const BootCtrl = MiaoPluginMBT._bootCtrl;
     if (MiaoPluginMBT.#pendingTeardown) return MiaoPluginMBT.#pendingTeardown;
-    if (MiaoPluginMBT.#teardownDone) return;
+    if (MiaoPluginMBT.#teardownDone) return isReload ? { ok: true, alreadyDone: true } : [];
 
     MiaoPluginMBT.#pendingTeardown = (async () => {
-      MiaoPluginMBT._transitionState(states.TEARING_DOWN, [states.UNINITIALIZED, states.INITIALIZING, states.READY, states.TEARING_DOWN], isReload ? "reload teardown" : "shutdown teardown");
-
-      if (isReload) {
-        await Hestia.advance();
-      }
-
-      const teardownFailures = [];
-      const guard = async (label, fn) => {
-        try {
-          await fn();
-        } catch (err) {
-          teardownFailures.push(label);
-          Hades.W(`清理步骤 [${label}] 失败: ${err?.message ?? err}`);
-        }
-      };
-
       const pendingInit = MiaoPluginMBT.#pendingInit;
-      MiaoPluginMBT.#pendingInit = null;
-      MiaoPluginMBT.InitPromise = null;
       if (pendingInit) await pendingInit.catch(() => {});
       if (BootCtrl?.immediate) {
         clearImmediate(BootCtrl.immediate);
@@ -8717,29 +10414,43 @@ class MiaoPluginMBT extends plugin {
       }
       if (BootCtrl?.deferred) await BootCtrl.deferred.catch(() => {});
 
-      await guard("公告通知", async () => {
-        await NoticeMod?.dispose?.();
-        NoticeMod = null;
-      });
-      await guard("更新接管", () => TakeoverMod?.dispose?.());
-      await guard("面板补丁", () => PanelPatch.uninstall());
-      await guard("面板图API", () => stopPanelApi());
-      await guard("仓库推送", async () => {
-        await GitNoticeMod?.terminate?.();
-        GitNoticeMod = null;
-      });
-      await guard("仓库图库", async () => {
-        await TycheMod?.terminate?.();
-        TycheMod = null;
-      });
-      await guard("图站鉴赏", async () => {
-        await AphroditeMod?.terminate?.();
-        AphroditeMod = null;
-      });
+      const prepare = await MiaoPluginMBT.prepareSafePoint(isReload, logger, options);
+      if (isReload && !prepare.ok) {
+        return {
+          ok: false,
+          aborted: true,
+          stage: "prepare",
+          state: prepare.state,
+          failed: prepare.failed,
+          receipts: prepare.receipts
+        };
+      }
+
+      MiaoPluginMBT.#pendingInit = null;
+      MiaoPluginMBT.InitPromise = null;
+      MiaoPluginMBT._transitionState(states.TEARING_DOWN, [states.UNINITIALIZED, states.INITIALIZING, states.READY, states.TEARING_DOWN], isReload ? "reload teardown" : "shutdown teardown");
+
       if (isReload) {
+        await Hestia.advance();
+      }
+
+      const teardownFailures = prepare.failed.map((f) => f.resource);
+      const guard = async (label, fn) => {
         try {
-          await DepsMod?.terminate?.();
-        } catch {}
+          await fn();
+        } catch (err) {
+          teardownFailures.push(label);
+        }
+      };
+
+      NoticeMod = null;
+      GitNoticeMod = null;
+      TycheMod = null;
+      WeatherMod = null;
+      AphroditeMod = null;
+      IrisMod = null;
+      await guard("面板补丁", () => PanelPatch.uninstall());
+      if (isReload) {
         DepsMod = null;
         PanelMod = null;
         PanelApiMod = null;
@@ -8747,17 +10458,11 @@ class MiaoPluginMBT extends plugin {
         FilterMod = null;
         ShowcaseMod = null;
         HermesClientMod = null;
+        CerberusSchedulerMod = null;
+        CerberusAdaptiveMod = null;
+        CerberusOutboxMod = null;
+        CerberusStoreMod = null;
       }
-
-      if (MiaoPluginMBT.MBTProcc) {
-        await guard("进程池", () => MiaoPluginMBT.MBTProcc.killAll("SIGTERM", isReload ? `HMR_Gen${Moirai.currentGen}` : "Shutdown", { preserveReload: isReload }));
-        if (MBTProcPool.instanceCount > 1) {
-          Hades.W(`进程池实例数超出预期: (共 ${MBTProcPool.instanceCount} 个)`);
-        }
-      }
-
-      await guard("渲染器", () => Morpheus.reset?.());
-      await guard("Hermes", () => Hermes.cleanup());
       await guard("ProteusMatrix", () => ProteusMatrix.reset());
 
       const BootWrapper = Moirai.slot(Boot_Slot);
@@ -8795,6 +10500,10 @@ class MiaoPluginMBT extends plugin {
         await guard("Hestia全量回收", () => Hestia.reap(Hestia.activeGen));
         await guard("Themis全量清扫", () => Themis.sweep({ maxGen: Hestia.activeGen }));
         await guard("Git临时目录", () => Lethe.stopJanitor());
+        const remainingStore = Moirai.slot(Store_Slot);
+        if (remainingStore && remainingStore.Backend === "none") {
+          Moirai.clearSlot(Store_Slot);
+        }
       }
 
       if (global.gc) {
@@ -8811,9 +10520,7 @@ class MiaoPluginMBT extends plugin {
             TrapWrapper.value._isShuttingDown = true;
             TrapWrapper.value.removeAllListeners();
             TrapWrapper.value.dispose();
-          } catch {
-            Hades.W(`信号销毁失败`);
-          }
+          } catch {}
         }
         Moirai.clearSlot(Trap_Slot);
       }
@@ -8827,10 +10534,7 @@ class MiaoPluginMBT extends plugin {
       }
       MiaoPluginMBT._applyLifecycleState(states.UNINITIALIZED);
       MiaoPluginMBT.#teardownDone = true;
-      if (teardownFailures.length > 0) {
-        Hades.W(`回收完成，但 [${teardownFailures.join(", ")}] 清理失败，可能存在残留资源`);
-      }
-      return teardownFailures;
+      return isReload ? { ok: true, failures: teardownFailures, receipts: prepare.receipts } : teardownFailures;
     })();
 
     try {
@@ -8988,14 +10692,12 @@ class MiaoPluginMBT extends plugin {
   static _robotSizeCache = null;
 
   static async MeasureDirs(targets, logger = console) {
-    const Hades = getHades(logger);
     const list = (Array.isArray(targets) ? targets : [targets]).filter((t) => t?.key && t?.dir);
     if (list.length === 0) return {};
     try {
       const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
       return await worker.run("MEASURE_DIR", { targets: list });
-    } catch (err) {
-      Hades?.W?.(`Harma MEASURE_DIR 加载失败，主线程回退: ${err?.message}`);
+    } catch {
       const results = {};
       await Promise.all(list.map(async ({ key, dir }) => {
         results[key] = { size: await Ananke.measure(dir), files: 0, dirs: 0 };
@@ -9005,15 +10707,13 @@ class MiaoPluginMBT extends plugin {
   }
 
   static async HashFiles(files, logger = console) {
-    const Hades = getHades(logger);
     const list = (Array.isArray(files) ? files : [files]).filter((item) => typeof item === "string" && item);
     if (list.length === 0) return new Map();
     try {
       const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
       const result = await worker.run("HASH_BATCH", { files: list });
       return new Map(Object.entries(result?.hashes ?? {}));
-    } catch (err) {
-      Hades?.W?.(`Harma HASH_BATCH 加载失败，主线程回退: ${err?.message}`);
+    } catch {
       const hashes = new Map();
       await Promise.all(list.map(async (file) => {
         const digest = await Ananke.fileMD5(file).catch(() => "");
@@ -9134,7 +10834,8 @@ class MiaoPluginMBT extends plugin {
     return `transform:scale(${scale}); transform-origin: top left;`;
   }
 
-  static async SmartTaskHeavy(runtimeContext, repoNum, repoUrl, branch, finalLocalPath, e, logger, sortedNodes = [], MBTProcc, signal = null, lockId = null, Cer_SessionId = null, dlConstraints = null) {
+  static async SmartTaskHeavy(runtimeContext, repoNum, repoUrl, branch, finalLocalPath, e, logger, sortedNodes = [], MBTProcc, rawSignal = null, lockId = null, Cer_SessionId = null, dlConstraints = null) {
+    if (rawSignal?.aborted) throw new Error("还没开始就收到取消，这次不做了");
     const coreLogger = logger || getCore();
     const Hades = HadesEntry({}, coreLogger);
     logger = coreLogger;
@@ -9151,7 +10852,17 @@ class MiaoPluginMBT extends plugin {
     const commitLockId = lockId || `RepoWrite:${repoNum}`;
     const SignalTrap = MBTSignalTrap.getInstance();
     const cerberus = Cerberus.getInstance();
-    let isShuttingDown = false;
+    return cerberus.schedule(
+      {
+        channel: "network_git",
+        priority: dlConstraints?.priority ?? "P2",
+        orderingKey: commitLockId,
+        kind: `smart_task_${repoNum}`,
+        signal: rawSignal
+      },
+      async (taskCtx) => {
+        const signal = taskCtx?.signal || rawSignal;
+        let isShuttingDown = false;
     let activeCRS = null;
     let retryTimer = null;
     let booked = [];
@@ -9267,7 +10978,6 @@ class MiaoPluginMBT extends plugin {
       const diskSingle = diskFreeBytes !== null && Number.isFinite(diskFreeBytes) && diskFreeBytes < cloneEstBytes * 2;
       if (diskSingle) {
         const freeText = await Ananke.measure(diskFreeBytes, true).catch(() => `${Math.round(diskFreeBytes / 1024 ** 3)}GB`);
-        Hades.W(`${RidColored} ${logTag} | 磁盘余量偏低，本轮改为单节点克隆 (剩余 ${freeText})`);
       }
       const getNodeLatency = (node) => {
         if (!node) return Infinity;
@@ -9324,6 +11034,23 @@ class MiaoPluginMBT extends plugin {
         RacingQueue = RacingQueue.slice(0, 1);
         useGitHubAsBackup = false;
       }
+      const queueTempCleanup = (tempRepoPath, cleanupId) => {
+        setImmediate(() => {
+          Lethe.join(tempRepoPath);
+          MiaoPluginMBT.CleanMutex.run(
+            async () => {
+              for (let i = 0; i < 2; i++) {
+                await Ananke.obliterate(tempRepoPath, 5, 800);
+                if (!(await Ananke.Audit(tempRepoPath, true))) break;
+                await common.sleep(1000 + i * 1000);
+              }
+              if (await Ananke.Audit(tempRepoPath, true)) await Lethe.report(tempRepoPath);
+              else Lethe.leave(tempRepoPath);
+            },
+            { id: `Cleanup:${cleanupId}`, wait: 30000, ttl: 8000 }
+          ).catch(() => {});
+        });
+      };
       const createTaskFactory = (node, isDowngrade = false) => {
         return (context, sitRep) => {
           const protocol = isDowngrade ? "HTTP/1.1" : node.protocol || "HTTP";
@@ -9432,26 +11159,7 @@ class MiaoPluginMBT extends plugin {
             );
           };
 
-          const queueCleanup = () => {
-            setImmediate(() => {
-              if (signal?.aborted) return;
-              const trap = MBTSignalTrap.getInstance();
-              if (trap?._isShuttingDown) return;
-              Lethe.join(tempRepoPath);
-              MiaoPluginMBT.CleanMutex.run(
-                async () => {
-                  for (let i = 0; i < 2; i++) {
-                    await Ananke.obliterate(tempRepoPath, 5, 800);
-                    if (!(await Ananke.Audit(tempRepoPath, true))) break;
-                    await common.sleep(1000 + i * 1000);
-                  }
-                  if (await Ananke.Audit(tempRepoPath, true)) await Lethe.report(tempRepoPath);
-                  else Lethe.leave(tempRepoPath);
-                },
-                { id: `Cleanup:${uniqueSuffix}`, wait: 30000, ttl: 8000 }
-              ).catch(() => {});
-            });
-          };
+          const queueCleanup = () => queueTempCleanup(tempRepoPath, uniqueSuffix);
 
           const promiseChain = (async () => {
             try {
@@ -9473,6 +11181,7 @@ class MiaoPluginMBT extends plugin {
               const diagnosis = PoseidonSpear.probeProtocol(err.message || err.stderr);
 
               if (diagnosis === "DOWNGRADE_H1" && !isDowngrade) {
+                queueCleanup();
                 if (activeCRS && !activeCRS.closed) {
                   const newTaskId = `${node.name}_H1_${uniqueSuffix}`;
                   activeCRS.addTask(newTaskId, createTaskFactory(node, true), true, 0);
@@ -9627,8 +11336,10 @@ class MiaoPluginMBT extends plugin {
           }
         }, 2000);
 
+        let winnerResult = null;
+        let winnerCommitted = false;
         try {
-          const winnerResult = await activeCRS.start();
+          winnerResult = await activeCRS.start();
           if (!winnerResult || !winnerResult.tempRepoPath) throw new Error("没拿到临时仓库路径，这次更新先停下");
 
           if (signal?.aborted) throw new Error(`提交前收到取消：${signal.reason}`);
@@ -9654,12 +11365,14 @@ class MiaoPluginMBT extends plugin {
               instant: true
             }
           );
+          winnerCommitted = true;
 
           const gitLog = await Nomos.getRepoLog(finalLocalPath, 1);
           if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, true, { event: "commit-ok", message: "下载提交完成" });
           PoseidonSpear.recordResult(winnerResult.nodeName, true, winnerResult.metrics?.ewma_speed || winnerResult.metrics?.instant_speed || 0);
           return { success: true, nodeName: winnerResult.nodeName, error: null, gitLog, mode: MODE, modeMsg: logModeMsg };
         } catch (waveError) {
+          if (!winnerCommitted && winnerResult?.tempRepoPath) queueTempCleanup(winnerResult.tempRepoPath, path.basename(winnerResult.tempRepoPath));
           if (waveError.isFatal) {
             if (activeCRS) activeCRS.stop();
             throw waveError;
@@ -9698,12 +11411,12 @@ class MiaoPluginMBT extends plugin {
             if (airlockNodes.length > 0) {
               nodePool.length = 0;
               nodePool.push(...airlockNodes);
-              await common.sleep(1000);
+              await Sleep_Abortable(1000, signal);
               continue;
             }
           }
 
-          if (isShuttingDown) break;
+          if (isShuttingDown || signal?.aborted) break;
           if (nodePool.length === 0) {
             if (useGitHubAsBackup) {
               nodePool.push(githubNode);
@@ -9716,22 +11429,27 @@ class MiaoPluginMBT extends plugin {
             failErr.message = `${failErr.message}${waveFailSuffix()}`;
             return { success: false, nodeName: "全部失败", error: failErr, mode: MODE, modeMsg: logModeMsg };
           }
-          await common.sleep(2000);
+          await Sleep_Abortable(2000, signal);
         }
       }
       if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "exhausted", code: "E_All_Node_Failed", message: "所有可用节点均尝试失败" });
       return { success: false, nodeName: "全部失败", error: new Error(`所有可用节点均尝试失败${waveFailSuffix()}`), mode: MODE, modeMsg: logModeMsg };
-    } catch (SmartErr) {
-      Hades.E(`${RidColored} ${logTag} 调度失败:`, SmartErr);
-      if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "smart-failed", code: SmartErr?.code, message: SmartErr?.message });
-      return { success: false, nodeName: "全部失败", error: SmartErr, mode: MODE, modeMsg: logModeMsg };
-    } finally {
-      for (const n of booked) MiaoPluginMBT.freeNode(n);
-      SignalTrap.off("shutdown", onShutdown);
-      if (retryTimer) clearInterval(retryTimer);
-      if (forceCleanupTimer) clearInterval(forceCleanupTimer);
-      if (activeCRS) activeCRS.stop();
-    }
+        } catch (SmartErr) {
+          Hades.E(`${RidColored} ${logTag} 调度失败:`, SmartErr);
+          if (Cer_SessionId) cerberus.finishSession(Cer_SessionId, false, { event: "smart-failed", code: SmartErr?.code, message: SmartErr?.message });
+          return { success: false, nodeName: "全部失败", error: SmartErr, mode: MODE, modeMsg: logModeMsg };
+        } finally {
+          for (const n of booked) MiaoPluginMBT.freeNode(n);
+          SignalTrap.off("shutdown", onShutdown);
+          if (retryTimer) clearInterval(retryTimer);
+          if (forceCleanupTimer) clearInterval(forceCleanupTimer);
+          if (activeCRS) {
+            activeCRS.stop();
+            await activeCRS.settle(2000).catch(() => {});
+          }
+        }
+      }
+    );
   }
 
   static async TestGitVoice(ClonePrefix, nodeName, logger = getCore()) {
@@ -9832,7 +11550,6 @@ class MiaoPluginMBT extends plugin {
         try {
           await Ananke.writeText(MiaoPluginMBT.Paths.ProvisionPath, new Date().toISOString());
         } catch (lockError) {
-          Hades.W(`创建状态标记文件失败: ${lockError?.message ?? lockError}`);
         }
       }
     } catch (error) {
@@ -9924,10 +11641,6 @@ class MiaoPluginMBT extends plugin {
       }
     }
 
-    if (!isSuccess) {
-      Hades.W(`测速全部失败: (节点 ${harvest.length} 个, 重试 ${maxRetries} 轮)`);
-    }
-
     return harvest;
   }
 
@@ -9988,12 +11701,8 @@ class MiaoPluginMBT extends plugin {
   }
 
   static async Oshirase(msg, e = null, delay = 0, logger = null) {
-    const Hades = getHades(logger);
     const deliver = MasterMsg?.oshirase ?? MasterMsg?.sendMasterMsg;
-    if (typeof deliver !== "function") {
-      Hades?.W?.(`主人消息通道还没接上，忽略推送: ${String(msg).slice(0, 80)}`);
-      return false;
-    }
+    if (typeof deliver !== "function") return false;
     const res = await deliver.call(MasterMsg, msg, e, delay, { logger, waitMs: 5000 });
     return !!res?.ok;
   }
@@ -10009,16 +11718,11 @@ class MiaoPluginMBT extends plugin {
     }
     const Marking = await Ananke.Audit(MiaoPluginMBT.Paths.ProvisionPath, false);
     if (!Marking) await Ananke.writeText(MiaoPluginMBT.Paths.ProvisionPath, new Date().toISOString()).catch(() => {});
-    const startTime = Date.now();
-    let HasAnyChanges = false;
     try {
       Nomos.ensureCRP({ force: true, logger: this.logger, busyWaitMs: 60000 }).catch(() => {});
-      HasAnyChanges = await this.Reconcile(null, true);
+      await this.Reconcile(null, true);
     } catch (error) {
-      this.logger.error(`定时更新异常:`, error);
-    } finally {
-      const duration = ((Date.now() - startTime) / 1000).toFixed(1);
-      this.logger.debug(`定时更新结束,耗时 ${duration}s`);
+      HadesEntry({}, this.logger).E("定时更新执行出错:", error);
     }
   }
 
@@ -10039,7 +11743,6 @@ class MiaoPluginMBT extends plugin {
     for (const { lock, name, maxAge } of LockStatus) {
       const stats = lock.getStats();
       if (stats.locked && stats.uptime > maxAge) {
-        this.logger.warn(`检测到僵死锁[${name}] 持有:${stats.holder} 时长:${stats.uptime}ms,强制重置`);
         lock.emergencyReset("CronSweep清理僵死锁");
       }
     }
@@ -10051,7 +11754,7 @@ class MiaoPluginMBT extends plugin {
           const targets = await getTempHtmlTargets(Temp_Html_Cron_Keywords);
           await Promise.all(targets.map((p) => Ananke.obliterate(p)));
         } catch (e) {
-          if (e.code !== "ENOENT") this.logger.warn(`HTML清理异常:${e.message}`);
+          if (e.code !== "ENOENT") {}
         }
       })(),
       Morpheus.housekeeping(this.logger),
@@ -10116,7 +11819,6 @@ class MiaoPluginMBT extends plugin {
 
     const pendingInit = MiaoPluginMBT.InitPromise || MiaoPluginMBT.#pendingInit;
     if (!pendingInit) {
-      Hades.E(`初始化任务未建立 (生命周期状态 ${MiaoPluginMBT._getLifecycleState()}):`, new Error("初始化任务与待定初始化均为空"));
       await Pheme.initFail(e);
       return false;
     }
@@ -10223,7 +11925,7 @@ class MiaoPluginMBT extends plugin {
 
       const coreManifest = repoManifest.find((r) => r.repo === 1);
       if (coreManifest && coreManifest.status !== "pending" && coreManifest.nodeName !== "本地") {
-        return Pheme.quote(e, `咕咕牛核心仓库前置校验未通过：${coreManifest.reason || "仓库地址无效"}。`);
+        return Pheme.quote(e, `仓库地址没认出来，检查一下地址对不对。${coreManifest.reason ? ` (${coreManifest.reason})` : ""}`);
       }
 
       const HttpResultMap = await MiaoPluginMBT.TestCaVoice(Hades);
@@ -10518,7 +12220,7 @@ class MiaoPluginMBT extends plugin {
         try {
           await MiaoPluginMBT.ReplyImg(e, imgBuffer, "下载报告图片没发出去，下面是文字回执。", this.logger);
         } catch (sendErr) {
-          this.logger.error(`下载报告图片发送失败:`, sendErr);
+          HadesEntry({}, this.logger).E("下载报告图片发送失败:", sendErr);
           await Pheme.quote(e, `任务结束，报告图片没发出去，下面是文字回执。${failDetailText}`);
         }
       } else {
@@ -10536,12 +12238,12 @@ class MiaoPluginMBT extends plugin {
           try {
             await Pheme.forward(e, errorList, "咕咕牛下载失败详情");
           } catch (fwdError) {
-            this.logger.error(`发送详细错误合并消息失败:`, fwdError);
+            HadesEntry({}, this.logger).E("下载失败详情转发失败:", fwdError);
           }
         }
       }
     } catch (err) {
-      this.logger.error(`报告流程发生意外:`, err);
+      HadesEntry({}, this.logger).E("下载报告流程执行出错:", err);
       await Pheme.genFail(e, "report");
     }
   }
@@ -11270,9 +12972,7 @@ class MiaoPluginMBT extends plugin {
           try {
             await redis.del(key);
             deletedCount++;
-          } catch (delErr) {
-            Hades.W(`重置失败Redis: ${key} ${delErr.message}`);
-          }
+          } catch {}
         }
         return { count: deletedCount };
       }
@@ -11327,7 +13027,7 @@ class MiaoPluginMBT extends plugin {
     if (failures.length === 0) {
       await Pheme.quote(e, `重置完成！所有相关文件和缓存都清理干净啦 (耗时 ${duration}s)。`);
     } else {
-      Hades.W(`重置过程存在部分失败: [${failures.join(", ")}]`);
+      Hades.W(`重置时有几项没成功: [${failures.join(", ")}]`);
       const syntheticError = new Error(`部分清理任务失败:\n${failures.join("\n")}`);
       await DocHub.report(e, "重置咕咕牛 (部分失败)", syntheticError, `耗时: ${duration}s`);
     }
@@ -11358,7 +13058,7 @@ class MiaoPluginMBT extends plugin {
     if (!(await this.CheckInit(e))) return true;
     const mod = FilterMod ?? (await FilterModule());
     if (!mod?.MuB) {
-      Hades.E("封禁净化模块未加载:", new Error("模块对象为空"));
+      Hades.E("封禁管理模块未加载: 模块对象为空");
       await Pheme.quote(e, "封禁管理这次没打开，详情可以看后台日志。");
       return true;
     }
@@ -11430,7 +13130,7 @@ class MiaoPluginMBT extends plugin {
   async MBTOpsDeck(e, StatusMsg = "") {
     if (!(await this.CheckInit(e))) return true;
     if (!SettingsMod) {
-      Hades.E("设置面板模块未加载:", new Error("模块对象为空"));
+      Hades.E("设置面板模块未加载: 模块对象为空");
       await Pheme.quote(e, "设置面板这次没打开，详情可以看后台日志。");
       return true;
     }
@@ -11439,7 +13139,10 @@ class MiaoPluginMBT extends plugin {
 
   async RouteOpsHub(e) {
     if (!(await this.CheckInit(e))) return true;
-    return SettingsMod ? SettingsMod.RouteOpsHub(e, this.logger) : false;
+    const direct = SettingsMod ? await SettingsMod.RouteOpsHub(e, this.logger) : false;
+    if (direct !== false || !e.isMaster) return direct;
+    const intent = await SettingsIntentModule();
+    return intent ? intent.Resolve(e, e.msg, this.logger) : false;
   }
 
   async MutateSubState(e, key, valRaw) {
@@ -11494,7 +13197,6 @@ class SleeperAgent extends plugin {
     if (!sourceMsgId) return false;
     const probeList = SleeperAgent._PreemptKeys(sourceMsgId).filter((item) => {
       if (item.type === "unknown") {
-        Hades.W(`原图拦截键不可识别，已跳过: ${item.key}`);
         return false;
       }
       return true;
@@ -11516,6 +13218,7 @@ const CowCoo_Rules = [
   [/^#咕咕牛测速$/i, "TestVoice"],
   [/^#(咕咕牛设置|咕咕牛面板)$/i, "MBTOpsDeck"],
   [/^#咕咕牛设置(ai|彩蛋|横屏|净化等级|渲染精度|SR18|原图拦截|官方立绘|图源|图库|接管更新|视频解析)(开启|关闭|[0-9]+(?:\+[0-9]+)?)$/i, "RouteOpsHub", "master"],
+  [/^#咕咕牛\s*设\s*置/i, "RouteOpsHub", "master"],
   [/^#可视化\s*.+$/i, "VisSplashes"]
 ].map(([reg, fnc, permission]) => ({ reg, fnc, ...(permission ? { permission } : {}) }));
 
@@ -11523,12 +13226,17 @@ const Boot_Delay_Ms = 100;
 
 async function RetirePreviousRuntime(logger = Hades) {
   const previous = Moirai.slot(Boot_Slot)?.value;
-  if (!previous) return;
+  if (!previous) return { ok: true };
   if (typeof previous.retire === "function") {
     try {
-      await previous.retire(logger);
-    } catch {}
-    return;
+      const res = await previous.retire(logger);
+      if (res && typeof res === "object" && !Array.isArray(res) && res.ok === false) {
+        return res;
+      }
+      return { ok: true, result: res };
+    } catch (err) {
+      return { ok: false, error: String(err?.message ?? err) };
+    }
   }
   try {
     previous.dispose?.();
@@ -11537,6 +13245,7 @@ async function RetirePreviousRuntime(logger = Hades) {
   if (previous.hotswapTimer) clearTimeout(previous.hotswapTimer);
   previous.timer = null;
   previous.hotswapTimer = null;
+  return { ok: true };
 }
 
 async function BootSequence(logger = Hades) {
@@ -11548,8 +13257,11 @@ async function BootSequence(logger = Hades) {
   }
   Moirai.claimOwner(Own_Pkg_Root);
   const isResumed = Boolean(Moirai.slot(Boot_Slot)?.value);
+  const retired = await RetirePreviousRuntime(logger);
+  if (retired && retired.ok === false) {
+    return false;
+  }
   if (isResumed) Moirai.bump("Boot_Entry");
-  await RetirePreviousRuntime(logger);
   Nomos.LDF?.();
   if (!Nomos.isDeployed) {
     try {

@@ -95,7 +95,7 @@ export function Docker(ctx = {}) {
           if (mark.includes("kubepods") || mark.includes("kube")) kubernetes = true;
         }
       } catch (err) {
-        Hades.D(`容器环境标记读取失败: ${err?.message ?? err}`);
+
       }
     }
     return {

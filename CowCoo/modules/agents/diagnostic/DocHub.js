@@ -106,7 +106,7 @@ export function DocHub(ctx = {}) {
     const {
         Ananke, Nomos, HadesEntry, getCore, Hades: HadesInjected = null,
         MiaoPluginMBT, Morpheus, Pheme, Version,
-        HotModule = null, PoseidonSpear = null, Hermes = null
+        HotModule = null, PoseidonSpear = null, Hermes = null, Cerberus = null
     } = ctx;
 
     const errDoc = ErrDoc(Nomos);
@@ -121,7 +121,7 @@ export function DocHub(ctx = {}) {
 
         if (_oracleAgent && _agentGen === curGen) return _oracleAgent;
 
-        const agentCtx = { Ananke, Nomos, HadesEntry, getCore, Hades: HadesInjected, MiaoPluginMBT, Hermes };
+        const agentCtx = { Ananke, Nomos, HadesEntry, getCore, Hades: HadesInjected, MiaoPluginMBT, Hermes, Cerberus };
         agentCtx.fallbackConfig = async (Hades) => {
             const config = await Nomos.getOracleConfig(Hades);
             return config?.ai_config ? config : null;
@@ -642,7 +642,6 @@ export function DocHub(ctx = {}) {
                 return { ok: false, reason: "throttled", diagType: diagnosis.diagType, errCode };
             }
 
-            Hades.E("操作失败:", err);
             const timeline = [];
             const mark = (label, detail) => timeline.push({
                 step: timeline.length + 1,
@@ -693,12 +692,13 @@ export function DocHub(ctx = {}) {
 
             try {
                 if (!_deliverAllowed(e)) throw new Error("投递节流");
-                if (imgBuffer) await Pheme.img(e, imgBuffer, msg, Hades);
-                else await Pheme.send(e, msg);
+                const deliveryResult = imgBuffer ? await Pheme.img(e, imgBuffer, msg, Hades) : await Pheme.send(e, msg);
+                if (deliveryResult === false) throw new Error("消息接口返回失败");
                 counters.delivered += 1;
             } catch (sendErr) {
                 Hades.E("报告发送失败:", sendErr);
                 Pheme.quote(e, "这次诊断报告没发出去，稍后再发一次 #咕咕牛诊断 试试。").catch(() => {});
+                return { ok: false, reason: "delivery-failed", mode: deliverMode, diagType: diagnosis.diagType, errCode, severity: diagnosis.severity, confidence: diagnosis.confidence };
             }
 
             return { ok: true, mode: deliverMode, diagType: diagnosis.diagType, errCode, severity: diagnosis.severity, confidence: diagnosis.confidence };

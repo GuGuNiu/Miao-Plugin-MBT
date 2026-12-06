@@ -7,54 +7,6 @@
     <title>咕咕牛 - 图站鉴赏手册</title>
     <style>
         @font-face {
-            font-family: 'Orbitron';
-            font-style: normal;
-            font-weight: 700;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Orbitron';
-            font-style: normal;
-            font-weight: 900;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Noto Sans SC';
-            font-style: normal;
-            font-weight: 400;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Noto Sans SC';
-            font-style: normal;
-            font-weight: 500;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Medium.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Noto Sans SC';
-            font-style: normal;
-            font-weight: 700;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Bold.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Noto Sans SC';
-            font-style: normal;
-            font-weight: 900;
-            font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Black.ttf') format('truetype');
-        }
-
-        @font-face {
             font-family: 'ZCOOL KuaiLe';
             font-style: normal;
             font-weight: 400;
@@ -191,7 +143,9 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 3px 10px 3px 11px;
+            height: 22px;
+            padding: 0 10px 0 11px;
+            line-height: 1;
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 9px;
             font-weight: 900;
@@ -213,32 +167,41 @@
         }
 
         .vercap {
+            --version-accent: #db2777;
+            --version-deep: #831843;
+            --version-soft: #fce7f3;
             display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 10px 4px 8px;
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 10px;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 var(--version-soft);
+            color: var(--version-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
             font-weight: 800;
-            line-height: 1;
-            letter-spacing: 0.3px;
-            font-variant-numeric: tabular-nums;
-            color: #334155;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 1.5px solid #cbd5e1;
-            border-radius: 999px;
-            box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+            letter-spacing: 0.6px;
+            line-height: 19px;
             white-space: nowrap;
         }
 
         .vercap::before {
-            content: '';
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            flex: 0 0 auto;
-            background: #10b981;
-            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
         }
 
         .rail-line {
@@ -705,7 +668,7 @@
                         <h1 class="brand-line">咕咕牛的秘密基地</h1>
                         <div class="badge-row">
                             <span class="nameplate">/APHRODITE TERMINAL/</span>
-                            <span class="vercap">{{ version || 'v1.0' }}</span>
+                            <span class="vercap">{{ Version }}</span>
                             <span class="rail-line"></span>
                         </div>
                     </div>
@@ -721,7 +684,6 @@
                         </svg>
                         所有指令前缀均需携带 # 号
                     </span>
-                    <span class="count-pill">镜像节点 {{ mirrorCount || 0 }} 个</span>
                 </div>
             </div>
 
@@ -769,9 +731,7 @@
                                 <strong>检索指令</strong>
                                 <small>COMMAND</small>
                             </span>
-                            <code class="cmd-line">#图站搜索 <span class="slot">&lt;关键词&gt;</span> <span class="slot">[页码]</span></code>
-                            <p class="command-note">自动按健康分挑选最优镜像检索作品列表，返回作品编号、标题、发布日期。</p>
-                        </div>
+                            <code class="cmd-line">#图站搜索 <span class="slot">&lt;关键词&gt;</span> <span class="slot">[页码]</span></code>                        </div>
                         <div class="option-list">
                             <div class="option-item">
                                 <span class="option-label">关键词要求</span>
@@ -818,7 +778,6 @@
                                 <small>COMMAND</small>
                             </span>
                             <code class="cmd-line">#我要看妹子 <span class="slot">/ #我要看写真 / #来份妹子图</span></code>
-                            <p class="command-note">自动去站点的最新与热门列表里挑一部图包，直接发出画册看板。</p>
                         </div>
                         <div class="option-list">
                             <div class="option-item">
@@ -830,8 +789,8 @@
                                 <span class="option-examples">最新与热门列表各自抓取，随机挑一部再翻出全部预览图</span>
                             </div>
                             <div class="option-item">
-                                <span class="option-label">AI 图包过滤</span>
-                                <span class="option-examples">标题、分类或标签带 AI 标记的图包会被跳过，不会发给你</span>
+                                <span class="option-label">Ai 图包过滤</span>
+                                <span class="option-examples">标题、分类或标签带 Ai 标记的图包会被跳过，不会发给你</span>
                             </div>
                         </div>
                         <div class="examples-section">

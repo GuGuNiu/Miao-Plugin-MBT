@@ -1,16 +1,22 @@
 import { Parse_Atom_Entries, Strip_Html_Tags, Decode_Xml_Entities, Extract_Image_Urls } from "./AtomParser.js";
 import { Hydrate_Release_Images, Hydrate_Avatar_Image } from "./MediaHydrator.js";
-import { Fetch_Release_Enrichment, Fetch_Commit_Stats, Fetch_Compare_Bundle, Fetch_Pull_Metadata, Resolve_Host } from "./ForgeAdapter.js";
+import { Fetch_Release_Enrichment, Fetch_Commit_Stats, Fetch_Compare_Bundle, Fetch_Pull_Metadata, Fetch_Pull_Files, Resolve_Host } from "./ForgeAdapter.js";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Request_With_Mirror } from "./MirrorRouter.js";
 
 const Request_Timeout_Ms = 8000;
 const Image_Reg = /(https?:\/\/[^\s)"']+\.(?:png|jpg|jpeg|webp|gif))/gi;
 const Commit_Batch_Limit = 250;
-const Commit_Title_Limit = 5;
+const Commit_Title_Limit = 15;
+const Commit_Description_Limit = 3;
+const Commit_File_Limit = 30;
+const Gh_Origin_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
+const Gt_Origin_Prefix = Unseal_Text(["fNuzK8HRF", "3XqO7foWd", "0bra2R390"]);
+const Gc_Origin_Prefix = Unseal_Text(["lzAbfkoZTH", "fGMYCVuV7O", "i2jEz5k07g"]);
 
 const Feed_Endpoint_Table = {
-  github: (host, repoName, branch) => `https://github.com/${repoName}/commits/${branch}.atom`,
+  github: (host, repoName, branch) => `${Gh_Origin_Prefix}${repoName}/commits/${branch}.atom`,
   gitlab: (host, repoName, branch) => `https://${host}/${repoName}/-/commits/${branch}?format=atom`,
   gitea: (host, repoName, branch) => `https://${host}/${repoName}/rss/branch/${branch}`
 };
@@ -109,8 +115,11 @@ function Parse_Pull_Html(html = "", prId = "") {
   const lower = source.toLowerCase();
   const isMerged = /State--merged|badge-merged|已合并/i.test(lower);
   const isClosed = !isMerged && /State--closed|badge-closed|已关闭/i.test(lower);
+  const authorMatch = /class=["'][^"']*author[^"']*["'][^>]*>([^<]+)<\/a>/i.exec(source);
+  const author = authorMatch ? Strip_Html_Tags(Decode_Xml_Entities(authorMatch[1])) : "";
   return {
     title,
+    author,
     merged: isMerged,
     state: isMerged ? "merged" : isClosed ? "closed" : "open"
   };
@@ -131,18 +140,207 @@ function Release_Candidate(tag, sha) {
   };
 }
 
+function Extract_Commit_Body(message = "", title = "") {
+  const lines = String(message ?? "").replace(/\r\n/g, "\n").split("\n");
+  if (lines.length > 0 && (!title || lines[0].trim() === String(title).trim())) lines.shift();
+  return lines.join("\n").trim();
+}
+
+function Extract_Atom_Body(content = "", title = "") {
+  const trimmedBody = String(content ?? "").trim();
+  const trimmedTitle = String(title ?? "").trim();
+  if (!trimmedBody) return "";
+  if (trimmedTitle && trimmedBody === trimmedTitle) return "";
+  const lineBody = Extract_Commit_Body(trimmedBody, trimmedTitle);
+  if (lineBody !== trimmedBody) return lineBody;
+  if (trimmedTitle && trimmedBody.startsWith(trimmedTitle)) {
+    const rest = trimmedBody.slice(trimmedTitle.length).trim();
+    if (!rest || /^[\s·\-—:：]/.test(trimmedBody.slice(trimmedTitle.length))) {
+      return rest.replace(/^[\s·\-—:：]+/, "").trim();
+    }
+  }
+  return trimmedBody;
+}
+
+function Normalize_Commit_Record(item = {}) {
+  const title = String(item.title || "").trim();
+  const parents = Array.isArray(item.parents)
+    ? item.parents.map((value) => String(value || "").trim()).filter(Boolean)
+    : [];
+  return {
+    sha: String(item.sha || ""),
+    parents,
+    title,
+    content: Extract_Commit_Body(item.body, title),
+    author: String(item.author || ""),
+    avatarUrl: String(item.avatarUrl || ""),
+    avatarImage: item.avatarImage ?? null,
+    committedAt: Number(item.committedAt) || 0
+  };
+}
+
+async function Hydrate_Commit_Avatars(commits = [], options = {}) {
+  const { Hermes = null, Hades = null } = options;
+  const list = Array.isArray(commits) ? commits : [];
+  if (!Hermes?.request || list.length === 0) return list;
+  const uniqueUrls = [...new Set(list.map((commit) => String(commit?.avatarUrl || "").trim()).filter(Boolean))];
+  if (uniqueUrls.length === 0) return list;
+  const avatarMap = new Map();
+  await Promise.all(
+    uniqueUrls.map(async (avatarUrl) => {
+      const image = await Hydrate_Avatar_Image(avatarUrl, { Hermes, Hades }).catch(() => null);
+      if (image) avatarMap.set(avatarUrl, image);
+    })
+  );
+  if (avatarMap.size === 0) return list;
+  return list.map((commit) => {
+    const urlKey = String(commit?.avatarUrl || "").trim();
+    return urlKey && avatarMap.has(urlKey) ? { ...commit, avatarImage: avatarMap.get(urlKey) } : commit;
+  });
+}
+
+export function Build_Commit_Digest_Data(details = []) {
+  const seenCommits = new Set();
+  const orderedGroups = (Array.isArray(details) ? details : [])
+    .filter((detail) => detail && typeof detail === "object")
+    .map((detail, index) => ({ ...detail, sequence: index }))
+    .sort((a, b) => (Number(a.committedAt) || 0) - (Number(b.committedAt) || 0) || a.sequence - b.sequence);
+  const countApproximate = orderedGroups.length > 1 && orderedGroups.some((detail) => {
+    const commits = Array.isArray(detail.commits) ? detail.commits : [];
+    const availableCount = Array.isArray(detail.commitShas) && detail.commitShas.length > 0 ? detail.commitShas.length : commits.length;
+    return (Number(detail.commitCount) || commits.length) > availableCount;
+  });
+  let hasOverlappingCommits = false;
+  const groups = orderedGroups
+    .map(({ sequence, ...detail }) => {
+      const commits = Array.isArray(detail.commits) ? detail.commits : [];
+      const commitShas = Array.isArray(detail.commitShas) && detail.commitShas.length > 0 ? detail.commitShas : commits.map((commit) => commit?.sha || "");
+      if (commitShas.length === 0) return detail;
+      const acceptedShas = new Set();
+      for (const value of commitShas) {
+        const sha = String(value || "").trim().toLowerCase();
+        if (!sha || seenCommits.has(sha)) continue;
+        seenCommits.add(sha);
+        acceptedShas.add(sha);
+      }
+      const uniqueCommits = commits.filter((commit) => {
+        const sha = String(commit?.sha || "").trim().toLowerCase();
+        return !sha || acceptedShas.has(sha);
+      });
+      const originalCount = Number(detail.commitCount) || commitShas.length;
+      const duplicateCount = commitShas.map((sha) => String(sha || "").trim().toLowerCase()).filter(Boolean).filter((sha) => !acceptedShas.has(sha)).length;
+      const commitCount = Math.max(0, originalCount - duplicateCount);
+      if (duplicateCount > 0 && commitCount > 0) hasOverlappingCommits = true;
+      const overlapRatio = duplicateCount > 0 && originalCount > 0 ? commitCount / originalCount : 1;
+      return commitCount > 0 ? { ...detail, commitShas: [...acceptedShas], commits: uniqueCommits, commitCount, _overlapRatio: overlapRatio } : null;
+    })
+    .filter(Boolean);
+  if (groups.length === 0) return null;
+  const commitCount = groups.reduce((total, detail) => total + (Number(detail.commitCount) || 1), 0);
+  const showDescriptions = commitCount <= Commit_Description_Limit;
+  const authors = [...new Set(groups.map((detail) => String(detail.author || "").trim()).filter(Boolean))];
+  const latest = groups[groups.length - 1];
+  const fileRows = [];
+  const fileIndex = new Map();
+  for (const detail of groups) {
+    for (const file of Array.isArray(detail.files) ? detail.files : []) {
+      const key = [file.path || file.filename || "", file.status || "", Number(file.additions) || 0, Number(file.deletions) || 0].join("\n");
+      const existingIndex = fileIndex.get(key);
+      if (existingIndex !== undefined) {
+        const existing = fileRows[existingIndex];
+        const branches = String(existing.branch || "").split(" / ").filter(Boolean);
+        if (detail.branch && !branches.includes(detail.branch)) existing.branch = [...branches, detail.branch].join(" / ");
+        continue;
+      }
+      fileIndex.set(key, fileRows.length);
+      fileRows.push({ ...file, branch: detail.branch || "" });
+    }
+  }
+  const filesTruncated = groups.some((detail) => Boolean(detail.filesTruncated) || (Number(detail.changedFiles) || 0) > (Array.isArray(detail.files) ? detail.files.length : 0));
+  const changedFiles = groups.reduce((total, detail) => {
+    const rawCount = Number(detail.changedFiles) || 0;
+    const ratio = hasOverlappingCommits && filesTruncated ? detail._overlapRatio ?? 1 : 1;
+    return total + Math.round(rawCount * ratio);
+  }, 0);
+  const fileTotal = filesTruncated ? Math.max(fileRows.length, changedFiles) : fileRows.length;
+  const files = fileRows.slice(0, Commit_File_Limit);
+  let additions = 0;
+  let deletions = 0;
+  if (hasOverlappingCommits && !filesTruncated && fileRows.length > 0) {
+    const perPathStats = new Map();
+    for (const file of fileRows) {
+      const pathKey = String(file.path || file.filename || "");
+      const prev = perPathStats.get(pathKey) || { additions: 0, deletions: 0 };
+      perPathStats.set(pathKey, {
+        additions: Math.max(prev.additions, Number(file.additions) || 0),
+        deletions: Math.max(prev.deletions, Number(file.deletions) || 0)
+      });
+    }
+    for (const stat of perPathStats.values()) {
+      additions += stat.additions;
+      deletions += stat.deletions;
+    }
+  } else {
+    additions = groups.reduce((total, detail) => total + Math.round((Number(detail.additions) || 0) * (hasOverlappingCommits ? detail._overlapRatio ?? 1 : 1)), 0);
+    deletions = groups.reduce((total, detail) => total + Math.round((Number(detail.deletions) || 0) * (hasOverlappingCommits ? detail._overlapRatio ?? 1 : 1)), 0);
+  }
+  const cleanedGroups = groups.map(({ _overlapRatio, ...detail }) => detail);
+  const fallbackRecords = cleanedGroups.flatMap((group) => {
+    const commits = Array.isArray(group.commits) && group.commits.length > 0 ? group.commits : [group];
+    return commits.map((commit) => ({ branch: group.branch || "", title: commit.title || group.title || "代码更新提交", content: commit.content || "" }));
+  });
+  const visibleFallback = fallbackRecords.slice(-Commit_Title_Limit);
+  const hiddenFallback = Math.max(0, commitCount - visibleFallback.length);
+  const fallbackLines = visibleFallback.map((commit) => {
+    const heading = `${commit.branch ? `[${commit.branch}] ` : ""}${commit.title}`;
+    const body = showDescriptions ? String(commit.content || "").trim() : "";
+    return body ? `${heading}\n${body}` : heading;
+  });
+  if (hiddenFallback > 0) fallbackLines.unshift(countApproximate ? "更多提交未展开" : `另有 ${hiddenFallback} 条提交未展开`);
+  return {
+    branch: "",
+    sha: latest.sha || "HEAD",
+    fullSha: latest.fullSha || "",
+    oldSha: cleanedGroups.length === 1 ? latest.oldSha || "" : "",
+    author: authors.length > 3 ? `${authors.slice(0, 3).join("、")} 等 ${authors.length} 人` : authors.join("、") || "committer",
+    title: countApproximate ? `本次约 ${commitCount} 个提交` : `本次共 ${commitCount} 个提交`,
+    content: fallbackLines.join("\n\n"),
+    avatarImage: authors.length <= 1 ? latest.avatarImage ?? null : null,
+    additions,
+    deletions,
+    changedFiles,
+    fileTotal,
+    filesTruncated,
+    apiFilesCapped: cleanedGroups.some((detail) => Boolean(detail.apiFilesCapped)),
+    commitsTruncated: cleanedGroups.some((detail) => Boolean(detail.commitsTruncated)),
+    files,
+    groups: cleanedGroups,
+    commitCount,
+    commitCountApproximate: countApproximate,
+    showDescriptions,
+    committedAt: Number(latest.committedAt) || 0
+  };
+}
+
 function Commit_Candidate(branch, newSha, oldSha) {
   return {
     branch,
     sha: newSha ? newSha.slice(0, 8) : "HEAD",
     fullSha: newSha,
+    oldSha,
     author: "developer",
     title: "代码更新提交",
-    content: `变更区间: ${oldSha ? oldSha.slice(0, 7) : "init"} ➔ ${newSha ? newSha.slice(0, 7) : "HEAD"}`,
+    content: "",
     avatarImage: null,
     additions: 0,
     deletions: 0,
     changedFiles: 0,
+    apiFilesCapped: false,
+    commitsTruncated: false,
+    compareStatus: "",
+    files: [],
+    commits: [],
+    commitShas: [],
     committedAt: 0
   };
 }
@@ -161,20 +359,29 @@ export async function Build_Commit_Range(candidate, bundle, newSha, oldSha, opti
   const Hades = Resolve_Hades(options, HadesInjected);
   const commitList = Array.isArray(bundle.commits) ? bundle.commits : [];
   const totalCommits = Number(bundle.totalCommits) || commitList.length;
-  const shortRange = `${oldSha ? oldSha.slice(0, 7) : "init"} ➔ ${newSha ? newSha.slice(0, 7) : "HEAD"}`;
   const changedFiles = Number(bundle.changedFiles) || 0;
   const additions = Number(bundle.additions) || 0;
   const deletions = Number(bundle.deletions) || 0;
-  const summaryLine = `区间 ${shortRange} · 共 ${totalCommits} 个提交 · 变更 ${changedFiles} 个文件 · +${additions} / -${deletions}`;
+  const apiFilesCapped = Boolean(bundle.apiFilesCapped);
+  const commitsTruncated = Boolean(bundle.commitsTruncated);
+  const compareStatus = String(bundle.compareStatus || "");
 
   if (totalCommits > Commit_Batch_Limit) {
+    const visibleCommits = await Hydrate_Commit_Avatars(commitList.slice(-Commit_Title_Limit).map(Normalize_Commit_Record), { Hermes, Hades });
     return {
       ...candidate,
       title: `本次共 ${totalCommits} 个提交`,
-      content: summaryLine,
+      content: "",
+      commitCount: totalCommits,
       additions,
       deletions,
-      changedFiles
+      changedFiles,
+      apiFilesCapped,
+      commitsTruncated,
+      compareStatus,
+      files: Array.isArray(bundle.files) ? bundle.files : [],
+      commitShas: commitList.map((commit) => String(commit?.sha || "").trim()).filter(Boolean),
+      commits: visibleCommits
     };
   }
 
@@ -183,6 +390,9 @@ export async function Build_Commit_Range(candidate, bundle, newSha, oldSha, opti
     .slice(-Commit_Title_Limit)
     .map((item) => String(item.title || "").trim())
     .filter(Boolean);
+  const latestBody = Extract_Commit_Body(latest?.body, latest?.title);
+  const previousTitles = titleList.slice(0, -1);
+  const visibleCommits = await Hydrate_Commit_Avatars(commitList.slice(-Commit_Title_Limit).map(Normalize_Commit_Record), { Hermes, Hades });
 
   return {
     ...candidate,
@@ -190,11 +400,18 @@ export async function Build_Commit_Range(candidate, bundle, newSha, oldSha, opti
     fullSha: latest?.sha || candidate.fullSha,
     author: latest?.author || candidate.author,
     title: latest?.title || candidate.title,
-    content: totalCommits > 1 && titleList.length > 0 ? `${summaryLine}\n${titleList.join("\n")}` : summaryLine,
-    avatarImage: latest?.avatarUrl ? await Hydrate_Avatar_Image(latest.avatarUrl, { Hermes, Hades }) : candidate.avatarImage,
+    content: [...previousTitles, latestBody].filter(Boolean).join("\n"),
+    commitCount: totalCommits,
+    avatarImage: latest?.avatarUrl ? visibleCommits[visibleCommits.length - 1]?.avatarImage || (await Hydrate_Avatar_Image(latest.avatarUrl, { Hermes, Hades })) : candidate.avatarImage,
     additions,
     deletions,
     changedFiles,
+    apiFilesCapped,
+    commitsTruncated,
+    compareStatus,
+    files: Array.isArray(bundle.files) ? bundle.files : [],
+    commitShas: commitList.map((commit) => String(commit?.sha || "").trim()).filter(Boolean),
+    commits: visibleCommits,
     committedAt: latest?.committedAt || candidate.committedAt
   };
 }
@@ -237,7 +454,7 @@ export async function Fetch_Release_Detail(options = {}) {
     };
   }
 
-  const atomUrl = provider === "github" ? `https://github.com/${repoName}/releases.atom` : provider === "gitlab" ? `https://${host}/${repoName}/-/tags?format=atom` : "";
+  const atomUrl = provider === "github" ? `${Gh_Origin_Prefix}${repoName}/releases.atom` : provider === "gitlab" ? `https://${host}/${repoName}/-/tags?format=atom` : "";
   if (atomUrl) {
     const res = await Fetch_Mirror_Text(atomUrl, { ...mediaOpts, wafTargetUrl });
     if (res.ok && res.text) {
@@ -263,7 +480,7 @@ export async function Fetch_Release_Detail(options = {}) {
   }
 
   if (provider === "github" && repoName && tag) {
-    const webUrl = `https://github.com/${repoName}/releases/tag/${encodeURIComponent(tag)}`;
+    const webUrl = `${Gh_Origin_Prefix}${repoName}/releases/tag/${encodeURIComponent(tag)}`;
     const webRes = await Fetch_Mirror_Text(webUrl, { ...mediaOpts, wafTargetUrl });
     const parsed = webRes.ok ? Parse_Github_Release_Html(webRes.text, tag) : null;
     if (parsed) {
@@ -308,8 +525,16 @@ export async function Fetch_Commit_Detail(options = {}) {
   const wafTargetUrl = url ? url.replace(/\.git$/i, "") : "";
 
   const bundle = await Fetch_Compare_Bundle({ provider, repoName, url, oldSha, newSha, Hades, Hermes, Morpheus });
-  if (bundle) {
+  const isEmptyCompare =
+    bundle &&
+    bundle.totalCommits === 0 &&
+    (!Array.isArray(bundle.commits) || bundle.commits.length === 0) &&
+    (!Array.isArray(bundle.files) || bundle.files.length === 0);
+  if (bundle && !isEmptyCompare) {
     return await Build_Commit_Range(candidate, bundle, newSha, oldSha, mediaOpts);
+  }
+  if (bundle?.compareStatus) {
+    candidate.compareStatus = bundle.compareStatus;
   }
 
   const feedBuilder = Feed_Endpoint_Table[provider];
@@ -319,14 +544,16 @@ export async function Fetch_Commit_Detail(options = {}) {
       const entries = Parse_Atom_Entries(res.text);
       if (entries.length > 0) {
         const { entry: matched, located } = Match_Atom_Entry(entries, newSha);
-        const avatarImage = await Hydrate_Avatar_Image(matched.avatarUrl, mediaOpts);
-        candidate.sha = matched.sha || candidate.sha;
-        candidate.fullSha = matched.fullSha || newSha;
-        candidate.author = matched.author || candidate.author;
-        candidate.title = matched.title || candidate.title;
-        candidate.content = located ? matched.content || candidate.content : `没能找到这条提交的标题\n${candidate.content}`;
-        candidate.avatarImage = avatarImage;
-        candidate.committedAt = matched.updatedAt || 0;
+        if (located) {
+          const avatarImage = await Hydrate_Avatar_Image(matched.avatarUrl, mediaOpts);
+          candidate.sha = matched.sha || candidate.sha;
+          candidate.fullSha = matched.fullSha || newSha;
+          candidate.author = matched.author || candidate.author;
+          candidate.title = matched.title || candidate.title;
+          candidate.content = Extract_Atom_Body(matched.content, matched.title);
+          candidate.avatarImage = avatarImage;
+          candidate.committedAt = matched.updatedAt || 0;
+        }
       }
     }
   }
@@ -337,16 +564,18 @@ export async function Fetch_Commit_Detail(options = {}) {
     candidate.fullSha = stats.sha || candidate.fullSha;
     candidate.author = stats.author || candidate.author;
     candidate.title = stats.title || candidate.title;
-    candidate.content = stats.body || candidate.content;
+    candidate.content = Extract_Commit_Body(stats.body, stats.title);
     candidate.additions = stats.additions;
     candidate.deletions = stats.deletions;
     candidate.changedFiles = stats.changedFiles;
+    candidate.apiFilesCapped = Boolean(stats.apiFilesCapped);
+    candidate.files = Array.isArray(stats.files) ? stats.files : [];
     candidate.committedAt = stats.committedAt || candidate.committedAt;
     if (!candidate.avatarImage) {
       candidate.avatarImage = await Hydrate_Avatar_Image(stats.avatarUrl, mediaOpts);
     }
   } else if (provider === "github" && candidate.title === "代码更新提交" && repoName && newSha) {
-    const commitWebUrl = `https://github.com/${repoName}/commit/${encodeURIComponent(newSha)}`;
+    const commitWebUrl = `${Gh_Origin_Prefix}${repoName}/commit/${encodeURIComponent(newSha)}`;
     const webRes = await Fetch_Mirror_Text(commitWebUrl, { ...mediaOpts, wafTargetUrl });
     const parsed = webRes.ok ? Parse_Github_Commit_Html(webRes.text, newSha) : null;
     if (parsed) {
@@ -355,15 +584,19 @@ export async function Fetch_Commit_Detail(options = {}) {
     }
   }
 
+  if (candidate.commits.length === 0 && candidate.title) {
+    candidate.commits = [Normalize_Commit_Record({ sha: candidate.fullSha, title: candidate.title, body: `${candidate.title}\n${candidate.content}`, author: candidate.author, committedAt: candidate.committedAt })];
+  }
+  if (candidate.commitShas.length === 0) candidate.commitShas = candidate.commits.map((commit) => String(commit?.sha || "").trim()).filter(Boolean);
   return candidate;
 }
 
 function Resolve_Pull_Url(provider, host, repoName, prId) {
-  if (provider === "github") return `https://github.com/${repoName}/pull/${prId}`;
+  if (provider === "github") return `${Gh_Origin_Prefix}${repoName}/pull/${prId}`;
   if (provider === "gitlab") return `https://${host}/${repoName}/-/merge_requests/${prId}`;
-  if (provider === "gitee") return `https://gitee.com/${repoName}/pulls/${prId}`;
+  if (provider === "gitee") return `${Gt_Origin_Prefix}${repoName}/pulls/${prId}`;
   if (provider === "gitea") return `https://${host}/${repoName}/pulls/${prId}`;
-  if (provider === "gitcode") return `https://gitcode.com/${repoName}/merge_requests/${prId}`;
+  if (provider === "gitcode") return `${Gc_Origin_Prefix}${repoName}/merge_requests/${prId}`;
   return "";
 }
 
@@ -375,6 +608,7 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
     prId = "1",
     action = "opened",
     headSha = "",
+    includeFiles = true,
     Hermes = null,
     DFC = null,
     PoseidonSpear = null,
@@ -388,19 +622,40 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
   const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades };
   const wafTargetUrl = url ? url.replace(/\.git$/i, "") : "";
 
-  let metadata = await Fetch_Pull_Metadata({ provider, repoName, url, prId, Hades, Hermes, Morpheus });
+  const apiMetadata = await Fetch_Pull_Metadata({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus });
+  let metadata = apiMetadata;
   if (!metadata && prUrl) {
     const webRes = await Fetch_Mirror_Text(prUrl, { ...mediaOpts, wafTargetUrl });
     const parsed = webRes.ok ? Parse_Pull_Html(webRes.text, prId) : null;
     if (parsed) metadata = parsed;
   }
+
+  let files = [];
+  let additions = metadata?.additions ?? 0;
+  let deletions = metadata?.deletions ?? 0;
+  let changedFiles = metadata?.changedFiles ?? 0;
+  if (apiMetadata && includeFiles) {
+    const shouldFetchFiles = changedFiles > 0 || (additions === 0 && deletions === 0);
+    if (shouldFetchFiles) {
+      const pullFiles = await Fetch_Pull_Files({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus });
+      if (pullFiles) {
+        files = pullFiles.files;
+        if (changedFiles === 0 && pullFiles.changedFiles > 0) changedFiles = pullFiles.changedFiles;
+        if (additions === 0 && deletions === 0 && (pullFiles.additions > 0 || pullFiles.deletions > 0)) {
+          additions = pullFiles.additions;
+          deletions = pullFiles.deletions;
+        }
+      }
+    }
+  }
+
   const avatarImage = metadata?.avatarUrl ? await Hydrate_Avatar_Image(metadata.avatarUrl, mediaOpts) : null;
   const mergerAvatarImage = metadata?.mergerAvatarUrl ? await Hydrate_Avatar_Image(metadata.mergerAvatarUrl, mediaOpts) : null;
 
-  const actionText = metadata?.merged ? "已合并" : action === "synchronize" ? "已更新提交" : "待评审";
+  const actionText = metadata?.merged ? "已合并" : metadata?.state === "closed" ? "已关闭" : action === "synchronize" ? "已更新提交" : "待评审";
   const summary = metadata
-    ? metadata.changedFiles > 0
-      ? `变更 ${metadata.changedFiles} 个文件 · +${metadata.additions} / -${metadata.deletions}`
+    ? changedFiles > 0
+      ? `变更 ${changedFiles} 个文件 · +${additions} / -${deletions}`
       : `状态：${metadata.state || action}`
     : `目标分支有变动 (${action}) · HEAD SHA: ${headSha ? headSha.slice(0, 8) : "HEAD"}`;
 
@@ -416,9 +671,13 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
     mergedAt: metadata?.mergedAt ?? 0,
     labels: metadata?.labels ?? [],
     merged: metadata?.merged ?? false,
-    additions: metadata?.additions ?? 0,
-    deletions: metadata?.deletions ?? 0,
-    changedFiles: metadata?.changedFiles ?? 0,
+    state: metadata?.state || (metadata?.merged ? "closed" : "open"),
+    additions,
+    deletions,
+    changedFiles,
+    apiFilesCapped: changedFiles >= 3000,
+    files,
+    fromApi: Boolean(apiMetadata),
     sourceBranch: metadata?.sourceBranch ?? "",
     targetBranch: metadata?.targetBranch ?? "",
     updatedAt: metadata?.updatedAt ?? 0,

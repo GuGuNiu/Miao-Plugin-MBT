@@ -1,8 +1,9 @@
-import { Escape_Reg, Reveal_Token } from "./Config.js";
+import { Unseal_Text } from "../infra/Calypso.js";
+import { Escape_Reg } from "./Config.js";
 
-const Alias_Cipher = "t+XRveGi4ZGQ";
+const Alias_Cipher = ["Gb53sSbe", "Jk_-TUs"];
 
-const Site_Prefix = () => `(?:${Escape_Reg(Reveal_Token(Alias_Cipher))}|图站)`;
+const Site_Prefix = () => `(?:${Escape_Reg(Unseal_Text(Alias_Cipher))}|图站)`;
 
 const Random_Phrases = ["我要看妹子", "我要看写真", "来份妹子图"];
 

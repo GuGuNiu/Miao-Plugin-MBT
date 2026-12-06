@@ -17,6 +17,10 @@ import { Build_Detail_View } from "./Detail.js";
 import { Fetch_Sector_News } from "./News.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Is_Group_Manager } from "../infra/Primitives.js";
+import { Unseal_Text } from "../infra/Calypso.js";
+import { Hydrate_Avatar_Image } from "../gitnotice/MediaHydrator.js";
+
+const Avatar_Base_Url = Unseal_Text(["eN8cWD60n7pKPCW", "l_souDj9AcSg1Ce", "q7bzBZElvDZ4w"]);
 
 const Version_Label = "v5.0";
 const Alias_Pattern = /^#(?:股票大盘|华尔街之狼|大盘|港股|美股|dp(?![a-zA-Z]))\s*/i;
@@ -25,9 +29,14 @@ const Purge_Check_Interval_Ms = 30 * 60 * 1000;
 const Purge_Hour_Local = 9;
 const Disclaimer_Text = "数据仅供参考，不构成投资建议";
 const Chart_Size_Default = 1048;
+const Watch_Size_Default = 920;
+const Watch_Wide_Default = 1048;
+const Watch_Spacious_Max = 8;
+const Watch_Dual_Max = 24;
+const Watch_Kline_Concurrency = 6;
 const Detail_Size_Default = 820;
 const Help_Size_Default = 920;
-const Chart_Ratio = 0.62;
+const Chart_Ratio = 1.32;
 const Chart_Inset_Total = 36;
 const Sector_News_Sector_Max = 4;
 const Sector_News_Other_Name = "其他";
@@ -37,6 +46,9 @@ const Push_Window_Default_Min = 120;
 const Push_Group_Max_Default = 40;
 const Push_Group_Jitter_Min_Ms = 100;
 const Push_Group_Jitter_Max_Ms = 300;
+const Push_Jitter_Max_Default_Ms = 15 * 60 * 1000;
+const Push_Retry_Base_Ms = 30000;
+const Prewarm_Jitter_Max_Default_Ms = 5 * 60 * 1000;
 const Push_Fail_Log_Interval_Ms = 600000;
 const Metis_Quote_TTL_Ms = 20000;
 const Metis_Atlas_TTL_Ms = 60000;
@@ -95,11 +107,15 @@ export function Tyche(ctx = {}) {
     Metis = null,
     Hestia = null,
     Moirai = null,
+    Cerberus = null,
+    QuantumFlux = null,
     DocHub = null,
     Ananke = null,
     Nomos = null,
     HotModule = null,
     AgentSource = null,
+    CowStore: injectedCowStore = null,
+    store: injectedAltStore = null,
     yzPath = "",
     opsPath = ""
   } = ctx;
@@ -124,12 +140,15 @@ export function Tyche(ctx = {}) {
     return Boolean(fallback);
   };
 
-  const Market_Config = Read_Config("Stock_Markets", ["cn", "us", "hk"]);
-  const enabledMarketList = Array.isArray(Market_Config) ? Market_Config.filter((id) => typeof id === "string") : ["cn", "us", "hk"];
-  const market = new Market({ enabledList: enabledMarketList, defaultMarket: As_String(Read_Config("Stock_Default_Market", "all"), "all") });
+  const Market_Config = Read_Config("Stock_Markets", ["cn", "us"]);
+  const enabledMarketList = Array.isArray(Market_Config) ? Market_Config.filter((id) => typeof id === "string") : ["cn", "us"];
+  const market = new Market({ enabledList: enabledMarketList, defaultMarket: As_String(Read_Config("Stock_Default_Market", "cn"), "cn") });
 
   const comResPath = MiaoPluginMBT?.Paths?.ComResPath ?? opsPath;
 
+  const externalStore = injectedCowStore ?? injectedAltStore ?? null;
+  const ownsStore = !externalStore;
+  const Create_Fallback_Store = () => {
   const store = CowStore({
     dir: String(Read_Config("CowStore_Dir", "") || comResPath || path.join(yzPath || opsPath || process.cwd(), "resources", "CowCoos", "CowCoo")),
     enabled: Config_Bool("CowStore_Enabled", true),
@@ -140,6 +159,9 @@ export function Tyche(ctx = {}) {
     Hades,
     DocHub
   });
+    return store;
+  };
+  const store = externalStore ?? Create_Fallback_Store();
 
   const deck = new Deck({
     Store: store,
@@ -170,19 +192,32 @@ export function Tyche(ctx = {}) {
     Store: store,
     Atlas: atlas,
     Metis: Metis ? new Metis("TycheWatch", Hades, { perId: true }) : null,
-    cap: As_Number(Read_Config("Stock_Watch_Cap", 50), 50),
+    cap: As_Number(Read_Config("Stock_Watch_Cap", 60), 60),
     addPerCall: As_Number(Read_Config("Stock_Watch_Add_Per_Call", 10), 10),
     textLimit: As_Number(Read_Config("Stock_Watch_Text_Limit", 15), 15)
   });
 
   const runtimeMetis = Metis ? new Metis("Tyche", Hades, { perId: true }) : null;
+  const instanceId = Date.now().toString(36) + ":" + Math.random().toString(36).slice(2, 7);
+  const purgeRegId = "Tyche:Purge:" + instanceId;
+  const pushRegId = "Tyche:Push:" + instanceId;
+  const prewarmPendingKeys = new Set();
+  const pushPendingKeys = new Set();
+  const pushAttempts = new Map();
+  const pushPrepared = new Map();
+  const pushCompleted = new Map();
+  const Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Tyche.Runtime.v1");
   let purgeTimer = null;
   let lastPurgeDay = "";
   let pushTimer = null;
+  let prewarmImmediate = null;
   let pushBusy = false;
+  let pushFlight = null;
+  let prewarmFlight = null;
   let currentGen = Moirai?.currentGen ?? 0;
   let started = false;
-let warming = false;
+  let disposed = false;
+  let warming = false;
 
   const Notify_Master = (text) => {
     if (!Config_Bool("Stock_Notify_Master_On_Fail", true)) return;
@@ -272,22 +307,36 @@ let warming = false;
     sessionDate: row.session_date
   });
 
-  const Read_Db_Quote_List = async (marketId, tradingDate) => {
-    const rowList = await deck.Read_Quotes(marketId, []);
-    const freshList = rowList.filter((row) => String(row.session_date ?? "") === String(tradingDate ?? ""));
+  const Read_Db_Quote_List = async (marketId, codeList, tradingDate, boardId = "") => {
+    const rowList = await deck.Read_Quotes(marketId, codeList);
+    const freshList = rowList.filter((row) => {
+      if (String(row.session_date ?? "") !== String(tradingDate ?? "")) return false;
+      if (!boardId) return true;
+      const probe = marketId === "us" ? Prefix_Code_Us(row.code) : marketId === "hk" ? Prefix_Code_Hk(row.code) : Prefix_Code(row.code);
+      return market.matchBoard(probe, boardId);
+    });
     return freshList.length > 0 ? freshList.map(Map_Db_Row) : null;
   };
 
   const Load_Quote_List = async (marketId, boardId, sessionInfo) => {
-    const cacheKey = cache.Quote_Key(marketId, boardId, As_String(Read_Config("Stock_Size_By", "amount"), "amount"), As_Number(Read_Config("Stock_Top_N", 800), 800), sessionInfo.tradingDate);
-    const cached = await cache.Read(cacheKey, { allowDb: true, dbReader: () => Read_Db_Quote_List(marketId, sessionInfo.tradingDate) });
+    const cacheKey = cache.Quote_Key(marketId, boardId, As_String(Read_Config("Stock_Size_By", "amount"), "amount"), As_Number(Read_Config("Stock_Top_N", 1000), 1000), sessionInfo.tradingDate);
+    const defaultBoard = market.boardOfMarket(marketId);
+    const isFullBoard = !boardId || boardId === defaultBoard?.id;
+    const boardCodeList = Code_List_Of_Board(marketId, boardId);
+    const expandedCodes = boardCodeList.length > 0
+      ? [...new Set(boardCodeList.flatMap((c) => {
+          const prefixed = marketId === "us" ? Prefix_Code_Us(c) : marketId === "hk" ? Prefix_Code_Hk(c) : Prefix_Code(c);
+          return prefixed && prefixed !== c ? [c, prefixed] : [c];
+        }))]
+      : [];
+    const dbQueryCodes = isFullBoard ? null : expandedCodes;
+    const cached = await cache.Read(cacheKey, { allowDb: true, dbReader: () => Read_Db_Quote_List(marketId, dbQueryCodes, sessionInfo.tradingDate, boardId) });
     if (cached.hit && Array.isArray(cached.value) && cached.value.length > 0) {
       return { ok: true, quoteList: cached.value, source: cached.layer, cacheKey };
     }
     const loaded = await Run_Exclusive("Tyche:Quote:" + cacheKey, async () => {
-      const codeList = Code_List_Of_Board(marketId, boardId);
-      if (codeList.length === 0) return { ok: false, quoteList: [], source: "empty" };
-      const fetched = await Fetch_Quote_List(marketId, codeList);
+      if (boardCodeList.length === 0) return { ok: false, quoteList: [], source: "empty" };
+      const fetched = await Fetch_Quote_List(marketId, boardCodeList);
       if (!fetched.ok) return { ok: false, quoteList: [], source: "fail" };
       const sessionDate = sessionInfo.tradingDate;
       if (currentGen === (Moirai?.currentGen ?? currentGen)) {
@@ -300,9 +349,13 @@ let warming = false;
       await cache.Write(cacheKey, loaded.quoteList, Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)));
       return { ...loaded, cacheKey };
     }
-    const dbRowList = await deck.Read_Quotes(marketId, []);
-    if (dbRowList.length > 0) {
-      const quoteList = dbRowList.map(Map_Db_Row);
+    const dbRowList = await deck.Read_Quotes(marketId, dbQueryCodes);
+    const scopedRows = dbRowList.filter((row) => {
+      const probe = marketId === "us" ? Prefix_Code_Us(row.code) : marketId === "hk" ? Prefix_Code_Hk(row.code) : Prefix_Code(row.code);
+      return market.matchBoard(probe, boardId);
+    });
+    if (scopedRows.length > 0) {
+      const quoteList = scopedRows.map(Map_Db_Row);
       return { ok: true, quoteList, source: "db", cacheKey };
     }
     return { ok: false, quoteList: [], source: "fail", cacheKey };
@@ -318,21 +371,23 @@ let warming = false;
   };
 
   const Build_View = async (options = {}) => {
-    const marketId = market.isSupported(options.market) ? options.market : market.defaultMarket;
+    const selection = market.validateSelection({ market: options.market, board: options.board, universe: options.universe });
+    if (!selection.ok) return { ok: false, reason: selection.reason, message: selection.message, market: selection.market };
+    const marketId = selection.market;
     const profile = market.profileOf(marketId);
-    const boardId = market.boardOf(options.board) ? options.board : market.boardOfMarket(marketId).id;
+    const boardId = selection.board;
     const sizeBy = As_String(options.sizeBy, As_String(Read_Config("Stock_Size_By", "amount"), "amount"));
-    const topN = Math.max(0, As_Number(options.topN, As_Number(Read_Config("Stock_Top_N", 800), 800)));
+    const topN = Math.max(0, As_Number(options.topN, As_Number(Read_Config("Stock_Top_N", 1000), 1000)));
+    const defaultUniverse = marketId === "us" ? As_String(Read_Config("Stock_Us_Universe", "ndx100"), "ndx100") : "";
+    const limit = universe.Resolve({ market: marketId, universe: options.universe, topN, defaultUniverse });
     const sessionInfo = await sessionEngine.Resolve(marketId, profile);
     await Ensure_Atlas(marketId);
     const loaded = await Load_Quote_List(marketId, boardId, sessionInfo);
     if (!loaded.ok || loaded.quoteList.length === 0) {
-      const fallback = await Load_Layout_Fallback(marketId, boardId, sizeBy, topN, sessionInfo.tradingDate);
+      const fallback = await Load_Layout_Fallback(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate);
       if (fallback) return fallback;
       return { ok: false, reason: "empty", market: marketId };
     }
-    const defaultUniverse = marketId === "us" ? As_String(Read_Config("Stock_Us_Universe", "ndx100"), "ndx100") : "";
-    const limit = universe.Resolve({ market: marketId, universe: options.universe, topN, defaultUniverse });
     const filtered = marketId === "us" ? universe.Filter(loaded.quoteList, limit.limit) : topN > 0 ? universe.Filter(loaded.quoteList, topN) : loaded.quoteList;
     const indexCode = options.indexCode || (marketId === "cn" ? As_String(Read_Config("Stock_Index_Code", profile.indexCode), profile.indexCode) : profile.indexCode);
     const indexResult = await feed.Fetch_Index(marketId, [indexCode]);
@@ -371,13 +426,16 @@ let warming = false;
       disclaimer: Disclaimer_Text,
       version: Version_Label,
       indexName: indexQuote?.name || profile.indexLabel,
-      indexPct: indexQuote?.pct ?? tree.stat.indexPct
+      indexPct: indexQuote?.pct ?? tree.stat.indexPct,
+      indexPrice: indexQuote?.price ?? tree.stat.indexPrice,
+      indexChg: indexQuote?.chg ?? tree.stat.indexChg,
+      currency: profile.currency
     });
     viewProps.sourceText = Source_Text_Of(loaded.source);
     viewProps.width = width;
     viewProps.currentRenderWidth = width;
     viewProps.sectorText = Sector_Text_Of(atlas.Record_Of(marketId)?.source);
-    const layoutKey = cache.Layout_Key(marketId, limit.universe, sizeBy, topN, sessionInfo.tradingDate);
+    const layoutKey = cache.Layout_Key(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate);
     if (currentGen === (Moirai?.currentGen ?? currentGen)) {
       await cache.Write(layoutKey, viewProps, Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)));
       await deck.Layout_Put(layoutKey, {
@@ -393,9 +451,9 @@ let warming = false;
     return { ok: true, viewProps, market: marketId, phase: sessionInfo.phase };
   };
 
-  const Load_Layout_Fallback = async (marketId, boardId, sizeBy, topN, tradingDate) => {
+  const Load_Layout_Fallback = async (marketId, boardId, universeId, sizeBy, topN, tradingDate) => {
     if (!Config_Bool("Stock_Session_Fallback", true)) return null;
-    const layoutKey = cache.Layout_Key(marketId, boardId, sizeBy, topN, tradingDate);
+    const layoutKey = cache.Layout_Key(marketId, boardId, universeId, sizeBy, topN, tradingDate);
     const raw = await deck.Layout_Get(layoutKey);
     if (!raw) return null;
     try {
@@ -425,6 +483,221 @@ let warming = false;
   const Sector_Text_Of = (source) => {
     const map = { sw: "申万行业指数", sina: "新浪行业分类", db: "库内行业快照", eastmoney: "东方财富行业分类", nasdaq: "Nasdaq 行业分类", empty: "", none: "" };
     return map[source] ?? "行业分类";
+  };
+
+  const Build_Watch_Sparkline = (barList = []) => {
+    const closeList = barList.map((bar) => Number(bar?.close)).filter((value) => Number.isFinite(value) && value > 0).slice(-30);
+    if (closeList.length < 2) return { hasTrend: false, trendPath: "", trendArea: "", trendEndX: 0, trendEndY: 0, trendBaseY: 38 };
+    const width = 320;
+    const height = 76;
+    const rawMin = Math.min(...closeList);
+    const rawMax = Math.max(...closeList);
+    const padding = Math.max((rawMax - rawMin) * 0.12, rawMax * 0.002, 0.01);
+    const minValue = rawMin - padding;
+    const maxValue = rawMax + padding;
+    const stepX = (width - 8) / (closeList.length - 1);
+    const scaleY = (value) => 7 + ((maxValue - value) / (maxValue - minValue)) * (height - 15);
+    const pointList = closeList.map((value, index) => ({ x: 4 + stepX * index, y: scaleY(value) }));
+    const trendPath = pointList.map((point, index) => (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)).join(" ");
+    const lastPoint = pointList[pointList.length - 1];
+    const trendArea = trendPath + " L" + lastPoint.x.toFixed(1) + " 73 L4 73 Z";
+    return { hasTrend: true, trendPath, trendArea, trendEndX: Number(lastPoint.x.toFixed(1)), trendEndY: Number(lastPoint.y.toFixed(1)), trendBaseY: Number(scaleY(closeList[0]).toFixed(1)) };
+  };
+
+  const Watch_Board_Of = (marketId, code) => {
+    const raw = String(code ?? "").trim();
+    const lower = raw.toLowerCase();
+    if (marketId === "hk") {
+      const bare = lower.replace(/^hk/, "");
+      const isGem = bare.startsWith("08") && bare.length >= 5;
+      return isGem ? { boardClass: "hk-gem", marketTag: "HK", boardLabel: "GEM" } : { boardClass: "hk-main", marketTag: "HK", boardLabel: "港股" };
+    }
+    if (marketId === "us") {
+      if (/\.N$/i.test(raw)) return { boardClass: "us-nyse", marketTag: "US", boardLabel: "NYSE" };
+      if (/\.A$/i.test(raw)) return { boardClass: "us-amex", marketTag: "US", boardLabel: "AMEX" };
+      return { boardClass: "us-main", marketTag: "US", boardLabel: "美股" };
+    }
+    if (lower.startsWith("bj") || /^(4|8|920)\d{3,5}$/.test(lower)) return { boardClass: "cn-bj", marketTag: "A", boardLabel: "北交" };
+    if (lower.startsWith("sh688") || lower.startsWith("sh689") || /^68[89]\d{3}$/.test(lower)) return { boardClass: "cn-kcb", marketTag: "A", boardLabel: "科创" };
+    if (lower.startsWith("sz30") || /^30\d{4}$/.test(lower)) return { boardClass: "cn-cyb", marketTag: "A", boardLabel: "创业" };
+    if (lower.startsWith("sh") || /^[69]\d{5}$/.test(lower)) return { boardClass: "cn-sh", marketTag: "A", boardLabel: "沪市" };
+    if (lower.startsWith("sz") || /^[023]\d{5}$/.test(lower)) return { boardClass: "cn-sz", marketTag: "A", boardLabel: "深市" };
+    return { boardClass: "cn-sh", marketTag: "A", boardLabel: "A股" };
+  };
+
+  const Run_Pool = async (itemList, concurrency, taskFn) => {
+    const size = Math.max(1, Math.min(concurrency, itemList.length || 1));
+    const resultList = new Array(itemList.length);
+    let cursor = 0;
+    const workers = Array.from({ length: size }, async () => {
+      while (cursor < itemList.length) {
+        const current = cursor;
+        cursor += 1;
+        resultList[current] = await taskFn(itemList[current], current);
+      }
+    });
+    await Promise.all(workers);
+    return resultList;
+  };
+
+  const Build_Watch_View = (rowList, quoteList, trendList, limit, avatarUrl) => {
+    const marketMeta = {
+      cn: { label: "A股", mark: "A", currency: "CNY", boardClass: "cn-sh" },
+      hk: { label: "港股", mark: "HK", currency: "HKD", boardClass: "hk-main" },
+      us: { label: "美股", mark: "US", currency: "USD", boardClass: "us-main" }
+    };
+    const quoteMap = new Map(quoteList.map((quote) => [String(quote.market) + ":" + String(quote.code).toUpperCase(), quote]));
+    const visibleList = rowList.slice(0, limit);
+    let upCount = 0;
+    let downCount = 0;
+    let flatCount = 0;
+    const marketOrder = ["cn", "hk", "us"];
+    const bucketMap = new Map();
+    const rows = visibleList.map((row, index) => {
+      const marketId = String(row.market || "cn");
+      const meta = marketMeta[marketId] ?? marketMeta.cn;
+      const board = Watch_Board_Of(marketId, row.code);
+      const quote = quoteMap.get(marketId + ":" + String(row.code).toUpperCase());
+      const price = Number(quote?.price);
+      const available = Number.isFinite(price) && price > 0;
+      const digits = available && price < 1 ? 3 : 2;
+      const prevClose = Number(quote?.prevClose);
+      const rawChange = Number(quote?.chg);
+      const change = available ? (Number.isFinite(rawChange) ? rawChange : price - prevClose) : 0;
+      const rawPct = Number(quote?.pct);
+      const pct = available ? (Number.isFinite(rawPct) ? rawPct : prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0) : 0;
+      const direction = !available ? "unavailable" : pct > 0 ? "up" : pct < 0 ? "down" : "flat";
+      if (direction === "up") upCount += 1;
+      else if (direction === "down") downCount += 1;
+      else if (direction === "flat") flatCount += 1;
+      const pctSign = pct > 0 ? "+" : "";
+      const item = {
+        indexText: String(index + 1).padStart(2, "0"),
+        name: String(row.name || quote?.name || row.code),
+        code: String(row.code).toUpperCase(),
+        marketId,
+        marketLabel: meta.label,
+        marketClass: marketId,
+        marketTag: board.marketTag,
+        boardLabel: board.boardLabel,
+        boardClass: board.boardClass,
+        markText: meta.mark,
+        unitLabel: quote?.currency ?? meta.currency,
+        priceText: available ? price.toFixed(digits) : "--",
+        pctText: available ? pctSign + pct.toFixed(2) + "%" : "--",
+        changeText: available ? (change > 0 ? "+" : "") + change.toFixed(digits) : "行情暂不可用",
+        quoteClass: direction,
+        ...Build_Watch_Sparkline(trendList[index])
+      };
+      if (!bucketMap.has(marketId)) {
+        bucketMap.set(marketId, { id: marketId, label: meta.label, boardClass: meta.boardClass, count: 0, upCount: 0, downCount: 0, flatCount: 0, rows: [] });
+      }
+      const bucket = bucketMap.get(marketId);
+      bucket.count += 1;
+      if (direction === "up") bucket.upCount += 1;
+      else if (direction === "down") bucket.downCount += 1;
+      else if (direction === "flat") bucket.flatCount += 1;
+      bucket.rows.push(item);
+      return item;
+    });
+    const marketSummary = [...bucketMap.values()].sort((left, right) => {
+      const lIdx = marketOrder.indexOf(left.id);
+      const rIdx = marketOrder.indexOf(right.id);
+      return (lIdx < 0 ? 99 : lIdx) - (rIdx < 0 ? 99 : rIdx);
+    });
+    const marketCount = new Set(rowList.map((row) => row.market)).size;
+    const densityMode = rows.length <= Watch_Spacious_Max ? "spacious" : rows.length <= Watch_Dual_Max ? "dual" : "dense";
+    const isGrouped = rows.length > Watch_Spacious_Max;
+    const groups = isGrouped ? marketSummary : [{ id: "all", label: "自选行情", boardClass: "cn-sh", count: rows.length, upCount, downCount, flatCount, rows }];
+    const baseTotal = Math.max(1, rows.length);
+    const unavailableCount = rows.length - upCount - downCount - flatCount;
+    const upPct = Number(((upCount / baseTotal) * 100).toFixed(2));
+    const downPct = Number(((downCount / baseTotal) * 100).toFixed(2));
+    const flatPct = Number(((flatCount / baseTotal) * 100).toFixed(2));
+    const unavailablePct = Math.max(0, Number((100 - upPct - downPct - flatPct).toFixed(2)));
+    const defaultWidth = rows.length <= Watch_Spacious_Max ? Watch_Size_Default : Watch_Wide_Default;
+    const configuredWidth = As_Number(Read_Config("Stock_Watch_Width", 0), 0);
+    const localTime = Local_Parts("Asia/Shanghai", new Date());
+    const dateText = localTime.dateText.replace(/-/g, "/");
+    const clockText = localTime.timeText;
+    return {
+      rows,
+      groups,
+      marketSummary: marketSummary.map(({ rows: _ignored, ...rest }) => rest),
+      isGrouped,
+      densityMode,
+      pulse: { upPct, downPct, flatPct, unavailablePct },
+      avatarUrl,
+      totalCount: rowList.length,
+      visibleCount: visibleList.length,
+      hiddenCount: Math.max(0, rowList.length - visibleList.length),
+      watchCap: watch.cap,
+      marketCount,
+      upCount,
+      downCount,
+      flatCount,
+      unavailableCount,
+      dateText,
+      clockText,
+      timeText: dateText + " " + clockText,
+      width: configuredWidth > 0 ? configuredWidth : defaultWidth,
+      version: Version_Label,
+      disclaimer: Disclaimer_Text
+    };
+  };
+
+  const Render_Watch = async (rowList, options = {}) => {
+    if (typeof Morpheus?.shot !== "function") return { ok: false, reason: "no_morpheus" };
+    const limit = Math.max(1, watch.cap);
+    const visibleList = rowList.slice(0, limit);
+    const groupMap = new Map();
+    for (const row of visibleList) {
+      if (!groupMap.has(row.market)) groupMap.set(row.market, []);
+      groupMap.get(row.market).push(row.code);
+    }
+    const quotePromise = Promise.all(
+      [...groupMap.entries()].map(async ([marketId, codeList]) => {
+        try {
+          let result = await feed.Fetch_Quotes(marketId, codeList);
+          if (!result.ok && marketId === "cn") result = await feed.Fetch_Sina_Quotes(marketId, codeList);
+          return result.quoteList ?? [];
+        } catch {
+          return [];
+        }
+      })
+    );
+    const trendPromise = Run_Pool(visibleList, Watch_Kline_Concurrency, async (row) => {
+      try {
+        const result = await feed.Fetch_KLine(row.market, row.code, { scale: 240, count: 30 });
+        return result?.barList ?? [];
+      } catch {
+        return [];
+      }
+    });
+    const userId = String(options.userId ?? "");
+    const fallbackAvatar = /^\d{5,11}$/.test(userId) ? Avatar_Base_Url + userId + "&s=160" : "";
+    const avatarPromise = fallbackAvatar
+      ? Hydrate_Avatar_Image(fallbackAvatar, { Hermes, Hades }).then((image) => image?.base64 ?? fallbackAvatar).catch(() => fallbackAvatar)
+      : Promise.resolve("");
+    const [quoteResultList, trendList, avatarUrl] = await Promise.all([quotePromise, trendPromise, avatarPromise]);
+    const viewProps = Build_Watch_View(rowList, quoteResultList.flat(), trendList, limit, avatarUrl);
+    try {
+      const buffer = await Morpheus.shot("Stock-Watch", {
+        tplName: "tools/stock_watch.html",
+        data: viewProps,
+        width: viewProps.width,
+        logger: Hades,
+        pageGotoParams: { waitUntil: "networkidle2", timeout: 20000 },
+        pageBoundingRect: { selector: "body" },
+        Transparent_Background: true,
+        MorpheusSignal: true
+      });
+      if (!buffer) return { ok: false, reason: "render" };
+      return { ok: true, buffer, viewProps };
+    } catch (err) {
+      Hades?.E?.("自选行情渲染失败:", err);
+      return { ok: false, reason: "render", error: err };
+    }
   };
 
   const Render_Chart = async (options = {}) => {
@@ -470,7 +743,9 @@ let warming = false;
     }
     const result = await Render_Chart({ market: parsed.market, board: parsed.board, sizeBy: parsed.sizeBy, topN: parsed.topN, universe: parsed.universe, indexCode: parsed.indexCode });
     if (!result.ok) {
-      if (result.reason === "empty") {
+      if (result.reason === "invalid_market" || result.reason === "invalid_board" || result.reason === "invalid_universe") {
+        await Pheme?.quote?.(e, result.message || "市场或板块参数不对，看看输入对不对。");
+      } else if (result.reason === "empty") {
         Notify_Master("行情大盘没取到任何数据，先看看网络和数据源是否正常。");
         await Pheme?.quote?.(e, "这次没取到行情数据，稍后再试。");
       } else {
@@ -535,11 +810,10 @@ let warming = false;
   const Render_Help = async () => {
     if (typeof Morpheus?.shot !== "function") return { ok: false, reason: "no_morpheus" };
     const viewProps = {
-      version: Version_Label,
       disclaimer: Disclaimer_Text,
       watchCap: watch.cap,
       addPerCall: watch.addPerCall,
-      topN: As_Number(Read_Config("Stock_Top_N", 800), 800),
+      topN: As_Number(Read_Config("Stock_Top_N", 1000), 1000),
       width: Help_Size_Default
     };
     try {
@@ -674,13 +948,18 @@ let warming = false;
       await Pheme?.quote?.(e, "自选列表还是空的，发送 #大盘添加自选 600000 就能加进来。");
       return true;
     }
-    await Ensure_Atlas(rowList[0].market);
+    await Promise.all([...new Set(rowList.map((row) => row.market))].map((marketId) => Ensure_Atlas(marketId).catch(() => null)));
+    const namedRowList = rowList.map((row) => ({ ...row, name: row.name || atlas.Resolve_Name(row.market, row.code) || "" }));
+    const result = await Render_Watch(namedRowList, { userId: uid });
+    if (result.ok) {
+      await Reply_Image(e, result);
+      return true;
+    }
     const limit = Math.max(1, watch.textLimit);
     const lineList = ["我的自选（" + rowList.length + " 只）"];
-    for (let index = 0; index < rowList.length && index < limit; index += 1) {
-      const row = rowList[index];
-      const name = row.name || atlas.Resolve_Name(row.market, row.code) || "";
-      lineList.push(String(index + 1) + ". " + (name ? name + " " : "") + row.code);
+    for (let index = 0; index < namedRowList.length && index < limit; index += 1) {
+      const row = namedRowList[index];
+      lineList.push(String(index + 1) + ". " + (row.name ? row.name + " " : "") + row.code);
     }
     if (rowList.length > limit) lineList.push("还有 " + (rowList.length - limit) + " 只没显示，发送 #大盘删除自选 600000 可以删掉。");
     await Pheme?.send?.(e, lineList.join("\n"));
@@ -704,6 +983,20 @@ let warming = false;
     return { ok: true, seg };
   };
 
+  const Push_Prepare_Once = (marketId, tradingDate) => {
+    const cached = pushPrepared.get(marketId);
+    if (cached?.tradingDate === tradingDate) return cached.promise;
+    const entry = { tradingDate, promise: null };
+    entry.promise = Promise.resolve().then(() => Push_Prepare(marketId));
+    pushPrepared.set(marketId, entry);
+    entry.promise.then((result) => {
+      if (!result?.ok && pushPrepared.get(marketId) === entry) pushPrepared.delete(marketId);
+    }, () => {
+      if (pushPrepared.get(marketId) === entry) pushPrepared.delete(marketId);
+    });
+    return entry.promise;
+  };
+
   const Push_Deliver = async (marketId, tradingDate, seg, targetList) => {
     const profile = market.profileOf(marketId);
     let sentCount = 0;
@@ -717,18 +1010,33 @@ let warming = false;
       try {
         const group = typeof Bot !== "undefined" && typeof Bot.pickGroup === "function" ? Bot.pickGroup(groupId) : null;
         if (group && typeof group.sendMsg === "function") {
-          await group.sendMsg(seg);
-          sent = true;
-        } else {
-          await store.St_Push_Release(marketId, target, tradingDate);
-          failedCount += 1;
+          const deliverOutbox = Cerberus?.getInstance?.()?.deliverOutbox;
+          if (typeof deliverOutbox === "function") {
+            const outboxRes = await deliverOutbox(
+              {
+                outboxId: `tyche_push:${marketId}:${tradingDate}:${target}`,
+                taskId: `tyche:${marketId}:${tradingDate}`,
+                channel: "tyche_push",
+                target,
+                payload: { marketId, tradingDate, suppressOnRestart: true }
+              },
+              () => group.sendMsg(seg)
+            );
+            sent = outboxRes?.ok === true && (outboxRes?.state === "sent" || outboxRes?.via === "direct");
+          } else {
+            await group.sendMsg(seg);
+            sent = true;
+          }
         }
       } catch {
-        failedCount += 1;
+        sent = false;
       }
       if (sent) {
         await store.St_Push_Mark(marketId, target, tradingDate, 1);
         sentCount += 1;
+      } else {
+        await store.St_Push_Release(marketId, target, tradingDate);
+        failedCount += 1;
       }
       if (targetList.length > 1 && index < targetList.length - 1 && common?.sleep) {
         const jitter = Math.floor(Math.random() * (Push_Group_Jitter_Max_Ms - Push_Group_Jitter_Min_Ms + 1)) + Push_Group_Jitter_Min_Ms;
@@ -739,16 +1047,43 @@ let warming = false;
     return sentCount;
   };
 
+  const Push_Market_Dispatch = async (taskFn) => {
+    const scheduleBg = Cerberus?.getInstance?.()?.schedule;
+    if (typeof scheduleBg !== "function") return taskFn();
+    try {
+      return await scheduleBg(
+        {
+          channel: "periodic_bg",
+          priority: "P3",
+          orderingKey: "tyche:broadcast",
+          kind: "tyche_broadcast"
+        },
+        taskFn
+      );
+    } catch (err) {
+      if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return false;
+      throw err;
+    }
+  };
+
   const Broadcast_Tick = async (now = new Date()) => {
     if (!started || pushBusy) return false;
     pushBusy = true;
+    let settleFlight = null;
+    const flight = new Promise((resolve) => {
+      settleFlight = resolve;
+    });
+    pushFlight = flight;
     try {
       if ((await Push_Switch_Get()) === false) return false;
       const configured = Read_Config("Stock_Push_Markets", enabledMarketList);
       const pushMarketList = (Array.isArray(configured) ? configured : enabledMarketList).filter((id) => market.isSupported(id));
       const delayMin = Math.max(0, As_Number(Read_Config("Stock_Push_Delay_Min", Push_Delay_Default_Min), Push_Delay_Default_Min));
       const windowMin = Math.max(delayMin, As_Number(Read_Config("Stock_Push_Window_Min", Push_Window_Default_Min), Push_Window_Default_Min));
+      const jitterMax = Math.max(0, As_Number(Read_Config("Stock_Push_Jitter_Max_Ms", Push_Jitter_Max_Default_Ms), Push_Jitter_Max_Default_Ms));
+      const scheduled = [];
       for (const marketId of pushMarketList) {
+        if (!started || disposed) break;
         const profile = market.profileOf(marketId);
         const local = Local_Parts(profile.timeZone, now);
         if (local.weekday === 0 || local.weekday === 6) continue;
@@ -756,33 +1091,80 @@ let warming = false;
         if (sessionList.length === 0) continue;
         const closeMinutes = Clock_Minutes(sessionList[sessionList.length - 1][1], 0);
         if (local.minutes < closeMinutes + delayMin) continue;
-        if (local.minutes > closeMinutes + windowMin) continue;
-        const sessionInfo = await sessionEngine.Resolve(marketId, profile, now);
-        if (sessionInfo.phase !== "closed" && sessionInfo.phase !== "post") continue;
-        const tradingDate = String(sessionInfo.tradingDate ?? "");
-        if (!tradingDate) continue;
-        const stateRow = await store.St_Push_State_Get(marketId);
-        if (String(stateRow.last_push ?? "") === tradingDate) continue;
-        const targetList = await Push_Target_List(marketId, tradingDate);
-        if (targetList.length === 0) continue;
-        const prepared = await Push_Prepare(marketId);
-        if (!prepared.ok) {
-          if (Push_Fail_Log_Allowed(marketId, prepared.reason)) Hades.W(`收盘大盘图生成失败: [${profile.label}]`);
-          await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: prepared.reason, last_fail_at: Date.now() });
-          continue;
+        const remainingMs = (closeMinutes + windowMin - local.minutes) * 60000 - local.second * 1000 - now.getMilliseconds();
+        if (remainingMs <= 0) continue;
+        const key = `tyche:push:${instanceId}:${marketId}:${local.dateText}`;
+        if (pushCompleted.get(marketId) === local.dateText) continue;
+        const attemptState = pushAttempts.get(marketId);
+        const retryAttempt = attemptState?.dateText === local.dateText ? attemptState.attempt : null;
+        const runMarket = async (taskCtx = null) => {
+          if (!started || disposed || taskCtx?.signal?.aborted) return false;
+          const sessionInfo = await sessionEngine.Resolve(marketId, profile, now);
+          if (sessionInfo.phase !== "closed" && sessionInfo.phase !== "post") return false;
+          const tradingDate = String(sessionInfo.tradingDate ?? "");
+          if (!tradingDate) return false;
+          const stateRow = await store.St_Push_State_Get(marketId);
+          if (String(stateRow.last_push ?? "") === tradingDate) return true;
+          const targetList = await Push_Target_List(marketId, tradingDate);
+          if (targetList.length === 0) return false;
+          const prepared = await Push_Prepare_Once(marketId, tradingDate);
+          if (!prepared.ok) {
+            if (Push_Fail_Log_Allowed(marketId, prepared.reason)) Hades.W(`收盘大盘图生成失败: [${profile.label}]`);
+            await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: prepared.reason, last_fail_at: Date.now() });
+            return false;
+          }
+          const sentCount = await Push_Deliver(marketId, tradingDate, prepared.seg, targetList);
+          const pendingLeft = await store.St_Push_Pending(marketId, tradingDate);
+          if (pendingLeft === 0) {
+            await store.St_Push_State_Save(marketId, { last_push: tradingDate, last_fail: "", last_fail_at: 0 });
+            return true;
+          }
+          if (Push_Fail_Log_Allowed(marketId, "send")) Hades.W(`收盘大盘图推送未完成: [${profile.label}] (成功 ${sentCount} 个, 共 ${targetList.length} 个)`);
+          await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: "send", last_fail_at: Date.now() });
+          return false;
+        };
+        pushPendingKeys.add(key);
+        let marketFlight;
+        try {
+          if (typeof QuantumFlux?.Schedule !== "function") marketFlight = Push_Market_Dispatch(runMarket);
+          else if (retryAttempt !== null && typeof QuantumFlux?.Backoff === "function") {
+            marketFlight = QuantumFlux.Backoff(() => Push_Market_Dispatch(runMarket), {
+              key,
+              attempt: retryAttempt,
+              baseMs: Push_Retry_Base_Ms,
+              capMs: jitterMax,
+              maxMs: remainingMs
+            });
+          } else {
+            marketFlight = QuantumFlux.Schedule(() => Push_Market_Dispatch(runMarket), { key, minMs: 0, maxMs: Math.min(jitterMax, remainingMs) });
+          }
+        } catch (error) {
+          pushPendingKeys.delete(key);
+          throw error;
         }
-        const sentCount = await Push_Deliver(marketId, tradingDate, prepared.seg, targetList);
-        const pendingLeft = await store.St_Push_Pending(marketId, tradingDate);
-        if (pendingLeft === 0) {
-          await store.St_Push_State_Save(marketId, { last_push: tradingDate, last_fail: "", last_fail_at: 0 });
-          continue;
-        }
-        if (Push_Fail_Log_Allowed(marketId, "send")) Hades.W(`收盘大盘图推送未完成: [${profile.label}] (成功 ${sentCount} 个, 共 ${targetList.length} 个)`);
-        await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: "send", last_fail_at: Date.now() });
+        scheduled.push(Promise.resolve(marketFlight).then((result) => {
+          if (result === true) {
+            pushAttempts.delete(marketId);
+            pushCompleted.set(marketId, local.dateText);
+          } else {
+            pushAttempts.set(marketId, { dateText: local.dateText, attempt: retryAttempt === null ? 0 : Math.min(30, retryAttempt + 1) });
+          }
+          return result;
+        }, (error) => {
+          pushAttempts.set(marketId, { dateText: local.dateText, attempt: retryAttempt === null ? 0 : Math.min(30, retryAttempt + 1) });
+          throw error;
+        }).finally(() => {
+          pushPendingKeys.delete(key);
+        }));
       }
+      const results = await Promise.allSettled(scheduled);
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
       return true;
     } finally {
       pushBusy = false;
+      settleFlight();
+      if (pushFlight === flight) pushFlight = null;
     }
   };
 
@@ -881,7 +1263,7 @@ let warming = false;
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
       if (typeof factory !== "function") return null;
-      cachedAgent = factory({ Ananke, Nomos, Hermes });
+      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus });
       return cachedAgent;
     } catch {
       return null;
@@ -992,7 +1374,7 @@ let warming = false;
     const parseOptions = {
       market: market.defaultMarket,
       sizeBy: As_String(Read_Config("Stock_Size_By", "amount"), "amount"),
-      topN: As_Number(Read_Config("Stock_Top_N", 800), 800)
+      topN: As_Number(Read_Config("Stock_Top_N", 1000), 1000)
     };
     const combinedBody = marketPrefix + rawText;
     const parsed = Parse_Args(combinedBody, parseOptions);
@@ -1010,33 +1392,76 @@ let warming = false;
     if (dayText === lastPurgeDay) return false;
     if (hourLocal !== Purge_Hour_Local) return false;
     lastPurgeDay = dayText;
-    const result = await deck.Purge({
-      layoutKeepDays: As_Number(Read_Config("Stock_Layout_Keep_D", 7), 7),
-      quoteDailyKeepDays: As_Number(Read_Config("Stock_Quote_Daily_Keep_D", 60), 60),
-      calendarKeepYears: As_Number(Read_Config("Stock_Calendar_Keep_Y", 2), 2)
-    });
-    await deck.Checkpoint();
-    return result;
+    const runPurge = async () => {
+      const result = await deck.Purge({
+        layoutKeepDays: As_Number(Read_Config("Stock_Layout_Keep_D", 7), 7),
+        quoteDailyKeepDays: As_Number(Read_Config("Stock_Quote_Daily_Keep_D", 60), 60),
+        calendarKeepYears: As_Number(Read_Config("Stock_Calendar_Keep_Y", 2), 2)
+      });
+      await deck.Checkpoint();
+      return result;
+    };
+    const scheduleBg = Cerberus?.getInstance?.()?.schedule;
+    if (typeof scheduleBg === "function") {
+      try {
+        return await scheduleBg(
+          {
+            channel: "periodic_bg",
+            priority: "P3",
+            orderingKey: "tyche:purge",
+            kind: "tyche_purge"
+          },
+          runPurge
+        );
+      } catch (err) {
+        if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return false;
+        throw err;
+      }
+    }
+    return runPurge();
   };
 
   const start = async () => {
+    if (disposed) return false;
     if (started) return true;
     started = true;
     currentGen = Moirai?.currentGen ?? currentGen;
     await store.Open();
     await deck.Ensure();
-    if (!deck.isReady) Hades?.W?.("行情数据库不可用，股票大盘将只使用内存与缓存");
+    globalThis[Runtime_Symbol] = TycheSource;
     if (!warming) {
       warming = true;
-      Hades?.D?.("行情缓存预热已转入后台");
-      setImmediate(async () => {
+
+      prewarmImmediate = setImmediate(async () => {
+        prewarmImmediate = null;
+        let settleFlight = null;
+        const flight = new Promise((resolve) => {
+          settleFlight = resolve;
+        });
+        prewarmFlight = flight;
         try {
+          const jitterMax = Math.max(0, As_Number(Read_Config("Stock_Prewarm_Jitter_Max_Ms", Prewarm_Jitter_Max_Default_Ms), Prewarm_Jitter_Max_Default_Ms));
           for (const marketId of market.enabledList) {
-            if (!started) break;
-            await Ensure_Atlas(marketId, { warm: true }).catch(() => null);
+            if (!started || disposed) break;
+            const key = `tyche:prewarm:${instanceId}:${marketId}`;
+            const warmMarket = async () => {
+              await Ensure_Atlas(marketId, { warm: true }).catch(() => null);
+            };
+            prewarmPendingKeys.add(key);
+            try {
+              if (typeof QuantumFlux?.Schedule === "function") {
+                await QuantumFlux.Schedule(warmMarket, { key, minMs: 0, maxMs: jitterMax });
+              } else {
+                await warmMarket();
+              }
+            } finally {
+              prewarmPendingKeys.delete(key);
+            }
           }
         } finally {
           warming = false;
+          settleFlight();
+          if (prewarmFlight === flight) prewarmFlight = null;
         }
       });
     }
@@ -1045,19 +1470,30 @@ let warming = false;
         Purge_Once().catch(() => {});
       }, Purge_Check_Interval_Ms);
       purgeTimer.unref?.();
-      Hestia?.registerStrong?.("Timer", "Tyche:Purge", purgeTimer, () => clearInterval(purgeTimer));
+      Hestia?.registerStrong?.("Timer", purgeRegId, purgeTimer, () => clearInterval(purgeTimer));
     }
     if (!pushTimer) {
       pushTimer = setInterval(() => {
         Broadcast_Tick().catch(() => {});
       }, Math.max(15000, As_Number(Read_Config("Stock_Push_Tick_Ms", Push_Tick_Default_Ms), Push_Tick_Default_Ms)));
       pushTimer.unref?.();
-      Hestia?.registerStrong?.("Timer", "Tyche:Push", pushTimer, () => clearInterval(pushTimer));
+      Hestia?.registerStrong?.("Timer", pushRegId, pushTimer, () => clearInterval(pushTimer));
     }
     return true;
   };
 
   const stop = async () => {
+    const activePrewarm = prewarmFlight;
+    const activePush = pushFlight;
+    started = false;
+    for (const key of prewarmPendingKeys) QuantumFlux?.Cancel?.(key);
+    for (const key of pushPendingKeys) QuantumFlux?.Cancel?.(key);
+    warming = false;
+    if (prewarmImmediate) {
+      clearImmediate(prewarmImmediate);
+      prewarmImmediate = null;
+      warming = false;
+    }
     if (purgeTimer) {
       clearInterval(purgeTimer);
       purgeTimer = null;
@@ -1066,11 +1502,15 @@ let warming = false;
       clearInterval(pushTimer);
       pushTimer = null;
     }
-    Hestia?.unregister?.("Tyche:Purge");
-    Hestia?.unregister?.("Tyche:Push");
+    Hestia?.unregister?.(purgeRegId);
+    Hestia?.unregister?.(pushRegId);
+    if (activePrewarm) await activePrewarm;
+    if (activePush) await activePush;
+    pushAttempts.clear();
+    pushPrepared.clear();
+    pushCompleted.clear();
     await deck.Checkpoint();
     await deck.Close();
-    started = false;
     return true;
   };
 
@@ -1078,20 +1518,32 @@ let warming = false;
     currentGen = generation ?? Moirai?.currentGen ?? currentGen;
     cache.Reset();
     atlas.Reset();
-    watch.Reset();
     sessionEngine.Reset();
     return currentGen;
   };
 
+  const commit = () => {
+    if (disposed) return false;
+    globalThis[Runtime_Symbol] = TycheSource;
+    return true;
+  };
+
   const dispose = async () => {
+    if (disposed) return true;
+    disposed = true;
     await stop();
     cachedAgent?.dispose?.();
     cachedAgent = null;
     cache.Reset();
     atlas.Reset();
-    watch.Reset();
     sessionEngine.Reset();
     Cooldown_Store.clear();
+    if (globalThis[Runtime_Symbol] === TycheSource) {
+      delete globalThis[Runtime_Symbol];
+    }
+    if (ownsStore) {
+      await store?.Close?.();
+    }
     return true;
   };
 
@@ -1131,6 +1583,9 @@ let warming = false;
   }
 
   const TycheSource = {
+    instanceId,
+    ownsStore,
+    commit,
     start,
     stop,
     dispose,
@@ -1139,6 +1594,7 @@ let warming = false;
     Dispatch,
     Render_Chart,
     Render_Help,
+    Render_Watch,
     Build_View,
     Purge_Once,
     Broadcast_Tick,
@@ -1156,7 +1612,9 @@ let warming = false;
     version: Version_Label
   };
 
-  globalThis[Symbol.for("Yz.CowCoo.MBT.Tyche.Runtime.v1")] = TycheSource;
+  if (!globalThis[Runtime_Symbol]) {
+    globalThis[Runtime_Symbol] = TycheSource;
+  }
 
   return TycheSource;
 }

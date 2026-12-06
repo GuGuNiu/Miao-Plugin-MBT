@@ -1,136 +1,129 @@
-const Seal_Key_Bytes = Buffer.from("CwAph-9xK2m#v7Q!", "utf8");
-
-export function Reveal_Token(cipherText) {
-  if (!cipherText) return "";
-  const raw = Buffer.from(String(cipherText), "base64");
-  const out = Buffer.allocUnsafe(raw.length);
-  for (let i = 0; i < raw.length; i++) {
-    out[i] = raw[i] ^ Seal_Key_Bytes[i % Seal_Key_Bytes.length] ^ ((i * 7 + 19) & 0xff);
-  }
-  return out.toString("utf8");
-}
-
-export function Reveal_List(cipherList = []) {
-  return cipherList.map((item) => Reveal_Token(item));
-}
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
 
 export function Escape_Reg(text) {
   return String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const Sealed_Site = {
-  id: "MQQNPS5hbUZp",
-  nameCn: "t+XRveGi4ZGQ",
-  nameCnAlt: "t+XRveGi4ZGQh4nS",
-  nameEn: "HAIWPQRucFlz",
-  baseUrl: "OBkUKDQhKxN3F0NtfTZSOKOIpI2EpfejnQ==",
+  id: ["ErUuMHSf", "1JcFRYo"],
+  nameCn: ["Gb53sSbe", "Jk_-TUs"],
+  nameCnAlt: ["IIdZh68MRD", "HuXcWY7xM"],
+  nameEn: ["J4CWnmwj", "4n4MZw0"],
+  baseUrl: ["Lom1_I80RmY8", "pMyQC9D4aZ_g", "ocxc30WDveMt"],
   domains: [
-    "OBkUKDQhKxNsD0ImcixQOLPTs4ea",
-    "OBkUKDQhKxN3F0NtfTZSOKOIpI2EpfejnQ==",
-    "OBkUKDQhKxN4GBoofzBQc6KUtA==",
-    "OBkUKDQhKxNsD0ImcixQOLPTvo2D",
-    "OBkUKDQhKxN3F0NtfTZSOKOIpI2EpfqphA=="
+    ["NZLVl9wMJft", "gREkvrL0v4l", "E_BEZiUos"],
+    ["PJuCEBMddaLZ", "xr_UQ8rNQaaV", "hzutTWjhNk2k"],
+    ["Q-SVQPUsXk", "56BTIyPCs1", "b5RI-EKA"],
+    ["Su1xpOn75bY", "4Xy4Oaoqrj4", "HZULBLSS0"],
+    ["UfY1e845PGB3", "8nGl0xeuyVxy", "wMrUtwESqUP-"]
   ],
-  publisherUrl: "OBkUKDQhKxN3F0NtKGAdZPnE6MaV7ue43w==",
+  publisherUrl: ["WP9PeOAuKoPQ", "it2yIM5oZQIZ", "9fBe_9tIDvjL"],
   publisherPrefixes: [
-    "C4ro6aK9vdmt8Gk=",
-    "s+3wv8+q4Zq5hZnT8tm1",
-    "CyEPLiJYcUhlE2k=",
-    "s+3wFChtYX91FFEw8tm1"
+    ["X_iiQ1JG_", "KiwFOWsRg"],
+    ["ZsFhXPpH", "NxZzhmc7", "ETar1Q0"],
+    ["bcqmT_e6u", "ndYj4gO8g"],
+    ["dNPTDS4z", "iortTpHb", "LdCvI-I"]
   ]
 };
 
 const Sealed_Paths = {
-  placeholderFragment: "fx4UOTNyZxN6BFFsZTBJOu6auY4=",
-  loadingFragment: "fx4UOTNyZxNpDVUkdCoLEa+ctIGZ7A==",
-  eligibilityEndpoint: "fwwQMWh/a0tuDFsidXZBMamauYqe5/24iQ==",
-  articleSegment: "fwwSLC54aFkv",
-  pageSegment: "fx0BPyI0",
-  categorySegment: "fxkZKCI0",
-  tagSegment: "fxkBP2g=",
-  loginSegment: "fwwVLC80aFNnCVo=",
-  searchMarker: "bx5d",
-  listingPaths: ["fx4PKjM0all3Tw==", "fx4PKjM0bFN0Tw=="],
-  aiCategory: "ESSH5sn+oY8="
+  placeholderFragment: ["e9xzJ_JrHL", "9UHjim2nVe", "-UcMeDW5Gg"],
+  loadingFragment: ["giXfC_yFIen", "4hCloanPDBV", "35EtSqmQ1J"],
+  eligibilityEndpoint: ["iS4JdmVUKnbj", "lkdo4bC14It3", "u7J2s5I8lvWw"],
+  articleSegment: ["kDd6RJJB", "llk_emM"],
+  pageSegment: ["lzCmSX", "C4Gl0"],
+  categorySegment: ["njlL6m", "8fdEY"],
+  tagSegment: ["pQIfd", "kRN_Q"],
+  loginSegment: ["rAvIUQcN8", "EflL95WUg"],
+  searchMarker: ["sxQ0", "YaI"],
+  listingPaths: [
+    ["uh2T7J2R", "05xA-ExL"],
+    ["wWaQMlNn", "O0NUFT43"]
+  ],
+  aiCategory: ["yG8UkYj", "8bIThxw"]
 };
 
 const Sealed_Vocabulary = {
-  titleKeywords: ["ESRAFjJ/YU8=", "ESRACChpag==", "ESRAHyJ1YU5hFFEn"],
+  titleKeywords: [
+    ["z2hm-Eh", "ymcWSfg"],
+    ["1nH3NB", "wMYn4W"],
+    ["3Xq_KHh-XD", "Jrxxq5JPc"]
+  ],
   protagonistKeywords: [],
-  tagKeywords: ["ESQ="]
+  tagKeywords: [["5EP", "1ig"]]
 };
 
 export const Aphrodite_Site_Config = {
   type: "photo",
   get blockedTitleKeywords() {
-    return Reveal_List(Sealed_Vocabulary.titleKeywords);
+    return Unseal_List(Sealed_Vocabulary.titleKeywords);
   },
   get blockedProtagonists() {
-    return Reveal_List(Sealed_Vocabulary.protagonistKeywords);
+    return Unseal_List(Sealed_Vocabulary.protagonistKeywords);
   },
   get blockedTags() {
-    return Reveal_List(Sealed_Vocabulary.tagKeywords);
+    return Unseal_List(Sealed_Vocabulary.tagKeywords);
   },
   get placeholderFragment() {
-    return Reveal_Token(Sealed_Paths.placeholderFragment);
+    return Unseal_Text(Sealed_Paths.placeholderFragment);
   },
   get loadingFragment() {
-    return Reveal_Token(Sealed_Paths.loadingFragment);
+    return Unseal_Text(Sealed_Paths.loadingFragment);
   },
   get eligibilityEndpoint() {
-    return Reveal_Token(Sealed_Paths.eligibilityEndpoint);
+    return Unseal_Text(Sealed_Paths.eligibilityEndpoint);
   },
   get articleSegment() {
-    return Reveal_Token(Sealed_Paths.articleSegment);
+    return Unseal_Text(Sealed_Paths.articleSegment);
   },
   get pageSegment() {
-    return Reveal_Token(Sealed_Paths.pageSegment);
+    return Unseal_Text(Sealed_Paths.pageSegment);
   },
   get categorySegment() {
-    return Reveal_Token(Sealed_Paths.categorySegment);
+    return Unseal_Text(Sealed_Paths.categorySegment);
   },
   get tagSegment() {
-    return Reveal_Token(Sealed_Paths.tagSegment);
+    return Unseal_Text(Sealed_Paths.tagSegment);
   },
   get loginSegment() {
-    return Reveal_Token(Sealed_Paths.loginSegment);
+    return Unseal_Text(Sealed_Paths.loginSegment);
   },
   get searchMarker() {
-    return Reveal_Token(Sealed_Paths.searchMarker);
+    return Unseal_Text(Sealed_Paths.searchMarker);
   },
   get blockedCategories() {
-    return [Reveal_Token(Sealed_Paths.aiCategory)];
+    return [Unseal_Text(Sealed_Paths.aiCategory)];
   },
   get randomListingPaths() {
-    return Reveal_List(Sealed_Paths.listingPaths);
+    return Unseal_List(Sealed_Paths.listingPaths);
   },
   get id() {
-    return Reveal_Token(Sealed_Site.id);
+    return Unseal_Text(Sealed_Site.id);
   },
   get nameCn() {
-    return Reveal_Token(Sealed_Site.nameCn);
+    return Unseal_Text(Sealed_Site.nameCn);
   },
   get nameEn() {
-    return Reveal_Token(Sealed_Site.nameEn);
+    return Unseal_Text(Sealed_Site.nameEn);
   },
   get baseUrl() {
-    return Reveal_Token(Sealed_Site.baseUrl);
+    return Unseal_Text(Sealed_Site.baseUrl);
   },
   get domains() {
-    return Reveal_List(Sealed_Site.domains);
+    return Unseal_List(Sealed_Site.domains);
   },
   get publisherUrl() {
-    return Reveal_Token(Sealed_Site.publisherUrl);
+    return Unseal_Text(Sealed_Site.publisherUrl);
   },
   get publisherPrefixes() {
-    return Reveal_List(Sealed_Site.publisherPrefixes);
+    return Unseal_List(Sealed_Site.publisherPrefixes);
   },
   get titleSuffixPatterns() {
     const names = [
-      Reveal_Token(Sealed_Site.nameCn),
-      Reveal_Token(Sealed_Site.nameCnAlt),
-      Reveal_Token(Sealed_Site.id),
-      Reveal_Token(Sealed_Site.nameEn)
+      Unseal_Text(Sealed_Site.nameCn),
+      Unseal_Text(Sealed_Site.nameCnAlt),
+      Unseal_Text(Sealed_Site.id),
+      Unseal_Text(Sealed_Site.nameEn)
     ].map(Escape_Reg);
     return [`\\s*[|\\-]\\s*(${names.join("|")})\\s*$`];
   }

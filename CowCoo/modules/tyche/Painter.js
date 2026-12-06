@@ -1,12 +1,15 @@
 const Neutral_Color = "#2a2f3a";
 const Up_Color = "#dc2626";
 const Down_Color = "#16a34a";
-const Canvas_Ratio = 0.62;
+const Canvas_Ratio = 1.32;
 const Sector_Header_Px = 21;
-const Gap_Sector_Px = 2;
-const Gap_Stock_Px = 2;
-const Tail_Min_Area = 96;
-const Tail_Max_Items = 80;
+const Gap_Sector_Px = 1;
+const Gap_Stock_Px = 1;
+const Tail_Min_Area = 56;
+const Tail_Max_Items = 140;
+const Size_Label_Map = { amount: "成交额", mktcap: "总市值", float: "流通市值" };
+const Market_Code_Map = { cn: "CN-A", hk: "HKEX", us: "US-EQ" };
+const Currency_Map = { cn: "CNY", hk: "HKD", us: "USD" };
 
 const Hex_To_Rgb = (hex = "#000000") => {
   const value = hex.replace("#", "");
@@ -36,6 +39,18 @@ const Format_Percent = (value = 0) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return "0.00%";
   return (numeric > 0 ? "+" : "") + numeric.toFixed(2) + "%";
+};
+
+const Format_Index_Price = (value = 0) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return "";
+  return numeric.toFixed(2);
+};
+
+const Format_Index_Chg = (value = 0) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return "";
+  return (numeric > 0 ? "+" : "") + numeric.toFixed(2);
 };
 
 const Ratio_Of = (part = 0, total = 0) => {
@@ -120,7 +135,11 @@ export class Painter {
       disclaimer = "",
       version = "",
       indexName = "",
-      indexPct = 0
+      indexPct = 0,
+      indexPrice = 0,
+      indexChg = 0,
+      currency = "",
+      marketCode = ""
     } = payload;
 
     const width = this._Width;
@@ -133,20 +152,28 @@ export class Painter {
 
     for (const rect of sectorRects) {
       const sector = rect.sector;
+      const sx1 = Math.round(rect.x);
+      const sy1 = Math.round(rect.y);
+      const sx2 = Math.round(rect.x + rect.w);
+      const sy2 = Math.round(rect.y + rect.h);
+      const rawSectorW = Math.max(sx2 - sx1, 1);
+      const rawSectorH = Math.max(sy2 - sy1, 1);
+      const sectorSeamX = rawSectorW >= 12 ? Gap_Sector_Px : 0;
+      const sectorSeamY = rawSectorH >= 12 ? Gap_Sector_Px : 0;
       const box = {
-        x: Math.round(rect.x),
-        y: Math.round(rect.y),
-        w: Math.round(rect.w),
-        h: Math.round(rect.h)
+        x: sx1,
+        y: sy1,
+        w: Math.max(rawSectorW - sectorSeamX, 1),
+        h: Math.max(rawSectorH - sectorSeamY, 1)
       };
-      const showHead = box.h >= 26 && box.w >= 88;
-      const showHeadChg = box.w >= 150;
-      const headOffset = showHead ? Sector_Header_Px : Gap_Sector_Px;
+      const showHead = box.h >= 26 && box.w >= 84;
+      const showHeadChg = box.w >= 142;
+      const headOffset = showHead ? Sector_Header_Px : 1;
       const inner = {
-        x: box.x + Gap_Sector_Px,
-        y: box.y + headOffset,
-        w: Math.max(box.w - Gap_Sector_Px * 2, 1),
-        h: Math.max(box.h - headOffset - Gap_Sector_Px, 1)
+        x: box.x + 2,
+        y: box.y + headOffset + 1,
+        w: Math.max(box.w - 3, 1),
+        h: Math.max(box.h - headOffset - 2, 1)
       };
       const fullList = (sector.stockList ?? []).filter((stock) => Number(stock.value) > 0).sort((left, right) => right.value - left.value);
       const innerArea = Math.max(inner.w * inner.h, 1);
@@ -171,25 +198,30 @@ export class Painter {
 
       for (const stockRect of stockRects) {
         const stock = stockRect.stock;
-        const rawWidth = Math.max(Math.round(stockRect.w), 1);
-        const rawHeight = Math.max(Math.round(stockRect.h), 1);
-        const gap = rawWidth >= 26 && rawHeight >= 22 ? Gap_Stock_Px : 0;
-        const blockWidth = Math.max(rawWidth - gap * 2, 1);
-        const blockHeight = Math.max(rawHeight - gap * 2, 1);
-        const legible = blockHeight >= 16 && blockWidth * blockHeight >= 420;
+        const tx1 = Math.round(stockRect.x);
+        const ty1 = Math.round(stockRect.y);
+        const tx2 = Math.round(stockRect.x + stockRect.w);
+        const ty2 = Math.round(stockRect.y + stockRect.h);
+        const rawWidth = Math.max(tx2 - tx1, 1);
+        const rawHeight = Math.max(ty2 - ty1, 1);
+        const seamX = rawWidth >= 6 ? Gap_Stock_Px : 0;
+        const seamY = rawHeight >= 6 ? Gap_Stock_Px : 0;
+        const blockWidth = Math.max(rawWidth - seamX, 1);
+        const blockHeight = Math.max(rawHeight - seamY, 1);
+        const legible = blockHeight >= 15 && blockWidth * blockHeight >= 360;
         const fontSize = legible ? Clamp_Font(blockWidth, blockHeight, stock.name) : 0;
-        const pctText = fontSize > 0 && blockHeight >= 26 ? Format_Percent(stock.pct) : "";
+        const pctText = fontSize > 0 && blockHeight >= 25 ? Format_Percent(stock.pct) : "";
         const showPct = Boolean(pctText) && Text_Width(pctText, Math.round(fontSize * 0.82)) <= blockWidth - 4;
         stocks.push({
-          x: Math.round(stockRect.x) + gap,
-          y: Math.round(stockRect.y) + gap,
+          x: tx1,
+          y: ty1,
           w: blockWidth,
           h: blockHeight,
           color: this.Color_Of(stock.pct, convention, clampPct),
           label: Fit_Label(stock.name, blockWidth, fontSize),
           pctText: showPct ? pctText : "",
           fontSize,
-          radius: Math.min(blockWidth, blockHeight) >= 18 ? 3 : Math.min(blockWidth, blockHeight) >= 10 ? 2 : 0,
+          radius: Math.min(blockWidth, blockHeight) >= 18 ? 2 : Math.min(blockWidth, blockHeight) >= 10 ? 1 : 0,
           title: stock.name + " " + Format_Percent(stock.pct),
           valueText: Format_Amount(stock.value, 1e8) + "亿"
         });
@@ -218,12 +250,22 @@ export class Painter {
       cover: Ratio_Of(stat.shown, stat.total)
     };
     const legendStops = [-1, -0.5, 0, 0.5, 1].map((point) => ({ t: point, pct: point * clampPct, color: this.Color_Of(point * clampPct, convention, clampPct) }));
+    const resolvedIndexPct = Number(indexPct || stat.indexPct || 0);
+    const resolvedIndexPrice = Number(indexPrice || stat.indexPrice || 0);
+    const resolvedIndexChg = Number(indexChg || stat.indexChg || 0);
+    const indexPriceText = Format_Index_Price(resolvedIndexPrice);
+    const indexChgText = indexPriceText ? Format_Index_Chg(resolvedIndexChg) : "";
+    const indexDir = resolvedIndexPct > 0 ? "up" : resolvedIndexPct < 0 ? "down" : "flat";
 
     return {
       currentRenderWidth: width,
       width,
       height,
       market,
+      marketCode: marketCode || Market_Code_Map[market] || "MARKET",
+      currency: currency || Currency_Map[market] || "CNY",
+      sizeBy: tree.sizeBy || "amount",
+      sizeByLabel: Size_Label_Map[tree.sizeBy] ?? "成交额",
       marketLabel,
       boardLabel,
       phase,
@@ -243,7 +285,11 @@ export class Painter {
         hidden: stat.hidden ?? 0,
         turnoverText: Format_Amount(stat.turnover ?? 0, 1e8) + "亿" + unitLabel,
         indexName: indexName || stat.indexName || "",
-        indexText: Format_Percent(indexPct || stat.indexPct || 0)
+        indexCode: stat.indexCode || "",
+        indexText: Format_Percent(resolvedIndexPct),
+        indexPriceText,
+        indexChgText,
+        indexDir
       },
       gauge,
       sectors,

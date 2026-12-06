@@ -17,7 +17,7 @@ import {
 } from "./MirrorRouter.js";
 
 const Timeout_Default_Ms = 15000;
-const UA_Default = "git/2.40.0 (CowCoo-GitSentinel/5.0.1)";
+const UA_Default = "git/2.40.0";
 const Agent_Protocol = "git/2.40.0";
 const Accept_V2 = "application/x-git-upload-pack-advertisement";
 const Upload_Pack_Result = "application/x-git-upload-pack-result";
@@ -741,7 +741,7 @@ export async function Probe_Repo_Refs(repoUrl, options = {}) {
     if (v2Capable) {
       Throw_If_Aborted(signal);
       Protocol_V2_Refused_Origin.add(origin);
-      Hades?.D?.("仓库服务端未回传增量引用清单，后续按全量报文检查连通性");
+
       if (viaHermes && Hermes?.request) {
         const retryDirect = await Probe_Via_Hermes_Direct({ baseUrl, target, Hermes, Morpheus, Hades, timeoutMs, etag: "", lastModified: "", v2Allowed: false, signal });
         parsed = retryDirect.responseObj?.rawOutput ? Parse_Packet_Lines(retryDirect.responseObj.rawOutput) : null;

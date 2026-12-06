@@ -50,7 +50,7 @@ const isAbortError = (err, signal) =>
   signal?.aborted === true || err?.name === "AbortError" || err?.code === "ABORT_ERR" || err?.code === "ERR_ABORTED" || err?.code === "Scheduler_Abort";
 
 export function EnsureDeps(ctx = {}) {
-  const { MBTPipeControl, Ananke, Cerberus } = ctx;
+  const { MBTPipeControl, Ananke, Cerberus = null } = ctx;
 
   const state = { installed: false, manager: null, lastAt: 0, lastError: "", running: new Map() };
   const controllers = new Map();
@@ -133,41 +133,65 @@ export function EnsureDeps(ctx = {}) {
     const lock = lockOf(targetPath, options.lockFiles ?? Lock_Candidates);
     const chain = attemptsOf(options.frozenFirst === true, lock.hash !== "no-lock");
 
-    for (const entry of chain) {
-      if (options.signal?.aborted) return Abort_Result(lock);
-      const available = await probe(MBTPipeControl, entry.cmd, targetPath, options.signal);
-      if (options.signal?.aborted) return Abort_Result(lock);
-      if (!available) {
-        attempts.push({ manager: entry.name, code: "ENOENT" });
-        continue;
+    const runChain = async (effSignal) => {
+      for (const entry of chain) {
+        if (effSignal?.aborted) return Abort_Result(lock);
+        const available = await probe(MBTPipeControl, entry.cmd, targetPath, effSignal);
+        if (effSignal?.aborted) return Abort_Result(lock);
+        if (!available) {
+          attempts.push({ manager: entry.name, code: "ENOENT" });
+          continue;
+        }
+        try {
+          const runOpts = effSignal ? { ...options, signal: effSignal } : options;
+          const { code, stderr } = await runOnce(entry, targetPath, runOpts);
+          attempts.push({ manager: entry.name, code });
+          if (effSignal?.aborted) return Abort_Result(lock);
+          if (code === 0) {
+            state.installed = true;
+            state.manager = entry.name;
+            state.lastAt = Date.now();
+            state.lastError = "";
+            return { success: true, manager: entry.name, skipped: false, lock, attempts };
+          }
+          const tail = String(stderr ?? "").trim().split("\n").filter(Boolean).slice(-1)[0] ?? "";
+          if (/EACCES|EPERM|permission denied/i.test(tail)) {
+            return { success: false, manager: null, skipped: false, reason: Deny_Reason, lock, attempts };
+          }
+        } catch (err) {
+          attempts.push({ manager: entry.name, code: err?.code ?? "ERR" });
+          if (isAbortError(err, effSignal)) return Abort_Result(lock);
+          if (/EACCES|EPERM/.test(String(err?.message ?? ""))) {
+            return { success: false, manager: null, skipped: false, reason: Deny_Reason, lock, attempts };
+          }
+        }
       }
+
+      Hades.W(`依赖安装失败: (已尝试 ${chain.length} 个管理器)`);
+      state.lastError = "依赖没装上，详情可以看日志";
+      return { success: false, manager: null, skipped: false, reason: "依赖没装上，详情可以看日志", lock, attempts };
+    };
+
+    const scheduleDeps = Cerberus?.getInstance?.()?.schedule;
+    if (typeof scheduleDeps === "function") {
       try {
-        const { code, stderr } = await runOnce(entry, targetPath, options);
-        attempts.push({ manager: entry.name, code });
-        if (options.signal?.aborted) return Abort_Result(lock);
-        if (code === 0) {
-          state.installed = true;
-          state.manager = entry.name;
-          state.lastAt = Date.now();
-          state.lastError = "";
-          return { success: true, manager: entry.name, skipped: false, lock, attempts };
-        }
-        const tail = String(stderr ?? "").trim().split("\n").filter(Boolean).slice(-1)[0] ?? "";
-        if (/EACCES|EPERM|permission denied/i.test(tail)) {
-          return { success: false, manager: null, skipped: false, reason: Deny_Reason, lock, attempts };
-        }
+        return await scheduleDeps(
+          {
+            channel: "disk_io",
+            priority: options.priority ?? "P2",
+            orderingKey: `deps:${targetPath}`,
+            kind: "deps_install",
+            signal: options.signal ?? null
+          },
+          (taskCtx) => runChain(taskCtx?.signal || options.signal)
+        );
       } catch (err) {
-        attempts.push({ manager: entry.name, code: err?.code ?? "ERR" });
         if (isAbortError(err, options.signal)) return Abort_Result(lock);
-        if (/EACCES|EPERM/.test(String(err?.message ?? ""))) {
-          return { success: false, manager: null, skipped: false, reason: Deny_Reason, lock, attempts };
-        }
+        throw err;
       }
     }
 
-    Hades.W(`依赖安装失败: (已尝试 ${chain.length} 个管理器)`);
-    state.lastError = "依赖没装上，详情可以看日志";
-    return { success: false, manager: null, skipped: false, reason: "依赖没装上，详情可以看日志", lock, attempts };
+    return runChain(options.signal);
   };
 
   const ensure = async (targetPath, options = {}) => {
@@ -296,9 +320,11 @@ export function EnsureDeps(ctx = {}) {
 export function DepsInstaller(ctx = {}) {
   const deps = EnsureDeps(ctx);
   return {
-    install: (targetPath, logger) => deps.install(targetPath, { logger }),
+    install: (targetPath, logger, options = {}) => deps.install(targetPath, { ...options, logger }),
     hasPkgJson: deps.hasPkgJson,
     ensure: deps.ensure,
+    terminate: deps.terminate,
+    snapshot: deps.snapshot,
     deps
   };
 }

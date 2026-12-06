@@ -112,10 +112,38 @@ const Validate_Tyche_Intent = (raw = {}, payload = {}) => {
   };
 };
 
+const Tyche_Command_Candidates = [
+  { intent: "help", command: "#大盘帮助" },
+  { intent: "help", command: "#华尔街之狼说明" },
+  { intent: "chart", command: "#大盘" },
+  { intent: "chart", command: "#大盘 A股 成交额 前100" },
+  { intent: "chart", command: "#港股 恒生指数" },
+  { intent: "chart", command: "#美股 纳指100" },
+  { intent: "chart", command: "#大盘 创业板 总市值 前50" },
+  { intent: "detail", command: "#大盘查看 贵州茅台 最近7天" },
+  { intent: "detail", command: "#大盘详情 600000 一个月" },
+  { intent: "detail", command: "#大盘档案 纳斯达克 年初至今" },
+  { intent: "watch_list", command: "#大盘自选" },
+  { intent: "watch_list", command: "#大盘我的自选列表" },
+  { intent: "watch_add", command: "#大盘添加自选 600000 贵州茅台" },
+  { intent: "watch_add", command: "#大盘加自选 纳斯达克" },
+  { intent: "watch_remove", command: "#大盘删除自选 600000" },
+  { intent: "watch_remove", command: "#大盘移除自选 全部" },
+  { intent: "push_open", command: "#大盘推送开启" },
+  { intent: "push_open", command: "#大盘开启收盘推送 美股" },
+  { intent: "push_close", command: "#大盘推送关闭" },
+  { intent: "push_close", command: "#大盘取消收盘推送" },
+  { intent: "push_list", command: "#大盘推送列表" },
+  { intent: "push_list", command: "#大盘播报状态" }
+];
+
 const Tyche_Intent_Spec = {
   id: "tyche_intent",
   systemPrompt: Tyche_System_Prompt,
   buildPrompt: (payload) => `用户输入：${String(payload?.text ?? "").trim()}`,
+  commandCandidates: Tyche_Command_Candidates,
+  candidateLimit: 5,
+  candidateMinScore: 0.16,
   validate: Validate_Tyche_Intent,
   confidenceThreshold: 0.78,
   maxTokens: 256,

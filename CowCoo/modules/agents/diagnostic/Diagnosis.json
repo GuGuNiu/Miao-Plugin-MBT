@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "rules_version": "2026.11.25",
+  "rules_version": "2026.12.04",
   "diagnosis": {
     "rules": {
       "NETWORK": {
@@ -37,13 +37,18 @@
           "eslownet",
           "socks",
           "代理连接失败",
+          "代理没连上",
+          "代理要账号密码",
+          "一直没连上",
           "请求超时",
           "连接超时",
+          "限流了",
           "命令执行超时",
           "command timed out",
           "command timeout",
           "credential url cannot be parsed",
           "url cannot be parsed",
+          "地址没认出来",
           "unexpected disconnect",
           "err_network_io",
           "fetch failed"
@@ -257,6 +262,8 @@
       "WORKER": {
         "keywords": [
           "worker线程异常退出",
+          "线程异常退出",
+          "线程池已关闭",
           "worker initialization failed",
           "未知的任务类型"
         ],
@@ -290,7 +297,7 @@
           "aborterror",
           "任务等待超时",
           "锁被占用",
-          "锁强制重置",
+          "锁队列强制重置",
           "锁被重置",
           "等锁超过",
           "err_sched_mutex"

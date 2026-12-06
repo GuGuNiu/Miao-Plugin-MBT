@@ -198,6 +198,7 @@
 
     
     .badge-setting {
+      height: 20px;
       font-size: 10px;
       color: #ffffff;
       letter-spacing: 1.8px;
@@ -219,10 +220,41 @@
     }
 
     .badge-version {
-      background: #ffffff;
-      color: #16a34a;
-      letter-spacing: 0.5px;
-      border: 1.5px solid #bbf7d0;
+      --version-accent: #60a5fa;
+      --version-deep: #2563eb;
+      --version-soft: #eff6ff;
+      display: inline-flex;
+      align-items: stretch;
+      height: 20px;
+      padding: 0 9px 0 0;
+      overflow: hidden;
+      border: 1.5px solid var(--version-deep);
+      border-radius: 99px;
+      background: var(--version-soft);
+      box-shadow: 2px 2px 0 var(--version-soft);
+      color: var(--version-deep);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      line-height: 17px;
+      white-space: nowrap;
+    }
+
+    .badge-version::before {
+      content: 'VER';
+      display: inline-flex;
+      align-items: center;
+      align-self: stretch;
+      margin-right: 7px;
+      padding: 0 6px 0 7px;
+      background: var(--version-accent);
+      color: #ffffff;
+      font-size: 7px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      line-height: 1;
+      text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
     }
 
     .badge-dot {
@@ -2421,7 +2453,7 @@
         </div>
         <div class="header-subtitle">
           <div class="mbt-badge badge-setting">/SETTING/</div>
-          <div class="mbt-badge badge-version">v{{ Version }}</div>
+          <div class="mbt-badge badge-version">{{ Version }}</div>
         </div>
       </div>
 
@@ -2734,7 +2766,7 @@
               </svg>
             </div>
             <div class="item-left">
-              <span class="label">AI图</span>
+              <span class="label">Ai图</span>
             </div>
             <span class="value status-bottom {{ aiStatus.class }}">{{ aiStatus.text }}</span>
           </div>
@@ -3115,7 +3147,7 @@
 
               <div class="tsp-narrative-ribbon">
                 <span class="tnr-mark">运作机制</span>
-                <span class="tnr-text">插件更新遭遇网络异常或断流时，自动接力换源。</span>
+                <span class="tnr-text">插件更新时网络断了或卡住了，会自动换一个节点接着更新。</span>
               </div>
 
               <div class="tsp-mechanisms-grid">
@@ -3124,8 +3156,8 @@
                     <span class="tmc-index">01</span>
                     <span class="tmc-tag">静默待命</span>
                   </div>
-                  <div class="tmc-title">零侵入放行</div>
-                  <div class="tmc-desc">平时静默待命不打扰，不改动插件原有配置与代码</div>
+                  <div class="tmc-title">平时不插手</div>
+                  <div class="tmc-desc">平时什么都不做，也不改插件原有的配置和代码</div>
                 </div>
 
                 <div class="tsp-mech-card">
@@ -3134,7 +3166,7 @@
                     <span class="tmc-tag">节点接力</span>
                   </div>
                   <div class="tmc-title">多源节点池</div>
-                  <div class="tmc-desc">检测到连接失败或断流时瞬时接手，换源加速破障</div>
+                  <div class="tmc-desc">连不上或中途断了，马上换一个节点接着下</div>
                 </div>
 
                 <div class="tsp-mech-card">
@@ -3143,7 +3175,7 @@
                     <span class="tmc-tag">异常消噪</span>
                   </div>
                   <div class="tmc-title">无感与汇报</div>
-                  <div class="tmc-desc">屏蔽控制台刺眼报错红字，更新完成后贴心通知</div>
+                  <div class="tmc-desc">控制台里的大段报错不再刷屏，更新完会告诉你一声</div>
                 </div>
               </div>
             </div>

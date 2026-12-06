@@ -127,7 +127,8 @@ const Builtin_Task_Spec_Table = {
     enableWebSearch: false,
     jsonMode: true,
     timeoutMs: Intent_Timeout_Default_Ms,
-    confidenceThreshold: 0.72
+    confidenceThreshold: 0.72,
+    maxProviderAttempts: 3
   },
   structured: {
     mode: "structured",
@@ -154,7 +155,15 @@ const Builtin_Task_Spec_Table = {
 };
 
 export function Agent(ctx = {}) {
-  const { Ananke, Nomos, Hermes = null, fallbackConfig = null, poolSource = null, specLoader = null } = ctx;
+  const { Ananke, Nomos, Hermes = null, Cerberus = null, fallbackConfig = null, poolSource = null, specLoader = null } = ctx;
+
+  const Run_Llm_Scheduled = (spec, fn) => {
+    const schedule = Cerberus?.getInstance?.()?.schedule;
+    if (typeof schedule === "function") {
+      return schedule(spec, fn);
+    }
+    return fn({ signal: spec?.signal ?? null });
+  };
 
   let _pool = null;
   const taskRegistry = new Map();
@@ -202,26 +211,49 @@ export function Agent(ctx = {}) {
     return _pool;
   }
 
-  async function invokePool(pool, buildRequest, callOptions, Hades) {
-    const maxAttempts = pool.size();
+  async function invokePool(pool, buildRequest, callOptions, Hades, inspectContent = null) {
+    const configuredAttempts = Number(callOptions.maxProviderAttempts ?? pool.size());
+    const maxAttempts = Math.min(pool.size(), Number.isFinite(configuredAttempts) ? Math.max(1, Math.floor(configuredAttempts)) : pool.size());
+    const attemptedNames = new Set();
     let lastError = "原因还不清楚";
+    let semanticFailure = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const providerSpec = pool.next();
+      const providerSpec = pool.next(attemptedNames);
       if (!providerSpec) break;
       const { provider, model, name } = providerSpec;
+      attemptedNames.add(name);
+      const startedAt = Date.now();
       const requestBody = buildRequest(provider, model ?? {}, name);
       const result = await callProvider(providerSpec, requestBody, Hades, Hermes, callOptions);
+      const latencyMs = Date.now() - startedAt;
 
-      if (result.success) {
-        pool.markSuccess(name);
+      if (!result.success) {
+        pool.markFailed(name);
+        lastError = result.content;
+        continue;
+      }
+
+      pool.markSuccess(name, latencyMs);
+      if (typeof inspectContent !== "function") {
         return { ok: true, content: result.content, provider: name };
       }
 
-      pool.markFailed(name);
-      lastError = result.content;
+      const inspected = inspectContent(result.content);
+      if (inspected?.ok) {
+        return { ok: true, data: inspected.data, provider: name };
+      }
+
+      semanticFailure = {
+        ok: false,
+        reason: inspected?.reason ?? "validation_failed",
+        provider: name,
+        ...(inspected?.reason === "invalid_json" ? { raw: result.content } : {}),
+        ...(Number.isFinite(inspected?.confidence) ? { confidence: inspected.confidence } : {})
+      };
     }
 
+    if (semanticFailure) return semanticFailure;
     return { ok: false, content: lastError };
   }
 
@@ -273,11 +305,15 @@ export function Agent(ctx = {}) {
     if (!pool || pool.size() === 0) return "云露分析没做成：没有可用的 AI 模型。";
 
     const prompt = Build_Diagnosis_Prompt(promptConfig.system, operationName, error, context);
-    const outcome = await invokePool(
-      pool,
-      (provider, model) => provider.buildBody(model, promptConfig, prompt),
-      { timeoutMs: Oracle_Timeout_Cap_Ms },
-      Hades
+    const outcome = await Run_Llm_Scheduled(
+      { channel: "llm_agent", priority: "P2", kind: "oracle_consult" },
+      () =>
+        invokePool(
+          pool,
+          (provider, model) => provider.buildBody(model, promptConfig, prompt),
+          { timeoutMs: Oracle_Timeout_Cap_Ms },
+          Hades
+        )
     );
 
     if (outcome.ok) {
@@ -320,17 +356,61 @@ export function Agent(ctx = {}) {
 
       const callOptions = {
         timeoutMs: options.timeoutMs ?? spec.timeoutMs ?? Intent_Timeout_Default_Ms,
-        timeoutCapMs: options.timeoutCapMs ?? spec.timeoutCapMs ?? Oracle_Timeout_Cap_Ms
+        timeoutCapMs: options.timeoutCapMs ?? spec.timeoutCapMs ?? Oracle_Timeout_Cap_Ms,
+        maxProviderAttempts: options.maxProviderAttempts ?? spec.maxProviderAttempts
       };
 
-      const outcome = await invokePool(
-        pool,
-        (provider, model) => provider.buildBody(model, {}, userPrompt, bodyOptions),
-        callOptions,
-        Hades
+      const Inspect_Content = (content) => {
+        const expectsJson = (options.responseType ?? spec.responseType) === "json";
+        const parsedRaw = expectsJson ? Extract_Json_Payload(content) : Strip_Think_Tags(content);
+        if (expectsJson && (!parsedRaw || typeof parsedRaw !== "object")) {
+          return { ok: false, reason: "invalid_json" };
+        }
+
+        const customResult =
+          typeof spec.parse === "function"
+            ? spec.parse(parsedRaw, payload, options)
+            : typeof spec.validate === "function"
+              ? spec.validate(parsedRaw, payload, options)
+              : { ok: true, data: parsedRaw };
+
+        if (!customResult?.ok) {
+          return { ok: false, reason: customResult?.reason ?? "validation_failed" };
+        }
+
+        if (spec.mode === "intent") {
+          const confidence = Number(customResult.data?.confidence ?? 1);
+          const minConfidence = options.confidenceThreshold ?? spec.confidenceThreshold ?? 0.72;
+          if (!Number.isFinite(confidence) || confidence < minConfidence) {
+            return { ok: false, reason: "low_confidence", confidence };
+          }
+        }
+        return { ok: true, data: customResult.data };
+      };
+
+      const outcome = await Run_Llm_Scheduled(
+        {
+          channel: "llm_agent",
+          priority: options.priority ?? "P2",
+          kind: spec.mode || "llm_task",
+          signal: options.signal ?? null
+        },
+        () =>
+          invokePool(
+            pool,
+            (provider, model) => provider.buildBody(model, {}, userPrompt, bodyOptions),
+            callOptions,
+            Hades,
+            Inspect_Content
+          )
       );
 
       if (!outcome.ok) {
+        if (outcome.reason && outcome.reason !== "provider_failed") {
+          breakerFailures = 0;
+          breakerOpenUntil = 0;
+          return outcome;
+        }
         breakerFailures += 1;
         if (breakerFailures >= Task_Breaker_Threshold) {
           breakerOpenUntil = Date.now() + Task_Breaker_Cooldown_Ms;
@@ -341,28 +421,7 @@ export function Agent(ctx = {}) {
 
       breakerFailures = 0;
       breakerOpenUntil = 0;
-
-      const parsedRaw =
-        (options.responseType ?? spec.responseType) === "json"
-          ? Extract_Json_Payload(outcome.content)
-          : Strip_Think_Tags(outcome.content);
-
-      if ((options.responseType ?? spec.responseType) === "json" && (!parsedRaw || typeof parsedRaw !== "object")) {
-        return { ok: false, reason: "invalid_json", raw: outcome.content, provider: outcome.provider };
-      }
-
-      const customResult =
-        typeof spec.parse === "function"
-          ? spec.parse(parsedRaw, payload, options)
-          : typeof spec.validate === "function"
-            ? spec.validate(parsedRaw, payload, options)
-            : { ok: true, data: parsedRaw };
-
-      if (!customResult?.ok) {
-        return { ok: false, reason: customResult?.reason ?? "validation_failed", provider: outcome.provider };
-      }
-
-      const finalResult = { ok: true, data: customResult.data, provider: outcome.provider };
+      const finalResult = { ok: true, data: outcome.data, provider: outcome.provider };
       const ttlMs = options.cacheTtlMs ?? spec.cacheTtlMs ?? Task_Cache_Default_TTL_Ms;
       writeCache(cacheKey, finalResult, ttlMs);
       return finalResult;
@@ -386,6 +445,11 @@ export function Agent(ctx = {}) {
     const text = String(rawText ?? "").trim();
     if (!text) return { ok: false, reason: "empty_input" };
 
+    const { Rank_Intent_Commands, Build_Match_Prompt } = await import("./IntentMatcher.js");
+    const matchResult = Rank_Intent_Commands(text, intentSpec?.commandCandidates ?? [], {
+      limit: options.candidateLimit ?? intentSpec?.candidateLimit,
+      minScore: options.candidateMinScore ?? intentSpec?.candidateMinScore
+    });
     const mergedSpec = {
       ...Builtin_Task_Spec_Table.intent,
       ...intentSpec,
@@ -393,17 +457,20 @@ export function Agent(ctx = {}) {
       responseType: "json"
     };
 
+    const payload = { text, ...(options.context ?? {}) };
+    const basePrompt = typeof mergedSpec.buildPrompt === "function" ? mergedSpec.buildPrompt(payload, options) : text;
+    mergedSpec.buildPrompt = () => Build_Match_Prompt(text, matchResult, basePrompt);
     const scopeKey = mergedSpec.id ? mergedSpec.id + ":" : "intent:";
     const cacheKey = options.cacheKey ?? scopeKey + text.toLowerCase();
-    const res = await executeTask(mergedSpec, { text, ...(options.context ?? {}) }, { ...options, cacheKey });
-    if (!res.ok) return res;
+    const res = await executeTask(mergedSpec, payload, { ...options, cacheKey });
+    if (!res.ok) return { ...res, localMatch: matchResult };
 
     const confidence = Number(res.data?.confidence ?? 1);
     const minConfidence = options.confidenceThreshold ?? mergedSpec.confidenceThreshold ?? 0.72;
     if (!Number.isFinite(confidence) || confidence < minConfidence) {
-      return { ok: false, reason: "low_confidence", confidence, provider: res.provider };
+      return { ok: false, reason: "low_confidence", confidence, provider: res.provider, localMatch: matchResult };
     }
-    return res;
+    return { ...res, localMatch: matchResult };
   }
 
   function registerTask(taskId, taskSpec) {

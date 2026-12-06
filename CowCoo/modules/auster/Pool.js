@@ -1,0 +1,445 @@
+import { Build_Geo_Cache_Key, Build_Weather_Cache_Key } from "./Cache.js";
+import { Weather_Default_Providers } from "./Config.js";
+import { Resolve_Weather_Plan, Weather_Source_Catalog } from "./Rules.js";
+
+const Fail_Threshold = 3;
+const Base_Cooldown_Ms = 60 * 1000;
+const Max_Cooldown_Ms = 15 * 60 * 1000;
+
+export function Classify_Query(rawInput = "") {
+  const trimmed = String(rawInput ?? "").trim();
+  if (!trimmed) return { ok: false, reason: "empty" };
+  const coordMatch = /^\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(trimmed);
+  if (coordMatch) {
+    const lon = Number(coordMatch[1]);
+    const lat = Number(coordMatch[2]);
+    if (!Number.isFinite(lon) || !Number.isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
+      return { ok: false, reason: "invalid_coords" };
+    }
+    return {
+      ok: true,
+      kind: "coords",
+      query: trimmed,
+      lon,
+      lat,
+      locationKey: `${lon.toFixed(4)},${lat.toFixed(4)}`
+    };
+  }
+  const icaoMatch = /^\s*(?:ICAO:([A-Za-z]{4})|([A-Z]{4}))\s*$/.exec(trimmed);
+  if (icaoMatch) {
+    const icao = (icaoMatch[1] || icaoMatch[2]).toUpperCase();
+    return { ok: true, kind: "icao", query: trimmed, icao, locationKey: icao };
+  }
+  return { ok: true, kind: "place", query: trimmed, place: trimmed, locationKey: trimmed.toLowerCase().replace(/\s+/g, " ") };
+}
+
+export function Parse_Retry_After_Ms(headerValue, now = Date.now()) {
+  const raw = String(headerValue ?? "").trim();
+  if (!raw) return 0;
+  if (/^\d+$/.test(raw)) {
+    const sec = Number(raw);
+    return Number.isFinite(sec) && sec > 0 ? Math.min(Max_Cooldown_Ms, sec * 1000) : 0;
+  }
+  const parsed = Date.parse(raw);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.min(Max_Cooldown_Ms, parsed - now));
+}
+
+export function Build_Provider_Matrix(kind, poolMode = "layered", allowedList = Weather_Default_Providers, fields = "basic") {
+  return Resolve_Weather_Plan({ kind }, { Weather_Pool_Mode: poolMode, Weather_Fields: fields }, allowedList).steps.map((step) => step.source);
+}
+
+function Header_Value(headers, name) {
+  if (typeof headers?.get === "function") return headers.get(name) || "";
+  const target = String(name).toLowerCase();
+  const key = Object.keys(headers || {}).find((entry) => entry.toLowerCase() === target);
+  return key ? headers[key] || "" : "";
+}
+
+function isObservationTimePresent(data) {
+  return [data?.sourceTime, data?.localTime].some((value) => /^\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2})?/.test(String(value || "").trim()));
+}
+
+function Weather_Data_Failure(data, fields) {
+  if (fields === "forecast" && (!Array.isArray(data?.days) || data.days.length === 0)) {
+    return { ok: false, miss: true, reason: "forecast_missing" };
+  }
+  if (!Number.isFinite(data?.tempC)) return { ok: false, miss: true, reason: "temperature_missing" };
+  if (fields === "forecast" && !isObservationTimePresent(data)) return { ok: false, miss: true, reason: "observation_time_missing" };
+  return null;
+}
+
+function Matches_Geo_Candidate(label, candidates = []) {
+  const normalize = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g, "");
+  const normalizedLabel = normalize(label);
+  if (!normalizedLabel) return false;
+  return candidates.some((candidate) => {
+    const name = normalize(candidate?.name);
+    const country = normalize(candidate?.country || candidate?.countryCode);
+    const admin = normalize(candidate?.admin1);
+    return Boolean(name && normalizedLabel.includes(name) && ((country && normalizedLabel.includes(country)) || (admin && normalizedLabel.includes(admin))));
+  });
+}
+
+function Failure_Reason(outcome = {}) {
+  if (outcome.reason) return String(outcome.reason);
+  if (outcome.browserNeeded) return "browser_deferred";
+  if (outcome.ambiguous) return "ambiguous";
+  if (outcome.empty204) return "empty_204";
+  if (outcome.miss) return "miss";
+  if (outcome.waf?.blocked) return "waf_blocked";
+  if (outcome.status) return `http_${outcome.status}`;
+  return "request_failed";
+}
+
+export function Create_Pool(ctx = {}) {
+  const { providers, cache, now = Date.now, rand = Math.random } = ctx;
+  const healthMap = new Map();
+  const activeCountMap = new Map();
+  const probeInFlightSet = new Set();
+
+  const State_Of = async (name, cfg) => {
+    let slot = healthMap.get(name);
+    if (!slot) {
+      const persisted = await cache.Get_Provider_State(`provider:${name}`, cfg);
+      slot = {
+        request_key: `provider:${name}`,
+        etag: persisted?.etag || "",
+        last_modified: persisted?.last_modified || "",
+        provider_expires_at: Number(persisted?.provider_expires_at) || 0,
+        fail_count: Number(persisted?.fail_count) || 0,
+        next_retry_at: Number(persisted?.next_retry_at) || 0,
+        disabled: Boolean(persisted?.disabled),
+        last_success_at: Number(persisted?.last_success_at) || 0
+      };
+      healthMap.set(name, slot);
+    }
+    return slot;
+  };
+
+  const Save_State = async (slot, cfg) => {
+    await cache.Save_Provider_State(slot, cfg);
+  };
+
+  const Can_Enter = async (name, cfg) => {
+    const slot = await State_Of(name, cfg);
+    if (slot.disabled) return { allowed: false, probe: false, reason: "disabled" };
+    const ts = now();
+    if (slot.next_retry_at > ts) return { allowed: false, probe: false, reason: "cooldown" };
+    const active = activeCountMap.get(name) || 0;
+    const cap = Math.max(1, Number(cfg?.Weather_Max_Concurrency) || 2);
+    if (active >= cap) return { allowed: false, probe: false, reason: "busy" };
+    const probe = slot.fail_count >= Fail_Threshold;
+    if (probe) {
+      if (probeInFlightSet.has(name)) return { allowed: false, probe: false, reason: "half_open_busy" };
+      probeInFlightSet.add(name);
+    }
+    activeCountMap.set(name, active + 1);
+    return { allowed: true, probe, slot };
+  };
+
+  const Mark_Success = async (name, cfg) => {
+    probeInFlightSet.delete(name);
+    const slot = await State_Of(name, cfg);
+    slot.fail_count = 0;
+    slot.next_retry_at = 0;
+    slot.last_success_at = now();
+    await Save_State(slot, cfg);
+  };
+
+  const Mark_Failure = async (name, cfg, outcome = {}) => {
+    probeInFlightSet.delete(name);
+    const slot = await State_Of(name, cfg);
+    const ts = now();
+    if (outcome.permanentDisable) {
+      slot.disabled = true;
+      slot.fail_count += 1;
+      await Save_State(slot, cfg);
+      return;
+    }
+    const status = Number(outcome.status) || 0;
+    if (status === 304 || status === 400 || status === 404 || outcome.reason === "snapshot_missing" || outcome.empty204 || outcome.miss || outcome.ambiguous || outcome.browserNeeded) return;
+    slot.fail_count += 1;
+    let cooldownMs = 0;
+    if (status === 429) {
+      const ra = Parse_Retry_After_Ms(outcome.waf?.retryAfter, ts);
+      cooldownMs = Math.max(Base_Cooldown_Ms, ra);
+    } else if (status === 401 || status === 403 || outcome.waf?.blocked) {
+      cooldownMs = Base_Cooldown_Ms * Math.pow(2, Math.max(0, slot.fail_count - 1));
+    } else if (slot.fail_count >= Fail_Threshold) {
+      cooldownMs = Base_Cooldown_Ms * Math.pow(2, slot.fail_count - Fail_Threshold);
+    }
+    if (cooldownMs > 0) {
+      const clamped = Math.min(Max_Cooldown_Ms, cooldownMs);
+      const jitter = Math.round(clamped * 0.2 * Math.max(0, Math.min(1, rand())));
+      slot.next_retry_at = ts + Math.min(Max_Cooldown_Ms, clamped + jitter);
+    }
+    await Save_State(slot, cfg);
+  };
+
+  const Query = async (rawLocation, cfg, runtime = {}) => {
+    const options = typeof runtime?.aborted === "boolean" && typeof runtime?.addEventListener === "function" ? { signal: runtime } : runtime || {};
+    const signal = options.signal || null;
+    const fields = String(options.fields ?? cfg.Weather_Fields ?? "basic").trim().toLowerCase();
+    if (fields !== "basic" && fields !== "forecast") throw new TypeError("fields must be basic or forecast");
+    const runtimeCfg = { ...cfg, Weather_Fields: fields };
+    const classified = Classify_Query(rawLocation);
+    if (!classified.ok) return { ok: false, reason: classified.reason, trace: [] };
+    const cacheKey = Build_Weather_Cache_Key({
+      kind: classified.kind,
+      locationKey: classified.locationKey,
+      lon: classified.lon,
+      lat: classified.lat,
+      units: runtimeCfg.Weather_Default_Units,
+      lang: runtimeCfg.Weather_Lang || "zh",
+      fields
+    });
+    const cached = await cache.Get(cacheKey, runtimeCfg);
+    if (cached && !Weather_Data_Failure(cached, fields)) {
+      return { ok: true, cacheHit: true, data: await With_Cache_Age(cached, cacheKey, runtimeCfg), trace: [{ source: "cache", lane: "cache", reason: "fresh", status: "hit", elapsedMs: 0 }] };
+    }
+
+    return cache.Run_Single_Flight(cacheKey, runtimeCfg, async () => {
+      const recheck = await cache.Get(cacheKey, runtimeCfg);
+      if (recheck && !Weather_Data_Failure(recheck, fields)) {
+        return { ok: true, cacheHit: true, data: await With_Cache_Age(recheck, cacheKey, runtimeCfg), trace: [{ source: "cache", lane: "cache", reason: "single_flight", status: "hit", elapsedMs: 0 }] };
+      }
+
+      const plan = Resolve_Weather_Plan(classified, runtimeCfg, runtimeCfg.Weather_Providers);
+      let deadlineAt = now() + (Number(runtimeCfg.Weather_Total_Budget_Ms) || 12000);
+      const queryMeta = {
+        ...classified,
+        fields,
+        cacheConfig: runtimeCfg,
+        units: runtimeCfg.Weather_Default_Units,
+        lang: runtimeCfg.Weather_Lang || "zh"
+      };
+      const trace = [];
+      const laneAttempts = new Map();
+      let browserCandidate = null;
+      let geoAttempted = false;
+      let geoResult = null;
+      let ambiguousCandidates = null;
+      let aborted = false;
+
+      for (const step of plan.steps) {
+        if (signal?.aborted) {
+          aborted = true;
+          trace.push({ ...step, status: "aborted", reason: "aborted", elapsedMs: 0 });
+          break;
+        }
+        const remainingMs = deadlineAt - now();
+        if (remainingMs < 500) {
+          trace.push({ ...step, status: "skipped", reason: "deadline", elapsedMs: 0 });
+          break;
+        }
+        const attempts = laneAttempts.get(step.lane) || 0;
+        if (attempts >= (plan.limits[step.lane] || Number.MAX_SAFE_INTEGER)) {
+          trace.push({ ...step, status: "skipped", reason: "lane_limit", elapsedMs: 0 });
+          continue;
+        }
+        const fn = providers[step.source];
+        if (typeof fn !== "function") {
+          trace.push({ ...step, status: "skipped", reason: "unavailable", elapsedMs: 0 });
+          continue;
+        }
+        const gate = await Can_Enter(step.source, runtimeCfg);
+        if (!gate.allowed) {
+          trace.push({ ...step, status: "skipped", reason: gate.reason, elapsedMs: 0 });
+          continue;
+        }
+
+        const startedAt = now();
+        try {
+          const descriptor = Weather_Source_Catalog[step.source];
+          if (descriptor?.needsGeo && classified.kind === "place" && !queryMeta.geoCandidate) {
+            if (!geoAttempted) {
+              geoAttempted = true;
+              const geoKey = Build_Geo_Cache_Key(classified.place);
+              geoResult = await cache.Get(geoKey, runtimeCfg);
+              if (!geoResult && typeof providers.geocode === "function") {
+                try {
+                  geoResult = await providers.geocode(classified.place, runtimeCfg, signal, deadlineAt - now());
+                  if (geoResult?.resolved) {
+                    await cache.Set(geoKey, geoResult, runtimeCfg.Weather_Geocode_TTL_S, runtimeCfg, { source: "openmeteo-geo", sourceKind: "geo" });
+                  }
+                } catch (error) {
+                  if (signal?.aborted || error?.name === "AbortError") throw error;
+                  geoResult = { resolved: false, reason: "geocode_failed" };
+                }
+              }
+            }
+            if (geoResult?.ambiguous) {
+              ambiguousCandidates = geoResult.candidates || [];
+              queryMeta.geoCandidates = ambiguousCandidates;
+              deadlineAt = Math.min(deadlineAt, now() + (Number(runtimeCfg.Weather_Ambiguous_Budget_Ms) || 4000));
+              trace.push({ ...step, status: "skipped", reason: "ambiguous", elapsedMs: now() - startedAt });
+              await Mark_Failure(step.source, runtimeCfg, { ambiguous: true });
+              continue;
+            }
+            if (!geoResult?.resolved) {
+              trace.push({ ...step, status: "skipped", reason: geoResult?.reason || "geocode_failed", elapsedMs: now() - startedAt });
+              await Mark_Failure(step.source, runtimeCfg, { miss: true });
+              continue;
+            }
+            queryMeta.geoCandidate = geoResult.candidate;
+            queryMeta.label = [geoResult.candidate.country, geoResult.candidate.admin1, geoResult.candidate.name].filter(Boolean).join(" · ");
+            queryMeta.timezone = geoResult.candidate.timezone || null;
+          } else if (descriptor?.lane === "directPage" && classified.kind === "place" && !queryMeta.geoCandidate && typeof providers.geocode === "function") {
+            const geoKey = Build_Geo_Cache_Key(classified.place);
+            const cachedGeo = await cache.Get(geoKey, runtimeCfg);
+            const geoOutcome = cachedGeo ?? await providers.geocode(classified.place, runtimeCfg, signal, deadlineAt - now()).catch(() => null);
+            const candidate = geoOutcome?.resolved ? geoOutcome.candidate : null;
+            if (candidate) {
+              if (!cachedGeo) await cache.Set(geoKey, geoOutcome, runtimeCfg.Weather_Geocode_TTL_S, runtimeCfg, { source: "openmeteo-geo", sourceKind: "geo" });
+              queryMeta.geoCandidate = candidate;
+              queryMeta.timezone = candidate.timezone || null;
+            }
+          }
+
+          laneAttempts.set(step.lane, attempts + 1);
+          const callRemainingMs = Math.max(1, deadlineAt - now());
+          let snapshot = null;
+          if (step.source === "metno" && typeof cache.Get_Snapshot === "function") {
+            snapshot = await cache.Get_Snapshot({
+              provider: step.source,
+              locKey: classified.locationKey,
+              units: runtimeCfg.Weather_Default_Units,
+              lang: runtimeCfg.Weather_Lang || "zh",
+              fields
+            }, runtimeCfg);
+          }
+          const outcome = step.source === "metno"
+            ? await fn(queryMeta, runtimeCfg, signal, callRemainingMs, snapshot)
+            : await fn(queryMeta, runtimeCfg, signal, callRemainingMs, gate.slot);
+          const elapsedMs = now() - startedAt;
+          if (outcome?.browserNeeded && outcome.browser && !browserCandidate) browserCandidate = outcome.browser;
+          const dataFailure = outcome?.ok ? Weather_Data_Failure(outcome.data, fields) : null;
+          const geoMismatch = step.source === "wttr" && outcome?.ok && queryMeta.geoCandidates?.length > 0 && !Matches_Geo_Candidate(outcome.data?.location?.label, queryMeta.geoCandidates);
+          if (outcome?.ok && !dataFailure && !geoMismatch) {
+            await Mark_Success(step.source, runtimeCfg);
+            if (step.source === "metno" && !outcome.notModified && typeof cache.Set_Snapshot === "function") {
+              await cache.Set_Snapshot({
+                provider: step.source,
+                locKey: classified.locationKey,
+                units: runtimeCfg.Weather_Default_Units,
+                lang: runtimeCfg.Weather_Lang || "zh",
+                fields
+              }, {
+                data: outcome.data,
+                etag: Header_Value(outcome.headers, "etag"),
+                lastModified: Header_Value(outcome.headers, "last-modified"),
+                storedAt: now()
+              }, runtimeCfg.Weather_Snapshot_TTL_S, runtimeCfg);
+            }
+            await cache.Set(cacheKey, outcome.data, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+            trace.push({ ...step, reason: outcome.notModified ? "not_modified" : step.reason, status: "success", elapsedMs });
+            return { ok: true, cacheHit: false, conditionalHit: Boolean(outcome.notModified), data: outcome.data, trace };
+          }
+          const failure = geoMismatch ? { ok: false, miss: true, reason: "geo_mismatch" } : dataFailure || outcome || {};
+          await Mark_Failure(step.source, runtimeCfg, failure);
+          trace.push({
+            source: step.source,
+            lane: step.lane,
+            reason: Failure_Reason(failure),
+            status: failure.browserNeeded ? "deferred" : "failed",
+            elapsedMs,
+            ...(Number(failure.status) > 0 ? { httpStatus: Number(failure.status) } : {})
+          });
+        } catch (error) {
+          const elapsedMs = now() - startedAt;
+          if (signal?.aborted || error?.name === "AbortError") {
+            aborted = true;
+            trace.push({ ...step, status: "aborted", reason: "aborted", elapsedMs });
+            break;
+          }
+          const failure = { status: error?.status || 0, waf: error?.waf || null, reason: error?.code || "exception" };
+          await Mark_Failure(step.source, runtimeCfg, failure);
+          trace.push({ ...step, reason: failure.reason, status: "failed", elapsedMs, ...(failure.status ? { httpStatus: failure.status } : {}) });
+        } finally {
+          probeInFlightSet.delete(step.source);
+          activeCountMap.set(step.source, Math.max(0, (activeCountMap.get(step.source) || 1) - 1));
+        }
+      }
+
+      if (!aborted && browserCandidate && runtimeCfg.Weather_Browser_Fallback && typeof providers.browser === "function") {
+        const source = browserCandidate.source;
+        const remainingMs = deadlineAt - now();
+        if (remainingMs >= 3000 && !signal?.aborted) {
+          const gate = await Can_Enter(source, runtimeCfg);
+          if (gate.allowed) {
+            const startedAt = now();
+            try {
+              const outcome = await providers.browser(browserCandidate, runtimeCfg, signal, remainingMs);
+              const elapsedMs = now() - startedAt;
+              const dataFailure = outcome?.ok ? Weather_Data_Failure(outcome.data, fields) : null;
+              if (outcome?.ok && !dataFailure) {
+                await Mark_Success(source, runtimeCfg);
+                await cache.Set(cacheKey, outcome.data, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+                trace.push({ source, lane: "browser", reason: "browser_fallback", status: "success", elapsedMs });
+                return { ok: true, cacheHit: false, browserUsed: true, data: outcome.data, trace };
+              }
+              const failure = dataFailure || outcome || {};
+              await Mark_Failure(source, runtimeCfg, failure);
+              trace.push({ source, lane: "browser", reason: Failure_Reason(failure), status: "failed", elapsedMs });
+            } catch (error) {
+              const elapsedMs = now() - startedAt;
+              if (signal?.aborted || error?.name === "AbortError") {
+                aborted = true;
+                trace.push({ source, lane: "browser", reason: "aborted", status: "aborted", elapsedMs });
+              } else {
+                await Mark_Failure(source, runtimeCfg, { status: error?.status || 0, waf: error?.waf || null });
+                trace.push({ source, lane: "browser", reason: error?.code || "exception", status: "failed", elapsedMs });
+              }
+            } finally {
+              probeInFlightSet.delete(source);
+              activeCountMap.set(source, Math.max(0, (activeCountMap.get(source) || 1) - 1));
+            }
+          } else {
+            trace.push({ source, lane: "browser", reason: gate.reason, status: "skipped", elapsedMs: 0 });
+          }
+        } else {
+          trace.push({ source, lane: "browser", reason: signal?.aborted ? "aborted" : "deadline", status: "skipped", elapsedMs: 0 });
+        }
+      }
+
+      if (aborted || signal?.aborted) return { ok: false, reason: "aborted", query: classified.query, trace };
+      if (ambiguousCandidates?.length) return { ok: false, ambiguous: true, candidates: ambiguousCandidates, query: classified.query, trace };
+      return { ok: false, reason: plan.steps.length ? "all_failed" : "no_provider", query: classified.query, trace };
+    });
+  };
+
+  const With_Cache_Age = async (data, cacheKey, cfg) => {
+    if (typeof cache.Get_Entry !== "function") return data;
+    const entry = await cache.Get_Entry(cacheKey, cfg);
+    if (!entry) return data;
+    const ageS = Math.max(0, Math.round((now() - Number(entry.fetched_at)) / 1000));
+    return { ...data, cacheAgeS: ageS, stale: ageS > Math.max(60, Number(cfg.Weather_Stale_After_S) || 600) };
+  };
+
+  const Health_Snapshot = () => {
+    const out = {};
+    for (const [key, value] of healthMap.entries()) {
+      out[key] = {
+        failCount: value.fail_count,
+        nextRetryAt: value.next_retry_at,
+        disabled: value.disabled,
+        lastSuccessAt: value.last_success_at,
+        active: activeCountMap.get(key) || 0
+      };
+    }
+    return out;
+  };
+
+  return {
+    Query,
+    Health_Snapshot,
+    Clear_Memory: () => {
+      healthMap.clear();
+      activeCountMap.clear();
+      probeInFlightSet.clear();
+    }
+  };
+}
+
+export default { Classify_Query, Parse_Retry_After_Ms, Build_Provider_Matrix, Create_Pool };

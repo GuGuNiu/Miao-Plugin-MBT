@@ -1,3 +1,4 @@
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
 import { Fault_Verdict_Of } from "../infra/Fault_Rules.js";
 
 const Mirror_State_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.MirrorState.v1");
@@ -16,7 +17,7 @@ const Cloudflare_Sig_List = [
   "attention required",
   "cf_chl_prog",
   "_cf_chl_opt",
-  "challenges.cloudflare.com",
+  Unseal_Text(["eN-YeszXYJh4", "4bUrj6rk6xcZ", "N5KmXEEc4tJg"]),
   "turnstile",
   "cf-ray"
 ];
@@ -32,17 +33,19 @@ const Challenge_Sig_List = [
   "verify you are human"
 ];
 
-const Github_Host_Set = new Set([
-  "github.com",
-  "www.github.com",
-  "raw.githubusercontent.com",
-  "avatars.githubusercontent.com",
-  "gist.githubusercontent.com",
-  "codeload.github.com",
-  "objects.githubusercontent.com",
-  "user-images.githubusercontent.com",
-  "github.githubassets.com"
-]);
+const Github_Host_Set = new Set(
+  Unseal_List([
+    ["NJM6BB6o", "YryLjePn"],
+    ["OZ49yQ0w", "bzED_nqd", "B371mw"],
+    ["YcZ_gm7-WKQaq37z", "RCyakBixTfmCu3sv", "vSkDm5lZfDTqoMdQ"],
+    ["QuWFigOWZDM8p0", "GeyzWRHud_mrjQ", "2XvAD7i3JhiLkw"],
+    ["S-xfTjbJgbBs4", "3fGxtcKT8n4PE", "Cfmyadvzm_EA"],
+    ["VPP9c1V0Pq", "-hmiZTAkj3", "FS8k43O6"],
+    ["XfokUsckB54U0H", "Px3GxD3c4axK8e", "SMUrmB5XeBWH-g"],
+    ["ZsGba2Lbwx0IFhHa", "SJ_R9qZpB8JdgFHK", "IOY89rJ9OWpg8dg"],
+    ["b8hsQz5JOLAc", "nJdoNOufkoQK", "zGVZAM86Fg"]
+  ]).map((host) => host.replace(/\/+$/, "").replace(/^https?:\/\//, ""))
+);
 
 function Read_Mirror_State() {
   const existing = globalThis[Mirror_State_Symbol];
@@ -213,7 +216,7 @@ export async function Solve_Waf_Session(options = {}) {
         if (synced.userAgent) session.userAgent = synced.userAgent;
         session.lastSolvedAt = Date.now();
         return { ok: synced.importedCount > 0 || Boolean(synced.userAgent), html, url: page.url() || targetUrl };
-      }, Hades);
+      }, Hades, { priority: "P3", kind: "gitnotice_mirror" });
       if (!outcome?.ok) {
         session.wafCooldownUntil = Date.now() + Waf_Cooldown_Ms;
         return { ok: false, session };

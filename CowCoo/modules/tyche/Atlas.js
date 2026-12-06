@@ -200,8 +200,8 @@ export class Atlas {
 
   async Refresh_Us(options = {}) {
     const limit = Math.max(20, Number(options.limit) || this._Us_Limit);
-    let result = await this._Feed?.Fetch_Us_Universe?.({ limit });
-    if (!result?.ok) result = await this._Feed?.Fetch_Us_Universe_Nasdaq?.({ limit });
+    let result = await this._Feed?.Fetch_Us_Universe?.({ limit, signal: options.signal });
+    if (!result?.ok) result = await this._Feed?.Fetch_Us_Universe_Nasdaq?.({ limit, signal: options.signal });
     if (!result?.ok) return null;
     const previousMap = this._Record_Map.get("us")?.codeMap ?? new Map();
     const codeMap = new Map();
@@ -211,8 +211,10 @@ export class Atlas {
     for (const item of result.instrumentList) {
       const code = String(item.code || "").toUpperCase();
       if (!code || codeMap.has(code)) continue;
-      const sector = String(item.sector ?? "").trim() || String(previousMap.get(code)?.sector ?? "").trim() || Other_Sector_Label;
-      const instrument = { ...item, code, nameEn: item.nameEn || item.name, sector };
+      const prev = previousMap.get(code);
+      const name = String(item.name ?? "").trim() || String(prev?.name ?? "").trim();
+      const sector = String(item.sector ?? "").trim() || String(prev?.sector ?? "").trim() || Other_Sector_Label;
+      const instrument = { ...item, code, name, nameEn: item.nameEn || prev?.nameEn || name, sector };
       codeMap.set(code, instrument);
       if (instrument.name) nameMap.set(instrument.name, instrument);
       sectorCounter.set(sector, (sectorCounter.get(sector) ?? 0) + 1);
@@ -229,7 +231,7 @@ export class Atlas {
 
   async Refresh_Hk(options = {}) {
     const limit = Math.max(20, Number(options.limit) || this._Us_Limit);
-    const result = await this._Feed?.Fetch_Hk_Universe?.({ limit });
+    const result = await this._Feed?.Fetch_Hk_Universe?.({ limit, signal: options.signal });
     if (!result?.ok) return null;
     const previousMap = this._Record_Map.get("hk")?.codeMap ?? new Map();
     const codeMap = new Map();
@@ -239,8 +241,10 @@ export class Atlas {
     for (const item of result.instrumentList) {
       const code = String(item.code || "");
       if (!code || codeMap.has(code)) continue;
-      const sector = String(item.sector ?? "").trim() || String(previousMap.get(code)?.sector ?? "").trim() || Other_Sector_Label;
-      const instrument = { ...item, code, sector };
+      const prev = previousMap.get(code);
+      const name = String(item.name ?? "").trim() || String(prev?.name ?? "").trim();
+      const sector = String(item.sector ?? "").trim() || String(prev?.sector ?? "").trim() || Other_Sector_Label;
+      const instrument = { ...item, code, name, sector };
       codeMap.set(code, instrument);
       if (instrument.name) nameMap.set(instrument.name, instrument);
       sectorCounter.set(sector, (sectorCounter.get(sector) ?? 0) + 1);

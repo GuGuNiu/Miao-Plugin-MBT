@@ -96,7 +96,6 @@ export function RawProbe(ctx = {}) {
     rows.sort((a, b) => Number(b.rawOk) - Number(a.rawOk) || b.rawBps - a.rawBps || a.priority - b.priority);
 
     if (rows.length > 0 && rows.every((r) => !r.rawOk)) {
-      Hades.W(`直连通道探测全部失败 (节点 ${rows.length} 个 · 样本 ${Math.floor(probeBytes / 1024 / 1024)}MB)`);
     }
 
     if (cacheTtlMs > 0 && rows.some((r) => r.rawOk)) {

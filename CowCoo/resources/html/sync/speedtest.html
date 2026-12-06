@@ -274,17 +274,42 @@
 
         
         .abyss-version-badge {
+            --version-accent: #0d9488;
+            --version-deep: #115e59;
+            --version-soft: #ccfbf1;
+            display: inline-flex;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 rgba(20, 184, 166, 0.18);
+            color: var(--version-deep);
             font-family: 'Orbitron', sans-serif;
             font-size: 9px;
             font-weight: 800;
-            color: #091318;
-            background: linear-gradient(90deg, #43d8b8 0%, #34d399 100%);
-            padding: 2px 7px;
-            border-radius: 99px;
-            letter-spacing: 0.4px;
-            line-height: 1.2;
+            letter-spacing: 0.6px;
+            line-height: 19px;
+            white-space: nowrap;
             text-shadow: none;
-            box-shadow: 0 0 8px rgba(67, 216, 184, 0.4);
+        }
+
+        .abyss-version-badge::before {
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: none;
         }
 
         .abyss-status-line {
@@ -1185,7 +1210,7 @@
                                 <div class="abyss-tag">UNIT_ID：NETWORK-SPEEDTEST</div>
                                 <h1 class="abyss-main-title">
                                     <span>网络测速报告</span>
-                                    <span class="abyss-version-badge">v{{ Version }}</span>
+                                    <span class="abyss-version-badge">{{ Version }}</span>
                                 </h1>
                                 <div class="abyss-status-line"></div>
                             </div>

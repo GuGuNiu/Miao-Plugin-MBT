@@ -1,0 +1,514 @@
+import { Unseal_Text } from "../infra/Calypso.js";
+
+const Wttr_Host_Label = Unseal_Text(["O5y0SL", "fDq0fY"]);
+const OpenMeteo_Label = Unseal_Text(["N5BaP7KBZ", "vPEbb-s5H", "y74dCLR2A"]);
+
+const Round_1 = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.round(num * 10) / 10 : null;
+};
+
+const Num_Or_Null = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const Wmo_Code_Table = Object.freeze({
+  0: "晴",
+  1: "大部晴朗",
+  2: "多云",
+  3: "阴",
+  45: "雾",
+  48: "冻雾",
+  51: "毛毛雨",
+  53: "小毛毛雨",
+  55: "浓毛毛雨",
+  56: "轻冻毛毛雨",
+  57: "冻毛毛雨",
+  61: "小雨",
+  63: "中雨",
+  65: "大雨",
+  66: "轻冻雨",
+  67: "冻雨",
+  71: "小雪",
+  73: "中雪",
+  75: "大雪",
+  77: "米雪",
+  80: "阵雨",
+  81: "中阵雨",
+  82: "强阵雨",
+  85: "小阵雪",
+  86: "大阵雪",
+  95: "雷暴",
+  96: "雷暴伴冰雹",
+  99: "强雷暴伴冰雹"
+});
+
+const Wwo_Code_Table = Object.freeze({
+  113: "晴",
+  116: "局部多云",
+  119: "多云",
+  122: "阴",
+  143: "轻雾",
+  176: "零星小雨",
+  179: "零星雨夹雪",
+  182: "零星冻雨",
+  185: "零星冰毛毛雨",
+  200: "局地雷阵雨",
+  227: "吹雪",
+  230: "暴风雪",
+  248: "雾",
+  260: "冻雾",
+  263: "零星毛毛雨",
+  266: "毛毛雨",
+  281: "冻毛毛雨",
+  284: "强冻毛毛雨",
+  293: "间歇小雨",
+  296: "小雨",
+  299: "间歇中雨",
+  302: "中雨",
+  305: "间歇大雨",
+  308: "大雨",
+  311: "轻冻雨",
+  314: "冻雨",
+  317: "轻雨夹雪",
+  320: "雨夹雪",
+  323: "零星小雪",
+  326: "小雪",
+  329: "零星中雪",
+  332: "中雪",
+  335: "零星大雪",
+  338: "大雪",
+  350: "冰粒",
+  353: "小阵雨",
+  356: "中到大阵雨",
+  359: "暴雨",
+  362: "小阵雨夹雪",
+  365: "中到大雨夹雪",
+  368: "小阵雪",
+  371: "中到大阵雪",
+  374: "轻冰粒阵雨",
+  377: "强冰粒阵雨",
+  386: "零星小雨伴雷电",
+  389: "中到大雨伴雷电",
+  392: "零星小雪伴雷电",
+  395: "大雪伴雷电"
+});
+
+const Beaufort_Mps_Table = Object.freeze([0.2, 1.0, 2.5, 4.4, 6.7, 9.3, 12.3, 15.5, 18.9, 22.6, 26.5, 30.6, 34.0]);
+
+export function Map_Wmo_Code(code) {
+  const key = Num_Or_Null(code);
+  if (key === null) return "原因还不清楚";
+  return Wmo_Code_Table[key] ?? `天气编码 ${key}`;
+}
+
+export function Map_Wwo_Code(code) {
+  const key = Num_Or_Null(code);
+  if (key === null) return "原因还不清楚";
+  return Wwo_Code_Table[key] ?? `WWO ${key}`;
+}
+
+export function Map_Bing_Condition(text) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return null;
+  const rules = [
+    [/thunder|雷/i, "雷暴"],
+    [/heavy\s*rain|暴雨|大雨/i, "大雨"],
+    [/shower|阵雨/i, "阵雨"],
+    [/rain|drizzle|小雨|中雨|雨/i, "雨"],
+    [/snow|flurr|雪/i, "雪"],
+    [/fog|mist|haze|雾|霾/i, "雾/霾"],
+    [/overcast|阴/i, "阴"],
+    [/partly\s*cloudy|mostly\s*cloudy|cloudy|多云/i, "多云"],
+    [/mostly\s*sunny|partly\s*sunny|clear|sunny|晴/i, "晴"]
+  ];
+  if (/[\u4e00-\u9fa5]/.test(raw) && raw.length <= 16) return raw;
+  for (const [pat, label] of rules) {
+    if (pat.test(raw)) return label;
+  }
+  return raw.slice(0, 24);
+}
+
+export function Map_Metar_Condition(rawOb = "", wxString = "", coverText = "") {
+  const wx = String(wxString || "").trim().toUpperCase();
+  if (wx) {
+    if (wx.includes("TS")) return "雷暴";
+    if (wx.includes("SN")) return "雪";
+    if (wx.includes("FZRA") || wx.includes("FZDZ")) return "冻雨";
+    if (wx.includes("SHRA")) return "阵雨";
+    if (wx.includes("RA") || wx.includes("DZ")) return "雨";
+    if (wx.includes("FG")) return "雾";
+    if (wx.includes("BR") || wx.includes("HZ")) return "轻雾/霾";
+  }
+  const cover = String(coverText || rawOb || "").toUpperCase();
+  if (/\bOVC\b/.test(cover)) return "阴";
+  if (/\bBKN\b/.test(cover)) return "多云";
+  if (/\bSCT\b/.test(cover)) return "疏云";
+  if (/\b(FEW|CLR|SKC|CAVOK)\b/.test(cover)) return "晴";
+  return null;
+}
+
+export function Temp_To_C(value, unit = "C") {
+  const num = Num_Or_Null(value);
+  if (num === null) return null;
+  const u = String(unit || "C").trim().toUpperCase();
+  if (u === "F" || u === "°F" || u === "FAHRENHEIT") return Round_1(((num - 32) * 5) / 9);
+  return Round_1(num);
+}
+
+export function Wind_To_Mps(value, unit = "m/s") {
+  if (typeof value === "string") {
+    const scaleMatch = /(\d+)\s*级/.exec(value);
+    if (scaleMatch) {
+      const idx = Math.max(0, Math.min(12, Number(scaleMatch[1])));
+      return Beaufort_Mps_Table[idx];
+    }
+    const inlineMatch = /(-?\d+(?:\.\d+)?)\s*(m\/s|mps|km\/h|kmh|mph|knots?|kts?)/i.exec(value);
+    if (inlineMatch) return Wind_To_Mps(Number(inlineMatch[1]), inlineMatch[2]);
+  }
+  const num = Num_Or_Null(value);
+  if (num === null || num < 0) return null;
+  const u = String(unit || "m/s").trim().toLowerCase();
+  if (u === "m/s" || u === "mps") return Round_1(num);
+  if (u === "km/h" || u === "kmh" || u === "kph") return Round_1(num / 3.6);
+  if (u === "mph") return Round_1(num * 0.44704);
+  if (u === "kt" || u === "kts" || u === "knot" || u === "knots") return Round_1(num * 0.514444);
+  return null;
+}
+
+export function Magnus_Humidity(tempC, dewpointC) {
+  const t = Num_Or_Null(tempC);
+  const td = Num_Or_Null(dewpointC);
+  if (t === null || td === null) return null;
+  const a = 17.625;
+  const b = 243.04;
+  const rh = 100 * (Math.exp((a * td) / (b + td)) / Math.exp((a * t) / (b + t)));
+  if (!Number.isFinite(rh)) return null;
+  return Math.max(0, Math.min(100, Math.round(rh)));
+}
+
+export function Parse_Wind_Direction(value) {
+  if (value === null || value === undefined || value === "") return { dir: null, note: null };
+  const text = String(value).trim().toUpperCase();
+  if (text === "VRB" || text === "VARIABLE") return { dir: null, note: "VRB" };
+  const num = Number(text);
+  if (Number.isFinite(num) && num >= 0 && num <= 360) return { dir: Math.round(num), note: null };
+  const compass = {
+    N: 0, 东北偏北: 23, NNE: 23, NE: 45, 东北: 45, ENE: 68,
+    E: 90, 东: 90, ESE: 113, SE: 135, 东南: 135, SSE: 158,
+    S: 180, 南: 180, SSW: 203, SW: 225, 西南: 225, WSW: 248,
+    W: 270, 西: 270, WNW: 293, NW: 315, 西北: 315, NNW: 338, 北: 0
+  };
+  if (Object.hasOwn(compass, text)) return { dir: compass[text], note: text };
+  if (Object.hasOwn(compass, String(value).trim())) return { dir: compass[String(value).trim()], note: String(value).trim() };
+  return { dir: null, note: String(value).trim().slice(0, 16) || null };
+}
+
+export function Build_Weather_Day(fields = {}) {
+  const date = fields.date ? String(fields.date).trim() : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const tempHighC = Round_1(fields.tempHighC);
+  const tempLowC = Round_1(fields.tempLowC);
+  const conditionDay = fields.conditionDay ? String(fields.conditionDay) : null;
+  const conditionNight = fields.conditionNight ? String(fields.conditionNight) : null;
+  if ([tempHighC, tempLowC, conditionDay, conditionNight].every((value) => value === null)) return null;
+  const precipitationProbability = Num_Or_Null(fields.precipitationProbability);
+  const precipitationMm = Round_1(fields.precipitationMm);
+  const windSpeedMps = Round_1(fields.windSpeedMps);
+  const windDir = Num_Or_Null(fields.windDir);
+  const windDirNote = fields.windDirNote ? String(fields.windDirNote) : null;
+  return { date, tempHighC, tempLowC, conditionDay, conditionNight, precipitationProbability, precipitationMm, windSpeedMps, windDir, windDirNote };
+}
+
+export function Build_Weather_Payload(fields = {}) {
+  const precip = fields.precipitation || {};
+  const amount = Num_Or_Null(precip.amountMm);
+  const interval = Num_Or_Null(precip.intervalMin);
+  const intensity = interval !== null && interval > 0 && precip.allowIntensity === true && amount !== null ? Round_1((amount * 60) / interval) : Num_Or_Null(precip.intensityMmH);
+  const state = precip.state || (amount === null ? "unknown" : amount > 0 ? "rain" : "none");
+  const hum = Num_Or_Null(fields.humidity);
+  return {
+    schemaVersion: 2,
+    location: {
+      query: String(fields.location?.query ?? ""),
+      label: String(fields.location?.label ?? ""),
+      lat: Num_Or_Null(fields.location?.lat),
+      lon: Num_Or_Null(fields.location?.lon),
+      timezone: fields.location?.timezone ? String(fields.location.timezone) : null,
+      source: String(fields.location?.source ?? "")
+    },
+    localTime: fields.localTime ? String(fields.localTime) : null,
+    sourceTime: fields.sourceTime ? String(fields.sourceTime) : null,
+    sourceKind: fields.sourceKind === "observation" || fields.sourceKind === "model" ? fields.sourceKind : "mixed",
+    source: String(fields.source ?? ""),
+    tempC: Round_1(fields.tempC),
+    feelsLikeC: Round_1(fields.feelsLikeC),
+    humidity: hum !== null ? Math.max(0, Math.min(100, Math.round(hum))) : null,
+    windSpeedMps: Round_1(fields.windSpeedMps),
+    windDir: Num_Or_Null(fields.windDir),
+    windDirNote: fields.windDirNote ? String(fields.windDirNote) : null,
+    condition: fields.condition ? String(fields.condition) : null,
+    precipitation: {
+      state,
+      intervalMin: interval,
+      amountMm: amount,
+      intensityMmH: intensity,
+      probability: Num_Or_Null(precip.probability)
+    },
+    days: Array.isArray(fields.days) ? fields.days.map((day) => Build_Weather_Day(day)).filter(Boolean).slice(0, 15) : [],
+    attribution: Array.isArray(fields.attribution) ? fields.attribution.map(String) : [],
+    stale: false
+  };
+}
+
+function Normalize_OpenMeteo_Days(daily = {}) {
+  if (!Array.isArray(daily.time)) return [];
+  return daily.time.slice(0, 15).map((date, index) => {
+    const weatherCode = Num_Or_Null(daily.weather_code?.[index]);
+    const dirInfo = Parse_Wind_Direction(daily.wind_direction_10m_dominant?.[index]);
+    return {
+      date,
+      tempHighC: daily.temperature_2m_max?.[index],
+      tempLowC: daily.temperature_2m_min?.[index],
+      conditionDay: weatherCode === null ? null : Map_Wmo_Code(weatherCode),
+      conditionNight: null,
+      precipitationProbability: daily.precipitation_probability_max?.[index],
+      precipitationMm: daily.precipitation_sum?.[index],
+      windSpeedMps: Wind_To_Mps(daily.wind_speed_10m_max?.[index], "m/s"),
+      windDir: dirInfo.dir,
+      windDirNote: dirInfo.note
+    };
+  });
+}
+
+export function Normalize_OpenMeteo(data, queryMeta = {}) {
+  const cur = data?.current;
+  if (!cur || Num_Or_Null(cur.temperature_2m) === null) return null;
+  const intervalS = Num_Or_Null(cur.interval);
+  const intervalMin = intervalS !== null && intervalS > 0 ? Math.round(intervalS / 60) : null;
+  const precipAmount = Num_Or_Null(cur.precipitation);
+  const rainAmount = Num_Or_Null(cur.rain);
+  const amountMm = precipAmount !== null ? precipAmount : rainAmount;
+  const dirInfo = Parse_Wind_Direction(cur.wind_direction_10m);
+  return Build_Weather_Payload({
+    location: {
+      query: queryMeta.query || "",
+      label: queryMeta.label || `${data.latitude ?? ""},${data.longitude ?? ""}`,
+      lat: Num_Or_Null(data.latitude ?? queryMeta.lat),
+      lon: Num_Or_Null(data.longitude ?? queryMeta.lon),
+      timezone: data.timezone || queryMeta.timezone || null,
+      source: queryMeta.geoSource || "open-meteo"
+    },
+    localTime: cur.time || null,
+    sourceTime: cur.time || null,
+    sourceKind: "model",
+    source: "openmeteo",
+    tempC: cur.temperature_2m,
+    feelsLikeC: cur.apparent_temperature,
+    humidity: cur.relative_humidity_2m,
+    windSpeedMps: Wind_To_Mps(cur.wind_speed_10m, "m/s"),
+    windDir: dirInfo.dir,
+    windDirNote: dirInfo.note,
+    condition: Map_Wmo_Code(cur.weather_code),
+    precipitation: {
+      state: amountMm === null ? "unknown" : amountMm > 0 ? "rain" : "none",
+      intervalMin,
+      amountMm,
+      intensityMmH: null,
+      probability: null
+    },
+    days: queryMeta.fields === "forecast" ? Normalize_OpenMeteo_Days(data.daily) : [],
+    attribution: [`Weather data by ${OpenMeteo_Label} (CC BY 4.0)`]
+  });
+}
+
+function Wttr_Hour_At(hourly = [], target = "1200") {
+  return hourly.find((hour) => String(hour?.time ?? "").padStart(4, "0") === target) ?? hourly[Math.min(hourly.length - 1, 4)] ?? null;
+}
+
+function Wttr_Condition(hour) {
+  if (!hour) return null;
+  const langDesc = hour.lang_zh?.[0]?.value || hour["lang_zh-cn"]?.[0]?.value || hour.weatherDesc?.[0]?.value || "";
+  return langDesc || Map_Wwo_Code(hour.weatherCode);
+}
+
+function Normalize_Wttr_Days(weather = []) {
+  if (!Array.isArray(weather)) return [];
+  return weather.slice(0, 15).map((day) => {
+    const hourly = Array.isArray(day?.hourly) ? day.hourly : [];
+    const noon = Wttr_Hour_At(hourly, "1200");
+    const night = Wttr_Hour_At(hourly, "0");
+    const probabilities = hourly.map((hour) => Num_Or_Null(hour?.chanceofrain)).filter((value) => value !== null);
+    const precipValues = hourly.map((hour) => Num_Or_Null(hour?.precipMM)).filter((value) => value !== null);
+    const windValues = hourly.map((hour) => Wind_To_Mps(hour?.windspeedKmph, "km/h")).filter((value) => value !== null);
+    const dirInfo = Parse_Wind_Direction(noon?.winddirDegree ?? noon?.winddir16Point);
+    return {
+      date: day?.date,
+      tempHighC: day?.maxtempC,
+      tempLowC: day?.mintempC,
+      conditionDay: Wttr_Condition(noon),
+      conditionNight: Wttr_Condition(night),
+      precipitationProbability: probabilities.length ? Math.max(...probabilities) : null,
+      precipitationMm: precipValues.length ? precipValues.reduce((sum, value) => sum + value, 0) : null,
+      windSpeedMps: windValues.length ? Math.max(...windValues) : null,
+      windDir: dirInfo.dir,
+      windDirNote: dirInfo.note
+    };
+  });
+}
+
+export function Normalize_Wttr(data, queryMeta = {}) {
+  const cur = Array.isArray(data?.current_condition) ? data.current_condition[0] : null;
+  if (!cur || Num_Or_Null(cur.temp_C) === null) return null;
+  const area = Array.isArray(data?.nearest_area) ? data.nearest_area[0] : null;
+  const areaName = area?.areaName?.[0]?.value || "";
+  const country = area?.country?.[0]?.value || "";
+  const label = queryMeta.label || [areaName, country].filter(Boolean).join(", ") || queryMeta.query || "";
+  const langDesc = cur.lang_zh?.[0]?.value || cur["lang_zh-cn"]?.[0]?.value || "";
+  const wwoDesc = Map_Wwo_Code(cur.weatherCode);
+  const condition = langDesc || wwoDesc;
+  const dirInfo = Parse_Wind_Direction(cur.winddirDegree ?? cur.winddir16Point);
+  const precip = Num_Or_Null(cur.precipMM);
+  return Build_Weather_Payload({
+    location: {
+      query: queryMeta.query || "",
+      label,
+      lat: Num_Or_Null(area?.latitude ?? queryMeta.lat),
+      lon: Num_Or_Null(area?.longitude ?? queryMeta.lon),
+      timezone: null,
+      source: "wttr"
+    },
+    localTime: cur.localObsDateTime || null,
+    sourceTime: cur.observation_time || cur.localObsDateTime || null,
+    sourceKind: "mixed",
+    source: "wttr",
+    tempC: cur.temp_C,
+    feelsLikeC: cur.FeelsLikeC,
+    humidity: cur.humidity,
+    windSpeedMps: Wind_To_Mps(cur.windspeedKmph, "km/h"),
+    windDir: dirInfo.dir,
+    windDirNote: dirInfo.note,
+    condition,
+    precipitation: {
+      state: precip === null ? "unknown" : precip > 0 ? "rain" : "none",
+      intervalMin: null,
+      amountMm: precip,
+      intensityMmH: null,
+      probability: null
+    },
+    days: queryMeta.fields === "forecast" ? Normalize_Wttr_Days(data.weather) : [],
+    attribution: [`Weather data via ${Wttr_Host_Label}`]
+  });
+}
+
+export function Normalize_Noaa_Metar(rows, queryMeta = {}) {
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  const tempC = Num_Or_Null(row?.temp);
+  if (!row || tempC === null) return null;
+  const dewpC = Num_Or_Null(row.dewp);
+  const dirInfo = Parse_Wind_Direction(row.wdir);
+  const windSpeedMps = Wind_To_Mps(row.wspd, "knots");
+  const humidity = Magnus_Humidity(tempC, dewpC);
+  const condition = Map_Metar_Condition(row.rawOb, row.wxString, row.cover) || "实况观测";
+  const label = row.name ? `${row.icaoId || queryMeta.query || ""} · ${row.name}` : String(row.icaoId || queryMeta.query || "").toUpperCase();
+  const obsTime = Num_Or_Null(row.obsTime);
+  const reportTime = row.reportTime || (obsTime !== null ? new Date(obsTime * 1000).toISOString() : null);
+  return Build_Weather_Payload({
+    location: {
+      query: queryMeta.query || "",
+      label,
+      lat: Num_Or_Null(row.lat),
+      lon: Num_Or_Null(row.lon),
+      timezone: null,
+      source: "noaa-metar"
+    },
+    localTime: null,
+    sourceTime: reportTime,
+    sourceKind: "observation",
+    source: "noaa",
+    tempC,
+    feelsLikeC: null,
+    humidity,
+    windSpeedMps,
+    windDir: dirInfo.dir,
+    windDirNote: dirInfo.note,
+    condition,
+    precipitation: {
+      state: "unknown",
+      intervalMin: null,
+      amountMm: null,
+      intensityMmH: null,
+      probability: null
+    },
+    attribution: ["Aviation METAR via NOAA Aviation Weather"]
+  });
+}
+
+function Normalize_Search_Card(card, queryMeta = {}, source = "bing") {
+  const rawTemp = Num_Or_Null(card?.tempValue);
+  if (!card || !card.locationLabel || rawTemp === null) return null;
+  const tempC = Temp_To_C(rawTemp, card.tempUnit || "C");
+  if (tempC === null) return null;
+  const sourceName = source === "baidu" ? "baidu" : "bing";
+  const sourceLabel = sourceName === "baidu" ? "Baidu" : "Bing";
+  const windMps = Wind_To_Mps(card.windValue ?? card.windText, card.windUnit || "m/s");
+  const dirInfo = Parse_Wind_Direction(card.windDir);
+  return Build_Weather_Payload({
+    location: {
+      query: queryMeta.query || "",
+      label: card.locationLabel,
+      lat: null,
+      lon: null,
+      timezone: null,
+      source: sourceName + "-serp"
+    },
+    localTime: card.observedAt || null,
+    sourceTime: card.observedAt || null,
+    sourceKind: "mixed",
+    source: sourceName,
+    tempC,
+    feelsLikeC: card.feelsLikeValue !== undefined && card.feelsLikeValue !== null ? Temp_To_C(card.feelsLikeValue, card.tempUnit || "C") : null,
+    humidity: card.humidity,
+    windSpeedMps: windMps,
+    windDir: dirInfo.dir,
+    windDirNote: dirInfo.note,
+    condition: Map_Bing_Condition(card.conditionText),
+    precipitation: {
+      state: Num_Or_Null(card.precipProb) !== null && Number(card.precipProb) > 0 ? "possible" : "unknown",
+      intervalMin: null,
+      amountMm: null,
+      intensityMmH: null,
+      probability: Num_Or_Null(card.precipProb)
+    },
+    attribution: ["Weather data via " + sourceLabel + " Search"]
+  });
+}
+
+export function Normalize_Bing_Card(card, queryMeta = {}) {
+  return Normalize_Search_Card(card, queryMeta, "bing");
+}
+
+export function Normalize_Baidu_Card(card, queryMeta = {}) {
+  return Normalize_Search_Card(card, queryMeta, "baidu");
+}
+
+export default {
+  Map_Wmo_Code,
+  Map_Wwo_Code,
+  Map_Bing_Condition,
+  Map_Metar_Condition,
+  Temp_To_C,
+  Wind_To_Mps,
+  Magnus_Humidity,
+  Parse_Wind_Direction,
+  Build_Weather_Payload,
+  Build_Weather_Day,
+  Normalize_OpenMeteo,
+  Normalize_Wttr,
+  Normalize_Noaa_Metar,
+  Normalize_Bing_Card,
+  Normalize_Baidu_Card
+};

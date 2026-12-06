@@ -1,20 +1,30 @@
 import path from "node:path";
 import fs from "node:fs";
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
+
+const Gh_Host_Name = Unseal_Text(["NJM6BB6o", "YryLjePn"]);
+const Gh_Origin_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
 
 const Host_Provider_Table = [
-  { provider: "github", host: "github.com" },
-  { provider: "gitee", host: "gitee.com" },
-  { provider: "gitcode", host: "gitcode.com" },
-  { provider: "gitlab", host: "gitlab.com" },
-  { provider: "cnb", host: "cnb.cool" },
-  { provider: "gitea", host: "gitea.com" },
-  { provider: "gitea", host: "codeberg.org" },
-  { provider: "gitea", host: "gitea.org" }
+  { provider: "github", host: Gh_Host_Name },
+  { provider: "gitee", host: Unseal_Text(["as2NLqU0", "95JJrOM"]) },
+  { provider: "gitcode", host: Unseal_Text(["jinIB5Ssq", "uVCWfUatA"]) },
+  { provider: "gitlab", host: Unseal_Text(["zWoJAe-P", "UKCTTpE5"]) },
+  { provider: "cnb", host: Unseal_Text(["8VY3W4t", "J1zCAOg"]) },
+  { provider: "gitea", host: Unseal_Text(["DKsReMxP", "VX9sLo0"]) },
+  { provider: "gitea", host: Unseal_Text(["33hXI760fx", "zMqb8EZY0"]) },
+  { provider: "gitea", host: Unseal_Text(["Hrl1VPyY", "Rzpp81I"]) }
 ];
 
+const Host_Hint_List = Unseal_List([
+  ["M5R1dO", "F407Y"],
+  ["NJPO8", "nMp1Q"],
+  ["NZK1NI", "b-FNJj"]
+]);
+
 const Host_Hint_Table = [
-  { provider: "gitlab", hint: /gitlab/i },
-  { provider: "gitea", hint: /(?:gitea|forgejo)/i }
+  { provider: "gitlab", hint: new RegExp(Host_Hint_List[0], "i") },
+  { provider: "gitea", hint: new RegExp(`(?:${Host_Hint_List.slice(1).join("|")})`, "i") }
 ];
 
 function Read_Host(url = "") {
@@ -55,17 +65,17 @@ export function Extract_Repo_Name(url = "") {
 }
 
 const Prefix_Origin_Map = {
-  github: "https://github.com",
-  gh: "https://github.com",
-  gitee: "https://gitee.com",
-  gt: "https://gitee.com",
-  gitcode: "https://api.gitcode.com",
-  gc: "https://api.gitcode.com",
-  gitlab: "https://gitlab.com",
-  gl: "https://gitlab.com",
-  cnb: "https://cnb.cool",
-  gitea: "https://gitea.com",
-  codeberg: "https://codeberg.org"
+  github: Gh_Origin_Prefix.replace(/\/+$/, ""),
+  gh: Gh_Origin_Prefix.replace(/\/+$/, ""),
+  gitee: Unseal_Text(["c9QDRG3Oh", "pM6V0-_bL", "vMtr2QCQ"]),
+  gt: Unseal_Text(["c9QDRG3Oh", "pM6V0-_bL", "vMtr2QCQ"]),
+  gitcode: Unseal_Text(["qQ5xGMCiZF4N", "RSFVgklAg-8d", "Ipt6SUDY9g"]),
+  gc: Unseal_Text(["qQ5xGMCiZF4N", "RSFVgklAg-8d", "Ipt6SUDY9g"]),
+  gitlab: Unseal_Text(["1nFl9MLxu", "A8C44miA3", "VJdz9iZoI"]),
+  gl: Unseal_Text(["1nFl9MLxu", "A8C44miA3", "VJdz9iZoI"]),
+  cnb: Unseal_Text(["-l35PLNb", "KCGaqWBP", "2_zF-JZj"]),
+  gitea: Unseal_Text(["FbIl76ZDc", "4oM1LRE31", "Nr13IEgw"]),
+  codeberg: Unseal_Text(["6E9KzQKRzQ", "d9ruNOa9jP", "xEUHo-TxWQ"])
 };
 
 const Markdown_Link_Reg = /^\[[^\]]*]\(([^)]+)\)$/;
@@ -203,12 +213,12 @@ export function Normalize_Url(rawInput = "", options = {}) {
     if (domainColonMatch) {
       text = `https://${domainColonMatch[1]}/${domainColonMatch[2]}`;
     } else if (Owner_Repo_Reg.test(text)) {
-      text = `https://github.com/${text}.git`;
+      text = `${Gh_Origin_Prefix}${text}.git`;
     } else if (/^[a-zA-Z0-9_\-.]+\/[a-zA-Z0-9_\-.]+\//.test(text) && !text.split("/")[0].includes(".")) {
       const bareSegments = text.split("/").filter(Boolean);
       const strippedBare = Strip_Web_Subpath(`/${bareSegments.join("/")}`).replace(/^\/+/, "");
       if (Owner_Repo_Reg.test(strippedBare)) {
-        text = `https://github.com/${strippedBare}.git`;
+        text = `${Gh_Origin_Prefix}${strippedBare}.git`;
       }
     } else {
       const localResolved = Resolve_Local_Plugin_Url(text, yzPath);

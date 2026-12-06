@@ -11,6 +11,27 @@ const Percent_Of = (quote = {}) => {
   return Number.isFinite(value) ? value : 0;
 };
 
+const Lookup_Instrument = (instrumentMap, code) => {
+  if (!instrumentMap || !code) return null;
+  const read = (key) => (instrumentMap instanceof Map ? instrumentMap.get(key) : instrumentMap?.[key]);
+  const direct = read(code);
+  if (direct) return direct;
+  const text = String(code).trim();
+  const bareCn = text.replace(/^(sh|sz|bj)/i, "");
+  if (bareCn !== text) {
+    const hit = read(bareCn);
+    if (hit) return hit;
+  }
+  const bareUs = text.replace(/^us/i, "").toUpperCase();
+  if (bareUs !== text) {
+    const hit = read(bareUs) ?? read("us" + bareUs);
+    if (hit) return hit;
+  }
+  const hkLower = text.toLowerCase();
+  if (hkLower.startsWith("hk")) return read(hkLower) ?? read(hkLower.slice(2));
+  return null;
+};
+
 export class Tree {
   constructor(options = {}) {
     const { sizeBy = "amount", topN = 0, showStopped = false, showUnclassified = false } = options;
@@ -22,10 +43,6 @@ export class Tree {
 
   Build(payload = {}) {
     const { market = "cn", quoteList = [], instrumentMap = null, indexQuote = null, sizeBy = this._SizeBy, topN = this._TopN, showStopped = this._ShowStopped, showUnclassified = this._ShowUnclassified } = payload;
-    const sectorRecordOf = (code) => {
-      const record = instrumentMap instanceof Map ? instrumentMap.get(code) : instrumentMap?.[code];
-      return String(record?.sector ?? "").trim();
-    };
     const groupMap = new Map();
     let stoppedCount = 0;
     let hiddenCount = 0;
@@ -45,10 +62,11 @@ export class Tree {
         stoppedCount += 1;
         if (!showStopped) continue;
       }
-      const sectorName = sectorRecordOf(quote.code);
+      const inst = Lookup_Instrument(instrumentMap, quote.code);
+      const sectorName = String(inst?.sector ?? "").trim();
       const stock = {
         code: quote.code,
-        name: String(quote.name || quote.code || "").trim() || quote.code,
+        name: String(quote.name || inst?.name || quote.code || "").trim() || quote.code,
         pct: Percent_Of(quote),
         value: Math.max(value, 1),
         amount: Number(quote.amount) || 0,
@@ -107,6 +125,8 @@ export class Tree {
     sectorList.sort((left, right) => right.value - left.value);
 
     const indexPct = Number(indexQuote?.pct);
+    const indexPrice = Number(indexQuote?.price);
+    const indexChg = Number(indexQuote?.chg);
     const rootChg = Number.isFinite(indexPct) ? indexPct : totalValue > 0 ? sectorList.reduce((sum, sector) => sum + sector.chg * sector.value, 0) / totalValue : 0;
 
     return {
@@ -125,6 +145,8 @@ export class Tree {
         turnover,
         totalCap,
         indexPct: Number.isFinite(indexPct) ? indexPct : 0,
+        indexPrice: Number.isFinite(indexPrice) && indexPrice > 0 ? indexPrice : 0,
+        indexChg: Number.isFinite(indexChg) ? indexChg : 0,
         indexName: String(indexQuote?.name || ""),
         indexCode: String(indexQuote?.code || ""),
         chg: rootChg

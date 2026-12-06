@@ -2,6 +2,16 @@ import { Aphrodite_Limits, Aphrodite_Site_Config } from "./Config.js";
 import { Rotate_Domain_Execution } from "./Health.js";
 import { Extract_Ouo_Url } from "./Parser.js";
 import { Detect_Waf } from "./Waf.js";
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
+
+const Esc_Host = (host) => String(host).replace(/\./g, "\\.");
+const Ouo_Host_Group = Unseal_List([
+  ["LYpdIO", "R0VzE"],
+  ["LokrxjIz", "FOKahTw"]
+]).map(Esc_Host).join("|");
+const Ouo_Host_Pat = new RegExp(`(?:${Ouo_Host_Group})`, "i");
+const Mediafire_Host_Esc = Esc_Host(Unseal_Text(["L4guIUlApN", "iH8oeLNt6N"]));
+const Mediafire_Direct_Pat = new RegExp(`id=["']downloadButton["'][^>]*href=["'](https?://[^"']+)["']|href=["'](https?://download\\d*\\.${Mediafire_Host_Esc}/[^"']+)["']`, "i");
 
 const Block_Reason_Map = {
   anon_login_required: "requiresLogin",
@@ -142,7 +152,7 @@ export async function Query_Download_Eligibility({
   const resolvedLinks = rawLinks.map((item) => (typeof item === "string" ? item : item?.url || item?.href || "")).filter(Boolean);
   const blockReason = String(payload?.block_reason || "").trim().toLowerCase();
   const mappedFlag = Block_Reason_Map[blockReason] || "";
-  const ouoUrl = resolvedLinks.find((link) => /ouo\.(?:io|press)/i.test(link)) || Extract_Ouo_Url(JSON.stringify(payload || {}));
+  const ouoUrl = resolvedLinks.find((link) => Ouo_Host_Pat.test(link)) || Extract_Ouo_Url(JSON.stringify(payload || {}));
 
   return {
     canDownload: Boolean(payload?.can_download) || resolvedLinks.length > 0,
@@ -168,7 +178,7 @@ export async function Resolve_Ouo_Shortlink(ouoUrl, { Morpheus, Hades, timeoutMs
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         const currentUrl = page.url();
-        if (!/ouo\.(?:io|press)/i.test(currentUrl) && /^https?:\/\//i.test(currentUrl)) {
+        if (!Ouo_Host_Pat.test(currentUrl) && /^https?:\/\//i.test(currentUrl)) {
           return { ok: true, url: currentUrl, reason: "" };
         }
         const clicked = await page.evaluate(() => {
@@ -203,7 +213,7 @@ export async function Resolve_Mediafire_Direct(mediafireUrl, { Hermes, cookieJar
   if (!res?.success || !res.body) {
     return { ok: false, directUrl: "", reason: res?.error?.message || "网盘页面读取没有完成" };
   }
-  const downloadBtnMatch = /id=["']downloadButton["'][^>]*href=["'](https?:\/\/[^"']+)["']|href=["'](https?:\/\/download\d*\.mediafire\.com\/[^"']+)["']/i.exec(res.body);
+  const downloadBtnMatch = Mediafire_Direct_Pat.exec(res.body);
   const directUrl = downloadBtnMatch ? (downloadBtnMatch[1] || downloadBtnMatch[2] || "") : "";
   return directUrl ? { ok: true, directUrl, reason: "" } : { ok: false, directUrl: "", reason: "页面中未提取到网盘直链" };
 }

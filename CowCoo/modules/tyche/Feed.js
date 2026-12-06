@@ -1,12 +1,13 @@
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Zoned_To_Epoch, Local_Parts } from "./Session.js";
 
-const Quote_Host = "https://qt.gtimg.cn/q=";
-const Index_Host = "https://qt.gtimg.cn/q=";
-const Sina_Quote_Host = "https://hq.sinajs.cn/list=";
-const Sina_Kline_Host = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData";
-const Eastmoney_Host = "https://82.push2.eastmoney.com/api/qt/clist/get";
-const Eastmoney_Delay_Host = "https://push2delay.eastmoney.com/api/qt/clist/get";
-const Eastmoney_His_Host = "https://push2his.eastmoney.com/api/qt/clist/get";
+const Quote_Host = Unseal_Text(["yW5LvpmgZ80", "ZXt1bFIuyoh", "_Y0woRvtfF"]);
+const Index_Host = Quote_Host;
+const Sina_Quote_Host = Unseal_Text(["3Xrkwa_PI56ve", "Gt5qaqwMLUCFE", "-J1AVk2_d0Pw"]);
+const Sina_Kline_Host = Unseal_Text(["Se78drPYc3dAU-xSQdV5LVaOfm_BxCYmA31", "EZqb7MNPnOZ9gcUzGtjCYUNnRSptlvNkcBW", "O37WXkylPvcIoXF7O9pSHzNlrHaFO9qaQ"]);
+const Eastmoney_Host = Unseal_Text(["N5CGUksecwfF0CKdU0K0Wf", "u-Gdu7QmDRbhs5Y64jzM4i", "V1R5bk8rXQWnXC1suLzjcQ"]);
+const Eastmoney_Delay_Host = Unseal_Text(["PJsmbUrQpAM7vDFbQTfpsQj", "wSA0CjkXMsQblBDIv1JLnMh", "FLwII_5sYd832ZrGobrOW_"]);
+const Eastmoney_His_Host = Unseal_Text(["Qea23Gzmu43yBLQV4inPbM", "ZyXkUUArT6Pc7vnV1ImvnN", "aT63PlQbCoRHu0Bt-FQlEg"]);
 const Eastmoney_Field_List = "f12,f14,f2,f3,f20,f21,f100";
 const Eastmoney_Market_List = ["m:105+t:6", "m:106+t:6"];
 const Default_Timeout = 8000;
@@ -14,33 +15,35 @@ const Default_Batch = 200;
 const Default_Concurrency = 4;
 const Calendar_Day_Count = 400;
 
-const Cn_Headers = { Referer: "https://finance.qq.com" };
-const Sina_Headers = { Referer: "https://finance.sina.com.cn" };
-const Sw_Headers = { Referer: "https://www.swsresearch.com/" };
-const Eastmoney_Headers = { Referer: "https://quote.eastmoney.com/" };
-const Sina_Industry_Host = "https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php";
-const Sina_Node_Host = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData";
+const Cn_Headers = { Referer: Unseal_Text(["03SHIlZ3xpD", "vLKmHYBeDCb", "gy5WMAzhsg"]) };
+const Sina_Headers = { Referer: Unseal_Text(["2H-uTHyqCtxe6", "5RTdMAnHNTaR_", "kZ6bT_gM5xICc"]) };
+const Sw_Headers = { Referer: Unseal_Text(["S-wRMGtybrG2PB", "Huckt07Pkmy2h8", "hjeHjbJ2Hj-L"]) };
+const Eastmoney_Headers = { Referer: Unseal_Text(["Gb4nkwkKdQD1wV", "OfSVQmx1QdIkfV", "vFl766QhR5Mi"]) };
+const Sina_Industry_Host = Unseal_Text(["50BLtF58AfQDC_0zfMh_W-MgSEP", "HICnvGOhrKP9dWsCdAPDdeuTueQ", "RrjRKeDkdyuBrALnK2hWGu-nu2"]);
+const Sina_Node_Host = Unseal_Text(["7EtIcAGqYVNcTQ5BEJjICKphEg9vOL2Ti6ZbOvdZaALX", "21KvttJryEzpFnEb6NwVw9tnKrA1MoRQUJnPjTVzGvb6", "72Km36lWFNTLoPKCJH1CGCzNJLuCNGAPFotzj1iS6I0"]);
 const Sina_Hs_Node = "hs_a";
 const Sina_Page_Size = 100;
-const Nasdaq_Screener_Host = "https://api.nasdaq.com/api/screener/stocks";
-const Nasdaq_History_Host = "https://api.nasdaq.com/api/quote/";
+const Nasdaq_Screener_Host = Unseal_Text(["Cq0LHDnCBUD8TC79lZP2", "E8Ot0VLDxLsBHswnNA25", "FoNtd8hl6ZE6vOh_gkc"]);
+const Nasdaq_History_Host = Unseal_Text(["BaL3nxFtsr1IduiN", "osQ4du2QEHqjllFF", "6eSWJG2BT4i5Ong"]);
 const KLine_Count_Default = 250;
 const KLine_Day_Default = 240;
 const KLine_Us_Window_List = [1, 1.5, 2];
 const KLine_Us_Attempt = 2;
 const KLine_Us_Timeout_Ms = 60000;
 const KLine_Hk_Timeout_Ms = 20000;
-const Hk_KLine_Host = "https://web.ifzq.gtimg.cn/appstock/app/hkfqkline/get";
+const Hk_KLine_Host = Unseal_Text(["zmmkcXCR5Un3RGAtlTVEXr1M", "s_zVKeHELP8UugU2TinvA9E3", "HB8lN7FzVtggsAWqNL2h553q"]);
 const Clist_Attempt = 4;
 const Clist_Pause_Ms = 1500;
 const Hk_Universe_Query = "m:116+t:3,m:116+t:4";
 const Hk_Universe_Fields = "f12,f14,f20,f21,f100";
-const Sina_Hk_List_Host = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHKStockData";
+const Sina_Hk_List_Host = Unseal_Text(["8VYEmu8Cs_SU-uorCQssBGfmxX8VT6HB9i4U78j47KOw", "uwoSC2y-Go-5f3gfSxN7EQ-QM5x-hCa1N6S-m0YXhxjj", "6Lo3x0ESLkJKYnQ676S5j4kfecYfSyYYOnA7DR-zgBNA"]);
 const Sina_Hk_Node = "qbgg_hk";
 const Sina_Hk_Page_Size = 40;
 const Sina_Hk_Max_Page = 80;
 const Hk_List_Attempt = 3;
-const Nasdaq_Headers = { Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/" };
+const Nasdaq_Headers = { Accept: "application/json, text/plain, */*", Origin: Unseal_Text(["9lGtNVHEbF2", "Ym4Pojkldfx", "e5qswfTY99"]), Referer: Unseal_Text(["-1zSBLiEIj6A", "dvFY_-KKiAve", "obCzYUBkuw"]) };
+const Sw_Current_Base = Unseal_Text(["UPeKJSGIgT6w6dwzFUuXaRiJxc8cWditDzFG", "E3LCriJkbIUpW8t_mc6EERDUrnmSwwhkz3Lh", "_wMGhRxb43llIBaEEFnWAqkQTNQq4C6ifos"]);
+const Sw_Detail_Base = Unseal_Text(["VfKFGwbbGeiKCjSjMrBkw6u76yxEAl0xN7S88kpMDNnG", "50XLdUZwl5xzDGceSwNy3-ANwcCUAVTPkTmVPav4M2Bq", "nUZJ350KAmu5ILCxQp5DdjJMrApkCzS1Qh_3Xg9lBnMn"]);
 
 const Numeric = (value, fallback = 0) => {
   const numeric = Number(String(value ?? "").replace(/[^0-9eE+\-.]/g, ""));
@@ -96,6 +99,41 @@ const Decode_Gbk = (buffer) => {
   } catch {
     return new TextDecoder("utf-8").decode(buffer);
   }
+};
+
+const Sleep_Abortable = (ms, signal = null) => {
+  const waitMs = Math.max(0, Number(ms) || 0);
+  if (waitMs === 0) return Promise.resolve(!signal?.aborted);
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let done = false;
+    let timer = null;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve(ok);
+    };
+    const onAbort = () => finish(false);
+    timer = setTimeout(() => finish(true), waitMs);
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+  });
+};
+
+const Classify_Feed_Error = (res = {}) => {
+  const code = String(res?.code ?? "");
+  const msg = String(res?.message ?? "");
+  const status = Number(res?.status) || 0;
+  if (code === "Feed_No_Hermes") return "missing_hermes";
+  if (code === "Feed_Aborted" || code === "ABORT_ERR" || /abort/i.test(code)) return "aborted";
+  if (code === "Hermes_Timeout" || /timeout/i.test(code) || /超时/.test(msg)) return "timeout";
+  if (/Size|TooLarge|maxBody/i.test(code) || /字节|体积|上限/.test(msg)) return "size_limit";
+  if (status === 429 || status === 403) return "rate_limited";
+  if (status >= 400) return "http_status";
+  if (code === "Feed_Parse_Error") return "parse_error";
+  if (code === "Feed_Empty") return "empty";
+  return "network_error";
 };
 
 const Payload_Of = (text) => {
@@ -208,14 +246,18 @@ export class Feed {
   }
 
   async Request(url, headers, options = {}) {
+    if (options?.signal?.aborted) {
+      return { ok: false, body: "", code: "Feed_Aborted", message: "请求已取消", phase: "abort", retriable: false };
+    }
     if (!this.isReady) return { ok: false, body: "", code: "Feed_No_Hermes" };
-    const result = await this._Hermes.request(url, {
+    const reqOpts = {
       timeout: this._Timeout,
       method: "GET",
       headers,
       buffer: true,
       ...options
-    });
+    };
+    const result = await this._Hermes.request(url, reqOpts);
     if (!result?.success) {
       const error = result?.error ?? {};
       return {
@@ -312,17 +354,24 @@ export class Feed {
     };
   }
 
-  async Fetch_Quotes(marketId, codeList = []) {
+  async Fetch_Quotes(marketId, codeList = [], options = {}) {
     const codeTextList = [...new Set(codeList.map((code) => String(code || "").trim()).filter(Boolean))];
     if (codeTextList.length === 0) return { ok: true, quoteList: [], source: "empty" };
+    const signal = options?.signal ?? null;
     const keyList = codeTextList.map((code) => (marketId === "us" ? Prefix_Code_Us(code) : marketId === "hk" ? Prefix_Code_Hk(code) : Prefix_Code(code))).filter(Boolean);
     const batchList = Split_Batches(keyList, this._Batch);
     const quoteList = [];
+    let lastError = null;
     for (let index = 0; index < batchList.length; index += this._Concurrency) {
+      if (signal?.aborted) break;
       const slice = batchList.slice(index, index + this._Concurrency);
-      const resultList = await Promise.all(slice.map((batch) => this.Request(Quote_Host + batch.join(","), Cn_Headers)));
+      const reqOpts = signal ? { signal } : {};
+      const resultList = await Promise.all(slice.map((batch) => this.Request(Quote_Host + batch.join(","), Cn_Headers, reqOpts)));
       for (const result of resultList) {
-        if (!result.ok) continue;
+        if (!result.ok) {
+          lastError = result;
+          continue;
+        }
         const payloadMap = Payload_Of(result.body);
         for (const [key, payload] of payloadMap) {
           const code = marketId === "us" ? key.replace(/^us/i, "").toUpperCase() : marketId === "hk" ? key : key.replace(/^(sh|sz|bj)/i, "");
@@ -331,14 +380,16 @@ export class Feed {
         }
       }
     }
-    return { ok: quoteList.length > 0, quoteList, source: quoteList.length > 0 ? "tencent" : "empty" };
+    if (quoteList.length > 0) return { ok: true, quoteList, source: "tencent" };
+    return { ok: false, quoteList: [], source: "empty", ...(lastError ? { errorCode: lastError.code, errorCategory: Classify_Feed_Error(lastError) } : {}) };
   }
 
-  async Fetch_Index(marketId, codeList = []) {
+  async Fetch_Index(marketId, codeList = [], options = {}) {
     if (!codeList.length) return { ok: true, quoteList: [] };
+    const signal = options?.signal ?? null;
     const keyList = codeList.map((code) => (marketId === "us" ? Prefix_Code_Us(code) : marketId === "hk" ? Prefix_Code_Hk(code) : code.toLowerCase()));
-    const result = await this.Request(Index_Host + keyList.join(","), Cn_Headers);
-    if (!result.ok) return { ok: false, quoteList: [] };
+    const result = await this.Request(Index_Host + keyList.join(","), Cn_Headers, signal ? { signal } : {});
+    if (!result.ok) return { ok: false, quoteList: [], errorCode: result.code, errorCategory: Classify_Feed_Error(result) };
     const quoteList = [];
     const payloadMap = Payload_Of(result.body);
     for (const [key, payload] of payloadMap) {
@@ -404,26 +455,29 @@ export class Feed {
     return { ok: quoteList.length > 0, quoteList, source: "sina" };
   }
 
-  async Request_Clist(query) {
+  async Request_Clist(query, options = {}) {
+    const signal = options?.signal ?? null;
     for (let attempt = 1; attempt <= Clist_Attempt; attempt += 1) {
+      if (signal?.aborted) return null;
       for (const host of [Eastmoney_Host, Eastmoney_Delay_Host, Eastmoney_His_Host]) {
-        const result = await this.Request(host + "?" + query, Eastmoney_Headers, { buffer: false });
+        const result = await this.Request(host + "?" + query, Eastmoney_Headers, { buffer: false, ...(signal ? { signal } : {}) });
         if (!result.ok) continue;
         const parsed = this.Parse_Json(result.body);
         if (parsed?.data) return parsed;
       }
-      if (attempt < Clist_Attempt) await new Promise((resolve) => setTimeout(resolve, Clist_Pause_Ms * attempt));
+      if (attempt < Clist_Attempt && !(await Sleep_Abortable(Clist_Pause_Ms * attempt, signal))) return null;
     }
     return null;
   }
 
   async Fetch_Us_Universe(options = {}) {
-    const { limit = 300, pageSize = 100, maxPage = 4 } = options;
+    const { limit = 300, pageSize = 100, maxPage = 4, signal = null } = options;
     const rowList = [];
     for (const marketFilter of Eastmoney_Market_List) {
       for (let page = 1; page <= maxPage; page += 1) {
+        if (signal?.aborted) break;
         const query = "pn=" + page + "&pz=" + pageSize + "&po=1&np=1&fltt=2&invt=2&fid=f3&fs=" + encodeURIComponent(marketFilter) + "&fields=" + Eastmoney_Field_List;
-        const parsed = await this.Request_Clist(query);
+        const parsed = await this.Request_Clist(query, { signal });
         if (!parsed) break;
         const diff = parsed?.data?.diff;
         const itemList = Array.isArray(diff) ? diff : diff ? Object.values(diff) : [];
@@ -505,18 +559,19 @@ export class Feed {
   }
 
   async Fetch_Hk_Universe_Sina(options = {}) {
-    const { limit = 300, pageSize = Sina_Hk_Page_Size, maxPage = Sina_Hk_Max_Page } = options;
+    const { limit = 300, pageSize = Sina_Hk_Page_Size, maxPage = Sina_Hk_Max_Page, signal = null } = options;
     const size = Math.min(Sina_Hk_Page_Size, Math.max(1, Number(pageSize) || Sina_Hk_Page_Size));
     const cap = Math.max(1, Number(maxPage) || Sina_Hk_Max_Page);
     const rowList = [];
     for (let page = 1; page <= cap; page += 1) {
+      if (signal?.aborted) break;
       const url = Sina_Hk_List_Host + "?page=" + page + "&num=" + size + "&sort=amount&asc=0&node=" + encodeURIComponent(Sina_Hk_Node) + "&_s_r_a=page";
       let itemList = null;
       for (let attempt = 1; attempt <= Hk_List_Attempt; attempt += 1) {
-        const result = await this.Request(url, Sina_Headers, { buffer: false });
+        const result = await this.Request(url, Sina_Headers, { buffer: false, ...(signal ? { signal } : {}) });
         itemList = result.ok ? this.Parse_Json(result.body) : null;
         if (Array.isArray(itemList) && itemList.length > 0) break;
-        if (attempt < Hk_List_Attempt) await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+        if (attempt < Hk_List_Attempt && !(await Sleep_Abortable(800 * attempt, signal))) break;
       }
       if (!Array.isArray(itemList) || itemList.length === 0) break;
       for (const item of itemList) rowList.push(item);
@@ -551,15 +606,23 @@ export class Feed {
   }
 
   async Fetch_Us_Universe_Nasdaq(options = {}) {
-    const { limit = 300, maxAttempts = 2 } = options;
+    const { limit = 300, maxAttempts = 2, signal = null } = options;
     const url = Nasdaq_Screener_Host + "?tableonly=true&limit=10000&offset=0&download=true";
     let result = { ok: false, body: "" };
     for (let attempt = 1; attempt <= Math.max(1, maxAttempts); attempt += 1) {
-      result = await this.Request(url, Nasdaq_Headers, { buffer: false, timeout: Math.max(this._Timeout * 2, 15000) });
+      if (signal?.aborted) break;
+      result = await this.Request(url, Nasdaq_Headers, {
+        buffer: false,
+        timeout: Math.max(this._Timeout * 2, 15000),
+        maxBodyBytes: 10 * 1024 * 1024,
+        ...(signal ? { signal } : {})
+      });
       if (result.ok) break;
-      await new Promise((resolve) => setTimeout(resolve, 1200 * attempt));
+      if (attempt < Math.max(1, maxAttempts) && !(await Sleep_Abortable(1200 * attempt, signal))) break;
     }
-    if (!result.ok) return { ok: false, instrumentList: [], total: 0, source: "nasdaq" };
+    if (!result.ok) {
+      return { ok: false, instrumentList: [], total: 0, source: "nasdaq", errorCode: result.code, errorCategory: Classify_Feed_Error(result) };
+    }
     const parsed = this.Parse_Json(result.body);
     const rowList = Array.isArray(parsed?.data?.rows) ? parsed.data.rows : [];
     const sorted = rowList
@@ -656,7 +719,7 @@ export class Feed {
   }
 
   async Fetch_Sw_Industry() {
-    const url = "https://www.swsresearch.com/institute-sw/api/index_publish/current/?indextype=" + encodeURIComponent("一级行业") + "&page=1&page_size=100";
+    const url = Sw_Current_Base + encodeURIComponent("一级行业") + "&page=1&page_size=100";
     const result = await this.Request(url, Sw_Headers, { buffer: false });
     if (!result.ok) return { ok: false, sectorList: [] };
     const parsed = this.Parse_Json(result.body);
@@ -676,7 +739,7 @@ export class Feed {
   }
 
   async Fetch_Sw_Components(indexCode) {
-    const url = "https://www.swsresearch.com/institute-sw/api/index_publish/details/component_stocks/?swindexcode=" + encodeURIComponent(indexCode) + "&page=1&page_size=10000";
+    const url = Sw_Detail_Base + encodeURIComponent(indexCode) + "&page=1&page_size=10000";
     const result = await this.Request(url, Sw_Headers, { buffer: false });
     if (!result.ok) return { ok: false, codeList: [] };
     const parsed = this.Parse_Json(result.body);
@@ -815,6 +878,6 @@ export class Feed {
   }
 }
 
-export { Split_Batches, Prefix_Code, Prefix_Code_Us, Prefix_Code_Hk, Us_Holiday_Set, Numeric };
+export { Split_Batches, Prefix_Code, Prefix_Code_Us, Prefix_Code_Hk, Us_Holiday_Set, Numeric, Classify_Feed_Error };
 
 export default { Feed };

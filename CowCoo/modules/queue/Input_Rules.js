@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Repo_Path_Of, Platform_Of } from "../infra/Primitives.js";
+
+const Gh_Host_Pat = new RegExp(Unseal_Text(["NJM6BB6o", "YryLjePn"]).replace(/\./g, "\\."), "i");
 
 const Safe_Git_Args = /^(-{1,2}[\w-]+(=[\w./:@-]+)?|[\w./:@-]+)$/;
 const Allowed_Git_Flags = new Set([
@@ -26,7 +29,7 @@ export function Parse_Input(raw) {
     }
   }
 
-  const Is_GitHub = /github\.com/i.test(url) && !/proxy|mirror/i.test(url);
+  const Is_GitHub = Gh_Host_Pat.test(url) && !/proxy|mirror/i.test(url);
   const Repo_Path = Repo_Path_Of(url);
   const folderName = url
     .replace(/\.git$/, "")

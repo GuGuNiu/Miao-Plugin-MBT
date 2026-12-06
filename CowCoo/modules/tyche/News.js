@@ -1,8 +1,16 @@
 
-const Sina_Headers = { Referer: "https://finance.sina.com.cn" };
-const Nasdaq_Headers = { Accept: "application/json", Referer: "https://www.nasdaq.com/" };
-const Eastmoney_Headers = { ...Sina_Headers, Referer: "https://so.eastmoney.com/" };
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
+
+const Sina_Headers = { Referer: Unseal_Text(["2H-uTHyqCtxe6", "5RTdMAnHNTaR_", "kZ6bT_gM5xICc"]) };
+const Nasdaq_Headers = { Accept: "application/json", Referer: Unseal_Text(["-1zSBLiEIj6A", "dvFY_-KKiAve", "obCzYUBkuw"]) };
+const Eastmoney_Headers = { ...Sina_Headers, Referer: Unseal_Text(["HrnmGXouz2qo", "mPX1hEmtMR7J", "XOIKooVqOP4d"]) };
 const Html_Headers = { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" };
+const Google_Trans_Base = Unseal_Text(["ZMMq9RTbVs2GxIQ8fx1ncJcyhBXbabqo0L6asRD", "MMnE_bV51hx0doxpj6UBbRLr0HPweAJqS-G-TcV", "to0OVjNuuQb4kZ6iiWD8TLRC_LGc23woSjuTeO"]);
+const Mymemory_Trans_Base = Unseal_Text(["ac5QLwDdEgdFlqXLq7nz", "LYIyAxRHZ4BrPcSvjpgq", "V-9JdGcSB2nDMgLiJ6w"]);
+const Em_Search_Base = Unseal_Text(["RuGW26TtqLCfDlZIxaTIzC6N53dSz", "1AP8WWispDeMiQyX0H8NzoEUCrSS0", "-dcNBXMcYXooT6YwEdMd3ZXRbnYQ"]);
+const Nasdaq_News_Base = Unseal_Text(["D6iiy27rTdrfG4FkYsyIDJ9NZf", "IRyOqj2XGwYEChNLCs-o-g3MLg", "YmGb6uiT2Kz6c7CvNAROA6_E0A"]);
+const Sa_Rss_Base = Unseal_Text(["bsnKgQZmOTJ3sbS-yLPD", "fV0Upt9mThftKBR_rMPG", "qqOfkXsLDG9YrDrbTg"]);
+const Yahoo_Rss_Base = Unseal_Text(["c9SUeBHqfIjbJp0zzmV1bU1L", "S1IWedGuRAenbgbVJjGosrNx", "UUCpdUNWAf8ciF9st_GPXRM"]);
 
 const News_Limit_Default = 5;
 const News_Timeout_Ms = 15000;
@@ -168,7 +176,10 @@ const Remember_Translate = (key, value) => {
 };
 
 const Bing_Token = { host: "", key: "", token: "", ig: "", expireAt: 0 };
-const Bing_Host_List = ["https://cn.bing.com", "https://www.bing.com"];
+const Bing_Host_List = Unseal_List([
+  ["Wv2xyvbKZ9", "7O5DyJa6Oc", "P4nM5POz"],
+  ["X_hocuoQ1A", "BMktDbgLk-", "teKsfbyi1g"]
+]);
 const Bing_Page_Pattern = /params_AbusePreventionHelper\s*=\s*\[([^,\]]+),\s*"([^"]+)"(?:,\s*(\d+))?/;
 const Bing_IG_Pattern = /IG:"([0-9A-F]+)"/;
 
@@ -214,7 +225,7 @@ const Bing_Translate = async (context, text) => {
 };
 
 const Google_Translate = async (context, text) => {
-  const url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=" + encodeURIComponent(text.slice(0, 1500));
+  const url = Google_Trans_Base + encodeURIComponent(text.slice(0, 1500));
   const result = await Request_Text(context.feed, url, { timeoutMs: context.timeoutMs });
   if (!result.ok) return "";
   try {
@@ -227,7 +238,7 @@ const Google_Translate = async (context, text) => {
 };
 
 const Mymemory_Translate = async (context, text) => {
-  const url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(text.slice(0, 480)) + "&langpair=en%7Czh-CN";
+  const url = Mymemory_Trans_Base + encodeURIComponent(text.slice(0, 480)) + "&langpair=en%7Czh-CN";
   const result = await Request_Text(context.feed, url, { headers: Sina_Headers, timeoutMs: context.timeoutMs });
   if (!result.ok) return "";
   try {
@@ -312,7 +323,7 @@ export async function Fetch_News_Cn(context, symbol, name, limit = News_Limit_De
     clientVersion: "curr",
     param: { cmsArticleWebOld: { searchScope: "title", sort: "time", pageIndex: 1, pageSize: 20 } }
   };
-  const url = "https://search-api-web.eastmoney.com/search/jsonp?cb=cb&param=" + encodeURIComponent(JSON.stringify(param));
+  const url = Em_Search_Base + encodeURIComponent(JSON.stringify(param));
   const result = await Request_Text(context.feed, url, { headers: Eastmoney_Headers, timeoutMs: context.timeoutMs });
   if (!result.ok) return [];
   let payload = null;
@@ -348,7 +359,7 @@ export async function Fetch_News_Us(context, code, name, limit = News_Limit_Defa
     return keywordList.some((word) => word && haystack.includes(word));
   };
 
-  const nasdaqUrl = "https://api.nasdaq.com/api/news/topic/articlebysymbol?q=" + lower + "%7Cstocks&offset=0&limit=8&fallback=true";
+  const nasdaqUrl = Nasdaq_News_Base + lower + "%7Cstocks&offset=0&limit=8&fallback=true";
   const nasdaqResult = await Request_Text(context.feed, nasdaqUrl, { headers: Nasdaq_Headers, timeoutMs: context.timeoutMs });
   if (nasdaqResult.ok) {
     let payload = null;
@@ -366,7 +377,7 @@ export async function Fetch_News_Us(context, code, name, limit = News_Limit_Defa
     }
   }
 
-  const saResult = await Request_Text(context.feed, "https://seekingalpha.com/api/sa/combined/" + bare + ".xml", { headers: Sina_Headers, timeoutMs: context.timeoutMs });
+  const saResult = await Request_Text(context.feed, Sa_Rss_Base + bare + ".xml", { headers: Sina_Headers, timeoutMs: context.timeoutMs });
   if (saResult.ok) {
     for (const item of Rss_Item_List(saResult.text).slice(0, 12)) {
       if (!Related_Of(item.title)) continue;
@@ -374,7 +385,7 @@ export async function Fetch_News_Us(context, code, name, limit = News_Limit_Defa
     }
   }
 
-  const yahooResult = await Request_Text(context.feed, "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + bare + "&region=US&lang=en-US", { headers: Sina_Headers, timeoutMs: context.timeoutMs });
+  const yahooResult = await Request_Text(context.feed, Yahoo_Rss_Base + bare + "&region=US&lang=en-US", { headers: Sina_Headers, timeoutMs: context.timeoutMs });
   if (yahooResult.ok) {
     for (const item of Rss_Item_List(yahooResult.text)) {
       if (!Related_Of(item.title)) continue;
@@ -451,7 +462,7 @@ const Fetch_Sector_Item_List = async (context, keyword, rejectPattern = null) =>
     clientVersion: "curr",
     param: { cmsArticleWebOld: { searchScope: "title", sort: "time", pageIndex: 1, pageSize: Sector_News_Page_Size } }
   };
-  const url = "https://search-api-web.eastmoney.com/search/jsonp?cb=cb&param=" + encodeURIComponent(JSON.stringify(param));
+  const url = Em_Search_Base + encodeURIComponent(JSON.stringify(param));
   const result = await Request_Text(context.feed, url, { headers: Eastmoney_Headers, timeoutMs: context.timeoutMs });
   if (!result.ok) return [];
   let payload = null;
@@ -496,7 +507,7 @@ const Collect_Us_Sector_Item_List = async (context, nameList) => {
       const record = Us_Sector_Etf_Map[name];
       const etf = record?.etf ?? "";
       if (!etf) return [];
-      const url = "https://feeds.finance.yahoo.com/rss/2.0/headline?s=" + etf + "&region=US&lang=en-US";
+      const url = Yahoo_Rss_Base + etf + "&region=US&lang=en-US";
       const result = await Request_Text(context.feed, url, { headers: Sina_Headers, timeoutMs: context.timeoutMs });
       if (!result.ok) return [];
       return Rss_Item_List(result.text)

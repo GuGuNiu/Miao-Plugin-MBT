@@ -1,13 +1,15 @@
+import { Unseal_Text } from "../infra/Calypso.js";
+
 const Quota_State_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.QuotaLedger.v1");
 const Cache_Ttl_Ms = 5 * 60 * 1000;
 const Cooldown_Ms = 10 * 60 * 1000;
 const Max_Inline_Wait_Ms = 3000;
 
 const Host_Quota_Table = {
-  "api.github.com": { limit: 60, windowMs: 60 * 60 * 1000, minIntervalMs: 1200 },
-  "gitlab.com": { limit: 500, windowMs: 60 * 1000, minIntervalMs: 200 },
-  "gitee.com": { limit: 60, windowMs: 60 * 1000, minIntervalMs: 1000 },
-  "api.gitcode.com": { limit: 60, windowMs: 60 * 1000, minIntervalMs: 1000 }
+  [Unseal_Text(["MJfE6grf", "wt87N40A", "FIcqsA"])]: { limit: 60, windowMs: 60 * 60 * 1000, minIntervalMs: 1200 },
+  [Unseal_Text(["zWoJAe-P", "UKCTTpE5"])]: { limit: 500, windowMs: 60 * 1000, minIntervalMs: 200 },
+  [Unseal_Text(["as2NLqU0", "95JJrOM"])]: { limit: 60, windowMs: 60 * 1000, minIntervalMs: 1000 },
+  [Unseal_Text(["oAe2fqrp", "kb_CucwA", "Nfj1B_I"])]: { limit: 60, windowMs: 60 * 1000, minIntervalMs: 1000 }
 };
 
 const Quota_Default = { limit: 60, windowMs: 60 * 1000, minIntervalMs: 800 };
@@ -85,16 +87,18 @@ function Read_Host_State(hostKey) {
   return created;
 }
 
-export function Read_Cached_Payload(targetUrl = "") {
-  const entry = Read_State().cache.get(targetUrl);
+export function Read_Cached_Payload(cacheKey = "") {
+  if (!cacheKey) return null;
+  const entry = Read_State().cache.get(cacheKey);
   if (!entry) {
     return null;
   }
   return entry.expireAt > Date.now() ? entry.value : null;
 }
 
-export function Write_Cached_Payload(targetUrl = "", value = null) {
-  Read_State().cache.set(targetUrl, { value, expireAt: Date.now() + Cache_Ttl_Ms });
+export function Write_Cached_Payload(cacheKey = "", value = null) {
+  if (!cacheKey) return;
+  Read_State().cache.set(cacheKey, { value, expireAt: Date.now() + Cache_Ttl_Ms });
 }
 
 export async function Acquire_Request_Slot(targetUrl = "") {

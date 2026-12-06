@@ -1,3 +1,4 @@
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Aphrodite_Limits, Aphrodite_Site_Config, Escape_Reg } from "./Config.js";
 import { Extract_Tag_Blocks, Find_Element_By_Class, Find_Tag_Openings, First_Tag_Text, Has_Class, Strip_Tags } from "./Dom.js";
 
@@ -5,7 +6,8 @@ const Article_Segment_Pattern = Escape_Reg(Aphrodite_Site_Config.articleSegment)
 const Article_Id_Reg = new RegExp(Article_Segment_Pattern + "(\\d+)", "i");
 const Pagination_Reg = /第\s*(\d+)\s*[页頁][\s\S]*?共\s*(\d+)\s*[页頁]/;
 const Cover_Date_Reg = /(\d{4})\/(\d{2})\/(\d{2})\//;
-const Ouo_Link_Reg = /https?:\/\/(?:www\.)?(?:ouo\.io|ouo\.press)\/[A-Za-z0-9]+/gi;
+const Ouo_Domain_Pat = [Unseal_Text(["z2idgK", "9aPRk"]), Unseal_Text(["1XJNzyg7", "Bc_Y4xQ"])].map(Escape_Reg).join("|");
+const Ouo_Link_Reg = new RegExp(`https?:\\/\\/(?:www\\.)?(?:${Ouo_Domain_Pat})\\/[A-Za-z0-9]+`, "gi");
 const Script_M3u8_Reg = /https?:\/\/[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*/gi;
 const Protagonist_Separators = [" – ", " — ", " - ", " –", "—", "–"];
 const Gallery_Image_Attrs = ["data-src", "data-original-src", "data-original", "data-lazy-src", "src"];

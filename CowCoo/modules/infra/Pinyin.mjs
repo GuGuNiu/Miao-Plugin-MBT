@@ -221,7 +221,7 @@ const PatternNumberDict = Object.keys(NumberDict).map((key) => ({
     dict: Symbol("rule"),
 }));
 /**
- * @description: 连续变调处理：https://zh.wiktionary.org/wiki/Appendix:%E2%80%9C%E4%B8%80%E2%80%9D%E5%8F%8A%E2%80%9C%E4%B8%8D%E2%80%9D%E7%9A%84%E5%8F%98%E8%B0%83
+ * @description: 连续变调处理
  */
 const toneSandhiMap = {
     // 说不说，说一说，叠词之间发音为轻声
@@ -23454,7 +23454,6 @@ const DICT4 = {
     丁一确二: 'dīng yī què èr',
     不一而止: 'bù yī ér zhǐ',
     无一幸免: 'wú yī xìng miǎn',
-    // 来源：https://m.gushici.com/cyxy_4e00_4
     表里不一: 'biǎo lǐ bù yī',
     良莠不一: 'liáng yǒu bù yī',
     心口不一: 'xīn kǒu bù yī',

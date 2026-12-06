@@ -11,8 +11,7 @@
             font-style: normal;
             font-weight: 400;
             font-display: swap;
-            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.ttf') format('truetype'),
-            url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
         }
 
 
@@ -161,6 +160,9 @@
         }
 
         .badge-help {
+            height: 22px;
+            padding: 0 10px;
+            line-height: 1;
             color: #ffffff;
             letter-spacing: 1.5px;
             background: linear-gradient(90deg, #2563eb 0%, #38bdf8 100%);
@@ -180,32 +182,41 @@
         }
 
         .mbt-badge.badge-version {
+            --version-accent: #3b82f6;
+            --version-deep: #1e40af;
+            --version-soft: #dbeafe;
             display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 10px 4px 8px;
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 10px;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 var(--version-soft);
+            color: var(--version-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
             font-weight: 800;
-            line-height: 1;
-            letter-spacing: 0.3px;
-            font-variant-numeric: tabular-nums;
-            color: #334155;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-            border: 1.5px solid #cbd5e1;
-            border-radius: 999px;
-            box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+            letter-spacing: 0.6px;
+            line-height: 19px;
             white-space: nowrap;
         }
 
         .mbt-badge.badge-version::before {
-            content: '';
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            flex: 0 0 auto;
-            background: #10b981;
-            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.16);
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
         }
 
         .masthead-rail {
@@ -1077,7 +1088,7 @@
                         <h1 class="masthead-brand">咕咕牛的秘密基地</h1>
                         <div class="masthead-badges-row">
                             <span class="mbt-badge badge-help">/HELP MENU/</span>
-                            <span class="mbt-badge badge-version">v{{ Version }}</span>
+                            <span class="mbt-badge badge-version">{{ Version }}</span>
                             <span class="masthead-rail">/</span>
                         </div>
                     </div>
@@ -1453,37 +1464,15 @@
                         <div class="header-content">
                             <div class="header-hulu-small"></div>
                             <div class="header-hulu"></div>
-                            <div class="header-title">仓库推送</div>
+                            <div class="header-title">子模块中心</div>
                             <div class="header-hulu"></div>
                             <div class="header-hulu-small"></div>
                         </div>
                         <div class="module-header-rail"></div>
-                        <span class="module-tag-pill">GITPUSH // 04</span>
+                        <span class="module-tag-pill">SUBMODULE // 04</span>
                     </div>
 
                     <div class="content-grid">
-                        <div class="hud-card span-3">
-                            <div class="card-icon-section">
-                                <svg viewBox="7 8 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <rect x="9" y="13" width="30" height="24" rx="5" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.2" />
-                                    <path d="M9 20H39" stroke="#7dd3fc" stroke-width="2" />
-                                    <circle cx="14" cy="16.5" r="1.4" fill="#0284c7" />
-                                    <circle cx="19" cy="16.5" r="1.4" fill="#7dd3fc" />
-                                    <rect x="13" y="23.5" width="13" height="3.6" rx="1.8" fill="#7dd3fc" />
-                                    <rect x="13" y="30" width="9" height="3.6" rx="1.8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2" />
-                                    <path d="M32 34V24M32 24L28.5 27.5M32 24L35.5 27.5" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg>
-                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
-                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
-                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
-                                </svg>
-                            </div>
-                            <div class="card-text-section">
-                                <div class="cmd-title">#咕咕牛推送</div>
-                                <div class="cmd-desc">查看订阅列表与巡检状态</div>
-                            </div>
-                        </div>
-
                         <div class="hud-card span-3">
                             <div class="card-icon-section">
                                 <svg viewBox="6 8 37 34" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1502,62 +1491,65 @@
                             </div>
                             <div class="card-text-section">
                                 <div class="cmd-title">#仓库推送帮助</div>
-                                <div class="cmd-desc">订阅 / 退订 · 主人推送 · 事件开关 · 详情看子菜单</div>
+                                <div class="cmd-desc">订阅 / 退订 · 主人推送 · 事件开关</div>
                             </div>
                         </div>
 
-                    </div>
-                </div>
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="6.5 6.75 39 35.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="10" y="11" width="32" height="27" rx="5" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.2" />
+                                    <path d="M26 13V36" stroke="#7dd3fc" stroke-width="2" />
+                                    <path d="M14 18h7M14 22h7M14 26h4.5M31 18h7M31 22h7M31 26h4.5" stroke="#bae6fd" stroke-width="2" stroke-linecap="round" />
+                                    <circle cx="36" cy="31" r="3" fill="#fde047" stroke="#0c4a6e" stroke-width="1.4" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#大盘帮助</div>
+                                <div class="cmd-desc">盘面 · 个股 · 自选 / 大盘推送</div>
+                            </div>
+                        </div>
 
-                <div class="module-group theme-indigo">
-                    <div class="module-header">
-                        <div class="header-content">
-                            <div class="header-hulu-small"></div>
-                            <div class="header-hulu"></div>
-                            <div class="header-title">坐吃山空之我是天才交易员</div>
-                            <div class="header-hulu"></div>
-                            <div class="header-hulu-small"></div>
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="7 5 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M14.5 17.5H35.5M25 7.5V10.5M12.1 12.1L14.2 14.2M37.9 12.1L35.8 14.2M8.5 25H11.5M38.5 25H41.5" stroke="#0e7490" stroke-width="2.2" stroke-linecap="round" />
+                                    <path d="M16.5 30.5A8.5 8.5 0 0 1 33.5 30.5" fill="#fde047" stroke="#0e7490" stroke-width="2.2" />
+                                    <path d="M11 35.5H39" stroke="#0e7490" stroke-width="2.2" stroke-linecap="round" />
+                                    <path d="M29 20.5H35.5L31.5 24.5H38" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#<span class="cmd-hl">城市</span>天气</div>
+                                <div class="cmd-desc">#深圳天气 · #多伦多天气</div>
+                            </div>
                         </div>
-                        <div class="module-header-rail"></div>
-                        <span class="module-tag-pill">WALLST // 05</span>
-                    </div>
 
-                    <div class="hud-card span-3">
-                        <div class="card-icon-section">
-                            <svg viewBox="6.5 5.25 39 35.5" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <rect x="9" y="10" width="34" height="26" rx="6" fill="#eef2ff" stroke="#312e81" stroke-width="2.2" />
-                                <path d="M9 17H43" stroke="#a5b4fc" stroke-width="1.8" />
-                                <path d="M14 30L20 23L25.5 26.5L31 19" stroke="#6366f1" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-                                <path d="M26.5 19H31V23.5" stroke="#312e81" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                                <circle cx="36" cy="30" r="2.4" fill="#fde047" stroke="#312e81" stroke-width="1.4" />
-                            </svg>
-                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
-                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
-                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
-                            </svg>
-                        </div>
-                        <div class="card-text-section">
-                            <div class="cmd-title">#大盘</div>
-                            <div class="cmd-desc">A股 / 港股 / 美股盘面速览</div>
-                        </div>
-                    </div>
-
-                    <div class="hud-card span-3">
-                        <div class="card-icon-section">
-                            <svg viewBox="6.5 6.75 39 35.5" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <rect x="10" y="11" width="32" height="27" rx="5" fill="#ffffff" stroke="#312e81" stroke-width="2.2" />
-                                <path d="M26 13V36" stroke="#a5b4fc" stroke-width="2" />
-                                <path d="M14 18h7M14 22h7M14 26h4.5M31 18h7M31 22h7M31 26h4.5" stroke="#c7d2fe" stroke-width="2" stroke-linecap="round" />
-                                <circle cx="36" cy="31" r="3" fill="#fde047" stroke="#312e81" stroke-width="1.4" />
-                            </svg>
-                            <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
-                                <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
-                                <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
-                            </svg>
-                        </div>
-                        <div class="card-text-section">
-                            <div class="cmd-title">#大盘帮助</div>
-                            <div class="cmd-desc">盘面 · 个股 · 自选 / 大盘推送 · 详情看子菜单</div>
+                        <div class="hud-card span-3">
+                            <div class="card-icon-section">
+                                <svg viewBox="7 6 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <rect x="9" y="9" width="30" height="30" rx="6" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.2" />
+                                    <circle cx="18" cy="18" r="3" fill="#fde047" stroke="#0c4a6e" stroke-width="1.6" />
+                                    <path d="M11 34L19 25L25 30L30 24L37 33" fill="#e0f2fe" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                    <path d="M31 13H35M33 11V15" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+                                </svg>
+                                <svg class="card-wave-svg" viewBox="0 0 14 78" preserveAspectRatio="none">
+                                    <path class="wave-fill" d="M14 0 H7 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78 H14 Z" />
+                                    <path class="wave-stroke" d="M7 0 C1 13, 13 26, 6 39 C0 52, 13 65, 6 78" />
+                                </svg>
+                            </div>
+                            <div class="card-text-section">
+                                <div class="cmd-title">#图站帮助</div>
+                                <div class="cmd-desc">图集解析 · 搜索 · 随机图集</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1587,7 +1579,7 @@
                             <div class="header-hulu-small"></div>
                         </div>
                         <div class="module-header-rail"></div>
-                        <span class="module-tag-pill">COMMUNITY // 06</span>
+                        <span class="module-tag-pill">COMMUNITY // 05</span>
                     </div>
 
                     <div class="hud-card span-6">

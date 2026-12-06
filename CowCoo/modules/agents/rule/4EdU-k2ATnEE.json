@@ -1,0 +1,34 @@
+{
+  "Argos": [
+    "4EdU-k",
+    "2ATnEE"
+  ],
+  "Delphi": true,
+  "Olympia": 2,
+  "Ithaca": {
+    "Pithos": [
+      "R-CEuO0kCf-6vtbxMxjzPwZ1b",
+      "J1jGcX41GUAH4Mfwm2GYvQ0ko",
+      "pFFRPoZt-avSlVIROsk4hxiQ"
+    ],
+    "Aegis": [
+      "gyTeGmomvdgn8snCH6VAD_t",
+      "5r98cf9mvGxU35YLykwouEU",
+      "7FPNO-RJ_FlVf8k5LetxrB"
+    ],
+    "Sparta": 30000,
+    "Corinth": 3,
+    "Thebes": 500
+  },
+  "Troy": {
+    "Athens": [
+      "xGNJapA1",
+      "mFORGabt",
+      "jNbnhw"
+    ],
+    "Delos": 4096,
+    "Rhodes": 0.6,
+    "Mycenae": 0.5,
+    "Knossos": false
+  }
+}

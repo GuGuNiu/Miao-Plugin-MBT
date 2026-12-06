@@ -3,6 +3,68 @@ import crypto from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
 
+const Calypso_Key_Bytes = Buffer.from("CwClp#7vN4qR9!xM2zL8pT", "utf8")
+const Calypso_Magic_Mask = 0xa7
+const Calypso_Mix_Seed = 0x6d2b79f5
+
+function Next_Word(stateRef) {
+  let word = stateRef.value >>> 0
+  word ^= word << 13
+  word ^= word >>> 17
+  word ^= word << 5
+  stateRef.value = (word >>> 0) || 1
+  return stateRef.value
+}
+
+function Init_State(seedByte, length) {
+  const mixed = (((seedByte + 1) * 0x9e3779b1) ^ (length * 0x85ebca6b) ^ Calypso_Mix_Seed) >>> 0
+  return { value: mixed || 1 }
+}
+
+function Build_Mask_And_Perm(length, seedByte) {
+  const stateRef = Init_State(seedByte, length)
+  const keyLen = Calypso_Key_Bytes.length
+  const masks = new Uint8Array(length)
+  for (let i = 0; i < length; i++) {
+    const step = Next_Word(stateRef) & 0xff
+    masks[i] = (step ^ Calypso_Key_Bytes[(i + seedByte) % keyLen]) & 0xff
+  }
+  const perm = new Int32Array(length)
+  for (let i = 0; i < length; i++) perm[i] = i
+  for (let i = length - 1; i > 0; i--) {
+    const j = Next_Word(stateRef) % (i + 1)
+    const swap = perm[i]
+    perm[i] = perm[j]
+    perm[j] = swap
+  }
+  return { masks, perm }
+}
+
+function Unseal_Text(sealed) {
+  const token = Array.isArray(sealed) ? sealed.join("") : String(sealed ?? "")
+  if (!token) return ""
+  let raw
+  try {
+    raw = Buffer.from(token, "base64url")
+  } catch {
+    return ""
+  }
+  if (raw.length < 2) return ""
+  const seedByte = raw[0]
+  if (raw[1] !== ((seedByte ^ Calypso_Magic_Mask) & 0xff)) return ""
+  const len = raw.length - 2
+  if (len === 0) return ""
+  const { masks, perm } = Build_Mask_And_Perm(len, seedByte)
+  const plain = Buffer.allocUnsafe(len)
+  for (let i = 0; i < len; i++) {
+    const byteVal = raw[2 + perm[i]]
+    const rot = ((i + seedByte) % 7) + 1
+    const unrot = ((byteVal >>> rot) | (byteVal << (8 - rot))) & 0xff
+    plain[i] = unrot ^ masks[i]
+  }
+  return plain.toString("utf8")
+}
+
 const Level_Map = {
   TRAC: "trace",
   DEBU: "debug",
@@ -144,10 +206,11 @@ const restoreStreams = () => {
 
 globalThis[Restore_Mark] = restoreStreams
 
+const Avatar_Url_Sealed = ["lTIR7YlDkTvjeLs", "lN-aAaZC46F7_cH", "PsuZeMxvr2J7A"]
+const Avatar_Url_Prefix = Unseal_Text(Avatar_Url_Sealed)
+
 const avatarOf = (adapterId, uid) =>
-  QQ_Adapter_Set.has(adapterId) && /^\d{5,11}$/.test(uid)
-    ? `https://q1.qlogo.cn/g?b=qq&nk=${uid}&s=40`
-    : undefined
+  QQ_Adapter_Set.has(adapterId) && /^\d{5,11}$/.test(uid) ? `${Avatar_Url_Prefix}${uid}&s=40` : undefined
 
 const segsOf = data => {
   const segs = []
@@ -387,7 +450,7 @@ if (wsRegistry && typeof wsRegistry === "object") {
   ;(wsRegistry["cowstudio"] ??= []).push((conn, req) => {
     const supplied = safe(() => req?.headers?.["x-cowstudio-token"]) ?? safe(() => tokenFromUrl(req))
     if (!tokenMatches(supplied)) {
-      safe(() => Bot.makeLog?.("warn", "CowStudio 连接校验失败: 客户端令牌不匹配，已拒绝连接", Cow_Identity))
+      safe(() => Bot.makeLog?.("warn", "CowStudio 连接校验失败: 令牌对不上，已拒绝连接", Cow_Identity))
       safe(() => conn.close(4001, "unauthorized"))
       return
     }
@@ -406,7 +469,7 @@ if (wsRegistry && typeof wsRegistry === "object") {
     conn.on("error", () => Client_Set.delete(conn))
   })
 } else {
-  Bot.makeLog?.("warn", "当前宿主没有 WebSocket 注册表，CowStudio 实时连接不可用", "CowStudio")
+  Bot.makeLog?.("warn", "当前宿主没有 WebSocket 注册表，CowStudio 实时连接用不了", "CowStudio")
 }
 
 Bot.on?.("online", broadcastSnapshot)

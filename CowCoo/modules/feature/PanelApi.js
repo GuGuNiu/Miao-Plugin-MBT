@@ -20,7 +20,6 @@ const Record_Sweep_At = 4096;
 const Record_Hard_Cap = 32768;
 const Cache_Public = "public, max-age=86400, stale-while-revalidate=604800";
 const Cache_Private = "private, no-store";
-const Loopback_List = ["127.0.0.1", "localhost", "::1"];
 const Min_Compress_Bytes = 512;
 const Compression_Algos = ["br", "gzip", "deflate"];
 const Compression_Map = { br: buffer => zlib.brotliCompressSync(buffer), gzip: buffer => zlib.gzipSync(buffer), deflate: buffer => zlib.deflateSync(buffer) };
@@ -198,7 +197,7 @@ const allocByWeight = (avail, count, weightOf) => {
 };
 
 export function PanelApi(ctx = {}) {
-  const { MiaoPluginMBT, DFC, Moirai, Hestia, DockerMod = null, DocHub = null } = ctx;
+  const { MiaoPluginMBT, DFC, Moirai, Hestia, DocHub = null } = ctx;
   const Hades = Resolve_Hades(ctx);
   const PanelSource = () => (typeof ctx.PanelSource === "function" ? ctx.PanelSource() : ctx.PanelSource) ?? null;
 
@@ -208,7 +207,6 @@ export function PanelApi(ctx = {}) {
     host: "127.0.0.1",
     port: 0,
     enabled: false,
-    token: "",
     startedAt: 0,
     served: 0,
     records: new Map(),
@@ -231,9 +229,6 @@ export function PanelApi(ctx = {}) {
 
   const ApiConfig = () => {
     const cfg = Config();
-    const isDocker = DockerMod?.isDockerEnv?.() ?? false;
-    const rawToken = String(cfg.PanelApiToken ?? "");
-    const defaultHost = isDocker && rawToken ? "0.0.0.0" : "127.0.0.1";
     const portRaw = Number(cfg.PanelApiPort ?? Default_Port);
     const maxRaw = Number(cfg.PanelApiMax ?? Default_Max);
     const ratioRepo = Number(cfg.PanelApiRatioRepo ?? 7);
@@ -241,10 +236,9 @@ export function PanelApi(ctx = {}) {
     const hostMode = PanelSource()?.snapshot?.()?.mode;
     return {
       enabled: cfg.PanelApiEnabled === true || hostMode === "M0",
-      host: String(cfg.PanelApiHost ?? defaultHost),
+      host: String(cfg.PanelApiHost ?? "127.0.0.1"),
       port: Number.isFinite(portRaw) && portRaw >= 0 && portRaw <= 65535 ? Math.floor(portRaw) : Default_Port,
       maxCount: Number.isFinite(maxRaw) && maxRaw >= 1 ? Math.min(Math.floor(maxRaw), Max_Limit) : Default_Max,
-      token: rawToken,
       games: Array.isArray(cfg.PanelApiGames) && cfg.PanelApiGames.length ? cfg.PanelApiGames.map(item => String(item)) : [...Game_List],
       ratio: {
         repo: Number.isFinite(ratioRepo) && ratioRepo >= 1 ? Math.round(ratioRepo) : 7,
@@ -658,23 +652,11 @@ export function PanelApi(ctx = {}) {
     res.end(body);
   };
 
-  const shaOf = value => crypto.createHash("sha256").update(String(value ?? "")).digest();
-
-  const tokenOk = headers => {
-    const cfg = ApiConfig();
-    if (!cfg.token) return Loopback_List.includes(String(state.host).toLowerCase());
-    const header = String(headers?.authorization ?? "");
-    const bearer = /^Bearer\s+(.+)$/i.exec(header)?.[1] ?? "";
-    if (!bearer) return false;
-    return crypto.timingSafeEqual(shaOf(bearer), shaOf(cfg.token));
-  };
-
   const route = async (method, urlPath, rawQuery = {}, headers = {}) => {
     const target = String(urlPath ?? "");
     const at = target.indexOf(Prefix);
     const subRoute = at >= 0 ? target.slice(at + Prefix.length) : target;
     const clean = subRoute.split("?")[0].replace(/\/+$/, "") || "/";
-    if (!tokenOk(headers)) return { status: 401, payload: { success: false, error: "访问令牌缺失或不对，可以在请求头 Authorization 里填 Bearer 加令牌" } };
     const endpoint = Object.prototype.hasOwnProperty.call(endpointMap, clean) ? endpointMap[clean] : null;
     if (!endpoint) return { status: 404, payload: { success: false, error: "没有「" + clean + "」这个接口，可用接口有 /health、/games、/chars、/random、/image" } };
     try {
@@ -734,11 +716,6 @@ export function PanelApi(ctx = {}) {
     const cfg = ApiConfig();
     if (!cfg.enabled) return { ok: false, reason: "面板图 API 还没启用，可以在设置里打开" };
     if (state.server) return { ok: true, host: state.host, port: state.port, reused: true };
-    if (!cfg.token && !Loopback_List.includes(String(cfg.host).toLowerCase())) {
-      Hades.W("面板图 API 未配置令牌，监听地址不是回环，拒绝启动: " + cfg.host);
-      return { ok: false, reason: "面板图 API 没配访问令牌，不能监听外网地址（配置里的访问令牌还是空的）" };
-    }
-    if (!cfg.token) Hades.W("面板图 API 未配置令牌，匿名访问只限本机");
 
     const staleServer = global[PanelApi_Server_Symbol];
     if (staleServer && staleServer !== state.server) {
@@ -759,7 +736,6 @@ export function PanelApi(ctx = {}) {
     if (state.disposed || state.operation !== operation) return { ok: false, canceled: true };
     state.host = cfg.host;
     state.port = cfg.port;
-    state.token = cfg.token;
     state.enabled = true;
     state.startedAt = Date.now();
     const server = http.createServer((req, res) => {

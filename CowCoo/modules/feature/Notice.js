@@ -339,7 +339,6 @@ export function Notice(ctx = {}) {
         const merged = await common.makeForwardMsg(null, nodes, `${Toast_Forward_Title}（共 ${nodes.length} 个）`);
         if (merged) return merged;
       } catch (err) {
-        Resolve_Hades(ctx).W(`公告合并转发构造失败，改为单条汇总发送: ${err?.message ?? err}`);
       }
     }
     return nodes.flatMap((node, idx) => (idx === 0 ? node : ["\n\n", ...node]));
@@ -535,8 +534,7 @@ export function Notice(ctx = {}) {
 
     if (!ok) {
       const line = `公告发送失败: ${reason} (${sendQueue.length} 条, ${retryable ? "待重试" : "已计次"})`;
-      if (retryable) Resolve_Hades(ctx).D(line);
-      else Resolve_Hades(ctx).W(line);
+      if (!retryable) Resolve_Hades(ctx).W(line);
     }
     if (!simulated && !disposed && nextWake) Schedule(nextWake - Date.now());
     return summary;

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { Atlas } from "../infra/Atlas.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 export function Install_Flow(ctx = {}) {
@@ -17,6 +18,7 @@ export function Install_Flow(ctx = {}) {
       }
 
       const targetPath = path.join(this.pluginsDir, parsed.folderName);
+      const Eligible = parsed.Is_GitHub && !parsed.mirrorPrefix && parsed.gitArgs.length === 0;
 
       let taskVerdict = null;
       try {
@@ -26,8 +28,18 @@ export function Install_Flow(ctx = {}) {
             if (arc.Find(parsed.folderName)) {
               throw new Error(`插件 [${parsed.folderName}] 已经装过了，要重装的话先手动删掉原来的插件目录，再发一次`);
             }
+            let canResume = false;
             if (await Ananke.Audit(targetPath)) {
-              throw new Error(`目标目录里已经有东西了：${targetPath}，先清理一下再装`);
+              if (Eligible) {
+                const AtlasInst = Atlas({
+                  basePath: arc.filePath ? path.dirname(arc.filePath) : path.join(path.dirname(this.pluginsDir), "resources", "CowCoos", "Fetcher"),
+                  logger: Resolve_Hades(ctx, this.logger)
+                });
+                canResume = await AtlasInst.CanResume(parsed.url, targetPath);
+              }
+              if (!canResume) {
+                throw new Error(`目标目录里已经有东西了：${targetPath}，先清理一下再装`);
+              }
             }
 
             await Ananke.mkdirs(this.pluginsDir).catch(() => {});
@@ -39,11 +51,13 @@ export function Install_Flow(ctx = {}) {
             let transport = "clone";
             let branch = null;
             let sizeBytes = 0;
-            const Eligible = parsed.Is_GitHub && !parsed.mirrorPrefix && parsed.gitArgs.length === 0;
             const Verdict = Eligible ? await this._resolveFetchTransport(parsed, Hades) : null;
             taskVerdict = Verdict;
             if (Verdict?.transport === "abort") {
               throw new Error(`磁盘空间不太够，这个图库比剩余空间还大，这次先停下了；清出一些空间再发一次就行，地址：${parsed.url}`);
+            }
+            if (canResume && Verdict?.transport !== "batch") {
+              throw new Error(`目标目录里已经有东西了：${targetPath}，先清理一下再装`);
             }
             if (Verdict?.transport === "batch") {
               const BatchRst = await this._fetchWithBatch(e, parsed.url, targetPath, signal, Verdict.manifest, Hades, Verdict.rawRows, Verdict.batchConcurrency);
@@ -52,6 +66,9 @@ export function Install_Flow(ctx = {}) {
                 branch = BatchRst.branch;
                 sizeBytes = Verdict.sizeBytes;
               } else {
+                if (canResume) {
+                  throw new Error(`目标目录里已经有东西了：${targetPath}，先清理一下再装`);
+                }
                 usedAlgorithm = true;
                 await this._fetchWithAlgorithm(e, parsed.url, targetPath, signal);
               }
@@ -70,7 +87,7 @@ export function Install_Flow(ctx = {}) {
 
             let depsResult = { success: true, manager: null, skipped: true };
             try {
-              depsResult = await DepsInstall(targetPath, this.logger);
+              depsResult = signal?.aborted ? { success: false, manager: null, skipped: false } : await DepsInstall(targetPath, this.logger, { signal });
             } catch {
               depsResult = { success: false, manager: null, skipped: false };
             }

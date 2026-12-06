@@ -1,5 +1,6 @@
 import path from "node:path";
 import { mkdir, readFile, rename, stat, statfs } from "node:fs/promises";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Owner_Repo_Of, Platform_Of, Silent_Hades } from "../infra/Primitives.js";
 import { Extract_Net_Facts, Resolve_Concurrency } from "../infra/Transport_Rules.js";
 import { Stream_Fetcher_Of, Json_Fetcher_Of, Require_Hermes } from "../infra/Hermes_Gate.js";
@@ -8,6 +9,7 @@ import { Resolve_Hades } from "../infra/Hades.js";
 const Hypnos_Symbol = Symbol.for("Yz.CowCoo.MBT.Hypnos.1");
 const Min_Disk_GB = 10;
 const Disk_Headroom_GB = 2;
+const Gh_Raw_Base = Unseal_Text(["YcZ_gm7-WKQaq37z", "RCyakBixTfmCu3sv", "vSkDm5lZfDTqoMdQ"]);
 
 export function Hypnos(ctx = {}) {
   const { Ananke = null, YzPath = "", basePath = "", Atlas = null, Ladon = null, Sisyphus = null, Aeacus = null, runner = null, Moirai = null, Hermes = null, logger = null, statfsFn = statfs, statFn = stat } = ctx;
@@ -129,7 +131,7 @@ export function Hypnos(ctx = {}) {
         const Rst = await ladon.Run({
           entries: plan.pending,
           workTree,
-          rawBase: `https://raw.githubusercontent.com/${OwnerRepo}`,
+          rawBase: `${Gh_Raw_Base}${OwnerRepo}`,
           branch: ledger.branch || entry.branch || "main",
           nodes: rows,
           ...(BatchConcurrency !== null ? { batchConcurrency: BatchConcurrency } : {}),

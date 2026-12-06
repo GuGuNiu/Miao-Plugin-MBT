@@ -1,14 +1,17 @@
 import path from "node:path";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import { statfs } from "node:fs/promises";
 import crypto from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { promisify } from "node:util";
 import { pathToFileURL } from "node:url";
 import { Docker } from "../adapter/Docker.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 const ReadCtx = new AsyncLocalStorage();
+const Exec_File = promisify(execFile);
 const Pool_Mark = "__MBTSrcWrapped";
 const Mode_Map = { M0: "M0", M1: "M1", M2: "M2", L0: "M0", L1: "M1", L2: "M2" };
 const Mode_List = ["M0", "M1", "M2"];
@@ -310,18 +313,22 @@ export function Panel(ctx = {}) {
     return out;
   };
 
-  const communityAliasMap = () => {
+  const Community_Config = () => {
     const root = CommunityRoot();
-    const map = new Map();
-    if (!root) return map;
+    if (!root) return {};
     try {
-      const parsed = JSON.parse(fs.readFileSync(path.join(root, "Config.json"), "utf8"));
-      for (const alias of Object.keys(parsed ?? {})) {
-        const info = parsed[alias];
-        const folder = String(info?.folderName ?? "");
-        if (folder) map.set(folder, alias);
-      }
-    } catch {}
+      return JSON.parse(fs.readFileSync(path.join(root, "Config.json"), "utf8")) ?? {};
+    } catch {
+      return {};
+    }
+  };
+
+  const communityAliasMap = () => {
+    const map = new Map();
+    for (const [alias, info] of Object.entries(Community_Config())) {
+      const folder = String(info?.folderName ?? "");
+      if (folder) map.set(folder, alias);
+    }
     return map;
   };
 
@@ -989,6 +996,55 @@ export function Panel(ctx = {}) {
     return total;
   };
 
+  const Deployment_Registry = async () => {
+    const set = new Set();
+    const root = CommunityRoot();
+    for (const info of Object.values(Community_Config())) {
+      const mode = String(info?.deployMode ?? "");
+      if (mode !== "direct" && mode !== "batch") continue;
+      const creMap = info?.CREMap ?? {};
+      const gameCache = new Map();
+      const Game_Key_Of = async dirName => {
+        if (gameCache.has(dirName)) return gameCache.get(dirName);
+        let gameKey = creMap[dirName]?.gameKey ?? Game_Of(dirName);
+        if (!gameKey && Tianshu?.NormalizeName) {
+          const normalized = await Tianshu.NormalizeName(dirName).catch(() => null);
+          if (normalized?.exists) {
+            gameKey = ["gs", "sr", "zzz", "waves"].find(key => MiaoPluginMBT?._AliasData?.[`${key.toUpperCase()}Alias`]?.[normalized.mainName]) ?? null;
+          }
+        }
+        gameCache.set(dirName, gameKey ?? null);
+        return gameKey ?? null;
+      };
+      const append = async value => {
+        const relative = toPosixSafe(value).replace(/^\/+/, "");
+        const parts = relative.split("/");
+        if (parts.length < 3 || !Img_Reg.test(relative)) return;
+        if (!["gs", "sr"].includes(await Game_Key_Of(parts[0]))) return;
+        set.add(parts.slice(1).join("/").toLowerCase());
+      };
+      if (mode === "direct" && info?.gitDir && fs.existsSync(info.gitDir)) {
+        try {
+          const { stdout } = await Exec_File("git", ["-c", "core.quotepath=false", "--git-dir", info.gitDir, "ls-files"], {
+            timeout: 30000,
+            windowsHide: true,
+            encoding: "utf8",
+            maxBuffer: 16 * 1024 * 1024
+          });
+          for (const relative of String(stdout ?? "").split(/\r?\n/)) await append(relative);
+        } catch {}
+      }
+      if (mode === "batch" && root && info?.url) {
+        const key = crypto.createHash("md5").update(String(info.url)).digest("hex").substring(0, 8);
+        try {
+          const parsed = JSON.parse(await fsPromises.readFile(path.join(root, `${key}_deploy_manifest.json`), "utf8"));
+          for (const entry of Array.isArray(parsed?.entries) ? parsed.entries : []) await append(entry?.path);
+        } catch {}
+      }
+    }
+    return set;
+  };
+
   const communityRegistry = () => {
     const set = new Set();
     const aliasMap = communityAliasMap();
@@ -1007,13 +1063,16 @@ export function Panel(ctx = {}) {
     const root = SentinelRoot();
     if (!root) return 0;
     const registry = communityRegistry();
+    for (const relative of await Deployment_Registry()) registry.add(relative);
     let total = 0;
     let kept = 0;
     for (const charName of listDir(root)) {
       for (const name of listImages(path.join(root, charName))) {
-        if (!name.startsWith("C-")) continue;
+        const lowerName = name.toLowerCase();
+        const relative = `${charName}/${name}`.toLowerCase();
+        if (!name.startsWith("C-") && !registry.has(relative)) continue;
         const file = path.join(root, charName, name);
-        if (registry.has(name.toLowerCase())) {
+        if (registry.has(lowerName) || registry.has(relative)) {
           if (await visit(file)) total++;
         } else {
           kept++;
@@ -1199,6 +1258,23 @@ export function Panel(ctx = {}) {
     return out;
   };
 
+  const roleImages = async name => {
+    const result = { ready: state.ready, mode: state.mode, charName: String(name ?? ""), items: [] };
+    if (!state.ready || !result.charName) return result;
+    rebuild();
+    const normalized = await normalizeName(result.charName);
+    const charName = state.charKeys.get(normalized.toLowerCase()) ?? normalized;
+    result.charName = charName;
+    const banKeys = Normalize_Ban_Keys(ActiveBans());
+    for (const entry of state.pool.get(charName) ?? []) {
+      const fileName = path.basename(entry.absolute);
+      if (!Img_Reg.test(fileName) || isBanned(`${charName}/${fileName}`, charName, fileName, banKeys)) continue;
+      if (!(await existsNow(entry.absolute))) continue;
+      result.items.push({ fileName, absolute: entry.absolute, source: entry.source });
+    }
+    return result;
+  };
+
   const snapshot = () => ({
     ready: state.ready,
     status: state.status,
@@ -1314,6 +1390,7 @@ export function Panel(ctx = {}) {
     sweepGuCopies,
     sweepCommunityCopies,
     communityRegistry,
+    roleImages,
     catalog,
     sourceVersion() {
       return state.source.at || state.cacheAt || 0;

@@ -98,10 +98,29 @@ const Validate_GitNotice_Intent = (raw = {}, payload = {}) => {
   };
 };
 
+const GitNotice_Command_Candidates = [
+  { intent: "help", command: "#咕咕牛推送帮助" },
+  { intent: "help", command: "#仓库推送帮助" },
+  { intent: "subscribe", command: "#咕咕牛订阅 https://github.com/yo1001/miao-plugin" },
+  { intent: "subscribe", command: "#咕咕牛监听 github.com/vuejs/core 123456" },
+  { intent: "unsubscribe", command: "#咕咕牛退订 https://github.com/yo1001/miao-plugin" },
+  { intent: "unsubscribe", command: "#咕咕牛取消订阅 miao-plugin" },
+  { intent: "master_notify", command: "#咕咕牛主人推送开启" },
+  { intent: "master_notify", command: "#咕咕牛主人推送 miao-plugin 关闭" },
+  { intent: "event_switch", command: "#咕咕牛订阅事件 commit 开启" },
+  { intent: "event_switch", command: "#咕咕牛事件开关 全部 关闭" },
+  { intent: "event_switch", command: "#咕咕牛订阅事件" },
+  { intent: "push_list", command: "#咕咕牛推送列表" },
+  { intent: "push_list", command: "#咕咕牛推送 2" }
+];
+
 const GitNotice_Intent_Spec = {
   id: "gitnotice_intent",
   systemPrompt: GitNotice_System_Prompt,
   buildPrompt: (payload) => `用户输入：${String(payload?.text ?? "").trim()}`,
+  commandCandidates: GitNotice_Command_Candidates,
+  candidateLimit: 5,
+  candidateMinScore: 0.16,
   validate: Validate_GitNotice_Intent,
   confidenceThreshold: 0.78,
   maxTokens: 256,

@@ -28,7 +28,21 @@ export const Event_Rule_Table = [
       cardBg: "linear-gradient(180deg,#ffffff 0%,#f3f7fd 100%)"
     }),
     Format_Headline: (facts) => facts.data?.title || "代码更新提交",
-    Format_Summary: (facts) => facts.data?.content || facts.data?.summary || "代码有更新"
+    Format_Summary: (facts) => facts.data?.content || facts.data?.summary || ""
+  },
+  {
+    name: "bot-pr-rule",
+    isMatch: (facts) => facts.eventType === "bot_pr_digest",
+    Resolve_Theme: () => ({
+      badgeColor: "#6366f1",
+      badgeShadow: "#4338ca",
+      badgeLabel: "BOT PR",
+      cardBorder: "#dcdcfd",
+      cardShadow: "#c9c8f5",
+      cardBg: "linear-gradient(180deg,#ffffff 0%,#f6f6ff 100%)"
+    }),
+    Format_Headline: (facts) => facts.data?.title || `机器人合并请求 ${facts.data?.count || 0} 个`,
+    Format_Summary: (facts) => facts.data?.summary || ""
   },
   {
     name: "pull-request-rule",
@@ -42,7 +56,10 @@ export const Event_Rule_Table = [
       cardBg: "linear-gradient(180deg,#ffffff 0%,#f9f6fe 100%)"
     }),
     Format_Headline: (facts) => facts.data?.title || `合并请求 #${facts.data?.prId || ""}`,
-    Format_Summary: (facts) => `分支变更: ${facts.data?.sourceBranch || "branch"} ➔ ${facts.data?.targetBranch || "master"}`
+    Format_Summary: (facts) =>
+      facts.data?.sourceBranch || facts.data?.targetBranch
+        ? `分支变更: ${facts.data?.sourceBranch || "branch"} ➔ ${facts.data?.targetBranch || "master"}`
+        : facts.data?.summary || ""
   },
   {
     name: "ci-build-rule",

@@ -45,7 +45,7 @@ HTTP API 不提供独立开关，只能随宿主图源启停：选择 `M0`、`M1
 }
 ```
 
-出错时返回 `success: false` 与 `error` 文案，状态码约定：`400` 请求内容有误、`401` 令牌缺失或无效、`404` 无匹配图片或没有该接口、`500` 服务端处理失败。
+出错时返回 `success: false` 与 `error` 文案，状态码约定：`400` 请求内容有误、`404` 无匹配图片或没有该接口、`500` 服务端处理失败。
 
 ```json
 {
@@ -59,8 +59,7 @@ HTTP API 不提供独立开关，只能随宿主图源启停：选择 `M0`、`M1
 | 配置项 | 默认值 | 说明 |
 | :--- | :--- | :--- |
 | `PanelApiEnabled` | `true` | 由 `#咕咕牛设置图源` 自动写入，无独立指令；`M0` / `M1+M0` / `M2+M0` 为 `true`，`M1` / `M2` 为 `false`，宿主为 `M0` 时强制为 `true` |
-| `PanelApiHost` / `PanelApiPort` | `127.0.0.1` / `3323` | 监听地址 |
-| `PanelApiToken` | 空 | 为空时仅允许回环地址匿名访问；非空时必须携带 `Authorization: Bearer <token>` |
+| `PanelApiHost` / `PanelApiPort` | `127.0.0.1` / `3323` | 监听地址，接口不设鉴权，监听地址就是访问边界 |
 | `PanelApiGames` | `gs, sr` | 允许请求的游戏 |
 | `PanelApiMax` | `10` | 单次最多返回张数（服务端硬上限 50） |
 | `PanelApiRatioRepo` / `PanelApiRatioCommunity` | `7` / `3` | 按来源比例取样时的权重 |
@@ -224,7 +223,7 @@ curl -s "http://127.0.0.1:3323/api/panel/v1/random?game=gs&num=5&seed=42&balance
 `/image` 每次随机返回一张图片的原始字节，响应头包含 `X-Panel-Image`（URL 编码的逻辑路径）、`ETag` 与 `Cache-Control`。
 
 ```bash
-curl -s -H "Authorization: Bearer <token>" \
+curl -s \
   "http://127.0.0.1:3323/api/panel/v1/image?game=gs&char=桑多涅" -o sanduonie.webp
 ```
 
@@ -244,16 +243,7 @@ curl -s -H 'If-None-Match: W/"345678-1730000000000"' \
   "http://127.0.0.1:3323/api/panel/v1/image?game=sr&char=流萤" -o liuying.webp
 ```
 
-### 9. 携带令牌访问
-
-`PanelApiToken` 非空时，所有请求都必须带 `Authorization: Bearer <token>`，否则返回 `401`：
-
-```bash
-curl -s -H "Authorization: Bearer <token>" \
-  "http://127.0.0.1:3323/api/panel/v1/games"
-```
-
-### 10. 传输压缩
+### 9. 传输压缩
 
 客户端声明 `Accept-Encoding` 即可获得 Brotli / Gzip / Deflate 压缩响应，`Content-Encoding` 会标明实际算法：
 

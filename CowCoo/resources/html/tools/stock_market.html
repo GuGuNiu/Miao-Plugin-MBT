@@ -120,6 +120,10 @@
             --phase-closed: #64748b;
             --phase-weekend: #818cf8;
             --phase-holiday: #fb7185;
+            --dir-up: #f87171;
+            --dir-down: #4ade80;
+            --dir-flat: #cbd5e1;
+            --gold-accent: #e0b95b;
         }
 
         * {
@@ -145,17 +149,18 @@
         .wolf-panel {
             position: relative;
             width: 100%;
-            background: #090c14;
+            background: #070a11;
             overflow: hidden;
+            isolation: isolate;
         }
 
         .panel-diffuse-layer {
             position: absolute;
             inset: 0;
             pointer-events: none;
-            z-index: 0;
+            z-index: 1;
             overflow: hidden;
-            filter: blur(58px) saturate(1.8);
+            filter: blur(54px) saturate(1.8);
             opacity: 0.36;
             mix-blend-mode: screen;
         }
@@ -166,33 +171,154 @@
             pointer-events: none;
         }
 
-        .wolf-panel::before {
+        .ambient-orbs {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .ambient-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(84px);
+            pointer-events: none;
+        }
+
+        .ambient-orb.orb-hero {
+            top: -90px;
+            right: -60px;
+            width: 460px;
+            height: 360px;
+            background: rgba(var(--tone-rgb, 96, 165, 250), 0.16);
+        }
+
+        .ambient-orb.orb-gold {
+            top: -100px;
+            left: -70px;
+            width: 380px;
+            height: 290px;
+            background: rgba(224, 185, 91, 0.1);
+        }
+
+        .ambient-orb.orb-mid {
+            top: 38%;
+            left: -120px;
+            width: 440px;
+            height: 440px;
+            background: rgba(56, 189, 248, 0.09);
+        }
+
+        .ambient-orb.orb-aurora {
+            bottom: -110px;
+            left: 8%;
+            width: 480px;
+            height: 360px;
+            background: rgba(124, 58, 237, 0.11);
+        }
+
+        .ambient-orb.orb-teal {
+            bottom: -80px;
+            right: -60px;
+            width: 420px;
+            height: 340px;
+            background: rgba(45, 212, 191, 0.08);
+        }
+
+        .ambient-rays-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .ambient-rays-layer::before {
             content: '';
             position: absolute;
             inset: 0;
-            z-index: 1;
+            background:
+                linear-gradient(128deg, rgba(255, 255, 255, 0.045) 0%, rgba(147, 197, 253, 0.025) 14%, transparent 32%),
+                linear-gradient(116deg, transparent 58%, rgba(var(--tone-rgb, 96, 165, 250), 0.055) 72%, rgba(224, 185, 91, 0.03) 84%, transparent 96%);
+        }
+
+        .ambient-stream-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.11;
             pointer-events: none;
-            opacity: 0.65;
-            background-repeat: repeat;
-            background-size: 140px 140px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cpath d='M22 22h6M25 19v6' stroke='%232c3b57' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='98' cy='36' r='1.5' fill='%232c3b57'/%3E%3Cpath d='M114 106l5-5' stroke='%232c3b57' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='46' cy='118' r='1.4' fill='%232c3b57'/%3E%3C/svg%3E");
         }
 
         .panel-inner {
             position: relative;
             z-index: 2;
+            background-image:
+                radial-gradient(140% 120% at 50% 50%, transparent 56%, rgba(2, 4, 8, 0.72) 100%),
+                linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, transparent 22%),
+                radial-gradient(860px 520px at 86% 3%, rgba(var(--tone-rgb, 96, 165, 250), 0.18) 0%, rgba(var(--tone-rgb, 96, 165, 250), 0.085) 36%, rgba(var(--tone-rgb, 96, 165, 250), 0.018) 70%, transparent 100%),
+                radial-gradient(620px 380px at 10% 2%, rgba(224, 185, 91, 0.1) 0%, rgba(224, 185, 91, 0.04) 42%, transparent 74%),
+                radial-gradient(880px 640px at 50% 45%, rgba(56, 189, 248, 0.075) 0%, rgba(99, 102, 241, 0.035) 45%, transparent 76%),
+                radial-gradient(860px 540px at 8% 92%, rgba(124, 58, 237, 0.095) 0%, rgba(59, 130, 246, 0.04) 42%, transparent 76%),
+                radial-gradient(680px 460px at 94% 94%, rgba(45, 212, 191, 0.07) 0%, rgba(45, 212, 191, 0.022) 45%, transparent 75%),
+                linear-gradient(180deg, #090e18 0%, #0a111d 35%, #080d16 70%, #060910 100%);
+            background-repeat: no-repeat;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
+        }
+
+        .panel-inner::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                radial-gradient(rgba(148, 163, 184, 0.065) 1px, transparent 1px),
+                linear-gradient(180deg, rgba(125, 211, 252, 0.02) 1px, transparent 1px);
+            background-size: 24px 24px, 100% 120px;
+            opacity: 0.9;
+        }
+
+        .panel-inner::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+            background-size: 160px 160px;
+            opacity: 0.038;
+            mix-blend-mode: overlay;
+        }
+
+        .header-band,
+        .telemetry-deck,
+        .section-head,
+        .market-stage-wrap,
+        .legend-area,
+        .news-list,
+        .meta-bar {
+            position: relative;
+            z-index: 2;
+        }
+
+        .panel-inner.reversed {
+            --dir-up: #4ade80;
+            --dir-down: #f87171;
         }
 
         .header-band {
-            position: relative;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            height: 78px;
-            padding: 0 20px;
-            background: linear-gradient(180deg, rgba(14, 20, 32, 0.82) 0%, rgba(10, 14, 22, 0.72) 100%);
-            border-bottom: 1px solid rgba(38, 49, 71, 0.75);
-            backdrop-filter: blur(14px);
+            gap: 20px;
+            padding: 18px 20px 16px 20px;
+            background: linear-gradient(180deg, rgba(14, 21, 34, 0.64) 0%, rgba(9, 14, 24, 0.54) 100%);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(18px) saturate(145%);
         }
 
         .header-band::before {
@@ -203,33 +329,34 @@
             right: 0;
             height: 2px;
             z-index: 12;
-            background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 35%, #38bdf8 70%, transparent 100%);
+            background: linear-gradient(90deg, #e0b95b 0%, #93c5fd 38%, #38bdf8 72%, transparent 100%);
         }
 
         .header-identity {
             position: relative;
             display: flex;
             align-items: center;
-            gap: 13px;
+            gap: 15px;
             min-width: 0;
+            flex: 1;
             z-index: 2;
         }
 
-        .micro-scene {
+        .market-crest {
             position: relative;
-            width: 50px;
-            height: 48px;
+            width: 58px;
+            height: 58px;
             flex-shrink: 0;
-            border-radius: 13px;
-            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 58%, #eef2f8 100%);
-            border: 2px solid #ffffff;
-            box-shadow: 0 3px 0 #c9d6e8, inset 0 0 0 1px #e8eef9;
+            border-radius: 14px;
+            background: linear-gradient(155deg, #1b2538 0%, #0d1422 100%);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 4px 0 #05080f, inset 0 1px 0 rgba(255, 255, 255, 0.14);
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
-        .micro-scene svg {
+        .market-crest svg {
             width: 40px;
             height: 40px;
             display: block;
@@ -237,197 +364,376 @@
 
         .identity-copy {
             display: flex;
-            align-items: center;
+            flex-direction: column;
+            gap: 5px;
             min-width: 0;
         }
 
-        .identity-title {
-            margin: 0;
-            font-size: 26px;
-            font-weight: 900;
-            letter-spacing: 0.5px;
-            line-height: 1.1;
-            color: #f8fafc;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        .identity-kicker {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .market-code-badge {
+            display: inline-flex;
+            align-items: center;
+            height: 20px;
+            padding: 2px 8px 0 8px;
+            border-radius: 5px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            line-height: 1;
+            color: var(--gold-accent);
+            background: rgba(224, 185, 91, 0.1);
+            border: 1px solid rgba(224, 185, 91, 0.28);
             white-space: nowrap;
         }
 
-        .header-meta {
-            display: flex;
+        .board-pill {
+            display: inline-flex;
             align-items: center;
-            gap: 10px;
-            flex-shrink: 0;
-            z-index: 2;
+            height: 20px;
+            padding: 0 8px;
+            border-radius: 5px;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1;
+            color: #cbd5e1;
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(71, 85, 105, 0.6);
+            white-space: nowrap;
         }
 
         .phase-pill {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            height: 28px;
-            padding: 0 12px 0 10px;
-            border-radius: 7px;
-            background: rgba(14, 20, 32, 0.85);
-            border: 1px solid var(--night-border);
-            box-shadow: 0 2px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            gap: 6px;
+            height: 20px;
+            padding: 0 9px 0 8px;
+            border-radius: 5px;
+            background: rgba(14, 20, 32, 0.88);
+            border: 1px solid rgba(56, 78, 112, 0.65);
         }
 
         .phase-beacon {
-            width: 7px;
-            height: 7px;
+            width: 6px;
+            height: 6px;
             border-radius: 50%;
             background: var(--phase-closed);
-            box-shadow: 0 0 6px var(--phase-closed);
             flex-shrink: 0;
         }
 
         .phase-pill.live .phase-beacon {
             background: var(--phase-live);
-            box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+            box-shadow: 0 0 0 2.5px rgba(74, 222, 128, 0.2);
         }
 
         .phase-pill.pre .phase-beacon {
             background: var(--phase-pre);
-            box-shadow: 0 0 6px rgba(251, 191, 36, 0.8);
+            box-shadow: 0 0 0 2.5px rgba(251, 191, 36, 0.2);
         }
 
         .phase-pill.post .phase-beacon {
             background: var(--phase-post);
-            box-shadow: 0 0 6px rgba(96, 165, 250, 0.8);
+            box-shadow: 0 0 0 2.5px rgba(96, 165, 250, 0.2);
         }
 
         .phase-pill.closed .phase-beacon {
             background: var(--phase-closed);
-            box-shadow: none;
         }
 
         .phase-pill.weekend .phase-beacon {
             background: var(--phase-weekend);
-            box-shadow: 0 0 6px rgba(129, 140, 248, 0.7);
+            box-shadow: 0 0 0 2.5px rgba(129, 140, 248, 0.2);
         }
 
         .phase-pill.holiday .phase-beacon {
             background: var(--phase-holiday);
-            box-shadow: 0 0 6px rgba(251, 113, 133, 0.7);
+            box-shadow: 0 0 0 2.5px rgba(251, 113, 133, 0.2);
         }
 
         .phase-text {
-            font-size: 11.5px;
+            font-size: 10.5px;
             font-weight: 700;
             line-height: 1;
             color: var(--night-text);
             white-space: nowrap;
         }
 
-        .clock-capsule {
-            display: inline-flex;
+        .identity-title-row {
+            display: flex;
             align-items: center;
             gap: 10px;
-            height: 28px;
-            padding: 0 12px 0 10px;
-            background: rgba(14, 20, 32, 0.85);
-            border: 1px solid var(--night-border);
-            border-radius: 7px;
-            box-shadow: 0 2px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            flex-wrap: wrap;
+            min-width: 0;
         }
 
-        .clock-radar {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: #38bdf8;
-            box-shadow: 0 0 6px #38bdf8;
-            flex-shrink: 0;
-        }
-
-        .clock-zone {
-            font-family: 'Noto Sans SC', sans-serif;
-            font-size: 10px;
-            font-weight: 700;
-            color: #38bdf8;
-            letter-spacing: 0.5px;
-            line-height: 1;
-            padding: 2px 5px;
-            border-radius: 4px;
-            background: rgba(56, 189, 248, 0.12);
-            border: 1px solid rgba(56, 189, 248, 0.28);
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .clock-date {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 11.5px;
-            font-weight: 700;
-            letter-spacing: 0.6px;
-            line-height: 1;
-            color: #94a3b8;
-            white-space: nowrap;
-        }
-
-        .clock-divider {
-            width: 1px;
-            height: 12px;
-            background: rgba(38, 49, 71, 0.95);
-            flex-shrink: 0;
-        }
-
-        .clock-time {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 14.5px;
+        .identity-title {
+            margin: 0;
+            font-size: 29px;
             font-weight: 900;
             letter-spacing: 0.8px;
-            line-height: 1;
-            color: #f1f5f9;
-            text-shadow: 0 0 8px rgba(147, 197, 253, 0.35);
+            line-height: 1.12;
+            color: #f8fafc;
             white-space: nowrap;
         }
 
-        .stat-bar {
+        .identity-meta {
             display: flex;
-            gap: 10px;
-            padding: 13px 18px 11px 18px;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: #94a3b8;
+            line-height: 1.2;
         }
 
-        .stat-cell {
-            flex: 1;
-            min-width: 0;
-            height: 52px;
-            background: rgba(14, 21, 33, 0.72);
-            backdrop-filter: blur(12px);
-            box-shadow: 0 4px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 0 1px var(--night-border);
-            border-radius: 10px;
-            padding: 0 14px 0 12px;
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .meta-zone-tag {
+            font-size: 10px;
+            font-weight: 700;
+            color: #7dd3fc;
+            padding: 1.5px 6px;
+            border-radius: 4px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            line-height: 1.2;
+        }
+
+        .meta-clock-num {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: #e2e8f0;
+        }
+
+        .meta-pipe {
+            width: 1px;
+            height: 10px;
+            background: rgba(71, 85, 105, 0.65);
+            flex-shrink: 0;
+        }
+
+        .hero-index-card {
+            position: relative;
+            z-index: 2;
+            flex-shrink: 0;
+            min-width: 276px;
+            padding: 11px 16px 10px 16px;
+            border-radius: 12px;
+            background: linear-gradient(165deg, rgba(20, 29, 45, 0.66) 0%, rgba(10, 16, 27, 0.72) 100%);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-top: 1.5px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 0 #05080f, inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 22px rgba(var(--tone-rgb, 96, 165, 250), 0.12);
+            backdrop-filter: blur(18px) saturate(150%);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hero-index-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
+        }
+
+        .hero-index-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: #e2e8f0;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .hero-index-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 2px;
+            background: var(--dir-flat);
+            flex-shrink: 0;
+        }
+
+        .hero-index-dot.up {
+            background: var(--dir-up);
+        }
+
+        .hero-index-dot.down {
+            background: var(--dir-down);
+        }
+
+        .hero-index-code {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            color: #94a3b8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 78, 112, 0.55);
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .hero-index-body {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .hero-index-price {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 25px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            line-height: 1;
+            color: var(--dir-flat);
+            white-space: nowrap;
+        }
+
+        .hero-index-price.up {
+            color: var(--dir-up);
+        }
+
+        .hero-index-price.down {
+            color: var(--dir-down);
+        }
+
+        .hero-index-delta {
+            display: inline-flex;
+            align-items: center;
             gap: 8px;
+            margin-left: auto;
         }
 
-        .stat-cell.up-cell,
-        .stat-cell.down-cell,
-        .stat-cell.flat-cell {
-            flex: 0.8;
+        .hero-chg-sub {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--dir-flat);
+            opacity: 0.9;
+            white-space: nowrap;
         }
 
-        .stat-cell.turnover-cell {
-            flex: 1.4;
+        .hero-chg-sub.up {
+            color: var(--dir-up);
         }
 
-        .stat-cell.index-cell {
-            flex: 1.2;
+        .hero-chg-sub.down {
+            color: var(--dir-down);
+        }
+
+        .hero-pct-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12.5px;
+            font-weight: 800;
+            line-height: 1.1;
+            color: var(--dir-flat);
+            background: rgba(100, 116, 139, 0.16);
+            border: 1px solid rgba(100, 116, 139, 0.35);
+            white-space: nowrap;
+        }
+
+        .hero-pct-pill.up {
+            color: var(--dir-up);
+            background: rgba(248, 113, 113, 0.12);
+            border-color: rgba(248, 113, 113, 0.34);
+        }
+
+        .hero-pct-pill.down {
+            color: var(--dir-down);
+            background: rgba(74, 222, 128, 0.12);
+            border-color: rgba(74, 222, 128, 0.34);
+        }
+
+        .panel-inner.reversed .hero-pct-pill.up {
+            background: rgba(74, 222, 128, 0.12);
+            border-color: rgba(74, 222, 128, 0.34);
+        }
+
+        .panel-inner.reversed .hero-pct-pill.down {
+            background: rgba(248, 113, 113, 0.12);
+            border-color: rgba(248, 113, 113, 0.34);
+        }
+
+        .telemetry-deck {
+            margin: 12px 18px 12px 18px;
+            border-radius: 12px;
+            background: rgba(13, 20, 33, 0.58);
+            border: 1px solid rgba(56, 78, 112, 0.48);
+            border-top: 1.5px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 4px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 24px rgba(56, 189, 248, 0.05);
+            backdrop-filter: blur(18px) saturate(145%);
+            overflow: hidden;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 0.95fr 0.95fr 0.85fr 1.35fr;
+        }
+
+        .stat-cell {
+            padding: 10px 16px 9px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            min-width: 0;
+            border-left: 1px solid rgba(56, 78, 112, 0.36);
+        }
+
+        .stat-cell:first-child {
+            border-left: 0;
+        }
+
+        .stat-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
         }
 
         .stat-label {
             display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 800;
             color: #94a3b8;
             white-space: nowrap;
             line-height: 1;
-            flex-shrink: 0;
+        }
+
+        .stat-sub {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: #64748b;
+            line-height: 1;
+            white-space: nowrap;
         }
 
         .stat-beacon {
@@ -439,13 +745,11 @@
         }
 
         .stat-beacon.up {
-            background: #f87171;
-            box-shadow: 0 0 4px rgba(248, 113, 113, 0.6);
+            background: var(--dir-up);
         }
 
         .stat-beacon.down {
-            background: #4ade80;
-            box-shadow: 0 0 4px rgba(74, 222, 128, 0.6);
+            background: var(--dir-down);
         }
 
         .stat-beacon.flat {
@@ -454,22 +758,19 @@
 
         .stat-value {
             font-family: 'Orbitron', sans-serif;
-            font-size: 19px;
+            font-size: 20px;
             font-weight: 800;
             letter-spacing: 0.4px;
             color: var(--night-text);
             white-space: nowrap;
             display: inline-flex;
             align-items: center;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+            line-height: 1;
         }
 
         .turnover-cell .stat-value {
-            font-size: 15.5px;
-        }
-
-        .index-cell .stat-value {
-            font-size: 17.5px;
+            font-size: 17px;
+            color: #f8fafc;
         }
 
         .stat-arrow {
@@ -482,47 +783,83 @@
         }
 
         .stat-arrow.up {
-            color: #f87171;
+            color: var(--dir-up);
         }
 
         .stat-arrow.down {
-            color: #4ade80;
-        }
-
-        .stat-bar.reversed .stat-arrow.up {
-            color: #4ade80;
-        }
-
-        .stat-bar.reversed .stat-arrow.down {
-            color: #f87171;
+            color: var(--dir-down);
         }
 
         .stat-value.up {
-            color: #f87171;
+            color: var(--dir-up);
         }
 
         .stat-value.down {
-            color: #4ade80;
+            color: var(--dir-down);
         }
 
         .stat-value.flat {
-            color: #cbd5e1;
+            color: var(--dir-flat);
         }
 
-        .stat-bar.reversed .stat-value.up {
-            color: #4ade80;
+        .breadth-strip {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 7px 16px 8px 16px;
+            background: rgba(8, 12, 21, 0.56);
+            border-top: 1px solid rgba(56, 78, 112, 0.36);
         }
 
-        .stat-bar.reversed .stat-value.down {
-            color: #f87171;
+        .breadth-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #7c8da8;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
-        .stat-bar.reversed .stat-beacon.up {
-            background: #4ade80;
+        .breadth-side {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
-        .stat-bar.reversed .stat-beacon.down {
-            background: #f87171;
+        .breadth-side.up {
+            color: var(--dir-up);
+        }
+
+        .breadth-side.down {
+            color: var(--dir-down);
+        }
+
+        .breadth-track {
+            flex: 1;
+            min-width: 0;
+            height: 6px;
+            border-radius: 99px;
+            background: rgba(30, 41, 59, 0.9);
+            overflow: hidden;
+            display: flex;
+            gap: 1px;
+        }
+
+        .breadth-seg {
+            height: 100%;
+        }
+
+        .breadth-seg.up {
+            background: var(--dir-up);
+        }
+
+        .breadth-seg.flat {
+            background: #64748b;
+        }
+
+        .breadth-seg.down {
+            background: var(--dir-down);
         }
 
         .section-head {
@@ -533,7 +870,7 @@
         }
 
         .category-title {
-            font-size: 16px;
+            font-size: 15.5px;
             font-weight: 800;
             color: var(--night-text);
             white-space: nowrap;
@@ -541,13 +878,22 @@
 
         .category-note {
             font-family: 'Noto Sans SC', sans-serif;
-            font-size: 11.5px;
+            font-size: 11px;
             font-weight: 700;
-            letter-spacing: 0.5px;
             line-height: 1;
-            color: #94a3b8;
+            color: #cbd5e1;
+            padding: 3px 8px;
+            border-radius: 5px;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(71, 85, 105, 0.45);
             white-space: nowrap;
-            padding-top: 2px;
+        }
+
+        .category-weight {
+            font-size: 11px;
+            font-weight: 600;
+            color: #7c8da8;
+            white-space: nowrap;
         }
 
         .category-line {
@@ -580,23 +926,12 @@
             margin: 0 18px;
         }
 
-        .stage-diffuse-halo {
-            position: absolute;
-            inset: -8px -6px;
-            pointer-events: none;
-            z-index: 0;
-            filter: blur(22px);
-            opacity: 0.36;
-            overflow: hidden;
-            border-radius: 10px;
-        }
-
         .market-stage {
             position: relative;
             width: auto;
             overflow: hidden;
-            background: rgba(10, 14, 22, 0.72);
-            box-shadow: inset 0 0 0 1px var(--night-border), 0 4px 0 var(--night-lip);
+            background: rgba(7, 10, 17, 0.66);
+            box-shadow: inset 0 0 0 1px rgba(42, 55, 80, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 0 var(--night-lip);
             border-radius: 6px;
             z-index: 1;
         }
@@ -607,14 +942,14 @@
             pointer-events: none;
             z-index: 0;
             filter: blur(14px);
-            opacity: 0.35;
+            opacity: 0.34;
             mix-blend-mode: screen;
             overflow: hidden;
         }
 
         .diffuse-tile {
             position: absolute;
-            border-radius: 3px;
+            border-radius: 2px;
         }
 
         .stage-topline {
@@ -625,16 +960,17 @@
             height: 2px;
             z-index: 4;
             pointer-events: none;
-            background: linear-gradient(90deg, #60a5fa 0%, rgba(37, 99, 235, 0.55) 32%, rgba(38, 49, 71, 0) 78%);
+            background: linear-gradient(90deg, #e0b95b 0%, rgba(96, 165, 250, 0.65) 35%, rgba(38, 49, 71, 0) 80%);
         }
 
         .sector-frame {
             position: absolute;
             z-index: 1;
-            border-radius: 5px;
+            border-radius: 4px;
             pointer-events: none;
             overflow: hidden;
-            box-shadow: inset 0 0 0 1px rgba(38, 49, 71, 0.92);
+            background: rgba(10, 14, 22, 0.52);
+            box-shadow: inset 0 0 0 1px rgba(42, 55, 80, 0.9);
         }
 
         .sector-head {
@@ -644,14 +980,14 @@
             height: 20px;
             padding: 0 6px;
             line-height: 20px;
-            background: linear-gradient(180deg, rgba(18, 25, 38, 0.8) 0%, rgba(13, 18, 28, 0.6) 100%);
-            border-bottom: 1px solid rgba(38, 49, 71, 0.65);
+            background: linear-gradient(180deg, rgba(18, 25, 38, 0.88) 0%, rgba(12, 17, 28, 0.72) 100%);
+            border-bottom: 1px solid rgba(42, 55, 80, 0.7);
         }
 
         .sector-name {
             font-size: 11px;
             font-weight: 800;
-            color: #b7c4dd;
+            color: #cbd5e1;
             min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -685,15 +1021,14 @@
             align-items: center;
             justify-content: center;
             gap: 1px;
-            border-radius: 3px;
             overflow: hidden;
             text-align: center;
             padding: 0 2px;
             color: #ffffff;
             font-weight: 700;
             line-height: 1.12;
-            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.32);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.38);
+            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.34);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
         }
 
         .stock-label {
@@ -740,8 +1075,8 @@
         }
 
         .legend-bar {
-            height: 12px;
-            border-radius: 6px;
+            height: 10px;
+            border-radius: 5px;
             box-shadow: 0 3px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(38, 49, 71, 0.9);
         }
 
@@ -830,8 +1165,11 @@
         .news-list {
             margin: 0 18px;
             padding: 4px 14px;
-            background: rgba(12, 17, 26, 0.65);
-            backdrop-filter: blur(14px);
+            background: rgba(11, 16, 26, 0.56);
+            border: 1px solid rgba(56, 78, 112, 0.42);
+            border-top: 1.5px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 4px 0 var(--night-lip), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(18px) saturate(145%);
             border-radius: 12px;
         }
 
@@ -849,7 +1187,7 @@
 
         .news-date {
             flex-shrink: 0;
-            width: 34px;
+            width: 42px;
             height: 18px;
             display: inline-flex;
             align-items: center;
@@ -858,6 +1196,7 @@
             font-weight: 700;
             letter-spacing: 0.3px;
             color: #64748b;
+            white-space: nowrap;
         }
 
         .news-sector {
@@ -929,13 +1268,42 @@
     </style>
 </head>
 <body style="width: {{currentRenderWidth}}px; {{RenderMatrix}}">
-    <div class="wolf-panel">
+    {{ set dirKey = stat.indexDir || (stat.indexText && stat.indexText.indexOf('+') === 0 ? 'up' : stat.indexText && stat.indexText.indexOf('-') === 0 ? 'down' : 'flat') }}
+    {{ set isRedTone = (dirKey === 'up' && convention !== 'green-up') || (dirKey === 'down' && convention === 'green-up') }}
+    {{ set isGreenTone = (dirKey === 'down' && convention !== 'green-up') || (dirKey === 'up' && convention === 'green-up') }}
+    {{ set toneRgb = isRedTone ? '248, 113, 113' : isGreenTone ? '52, 211, 153' : '96, 165, 250' }}
+    <div class="wolf-panel" style="--tone-rgb: {{toneRgb}};">
+        <div class="ambient-orbs" aria-hidden="true">
+            <span class="ambient-orb orb-hero"></span>
+            <span class="ambient-orb orb-gold"></span>
+            <span class="ambient-orb orb-mid"></span>
+            <span class="ambient-orb orb-aurora"></span>
+            <span class="ambient-orb orb-teal"></span>
+        </div>
+        <div class="ambient-rays-layer" aria-hidden="true">
+            <svg class="ambient-stream-svg" viewBox="0 0 1048 2000" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="stock-stream-a" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#e0b95b" stop-opacity="0" />
+                        <stop offset="50%" stop-color="#e0b95b" stop-opacity="0.65" />
+                        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                    </linearGradient>
+                    <linearGradient id="stock-stream-b" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+                        <stop offset="50%" stop-color="#818cf8" stop-opacity="0.55" />
+                        <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                    </linearGradient>
+                </defs>
+                <path d="M-40,145 Q320,75 680,175 T1120,120" stroke="url(#stock-stream-a)" stroke-width="1.2" fill="none" stroke-dasharray="18 32" />
+                <path d="M-40,1810 Q380,1730 740,1830 T1120,1770" stroke="url(#stock-stream-b)" stroke-width="1.2" fill="none" stroke-dasharray="18 32" />
+            </svg>
+        </div>
         <div class="panel-diffuse-layer" aria-hidden="true">
             <div class="diffuse-band title-diffuse">
                 {{ each sectors sector }}
                     {{ each sector.stocks stock }}
-                        {{ if stock.y < 260 }}
-                            <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y * 0.65 + 10}}px;width:{{stock.w}}px;height:{{stock.h * 0.9}}px;background:{{stock.color}};"></span>
+                        {{ if stock.y < 240 }}
+                            <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y * 0.55 + 12}}px;width:{{stock.w}}px;height:{{stock.h * 0.85}}px;background:{{stock.color}};"></span>
                         {{ /if }}
                     {{ /each }}
                 {{ /each }}
@@ -943,7 +1311,7 @@
             <div class="diffuse-band stage-diffuse">
                 {{ each sectors sector }}
                     {{ each sector.stocks stock }}
-                        <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y + 196}}px;width:{{stock.w}}px;height:{{stock.h}}px;background:{{stock.color}};"></span>
+                        <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{stock.y + 265}}px;width:{{stock.w}}px;height:{{stock.h}}px;background:{{stock.color}};"></span>
                     {{ /each }}
                 {{ /each }}
             </div>
@@ -951,80 +1319,152 @@
                 <div class="diffuse-band news-diffuse">
                     {{ each sectors sector }}
                         {{ each sector.stocks stock }}
-                            {{ if stock.y > height * 0.38 }}
-                                <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{(stock.y - height * 0.38) * 0.9 + height + 250}}px;width:{{stock.w}}px;height:{{stock.h * 0.95}}px;background:{{stock.color}};"></span>
+                            {{ if stock.y > height * 0.65 }}
+                                <span class="diffuse-tile" style="left:{{stock.x + 18}}px;top:{{(stock.y - height * 0.65) * 0.75 + height + 340}}px;width:{{stock.w}}px;height:{{stock.h * 0.9}}px;background:{{stock.color}};"></span>
                             {{ /if }}
                         {{ /each }}
                     {{ /each }}
                 </div>
             {{ /if }}
         </div>
-        <div class="panel-inner">
-            <div class="header-band {{ if convention === 'green-up' }}reversed{{ /if }}">
+        <div class="panel-inner {{ if convention === 'green-up' }}reversed{{ /if }}">
+            <div class="header-band">
                 <div class="header-identity">
-                    <div class="micro-scene">
-                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <circle cx="24" cy="24" r="18" fill="#1e3a8a" fill-opacity="0.09" /> <path d="M37 12 l0.9 2.2 2.2 0.9 -2.2 0.9 -0.9 2.2 -0.9 -2.2 -2.2 -0.9 2.2 -0.9 z" fill="#78350f" fill-opacity="0.5" /> <path d="M9 15 l0.7 1.7 1.7 0.7 -1.7 0.7 -0.7 1.7 -0.7 -1.7 -1.7 -0.7 1.7 -0.7 z" fill="#1e3a8a" fill-opacity="0.42" />
-                            <g transform="rotate(-9 9 38)">
-                                <rect x="-4" y="33" width="19" height="9" rx="2.6" fill="#f8fafc" stroke="#1e3a8a" stroke-width="1.6" /> <path d="M0 37.5h2.4M4 37.5h2.4M8 37.5h2.4M12 37.5h2.4" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round" />
-                            </g>
-                            <g transform="rotate(7 38 12)">
-                                <rect x="31" y="4" width="15" height="15" rx="2.8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.6" /> <path d="M34.5 15.5v-3.2M37.3 15.5V8.8M40.1 15.5v-4.6M42.9 15.5V6.6" stroke="#f87171" stroke-width="1.5" stroke-linecap="round" />
-                            </g>
-                            <g fill-opacity="0.62">
-                                <rect x="33" y="33" width="4" height="8" rx="1.2" fill="#93c5fd" /> <rect x="38.4" y="28.5" width="4" height="12.5" rx="1.2" fill="#60a5fa" />
-                            </g>
-                            <path d="M24 10.5 L19.6 12.6 L16.2 8.4 L14.8 16.6 C 10.8 18.8 9.6 23 11.8 27.2 C 14 31.6 19 35.6 24 38.6 C 29 35.6 34 31.6 36.2 27.2 C 38.4 23 37.2 18.8 33.2 16.6 L31.8 8.4 L28.4 12.6 Z" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" /> <path d="M18.4 20.6 L22.2 22.4 L18.4 23.6 Z" fill="#1e3a8a" /> <path d="M29.6 20.6 L25.8 22.4 L29.6 23.6 Z" fill="#1e3a8a" /> <path d="M24 26 C 26.1 26 27.8 27.7 27.4 29.6 C 27 31.6 25.5 32.9 24 33.7 C 22.5 32.9 21 31.6 20.6 29.6 C 20.2 27.7 21.9 26 24 26 Z" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" /> <path d="M22.5 27.7 Q 24 26.8 25.5 27.7 Q 24.6 29.5 24 30 Q 23.4 29.5 22.5 27.7 Z" fill="#1e3a8a" /> <path d="M18.2 17.4 C 19.2 15.2 21 14.2 23 13.8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.88" /> <path d="M30 34.8 C 32.2 33.6 34 31.9 35.4 29.9" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.6" />
+                    <div class="market-crest">
+                        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="20" cy="20" r="15" stroke="#334155" stroke-width="1" stroke-dasharray="2 3" />
+                            <path d="M7 29.5H33" stroke="#334155" stroke-width="1.3" stroke-linecap="round" />
+                            <rect x="9.5" y="21" width="4" height="6" rx="1" fill="#64748b" />
+                            <path d="M11.5 18.5V21M11.5 27V29" stroke="#64748b" stroke-width="1.4" stroke-linecap="round" />
+                            <rect x="17.5" y="15.5" width="4" height="8.5" rx="1" fill="#60a5fa" />
+                            <path d="M19.5 13V15.5M19.5 24V26.5" stroke="#60a5fa" stroke-width="1.4" stroke-linecap="round" />
+                            <rect x="25.5" y="10.5" width="4" height="10.5" rx="1" fill="#e0b95b" />
+                            <path d="M27.5 8V10.5M27.5 21V24" stroke="#e0b95b" stroke-width="1.4" stroke-linecap="round" />
+                            <path d="M8.5 25.5L16.5 19.5L22 21.5L31.5 11.5" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M27.5 11.2H31.8V15.5" stroke="#e0b95b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </div>
                     <div class="identity-copy">
-                        <h1 class="identity-title">{{marketLabel}}大盘</h1>
+                        <div class="identity-title-row">
+                            <h1 class="identity-title">{{marketLabel}}大盘</h1>
+                            <div class="identity-kicker">
+                                <span class="market-code-badge">{{marketCode || (market === 'us' ? 'US-EQ' : market === 'hk' ? 'HKEX' : 'CN-A')}}</span>
+                                {{ if boardLabel }}
+                                    <span class="board-pill">{{boardLabel}}</span>
+                                {{ /if }}
+                                <div class="phase-pill {{phase}}">
+                                    <span class="phase-beacon"></span>
+                                    <span class="phase-text">{{phaseText}}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="identity-meta">
+                            <span class="meta-chip">
+                                <span class="meta-zone-tag">{{zoneLabel || (market === 'us' ? '美东时间' : '北京时间')}}</span>
+                                <span class="meta-clock-num">{{tradingDate}} {{asOfText}}</span>
+                            </span>
+                            <span class="meta-pipe"></span>
+                            <span class="meta-chip">币种 {{currency || (market === 'us' ? 'USD' : market === 'hk' ? 'HKD' : 'CNY')}}</span>
+                            <span class="meta-pipe"></span>
+                            <span class="meta-chip">入图 {{stat.shown}} / {{stat.total}} 只</span>
+                            {{ if sectorText }}
+                                <span class="meta-pipe"></span>
+                                <span class="meta-chip">{{sectorText}}</span>
+                            {{ /if }}
+                        </div>
                     </div>
                 </div>
-                <div class="header-meta">
-                    <div class="clock-capsule">
-                        <span class="clock-radar"></span>
-                        <span class="clock-zone">{{zoneLabel || (market === 'us' ? '美东时间' : '北京时间')}}</span>
-                        <span class="clock-date">{{tradingDate}}</span>
-                        <span class="clock-divider"></span>
-                        <span class="clock-time">{{asOfText}}</span>
+                <div class="hero-index-card">
+                    <div class="hero-index-head">
+                        <span class="hero-index-title">
+                            <i class="hero-index-dot {{stat.indexDir || (stat.indexText && stat.indexText.indexOf('+') === 0 ? 'up' : stat.indexText && stat.indexText.indexOf('-') === 0 ? 'down' : 'flat')}}"></i>
+                            {{stat.indexName}}
+                        </span>
+                        <span class="hero-index-code">{{stat.indexCode || '核心基准'}}</span>
                     </div>
-                    <div class="phase-pill {{phase}}">
-                        <span class="phase-beacon"></span> <span class="phase-text">{{phaseText}}</span>
+                    <div class="hero-index-body">
+                        {{ set heroDir = stat.indexDir || (stat.indexText && stat.indexText.indexOf('+') === 0 ? 'up' : stat.indexText && stat.indexText.indexOf('-') === 0 ? 'down' : 'flat') }}
+                        {{ if stat.indexPriceText }}
+                            <span class="hero-index-price {{heroDir}}">{{stat.indexPriceText}}</span>
+                            <div class="hero-index-delta">
+                                {{ if stat.indexChgText }}
+                                    <span class="hero-chg-sub {{heroDir}}">{{stat.indexChgText}}</span>
+                                {{ /if }}
+                                <span class="hero-pct-pill {{heroDir}}">
+                                    {{stat.indexText}}
+                                    {{ if heroDir === 'up' }}
+                                        <svg class="stat-arrow up" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 1.5L9.5 8H0.5L5 1.5Z"/></svg>
+                                    {{ else if heroDir === 'down' }}
+                                        <svg class="stat-arrow down" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 8.5L0.5 2H9.5L5 8.5Z"/></svg>
+                                    {{ /if }}
+                                </span>
+                            </div>
+                        {{ else }}
+                            <span class="hero-index-price {{heroDir}}">{{stat.indexText}}</span>
+                            <span class="hero-pct-pill {{heroDir}}">
+                                {{ if heroDir === 'up' }}
+                                    涨势
+                                    <svg class="stat-arrow up" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 1.5L9.5 8H0.5L5 1.5Z"/></svg>
+                                {{ else if heroDir === 'down' }}
+                                    跌势
+                                    <svg class="stat-arrow down" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 8.5L0.5 2H9.5L5 8.5Z"/></svg>
+                                {{ else }}
+                                    持平
+                                {{ /if }}
+                            </span>
+                        {{ /if }}
                     </div>
                 </div>
             </div>
-            <div class="stat-bar {{ if convention === 'green-up' }}reversed{{ /if }}">
-                <div class="stat-cell up-cell">
-                    <span class="stat-label"><i class="stat-beacon up"></i>上涨</span>
-                    <span class="stat-value up">{{stat.up}}</span>
+            <div class="telemetry-deck">
+                <div class="stat-grid">
+                    <div class="stat-cell">
+                        <div class="stat-meta">
+                            <span class="stat-label"><i class="stat-beacon up"></i>上涨家数</span>
+                            <span class="stat-sub">占比 {{gauge.up}}%</span>
+                        </div>
+                        <span class="stat-value up">{{stat.up}}</span>
+                    </div>
+                    <div class="stat-cell">
+                        <div class="stat-meta">
+                            <span class="stat-label"><i class="stat-beacon down"></i>下跌家数</span>
+                            <span class="stat-sub">占比 {{gauge.down}}%</span>
+                        </div>
+                        <span class="stat-value down">{{stat.down}}</span>
+                    </div>
+                    <div class="stat-cell">
+                        <div class="stat-meta">
+                            <span class="stat-label"><i class="stat-beacon flat"></i>平盘家数</span>
+                            <span class="stat-sub">占比 {{gauge.flat}}%</span>
+                        </div>
+                        <span class="stat-value flat">{{stat.flat}}</span>
+                    </div>
+                    <div class="stat-cell turnover-cell">
+                        <div class="stat-meta">
+                            <span class="stat-label"><i class="stat-beacon"></i>市场成交额</span>
+                            <span class="stat-sub">覆盖 {{gauge.cover}}%</span>
+                        </div>
+                        <span class="stat-value">{{stat.turnoverText}}</span>
+                    </div>
                 </div>
-                <div class="stat-cell down-cell">
-                    <span class="stat-label"><i class="stat-beacon down"></i>下跌</span>
-                    <span class="stat-value down">{{stat.down}}</span>
-                </div>
-                <div class="stat-cell flat-cell">
-                    <span class="stat-label"><i class="stat-beacon flat"></i>平盘</span>
-                    <span class="stat-value flat">{{stat.flat}}</span>
-                </div>
-                <div class="stat-cell turnover-cell">
-                    <span class="stat-label"><i class="stat-beacon"></i>成交额</span>
-                    <span class="stat-value">{{stat.turnoverText}}</span>
-                </div>
-                <div class="stat-cell index-cell">
-                    <span class="stat-label"><i class="stat-beacon {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}up{{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}down{{ else }}flat{{ /if }}"></i>{{stat.indexName}}</span>
-                    <span class="stat-value {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}up{{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}down{{ else }}flat{{ /if }}">
-                        {{stat.indexText}}
-                        {{ if stat.indexText && stat.indexText.indexOf('+') === 0 }}
-                            <svg class="stat-arrow up" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 1.5L9.5 8H0.5L5 1.5Z"/></svg>
-                        {{ else if stat.indexText && stat.indexText.indexOf('-') === 0 }}
-                            <svg class="stat-arrow down" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 8.5L0.5 2H9.5L5 8.5Z"/></svg>
-                        {{ /if }}
-                    </span>
+                <div class="breadth-strip">
+                    <span class="breadth-title">市场广度</span>
+                    <span class="breadth-side up">涨 {{gauge.up}}%</span>
+                    <div class="breadth-track">
+                        <span class="breadth-seg up" style="width: {{gauge.up}}%;"></span>
+                        <span class="breadth-seg flat" style="width: {{gauge.flat}}%;"></span>
+                        <span class="breadth-seg down" style="width: {{gauge.down}}%;"></span>
+                    </div>
+                    <span class="breadth-side down">跌 {{gauge.down}}%</span>
                 </div>
             </div>
             <div class="section-head">
-                <span class="category-title">行业热力图</span>{{ if boardLabel && boardLabel !== marketLabel }} <span class="category-note">{{boardLabel}}</span>{{ /if }} <span class="category-line"></span>
+                <span class="category-title">行业热力图</span>
+                {{ if boardLabel && boardLabel !== marketLabel }}
+                    <span class="category-note">{{boardLabel}}</span>
+                {{ /if }}
+                <span class="category-weight">权重: {{sizeByLabel || '成交额'}}</span>
+                <span class="category-line"></span>
             </div>
             <div class="market-stage-wrap">
                 <div class="market-stage" style="height: {{height}}px;">

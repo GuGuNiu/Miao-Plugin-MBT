@@ -1,13 +1,24 @@
+import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
 import { Plat_Pat } from "../infra/Primitives.js";
 
-const RawPrx = [
-  "ghproxy.com", "ghps.cc", "mirror.ghproxy.com",
-  "hub.nuaa.cf", "gh.club.dev", "kkgithub.com",
-  "git.1fd.eu.org", "gh.con.sh", "ghproxy.net",
-  "ghproxy.homeboy.cn", "gitclone.com",
-  "hub.fastgit.xyz", "github.com.cnpmjs.org",
-  "ghproxy.cn", "ghps.haoren.ml"
-];
+const Gh_Host_Name = Unseal_Text(["NJM6BB6o", "YryLjePn"]);
+const RawPrx = Unseal_List([
+  ["rgloivgbP", "G8viFkJDw"],
+  ["txCMjj", "DaBVjC"],
+  ["wGfr-1eHP", "y08XKCyrc", "FM3cwzIkw"],
+  ["yW5B_BJwi", "JRgL3rO2Q"],
+  ["0nVhPG5Yg", "U9lh6dpOw"],
+  ["23yKD2YMVV", "rpLs7MM3g"],
+  ["5EMFrLud", "uAoQJdbp", "8jsK0A"],
+  ["7UqUDdFJ", "artTUcU"],
+  ["9lHCzlBKq", "NUEF9EZWA"],
+  ["_1gYGBAk1", "sBtX14YlM", "SkN0Ip4pE"],
+  ["CK_CIh_msX", "TfBauAEgo"],
+  ["EbaRg_Bd", "YCbZLAy-", "OWscK4c"],
+  ["Gr3XUogOixe", "LLH1FKtMC_0", "xNaycA91o"],
+  ["I4Tj92yt", "VJBtWc7H"],
+  ["LItXjLRa", "KpBIQVGY", "Hq9EEg"]
+]);
 
 const Inst_Flag_Pat = /(?:^|\s)(?:--depth(?:[= ](\d+))|--single-branch|--shallow-submodules|--no-tags)(?=\s|$|:)/gi;
 
@@ -158,7 +169,7 @@ export function RpInfRes(Input) {
     const { Url, Alias } = AssRInp(cleaned);
     const RawObj = CvlUrlObj(Url);
     const RawHst = RawObj ? RawObj.hostname.toLowerCase() : "";
-    const isHG = RawHst === "github.com" || RawHst.endsWith(".github.com");
+    const isHG = RawHst === Gh_Host_Name || RawHst.endsWith("." + Gh_Host_Name);
     const C = DeepWash(Url);
     const Core = ExtractCore(C);
     const PlatMatch = IsGitHost(RawHst) ? RawHst.match(Plat_Pat)?.[0] : Url.match(Plat_Pat)?.[0];

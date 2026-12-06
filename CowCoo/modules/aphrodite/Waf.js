@@ -1,4 +1,10 @@
+import { Unseal_Text } from "../infra/Calypso.js";
+import { Escape_Reg } from "./Config.js";
 import { First_Tag_Text } from "./Dom.js";
+
+const Cf_Challenge_Host = Unseal_Text(["wWbj9bXkQj_R", "ZKmkdMyaG1Fk", "IdSpvgf1p3AQ"]);
+const Cf_Turnstile_Path = Unseal_Text(["x2D5dpCFYzg3pvX6w", "8Lw5JeOTDYtouPh0R", "uXIW-iN8CAwuoEhg"]);
+const Challenge_Probe_Pat = new RegExp(`cdn-cgi\\/challenge-platform|cf-chl|${Escape_Reg(Cf_Turnstile_Path)}`, "i");
 
 const Cloudflare_Signatures = [
   "cf-browser-verification",
@@ -7,7 +13,7 @@ const Cloudflare_Signatures = [
   "attention required",
   "cf_chl_prog",
   "_cf_chl_opt",
-  "challenges.cloudflare.com",
+  Cf_Challenge_Host,
   "turnstile",
   "cf-ray"
 ];
@@ -51,7 +57,7 @@ export function Detect_Waf(status, html = "", headers = {}) {
     return { blocked: true, reason: `页面标题显示拦截挑战 (${title})`, provider: "cloudflare" };
   }
   const challengeProbe = text.replace(Benign_Cdn_Cgi_Pat, "");
-  if (/cdn-cgi\/challenge-platform|cf-chl|challenges\.cloudflare\.com\/turnstile/i.test(challengeProbe)) {
+  if (Challenge_Probe_Pat.test(challengeProbe)) {
     return { blocked: true, reason: "页面包含 Cloudflare 挑战脚本", provider: "cloudflare" };
   }
 

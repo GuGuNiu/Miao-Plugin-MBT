@@ -286,70 +286,177 @@
       background-size: 140px 140px;
     }
 
-    .overview-bar {
+    .overview-deck {
       display: flex;
       flex-direction: column;
       gap: 9px;
-      margin-bottom: 14px;
-      padding: 12px 16px;
-      border: 2px solid #d6e4f7;
-      border-radius: 18px;
-      background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
-      box-shadow:
-        0 4px 0 #e2ecfb,
-        inset 0 2px 0 #ffffff;
+      margin-bottom: 12px;
     }
 
-    .overview-top {
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 9px 11px;
+      border: 1.5px solid var(--stat-border, #d5e2f7);
+      border-radius: 15px;
+      background: linear-gradient(180deg, #ffffff 0%, var(--stat-bloom, #f3f7ff) 100%);
+      box-shadow:
+        0 3px 0 var(--stat-lip, #e1eaf9),
+        inset 0 1.5px 0 #ffffff;
+      min-width: 0;
+    }
+
+    .stat-card--blue {
+      --stat-border: #cfe0fa;
+      --stat-bloom: #eff5ff;
+      --stat-lip: #dbeafe;
+      --stat-icon-bg: #dbeafe;
+      --stat-icon-fg: #1d4ed8;
+    }
+
+    .stat-card--violet {
+      --stat-border: #ddd6fe;
+      --stat-bloom: #f5f3ff;
+      --stat-lip: #ede9fe;
+      --stat-icon-bg: #ede9fe;
+      --stat-icon-fg: #6d28d9;
+    }
+
+    .stat-card--mint {
+      --stat-border: #a7f3d0;
+      --stat-bloom: #ecfdf5;
+      --stat-lip: #d1fae5;
+      --stat-icon-bg: #d1fae5;
+      --stat-icon-fg: #047857;
+    }
+
+    .stat-card--rose {
+      --stat-border: #fecdd3;
+      --stat-bloom: #fff1f2;
+      --stat-lip: #ffe4e6;
+      --stat-icon-bg: #ffe4e6;
+      --stat-icon-fg: #be123c;
+    }
+
+    .stat-card--amber {
+      --stat-border: #f3c862;
+      --stat-bloom: #fef9e7;
+      --stat-lip: #faeab4;
+      --stat-icon-bg: #fef3c7;
+      --stat-icon-fg: #b45309;
+    }
+
+    .stat-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 6px;
+      min-width: 0;
     }
 
-    .overview-metrics {
+    .stat-title-group {
       display: flex;
       align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
     }
 
-    .metric-item {
+    .stat-icon {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: var(--stat-icon-bg, #dbeafe);
+      color: var(--stat-icon-fg, #1d4ed8);
+      flex-shrink: 0;
     }
 
-    .metric-item + .metric-item {
-      padding-left: 14px;
-      border-left: 1.5px dashed #dbe5f4;
+    .stat-icon svg {
+      width: 11px;
+      height: 11px;
     }
 
-    .metric-label {
-      font-size: 11px;
-      font-weight: 700;
+    .stat-label {
+      font-size: 10.5px;
+      font-weight: 800;
       color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .metric-val {
+    .stat-mini-pill {
+      padding: 1.5px 6px;
+      border-radius: 99px;
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .stat-mini-pill.is-warn {
+      border: 1px solid #f3c862;
+      background: #fef9e7;
+      color: #92400e;
+    }
+
+    .stat-mini-pill.is-ok {
+      border: 1px solid #86efac;
+      background: #ffffff;
+      color: #059669;
+    }
+
+    .stat-body {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .stat-num-wrap {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .stat-val {
       font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-      font-size: 14px;
+      font-size: 20px;
       font-weight: 900;
       line-height: 1;
       color: var(--brand-deep);
     }
 
-    .metric-unit {
-      font-size: 11px;
+    .stat-unit {
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--text-secondary);
+    }
+
+    .stat-note {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .state-badge {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      padding: 3px 10px 2px;
+      padding: 3px 9px 2px;
       border: 1.5px solid;
       border-radius: 99px;
       font-size: 10.5px;
@@ -399,73 +506,175 @@
       background: #f59e0b;
     }
 
-    .overview-switches {
+    .switch-dock {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
-      padding-top: 9px;
-      border-top: 1.5px dashed #dce7f7;
+      padding: 8px 10px;
+      border: 1.5px solid #dce6f5;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+      box-shadow:
+        0 3px 0 #e3ecf9,
+        inset 0 1.5px 0 #ffffff;
     }
 
-    .switches-title {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: var(--text-secondary);
-      white-space: nowrap;
+    .switch-dock-tag {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 5px 9px;
+      border: 1.5px solid #dbe4f3;
+      border-radius: 10px;
+      background: #ffffff;
       flex-shrink: 0;
     }
 
-    .switches-pills {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .sw-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 2.5px 9px;
-      border: 1.5px solid;
-      border-radius: 8px;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+    .switch-dock-tag strong {
       font-size: 10.5px;
-      font-weight: 700;
-      line-height: 1.25;
+      font-weight: 900;
+      line-height: 1.15;
+      color: var(--brand-deep);
       white-space: nowrap;
     }
 
-    .sw-chip::before {
-      content: '';
+    .switch-dock-tag span {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .switch-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .sw-slot {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      padding: 5.5px 9px;
+      border: 1.5px solid;
+      border-radius: 11px;
+      min-width: 0;
+    }
+
+    .sw-slot.on {
+      border-color: #a7f3d0;
+      background: linear-gradient(180deg, #ffffff 0%, #ecfdf5 100%);
+      box-shadow: 0 2px 0 #d1fae5;
+    }
+
+    .sw-slot.off {
+      border-color: #fecdd3;
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+      box-shadow: 0 2px 0 #ffe4e6;
+    }
+
+    .sw-slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .sw-slot-code {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .sw-slot-dot {
       width: 5.5px;
       height: 5.5px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .sw-chip.on {
-      border-color: #86efac;
-      background: #ffffff;
-      box-shadow: 0 1.5px 0 #bbf7d0;
-      color: #065f46;
-    }
-
-    .sw-chip.on::before {
+    .sw-slot.on .sw-slot-dot {
       background: #10b981;
     }
 
-    .sw-chip.off {
-      border-color: #fecdd3;
-      background: #fff8f8;
-      box-shadow: 0 1.5px 0 #ffe4e6;
-      color: #be123c;
+    .sw-slot.off .sw-slot-dot {
+      background: #f43f5e;
     }
 
-    .sw-chip.off::before {
-      background: #f43f5e;
+    .sw-slot-state {
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .sw-slot.on .sw-slot-state {
+      color: #059669;
+    }
+
+    .sw-slot.off .sw-slot-state {
+      color: #e11d48;
+    }
+
+    .sw-slot-name {
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 2px 2px 10px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--brand-deep);
+      white-space: nowrap;
+    }
+
+    .section-rail {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-rail::before {
+      content: '';
+      flex: 1 1 auto;
+      height: 1.5px;
+      background: repeating-linear-gradient(90deg, #cbd5e1 0, #cbd5e1 4px, transparent 4px, transparent 8px);
+    }
+
+    .section-rail::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      color: #94a3b8;
+      line-height: 1;
     }
 
     .repo-list {
@@ -793,26 +1002,42 @@
 
     .command-bar {
       margin-top: 14px;
-      padding: 11px 15px;
-      border: 1.5px dashed #cbd5e1;
-      border-radius: 14px;
-      background: #f8fafc;
+      padding: 11px 13px;
+      border: 1.5px solid #dce6f5;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+      box-shadow:
+        0 3px 0 #e3ecf9,
+        inset 0 1.5px 0 #ffffff;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 9px;
     }
 
-    .command-main {
+    .command-head {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .command-head-left {
+      display: flex;
+      align-items: center;
       gap: 8px;
+    }
+
+    .command-head-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .command-tag {
       padding: 2.5px 8px;
       border: 1.5px solid #93c5fd;
-      border-radius: 6px;
+      border-radius: 7px;
       background: #eff6ff;
       font-size: 10px;
       font-weight: 800;
@@ -821,43 +1046,106 @@
       white-space: nowrap;
     }
 
-    .command-example {
-      padding: 2.5px 9px;
-      border: 1.5px solid #dbe4f0;
-      border-radius: 8px;
+    .command-head-tip {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .command-help-chip {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .command-help-chip code {
+      padding: 2px 6px;
+      border: 1px solid #cbdcf6;
+      border-radius: 6px;
       background: #ffffff;
-      box-shadow: 0 1.5px 0 #e2e8f0;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      color: #1e40af;
+    }
+
+    .command-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .command-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 10px;
+      border: 1.5px solid #e2e8f5;
+      border-radius: 11px;
+      background: #ffffff;
+      box-shadow: 0 2px 0 #eaf0fa;
+      min-width: 0;
+    }
+
+    .command-card-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .command-action {
+      flex: 0 0 auto;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 9.5px;
+      font-weight: 900;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .command-action.is-blue {
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .command-action.is-amber {
+      border: 1px solid #fde68a;
+      background: #fefce8;
+      color: #a16207;
+    }
+
+    .command-action.is-mint {
+      border: 1px solid #a7f3d0;
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .command-action.is-violet {
+      border: 1px solid #ddd6fe;
+      background: #f5f3ff;
+      color: #6d28d9;
+    }
+
+    .command-example {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       font-family: 'Noto Sans SC', sans-serif;
       font-size: 11.5px;
-      font-weight: 700;
-      line-height: 1.35;
+      font-weight: 800;
+      line-height: 1.3;
       color: #0f172a;
-      white-space: nowrap;
     }
 
     .command-sub {
       font-size: 10px;
       font-weight: 500;
-      line-height: 1.45;
+      line-height: 1.3;
       color: var(--text-secondary);
-    }
-
-    .command-sub code {
-      padding: 1px 5px;
-      border: 1px solid #dbe4f0;
-      border-radius: 5px;
-      background: #ffffff;
-      font-family: 'Noto Sans SC', sans-serif;
-      font-size: 10px;
-      font-weight: 700;
-      color: #1e40af;
-    }
-
-    .overview-badges {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
     }
 
     .page-capsule {
@@ -1145,7 +1433,7 @@
   </style>
 </head>
 
-<body class="{{if isCompactLayout}}layout-compact{{/if}}">
+<body class="{{if isCompactLayout}}layout-compact{{/if}}" style="{{RenderMatrix}}">
   <div class="main-wrapper">
     <div class="container">
       <header class="header">
@@ -1186,40 +1474,119 @@
       </header>
 
       <main class="content">
-        <section class="overview-bar">
-          <div class="overview-top">
-            <div class="overview-metrics">
-              <div class="metric-item">
-                <span class="metric-label">订阅仓库</span>
-                <strong class="metric-val">{{repoCount}}</strong>
-                <span class="metric-unit">个</span>
+        <section class="overview-deck">
+          <div class="stat-grid">
+            <div class="stat-card stat-card--blue">
+              <div class="stat-head">
+                <span class="stat-title-group">
+                  <span class="stat-icon">
+                    <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M2.5 4.2L8 1.8L13.5 4.2V11.8L8 14.2L2.5 11.8V4.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                      <path d="M2.5 4.2L8 6.8L13.5 4.2M8 6.8V14.2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <span class="stat-label">订阅仓库</span>
+                </span>
+                {{if warnCount > 0}}
+                <span class="stat-mini-pill is-warn">异常 {{warnCount}} 个</span>
+                {{else if repoCount > 0}}
+                <span class="stat-mini-pill is-ok">全部正常</span>
+                {{/if}}
               </div>
-              <div class="metric-item">
-                <span class="metric-label">推送群聊</span>
-                <strong class="metric-val">{{groupCount}}</strong>
-                <span class="metric-unit">个</span>
-              </div>
-              <div class="metric-item">
-                <span class="metric-label">全局主人私聊</span>
-                <span class="state-badge {{if masterNotify}}is-on{{else}}is-off{{/if}}">{{if masterNotify}}开启{{else}}关闭{{/if}}</span>
+              <div class="stat-body">
+                <span class="stat-num-wrap">
+                  <strong class="stat-val">{{repoCount}}</strong>
+                  <span class="stat-unit">个</span>
+                </span>
+                <span class="stat-note">{{if isPaged}}第 {{currentPage}}/{{totalPages}} 页{{else}}持续监听{{/if}}</span>
               </div>
             </div>
-            <div class="overview-badges">
-              {{if isPaged}}<span class="page-capsule">第 {{currentPage}} / {{totalPages}} 页 · 本页 {{pageRepoCount}} 个</span>{{/if}}
-              {{if warnCount > 0}}<span class="state-badge is-warn">异常 {{warnCount}} 个</span>{{/if}}
-              <span class="state-badge {{if autoCheck}}is-on{{else}}is-warn{{/if}}">{{if autoCheck}}巡检运行中{{else}}巡检已暂停{{/if}}</span>
+
+            <div class="stat-card stat-card--violet">
+              <div class="stat-head">
+                <span class="stat-title-group">
+                  <span class="stat-icon">
+                    <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <rect x="2" y="2.8" width="12" height="9" rx="2.5" stroke="currentColor" stroke-width="1.6" />
+                      <path d="M5.5 11.8L4 14L7.8 11.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <circle cx="5.6" cy="7.3" r="0.9" fill="currentColor" />
+                      <circle cx="8" cy="7.3" r="0.9" fill="currentColor" />
+                      <circle cx="10.4" cy="7.3" r="0.9" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span class="stat-label">推送群聊</span>
+                </span>
+              </div>
+              <div class="stat-body">
+                <span class="stat-num-wrap">
+                  <strong class="stat-val">{{groupCount}}</strong>
+                  <span class="stat-unit">个</span>
+                </span>
+                <span class="stat-note">{{if groupCount > 0}}已绑定去重{{else}}暂未绑群{{/if}}</span>
+              </div>
+            </div>
+
+            <div class="stat-card {{if masterNotify}}stat-card--mint{{else}}stat-card--rose{{/if}}">
+              <div class="stat-head">
+                <span class="stat-title-group">
+                  <span class="stat-icon">
+                    <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M8 2.2C5.6 2.2 4 4 4 6.5V9.5L2.6 11.5H13.4L12 9.5V6.5C12 4 10.4 2.2 8 2.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                      <path d="M6.4 12.2C6.7 13.1 7.3 13.6 8 13.6C8.7 13.6 9.3 13.1 9.6 12.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    </svg>
+                  </span>
+                  <span class="stat-label">全局主人通知</span>
+                </span>
+              </div>
+              <div class="stat-body">
+                <span class="state-badge {{if masterNotify}}is-on{{else}}is-off{{/if}}">{{if masterNotify}}开启{{else}}关闭{{/if}}</span>
+                <span class="stat-note">默认私聊策略</span>
+              </div>
+            </div>
+
+            <div class="stat-card {{if autoCheck}}stat-card--mint{{else}}stat-card--amber{{/if}}">
+              <div class="stat-head">
+                <span class="stat-title-group">
+                  <span class="stat-icon">
+                    <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <circle cx="8" cy="8" r="5.6" stroke="currentColor" stroke-width="1.5" />
+                      <path d="M8 4.8V8.2L10.4 9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </span>
+                  <span class="stat-label">自动巡检</span>
+                </span>
+              </div>
+              <div class="stat-body">
+                <span class="state-badge {{if autoCheck}}is-on{{else}}is-warn{{/if}}">{{if autoCheck}}运行中{{else}}已暂停{{/if}}</span>
+                <span class="stat-note">每 {{checkInterval || 5}} 分钟</span>
+              </div>
             </div>
           </div>
 
-          <div class="overview-switches">
-            <span class="switches-title">推送事件</span>
-            <div class="switches-pills">
+          <div class="switch-dock">
+            <div class="switch-dock-tag">
+              <strong>推送事件</strong>
+              <span>SWITCH</span>
+            </div>
+            <div class="switch-grid">
               {{each eventSwitches sw}}
-              <span class="sw-chip {{if sw.enabled}}on{{else}}off{{/if}}">{{sw.short}}</span>
+              <div class="sw-slot {{if sw.enabled}}on{{else}}off{{/if}}">
+                <div class="sw-slot-top">
+                  <span class="sw-slot-code"><span class="sw-slot-dot"></span>{{sw.short}}</span>
+                  <span class="sw-slot-state">{{if sw.enabled}}开{{else}}关{{/if}}</span>
+                </div>
+                <span class="sw-slot-name">{{sw.label}}</span>
+              </div>
               {{/each}}
             </div>
           </div>
         </section>
+
+        <div class="section-head">
+          <span class="section-title">仓库明细</span>
+          <span class="section-rail"></span>
+          {{if isPaged}}<span class="page-capsule">第 {{currentPage}} / {{totalPages}} 页 · 本页 {{pageRepoCount}} 个</span>{{/if}}
+        </div>
 
         {{if repos && repos.length > 0}}
         {{if isCompactLayout}}
@@ -1332,25 +1699,50 @@
         </div>
         {{/if}}
         {{else}}
-        <div class="empty-state">现在还没有订阅任何 Git 仓库，发 #咕咕牛订阅 &lt;仓库&gt; [群号] 就可以添加。</div>
+        <div class="empty-state">现在还没有订阅任何 Git 仓库，发 #咕咕牛订阅 仓库地址 748192031 就可以添加。</div>
         {{/if}}
 
         <div class="command-bar">
-          <div class="command-main">
-            {{if isPaged}}
-            <span class="command-tag">分页查看</span>
-            {{if nextPage > 0}}
-            <span class="command-example">#咕咕牛推送列表 {{nextPage}}</span>
-            {{else}}
-            <span class="command-example">#咕咕牛推送列表 1</span>
-            {{/if}}
-            {{else}}
-            <span class="command-tag">常用指令</span>
-            <span class="command-example">#咕咕牛订阅 &lt;仓库&gt; [群号]</span>
-            {{/if}}
-            <span class="command-example">#咕咕牛退订 &lt;仓库&gt; [群号/全部]</span>
+          <div class="command-head">
+            <div class="command-head-left">
+              <span class="command-tag">常用指令</span>
+              <span class="command-head-tip">按格式改好仓库名或群号直接发</span>
+            </div>
+            <div class="command-head-right">
+              <span class="command-help-chip">翻页发 <code>#咕咕牛推送列表 {{if isPaged}}{{if nextPage > 0}}{{nextPage}}{{else}}1{{/if}}{{else}}2{{/if}}</code></span>
+              <span class="command-help-chip">完整用法发 <code>#仓库推送帮助</code></span>
+            </div>
           </div>
-          <p class="command-sub">改主人私聊：<code>#咕咕牛主人推送 [仓库] &lt;开/关&gt;</code> · 改事件开关：<code>#咕咕牛订阅事件</code>{{if isPaged}} · 按页查看：<code>#咕咕牛推送列表 &lt;页码&gt;</code>{{/if}}</p>
+          <div class="command-grid">
+            <div class="command-card">
+              <div class="command-card-top">
+                <span class="command-action is-blue">新增订阅</span>
+                <span class="command-example">#咕咕牛订阅 仓库地址 748192031</span>
+              </div>
+              <span class="command-sub">添加要盯的仓库并推到指定群，省略群号默认当前群</span>
+            </div>
+            <div class="command-card">
+              <div class="command-card-top">
+                <span class="command-action is-amber">取消订阅</span>
+                <span class="command-example">#咕咕牛退订 仓库名 748192031</span>
+              </div>
+              <span class="command-sub">只退单个群；把群号换成 全部 则清空该仓库订阅</span>
+            </div>
+            <div class="command-card">
+              <div class="command-card-top">
+                <span class="command-action is-mint">主人通知</span>
+                <span class="command-example">#咕咕牛主人推送 仓库名 开</span>
+              </div>
+              <span class="command-sub">把末尾改 关 可关闭私聊；不填仓库名则改全局策略</span>
+            </div>
+            <div class="command-card">
+              <div class="command-card-top">
+                <span class="command-action is-violet">事件开关</span>
+                <span class="command-example">#咕咕牛订阅事件</span>
+              </div>
+              <span class="command-sub">打开开关面板，调整 commit / release / pr / build / ci</span>
+            </div>
+          </div>
         </div>
       </main>
 
@@ -1365,7 +1757,12 @@
   </div>
 
   <script>
-    window.addEventListener('load', function () {
+    window.addEventListener('load', async function () {
+      if (document.fonts && document.fonts.ready) {
+        try {
+          await document.fonts.ready;
+        } catch (err) {}
+      }
       requestAnimationFrame(function () {
         console.log('CowCoo:Morpheus-Ready');
       });

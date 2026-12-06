@@ -1,10 +1,11 @@
-const Schema_Version = 1;
+const Schema_Version = 2;
 const Table_Prefix = "tyche_";
 const Meta_Schema_Key = "schema_version";
 const Meta_Build_Key = "last_build";
 const Insert_Chunk_Size = 500;
 const Day_Ms = 86400000;
 const Quote_Update_Field_List = [
+  "name",
   "price",
   "prev_close",
   "open",
@@ -37,7 +38,16 @@ const Quote_Daily_Table = Table_Prefix + "quote_daily";
 const Layout_Table = Table_Prefix + "layout";
 const Calendar_Table = Table_Prefix + "calendar";
 const Meta_Table = Table_Prefix + "cache_meta";
-const Quote_Data_Ddl = "price REAL,prev_close REAL,open REAL,high REAL,low REAL,chg REAL,pct REAL,volume REAL,amount REAL,turnover REAL,pe REAL,pb REAL,float_cap REAL,total_cap REAL,ts INTEGER,src TEXT,session_date TEXT";
+const Quote_Data_Ddl = "name TEXT NOT NULL DEFAULT '',price REAL,prev_close REAL,open REAL,high REAL,low REAL,chg REAL,pct REAL,volume REAL,amount REAL,turnover REAL,pe REAL,pb REAL,float_cap REAL,total_cap REAL,ts INTEGER,src TEXT,session_date TEXT";
+const Drop_Ddl_List = [
+  "DROP TABLE IF EXISTS " + Layout_Table,
+  "DROP TABLE IF EXISTS " + Quote_Daily_Table,
+  "DROP TABLE IF EXISTS " + Quote_Table,
+  "DROP TABLE IF EXISTS " + Calendar_Table,
+  "DROP TABLE IF EXISTS " + Sector_Table,
+  "DROP TABLE IF EXISTS " + Instrument_Table,
+  "DROP TABLE IF EXISTS " + Meta_Table
+];
 const Schema_Ddl_List = [
   "CREATE TABLE IF NOT EXISTS " + Instrument_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,exch TEXT,name TEXT,name_en TEXT,currency TEXT,sector TEXT,industry TEXT,lot INTEGER,listed_at TEXT,status TEXT,PRIMARY KEY(market, code))",
   "CREATE TABLE IF NOT EXISTS " + Sector_Table + "(market TEXT NOT NULL,name TEXT NOT NULL,order_no INTEGER,color TEXT,PRIMARY KEY(market, name))",
@@ -52,10 +62,18 @@ const Marks_Of = (count) => new Array(count).fill("?").join(",");
 const Insert_Sql_Of = (table, columnList) => "INSERT INTO " + table + "(" + columnList.join(",") + ") VALUES(" + Marks_Of(columnList.length) + ")";
 const Upsert_Sql_Of = (table, columnList, keyList, updateList) =>
   Insert_Sql_Of(table, columnList) + " ON CONFLICT(" + keyList.join(",") + ") DO UPDATE SET " + updateList.map((name) => name + "=excluded." + name).join(",");
+const Quote_Upsert_Sql_Of = (table, columnList, keyList, updateList) =>
+  Insert_Sql_Of(table, columnList) +
+  " ON CONFLICT(" +
+  keyList.join(",") +
+  ") DO UPDATE SET " +
+  updateList
+    .map((name) => (name === "name" ? "name=CASE WHEN length(trim(excluded.name))>0 THEN excluded.name ELSE " + table + ".name END" : name + "=excluded." + name))
+    .join(",");
 const Instrument_Insert_Sql = Insert_Sql_Of(Instrument_Table, Instrument_Column_List);
 const Sector_Insert_Sql = Insert_Sql_Of(Sector_Table, Sector_Column_List);
-const Quote_Upsert_Sql = Upsert_Sql_Of(Quote_Table, Quote_Column_List, ["market", "code"], Quote_Update_Field_List);
-const Quote_Daily_Upsert_Sql = Upsert_Sql_Of(Quote_Daily_Table, Quote_Daily_Column_List, ["market", "code", "trading_date"], Quote_Update_Field_List);
+const Quote_Upsert_Sql = Quote_Upsert_Sql_Of(Quote_Table, Quote_Column_List, ["market", "code"], Quote_Update_Field_List);
+const Quote_Daily_Upsert_Sql = Quote_Upsert_Sql_Of(Quote_Daily_Table, Quote_Daily_Column_List, ["market", "code", "trading_date"], Quote_Update_Field_List);
 const Calendar_Upsert_Sql = Upsert_Sql_Of(Calendar_Table, Calendar_Column_List, ["market", "trading_date"], Calendar_Update_Field_List);
 const Layout_Upsert_Sql = Upsert_Sql_Of(Layout_Table, Layout_Column_List, ["cache_key"], ["market", "universe", "size_by", "top_n", "trading_date", "layout", "built_at"]);
 const Meta_Upsert_Sql = Upsert_Sql_Of(Meta_Table, ["key", "value"], ["key"], ["value"]);
@@ -113,6 +131,7 @@ const Sector_Row_Of = (market, row = {}) => ({
 const Quote_Row_Of = (market, quote = {}, sessionDate = "") => ({
   market,
   code: Text_Or_Empty(quote.code),
+  name: Text_Or_Empty(quote.name),
   price: Numeric_Or_Null(quote.price),
   prev_close: Numeric_Or_Null(quote.prevClose),
   open: Numeric_Or_Null(quote.open),
@@ -198,7 +217,6 @@ export class Deck {
       this.Mode = "mem";
       const reason = err?.message ?? err;
       if (this._Mode_Requested === "db") this._Hades?.E?.("行情数据库不可用: " + reason);
-      else this._Hades?.W?.("行情数据库不可用，改用内存缓存: " + reason);
       return this;
     }
   }
@@ -206,10 +224,25 @@ export class Deck {
   async Ensure_Tables() {
     const store = this._Store;
     if (typeof store?.Tx !== "function") return false;
-    await store.Tx(async (conn) => {
+    await store.Tx((conn) => {
       if (!conn) return false;
-      for (const ddl of Schema_Ddl_List) conn.exec(ddl);
-      Meta_Set(conn, Meta_Schema_Key, String(Schema_Version));
+      let current = 0;
+      try {
+        const row = conn.prepare("SELECT value FROM " + Meta_Table + " WHERE key=?").get(Meta_Schema_Key);
+        current = Number(row?.value) || 0;
+      } catch {
+        current = 0;
+      }
+      if (current > Schema_Version) {
+        throw new Error(`行情库版本过高 (${current} > ${Schema_Version})`);
+      }
+      if (current !== Schema_Version) {
+        for (const ddl of Drop_Ddl_List) conn.exec(ddl);
+        for (const ddl of Schema_Ddl_List) conn.exec(ddl);
+        Meta_Set(conn, Meta_Schema_Key, String(Schema_Version));
+      } else {
+        for (const ddl of Schema_Ddl_List) conn.exec(ddl);
+      }
       Touch_Build(conn);
       return true;
     });
@@ -227,9 +260,9 @@ export class Deck {
     const store = this._Store;
     if (typeof store?.Tx !== "function") return false;
     try {
-      const value = await store.Tx(async (conn) => {
+      const value = await store.Tx((conn) => {
         if (!conn) return false;
-        return await taskFn(conn);
+        return taskFn(conn);
       });
       return value === true;
     } catch (err) {
@@ -264,7 +297,7 @@ export class Deck {
     if (!this.isReady || !Array.isArray(rowList) || rowList.length === 0) return false;
     const marketId = Text_Or_Empty(market);
     const recordList = rowList.map((row) => Instrument_Row_Of(marketId, row));
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       conn.prepare(Instrument_Delete_Sql).run(marketId);
       const statement = conn.prepare(Instrument_Insert_Sql);
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
@@ -283,7 +316,7 @@ export class Deck {
     if (!this.isReady || !Array.isArray(rowList) || rowList.length === 0) return false;
     const marketId = Text_Or_Empty(market);
     const recordList = rowList.map((row) => Sector_Row_Of(marketId, row));
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       conn.prepare(Sector_Delete_Sql).run(marketId);
       const statement = conn.prepare(Sector_Insert_Sql);
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
@@ -302,7 +335,7 @@ export class Deck {
     if (!this.isReady || !Array.isArray(quoteList) || quoteList.length === 0) return false;
     const marketId = Text_Or_Empty(market);
     const recordList = quoteList.map((quote) => Quote_Row_Of(marketId, quote, sessionDate));
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       const statement = conn.prepare(Quote_Upsert_Sql);
       for (const row of recordList) statement.run(...Values_Of(Quote_Column_List, row));
       Touch_Build(conn);
@@ -316,7 +349,7 @@ export class Deck {
     if (!dayText) return false;
     const marketId = Text_Or_Empty(market);
     const recordList = quoteList.map((quote) => ({ ...Quote_Row_Of(marketId, quote, dayText), trading_date: dayText }));
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       const statement = conn.prepare(Quote_Daily_Upsert_Sql);
       for (const row of recordList) statement.run(...Values_Of(Quote_Daily_Column_List, row));
       Touch_Build(conn);
@@ -324,10 +357,11 @@ export class Deck {
     });
   }
 
-  async Read_Quotes(market, codeList = []) {
+  async Read_Quotes(market, codeList = null) {
     const marketId = Text_Or_Empty(market);
+    if (codeList === null || codeList === undefined) return this.Read_Rows(Quote_Read_Sql, [marketId]);
     const keys = Array.isArray(codeList) ? codeList.map((code) => Text_Or_Empty(code)).filter((code) => code !== "") : [];
-    if (keys.length === 0) return this.Read_Rows(Quote_Read_Sql, [marketId]);
+    if (keys.length === 0) return [];
     const rowList = [];
     for (const chunk of Chunk_List(keys, 400)) {
       const partList = await this.Read_Rows(Quote_Read_Code_Sql + Marks_Of(chunk.length) + ")", [marketId, ...chunk]);
@@ -345,7 +379,7 @@ export class Deck {
     const marketId = Text_Or_Empty(market);
     const recordList = dayList.map((day) => Calendar_Row_Of(marketId, day)).filter((row) => row.trading_date !== "");
     if (recordList.length === 0) return false;
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       const statement = conn.prepare(Calendar_Upsert_Sql);
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
         for (const row of chunk) statement.run(...Values_Of(Calendar_Column_List, row));
@@ -376,7 +410,7 @@ export class Deck {
       layout: Text_Or_Empty(payload.layout),
       built_at: Date.now()
     };
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       conn.prepare(Layout_Upsert_Sql).run(...Values_Of(Layout_Column_List, row));
       Touch_Build(conn);
       return true;
@@ -391,7 +425,7 @@ export class Deck {
     const layoutEdge = now - (Numeric_Or_Null(layoutKeepDays) ?? 7) * Day_Ms;
     const quoteDailyEdge = cutoffText((Numeric_Or_Null(quoteDailyKeepDays) ?? 60) * Day_Ms);
     const calendarEdge = cutoffText((Numeric_Or_Null(calendarKeepYears) ?? 2) * 365 * Day_Ms);
-    return this.Run_Tx(async (conn) => {
+    return this.Run_Tx((conn) => {
       conn.prepare(Layout_Purge_Sql).run(layoutEdge);
       conn.prepare(Quote_Daily_Purge_Sql).run(quoteDailyEdge);
       conn.prepare(Calendar_Purge_Sql).run(calendarEdge);

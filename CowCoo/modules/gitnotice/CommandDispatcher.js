@@ -41,13 +41,13 @@ const Subscribe_Local_Repos = async (e, deps) => {
   const targetGroups = e.group_id ? [String(e.group_id)] : [];
 
   if (!targetGroups.length && !e.isMaster) {
-    await e.reply("私聊添加推送要带上群号，比如：#咕咕牛订阅<仓库> <群号>");
+    await e.reply("私聊订阅要带上群号，比如：#咕咕牛订阅<仓库> <群号>");
     return true;
   }
 
   const localRepos = Scan_Local_Repos(yzPath);
   if (!localRepos.length) {
-    await e.reply("没有找到可识别的本地插件或仓库。可以直接发：#咕咕牛订阅<仓库名/URL> [群号1 群号2...]");
+    await e.reply("没找到本地仓库。可以直接发：#咕咕牛订阅<仓库名或链接> [群号]");
     return true;
   }
 
@@ -76,20 +76,20 @@ const Subscribe_Local_Repos = async (e, deps) => {
   }
 
   if (!addedNames.length) {
-    const scopeText = targetGroups.length ? "绑定过本群" : "开启过主人私聊接收";
-    await e.reply(`本地扫描到的 ${localRepos.length} 个仓库都已经${scopeText}了，不用再重复添加。\n发 #咕咕牛推送列表 可以查看当前绑定状态。`);
+    const scopeText = targetGroups.length ? "订阅了本群" : "开了私聊接收";
+    await e.reply(`扫描到的 ${localRepos.length} 个仓库都已${scopeText}，不用重复添加。\n发 #咕咕牛推送列表 可查看状态。`);
     return true;
   }
 
-  const targetTitle = targetGroups.length ? "本群已自动关联本地仓库" : "已自动关联本地仓库到私聊接收";
+  const targetTitle = targetGroups.length ? "已关联本地仓库" : "已关联本地仓库，私聊接收";
   const lines = [
-    `✅ ${targetTitle}（共 ${localRepos.length} 个）`,
-    `新增关联（${addedNames.length} 个）：${addedNames.join("、")}`
+    `✅ ${targetTitle}（${localRepos.length} 个）`,
+    `新增：${addedNames.join("、")}`
   ];
   if (alreadyNames.length) {
-    lines.push(`已有绑定（${alreadyNames.length} 个）：${alreadyNames.join("、")}`);
+    lines.push(`已有：${alreadyNames.join("、")}`);
   }
-  lines.push("发 #咕咕牛推送列表 可以查看当前绑定状态。");
+  lines.push("发 #咕咕牛推送列表 可查看状态。");
   await e.reply(lines.join("\n"));
   return true;
 };
@@ -129,7 +129,7 @@ const Subscribe_Target = async (e, args, deps) => {
     return Subscribe_Local_Repos(e, { router, yzPath });
   }
   if (!inputTarget) {
-    await e.reply("还缺少仓库地址，这样发：#咕咕牛订阅<仓库地址> [群号…]");
+    await e.reply("还差仓库地址，这样发：#咕咕牛订阅<仓库地址> [群号]");
     return true;
   }
 
@@ -141,7 +141,7 @@ const Subscribe_Target = async (e, args, deps) => {
       ? { ok: true, url: existing.url, provider: existing.provider, repoName: existing.repoName }
       : parsed;
   if (!normalized.ok) {
-    await e.reply(`没认出这个仓库地址：${inputTarget}。可以发完整的仓库名或链接，比如 owner/repo 或 https://github.com/owner/repo`);
+    await e.reply(`没认出这个地址：${inputTarget}\n可以发 owner/repo 或完整链接`);
     return true;
   }
 
@@ -152,7 +152,7 @@ const Subscribe_Target = async (e, args, deps) => {
   }
 
   if (!targetGroups.length && !e.isMaster) {
-    await e.reply("私聊添加推送要带上群号，比如：#咕咕牛订阅<仓库> <群号>");
+    await e.reply("私聊订阅要带上群号，比如：#咕咕牛订阅<仓库> <群号>");
     return true;
   }
 
@@ -162,8 +162,8 @@ const Subscribe_Target = async (e, args, deps) => {
     notifyMaster: !targetGroups.length && e.isMaster ? true : "default"
   });
 
-  const groupsDesc = saved.groups?.length ? `推送群 [${saved.groups.join(", ")}]` : "未指定群（仅私聊）";
-  await e.reply(`✅ 已订阅仓库【${saved.alias}】\n平台：${saved.provider.toUpperCase()}\n推送：${groupsDesc}\n检测方式：直接查仓库更新，不用登录账号`);
+  const groupsDesc = saved.groups?.length ? `群 ${saved.groups.join(", ")}` : "仅私聊";
+  await e.reply(`✅ 已订阅【${saved.alias}】\n平台：${saved.provider.toUpperCase()} · 推送：${groupsDesc}`);
   return true;
 };
 
@@ -202,7 +202,7 @@ const Unsubscribe_Target = async (e, args, deps) => {
 
   const inputTarget = repoTokens[0];
   if (!inputTarget) {
-    await e.reply("格式不太对，这样发：#咕咕牛退订<仓库别名/URL> [群号/全部]");
+    await e.reply("格式不对，这样发：#咕咕牛退订<仓库> [群号或全部]");
     return true;
   }
 
@@ -225,16 +225,16 @@ const Unsubscribe_Target = async (e, args, deps) => {
   }
 
   if (!res?.ok) {
-    await e.reply(`这个仓库还没有推送配置：${inputTarget}`);
+    await e.reply(`还没订阅这个仓库：${inputTarget}`);
     return true;
   }
 
   if (res.removedRepo) {
-    await e.reply(`✅ 已删除仓库【${inputTarget}】的全部监控与推送`);
+    await e.reply(`✅ 已取消【${inputTarget}】的全部订阅`);
     return true;
   }
 
-  await e.reply(`✅ 已为群 [${targetGroups.join(", ")}] 取消订阅【${inputTarget}】`);
+  await e.reply(`✅ 群 [${targetGroups.join(", ")}] 已取消订阅【${inputTarget}】`);
   return true;
 };
 
@@ -250,7 +250,7 @@ const Switch_Master_Notify = async (e, args, deps) => {
     const enable = Resolve_Verb_Token(args[0]);
     if (enable !== null) {
       await router.Apply_Master_Switch("global", enable);
-      await e.reply(enable ? "✅ 之后群里照常推，你自己私聊里也会多收一份" : "✅ 之后只有群里收，你自己不再单独收一份");
+      await e.reply(enable ? "✅ 群里和你的私聊都会收到" : "✅ 之后只发到群里");
       return true;
     }
   }
@@ -270,34 +270,25 @@ const Switch_Master_Notify = async (e, args, deps) => {
     if (repoKey && enable !== null) {
       const res = await router.Apply_Master_Switch(repoKey, enable);
       if (!res.ok) {
-        await e.reply(`没有找到这个仓库：${repoKey}，发 #咕咕牛推送列表 看看已订阅的仓库`);
+        await e.reply(`没找到这个仓库：${repoKey}\n发 #咕咕牛推送列表 看看`);
         return true;
       }
       await e.reply(
         enable
-          ? `✅ 仓库【${repoKey}】之后群里照常推，你自己私聊里也会多收一份`
-          : `✅ 仓库【${repoKey}】之后只有群里收，你自己不再单独收一份`
+          ? `✅【${repoKey}】群里和你的私聊都会收到`
+          : `✅【${repoKey}】之后只发到群里`
       );
       return true;
     }
   }
 
-  await e.reply("格式不太对，这样发：#咕咕牛主人推送开/关 或 #咕咕牛主人推送<仓库>开/关");
+  await e.reply("格式不对，这样发：#咕咕牛主人推送开/关，或 #咕咕牛主人推送<仓库>开/关");
   return true;
 };
 
 const Describe_Event_State = (entry, switches) => `${entry.short} ${entry.label}：${switches?.[entry.kind] === false ? "❌ 关闭" : "✅ 开启"}`;
 
 const Is_Master_Notice_On = (repo, globalOn) => (repo.notifyMaster === "default" ? globalOn !== false : repo.notifyMaster === true);
-
-const Describe_Event_Board = (switches) =>
-  [
-    "【咕咕牛 推送事件开关】",
-    ...Event_Kind_Table.map((entry) => Describe_Event_State(entry, switches)),
-    "--------------------------",
-    "开一个：#咕咕牛订阅事件build开启",
-    "全关：#咕咕牛订阅事件全部关闭"
-  ].join("\n");
 
 const Switch_Event_Kind = async (e, args, deps) => {
   const { router } = deps;
@@ -317,7 +308,7 @@ const Switch_Event_Kind = async (e, args, deps) => {
   const entry = Event_Alias_Map.get(kindToken) ?? null;
 
   if (kindToken && !isAllScope && !entry) {
-    await e.reply(`不认识这个事件：${rawKindToken}。可以发 commit、release、pr、build、ci 或 全部，比如 #咕咕牛订阅事件commit开启`);
+    await e.reply(`不认识 ${rawKindToken}。可用 commit、release、pr、build、ci 或 全部`);
     return true;
   }
 
@@ -326,7 +317,7 @@ const Switch_Event_Kind = async (e, args, deps) => {
 
   if (split === null) {
     if (!kindToken) {
-      return Render_Event_Board(e, deps, switches);
+      return Render_Event_Board(e, deps);
     }
     const stateLines = isAllScope ? Event_Kind_Table.map((item) => Describe_Event_State(item, switches)) : [Describe_Event_State(entry, switches)];
     const currentOn = isAllScope ? Event_Kind_Table.every((item) => switches?.[item.kind] !== false) : switches?.[entry.kind] !== false;
@@ -338,26 +329,16 @@ const Switch_Event_Kind = async (e, args, deps) => {
   const enable = split;
   const res = await router.Apply_Event_Switch(isAllScope ? "all" : entry.kind, enable);
   if (!res.ok) {
-    await e.reply("这次没改成功，原因还不清楚。稍后再发一次试试");
+    await e.reply("没改成功，稍后再试");
     return true;
   }
 
-  const tail = enable ? "之后会照常推送" : isAllScope ? "之后五类动态都不再推送" : "之后这类动态不再推送";
+  const tail = enable ? "之后会推送" : isAllScope ? "之后五类都不再推送" : "之后这类不再推送";
   await e.reply(`✅ ${scopeName}已${enable ? "开启" : "关闭"}，${tail}`);
   return true;
 };
 
 const Push_Help_Command = "仓库推送帮助";
-
-const Describe_Push_Help = () =>
-  [
-    "【咕咕牛 仓库推送手册】",
-    "#咕咕牛订阅[仓库地址/别名] [群号…] — 绑定仓库；只发 #咕咕牛订阅 自动关联本地仓库",
-    "#咕咕牛退订<仓库别名> [群号/全部] — 取消订阅",
-    "#咕咕牛推送 — 仓库、群绑定、事件开关与巡检状态",
-    "#咕咕牛主人推送[仓库别名]开/关 — 你自己要不要多收一份私聊通知",
-    "#咕咕牛订阅事件<commit/release/pr/build/ci/全部>开/关 — 全局事件开关"
-  ].join("\n");
 
 const Render_Push_Help = async (e, args, deps) => {
   const { presenter, Pheme, Hades } = deps;
@@ -365,31 +346,31 @@ const Render_Push_Help = async (e, args, deps) => {
 
   if (panel && Pheme?.img) {
     try {
-      await Pheme.img(e, panel, "推送手册没发出去，可以再发一次 #仓库推送帮助", Hades);
+      await Pheme.img(e, panel, "推送手册没发出去，再发一次 #仓库推送帮助", Hades);
       return true;
     } catch (err) {
-      Hades?.W?.("推送手册图片没发出去，改成文字手册:", err);
+
     }
   }
 
-  await e.reply(Describe_Push_Help());
+  await e.reply("推送手册没发出来，稍后再试");
   return true;
 };
 
-const Render_Event_Board = async (e, deps, switches) => {
+const Render_Event_Board = async (e, deps) => {
   const { presenter, Pheme, Hades } = deps;
   const panel = typeof presenter?.Render_Event_Switch_Panel === "function" ? await presenter.Render_Event_Switch_Panel() : null;
 
   if (panel && Pheme?.img) {
     try {
-      await Pheme.img(e, panel, "订阅事件图没发出去，可以再发一次 #咕咕牛订阅事件", Hades);
+      await Pheme.img(e, panel, "事件图没发出去，再发一次 #咕咕牛订阅事件", Hades);
       return true;
     } catch (err) {
-      Hades?.W?.("订阅事件图没发出去，改成文字看板:", err);
+
     }
   }
 
-  await e.reply(Describe_Event_Board(switches));
+  await e.reply("事件图没发出来，稍后再试");
   return true;
 };
 
@@ -414,23 +395,22 @@ const Describe_Target_Board = (list = {}, checkInterval = 5, page = 1) => {
   const pageTag = totalPages > 1 ? ` · 第 ${currentPage}/${totalPages} 页` : "";
 
   const lines = [
-    `【咕咕牛 Git 推送看板】（共 ${allRepos.length} 个仓库${pageTag}）`,
-    `主人私聊通知：${list.masterNotify ? "✅ 开启" : "❌ 关闭"}`,
-    `推送事件：${Event_Kind_Table.map((entry) => `${entry.short} ${list.eventSwitches?.[entry.kind] === false ? "❌" : "✅"}`).join(" · ")}`,
-    `自动巡检：${list.autoCheck ? `✅ 运行中（每 ${checkInterval} 分钟）` : "⏸ 已暂停"}`,
-    "--------------------------"
+    `【仓库推送】共 ${allRepos.length} 个仓库${pageTag}`,
+    `私聊：${list.masterNotify ? "✅" : "❌"}`,
+    `事件：${Event_Kind_Table.map((entry) => `${entry.short} ${list.eventSwitches?.[entry.kind] === false ? "❌" : "✅"}`).join(" · ")}`,
+    `巡检：${list.autoCheck ? `✅ 每 ${checkInterval} 分钟` : "⏸ 已暂停"}`
   ];
 
   for (const repo of repos) {
     const groupsStr = repo.groups?.length ? repo.groups.join(",") : "无";
-    const masterStr = repo.notifyMaster === "default" ? "跟随全局" : repo.notifyMaster ? "开启" : "关闭";
+    const masterStr = repo.notifyMaster === "default" ? "跟随全局" : repo.notifyMaster ? "开" : "关";
     const nobodyReceives = !repo.groups?.length && !Is_Master_Notice_On(repo, list.masterNotify);
     lines.push(`📦 ${repo.alias || repo.repoName}（${repo.provider.toUpperCase()}）`);
-    lines.push(`   推送群：[${groupsStr}] · 主人：${masterStr}${nobodyReceives ? " · ⚠ 现在没人收" : ""}`);
+    lines.push(`   群：[${groupsStr}] · 私聊：${masterStr}${nobodyReceives ? " · ⚠ 没人收" : ""}`);
   }
 
   if (totalPages > 1 && currentPage < totalPages) {
-    lines.push(`💡 发 #咕咕牛推送列表 ${currentPage + 1} 看下一页`);
+    lines.push(`发 #咕咕牛推送列表 ${currentPage + 1} 看下一页`);
   }
 
   return lines.join("\n");
@@ -443,7 +423,7 @@ const Render_Target_Board = async (e, args, deps) => {
   const repos = list.repos || [];
 
   if (!repos.length) {
-    await e.reply("现在还没有订阅任何 Git 仓库\n可以用 #咕咕牛订阅<仓库> [群号] 添加");
+    await e.reply("还没有订阅仓库\n发 #咕咕牛订阅<仓库> [群号] 添加");
     return true;
   }
 
@@ -453,10 +433,10 @@ const Render_Target_Board = async (e, args, deps) => {
 
   if (panel && Pheme?.img) {
     try {
-      await Pheme.img(e, panel, "推送列表图没发出去，可以再发一次 #咕咕牛推送列表", Hades);
+      await Pheme.img(e, panel, "推送列表图没发出去，再发一次 #咕咕牛推送列表", Hades);
       return true;
     } catch (err) {
-      Hades?.W?.("推送列表图片没发出去，改成文字看板:", err);
+
     }
   }
 
