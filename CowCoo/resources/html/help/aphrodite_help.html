@@ -291,17 +291,65 @@
             position: relative;
             z-index: 1;
             display: flex;
-            align-items: center;
+            align-items: flex-end;
             justify-content: space-between;
-            gap: 20px;
-            padding: 20px 24px;
-            border-radius: 22px;
-            background: linear-gradient(135deg, #fff1f7 0%, #ffe4ef 58%, #fdf2f8 100%);
-            border: 2px solid #f472b6;
-            box-shadow:
-                0 5px 0 #fbcfe8,
-                inset 0 1px 0 #ffffff;
+            padding: 18px 24px;
             margin-bottom: 18px;
+            height: 215px;
+            border-radius: 24px;
+            border: 2.5px solid #f472b6;
+            box-shadow:
+                0 6px 0 #fbcfe8,
+                0 10px 24px rgba(131, 24, 67, 0.12);
+            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_aphrodite.png');
+            background-size: 100% auto;
+            background-position: center 76%;
+            overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 1px 3px rgba(131, 24, 67, 0.45));
+        }
+
+        .banner-caption-pill {
+            position: relative;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(131, 24, 67, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.55);
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 99px;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(131, 24, 67, 0.25);
+            margin-left: 4px;
+            margin-bottom: 2px;
+        }
+
+        .banner-caption-tag {
+            font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 900;
+            color: #831843;
+            background: linear-gradient(90deg, #fbcfe8, #f9a8d4);
+            padding: 2px 9px;
+            border-radius: 99px;
+            letter-spacing: 0.5px;
         }
 
         .hero-copy {
@@ -688,33 +736,24 @@
             </div>
 
             <div class="hero">
-                <div class="hero-copy">
-                    <span class="hero-kicker">APHRODITE GALLERY · QUICK GUIDE</span>
-                    <h2 class="hero-title">咕咕牛图站鉴赏手册</h2>
-                    <span class="hero-tips">关键词至少两个字，页码加在末尾 · 单页 {{ pageSize || 12 }} 组</span>
-                </div>
-                <div class="hero-scene">
-                    <svg viewBox="0 0 228 134" width="228" height="134" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="38" cy="28" r="14" fill="#fce7f3" stroke="#f472b6" stroke-width="1.8" />
-                        <circle cx="192" cy="108" r="18" fill="#ffe4e6" stroke="#fb7185" stroke-width="1.6" />
-                        <g transform="rotate(-8 68 72)">
-                            <rect x="28" y="34" width="66" height="78" rx="10" fill="#ffffff" stroke="#db2777" stroke-width="2" />
-                            <rect x="35" y="41" width="52" height="52" rx="6" fill="#fbcfe8" />
-                            <circle cx="52" cy="59" r="8" fill="#ffffff" />
-                            <path d="M35 83L52 67L66 78L76 70L87 83V93H35V83Z" fill="#f472b6" />
-                            <rect x="40" y="99" width="32" height="5" rx="2.5" fill="#f472b6" />
-                        </g>
-                        <g transform="rotate(6 154 66)">
-                            <rect x="114" y="24" width="76" height="84" rx="12" fill="#ffffff" stroke="#831843" stroke-width="2.2" />
-                            <rect x="122" y="32" width="60" height="56" rx="7" fill="#f3e8ff" />
-                            <circle cx="152" cy="60" r="16" fill="#ffffff" stroke="#db2777" stroke-width="2.2" />
-                            <circle cx="152" cy="60" r="8" fill="#db2777" />
-                            <circle cx="156" cy="56" r="2.5" fill="#ffffff" />
-                            <rect x="128" y="95" width="48" height="6" rx="3" fill="#831843" />
-                        </g>
-                        <path d="M98 30L101 22L104 30L112 33L104 36L101 44L98 36L90 33L98 30Z" fill="#fbbf24" stroke="#d97706" stroke-width="1.2" />
-                        <path d="M196 28L198 23L200 28L205 30L200 32L198 37L196 32L191 30L196 28Z" fill="#f472b6" />
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 164" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M2 142V159C2 160.657 3.34315 162 5 162H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 162H805C806.657 162 808 160.657 808 159V142" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <path d="M365 162V157M380 162V159M395 162V157M410 162V154M425 162V157M440 162V159M455 162V157" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <rect x="736" y="10" width="56" height="20" rx="10" fill="rgba(131, 24, 67, 0.58)" />
+                        <circle cx="748" cy="20" r="4" fill="#f472b6" />
+                        <text x="756" y="23.5" fill="#ffffff" font-family="Orbitron, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2">REC</text>
+                        <text x="676" y="152" fill="#ffffff" font-family="Orbitron, monospace" font-size="8.5" font-weight="700" letter-spacing="1" opacity="0.9">APHRODITE // GALLERY</text>
                     </svg>
+                </div>
+
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">GALLERY // 鉴赏指南</span>
+                    <span>咕咕牛图站鉴赏手册 · 关键词至少两个字，页码加在末尾（单页 {{ pageSize || 12 }} 组）</span>
                 </div>
             </div>
 

@@ -95,9 +95,6 @@ export function RawProbe(ctx = {}) {
 
     rows.sort((a, b) => Number(b.rawOk) - Number(a.rawOk) || b.rawBps - a.rawBps || a.priority - b.priority);
 
-    if (rows.length > 0 && rows.every((r) => !r.rawOk)) {
-    }
-
     if (cacheTtlMs > 0 && rows.some((r) => r.rawOk)) {
       cachedRows = rows;
       cachedAt = Date.now();

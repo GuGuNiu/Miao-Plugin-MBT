@@ -1,8 +1,10 @@
 import { Scene } from "./Scene.js";
 
-export const Weather_Image_Width = 1280;
+export const Weather_Image_Width = 540;
+export const Weather_Image_Height = 960;
 
 const Unknown = "--";
+const Trend_Day_Limit = 5;
 const Source_Names = Object.freeze({
   openmeteo: "Open-Meteo",
   metno: "MET Norway",
@@ -36,11 +38,19 @@ const Tone_Of = (condition = "") => {
   if (/雷/.test(text)) return "storm";
   if (/雪|冰粒|米雪/.test(text)) return "snow";
   if (/雨|毛毛雨|冻雨/.test(text)) return "rain";
-  if (/雾|霾/.test(text)) return "fog";
+  if (/雾|霾|沙|尘/.test(text)) return "fog";
   if (/阴/.test(text)) return "cloudy";
   if (/多云|疏云|局部/.test(text)) return "partly";
   if (/晴/.test(text)) return "sunny";
   return "cloudy";
+};
+
+const Short_Day_Condition = (condition = "") => {
+  const text = String(condition || "").trim();
+  if (!text) return Unknown;
+  if (text.length <= 5) return text;
+  const parts = text.split(/[转,，]/).map((part) => part.trim()).filter(Boolean);
+  return (parts[0] || text).slice(0, 5);
 };
 
 const Date_Parts = (value) => {
@@ -98,28 +108,41 @@ const Format_Host_Date = (date) => `${date.getFullYear()}-${Pad_2(date.getMonth(
 
 const Format_Host_Clock = (date) => `${Pad_2(date.getHours())}:${Pad_2(date.getMinutes())}`;
 
+const Build_Trend_Days = (rawDays, anchorDate) => {
+  const byDate = new Map();
+  for (const day of Array.isArray(rawDays) ? rawDays : []) {
+    const date = Date_Parts(day?.date).date;
+    const tMax = Finite(day?.tempHighC);
+    const tMin = Finite(day?.tempLowC);
+    if (!date || tMax === null || tMin === null || byDate.has(date)) continue;
+    byDate.set(date, {
+      date,
+      tMax,
+      tMin,
+      precipProb: Clamp_Percent(day.precipitationProbability),
+      isToday: Boolean(anchorDate && date === anchorDate),
+      weekday: anchorDate && date === anchorDate ? "今天" : Weekday_Of(date),
+      dateText: date.slice(5).replace("-", "/"),
+      icon: Tone_Of(day.conditionDay || day.conditionNight),
+      conditionText: Short_Day_Condition(day.conditionDay || day.conditionNight)
+    });
+  }
+  const ordered = [...byDate.values()].sort((left, right) => left.date.localeCompare(right.date));
+  const anchored = anchorDate ? ordered.filter((day) => day.date >= anchorDate) : ordered;
+  const chosen = (anchored.length > 0 ? anchored : ordered.slice(-Trend_Day_Limit)).slice(0, Trend_Day_Limit);
+  return chosen;
+};
+
 export function Build_Weather_View(data, options = {}) {
   if (!data || typeof data !== "object") throw new TypeError("weather data is required");
   const scene = Scene().render(data);
   const localParts = Date_Parts(data.localTime);
   const sourceParts = Date_Parts(data.sourceTime);
   const local = { date: localParts.date || sourceParts.date, clock: localParts.clock || sourceParts.clock };
-  const trend = (Array.isArray(data.days) ? data.days : []).slice(0, 7).filter((day) => {
-    const date = Date_Parts(day?.date).date;
-    return date && Finite(day?.tempHighC) !== null && Finite(day?.tempLowC) !== null;
-  }).map((day) => {
-    const date = Date_Parts(day.date).date;
-    return {
-      date,
-      tMax: Number(day.tempHighC),
-      tMin: Number(day.tempLowC),
-      precipProb: Clamp_Percent(day.precipitationProbability),
-      isToday: Boolean(local.date && date === local.date),
-      weekday: date === local.date ? "今天" : Weekday_Of(date),
-      dateText: date.slice(5).replace("-", "/"),
-      icon: Tone_Of(day.conditionDay || day.conditionNight)
-    };
-  });
+  const { now = Date.now() } = options;
+  const renderDate = new Date(now);
+  const anchorDate = local.date || Format_Host_Date(renderDate);
+  const trend = Build_Trend_Days(data.days, anchorDate);
   const temperatures = trend.flatMap((day) => [day.tMax, day.tMin]);
   const tMin = temperatures.length ? Math.min(...temperatures) : 0;
   const tMax = temperatures.length ? Math.max(...temperatures) : 0;
@@ -130,30 +153,33 @@ export function Build_Weather_View(data, options = {}) {
   const precipitation = data.precipitation || {};
   const amount = Finite(precipitation.amountMm);
   const probability = Clamp_Percent(precipitation.probability);
-  const today = (data.days || []).find((day) => Date_Parts(day?.date).date === local.date) || data.days?.[0] || null;
+  const today = (data.days || []).find((day) => Date_Parts(day?.date).date === anchorDate) || data.days?.[0] || null;
   const sourceKey = String(data.source || "").toLowerCase();
-  const stale = data.stale === true;
-  const { now = Date.now() } = options;
-  const renderDate = new Date(now);
   const feelsNote = currentTemp === null || feels === null
     ? "暂无体感数据"
     : Math.abs(feels - currentTemp) < 1 ? "与实测温度相近" : feels > currentTemp ? `比实测高 ${Number_Text(feels - currentTemp)}°` : `比实测低 ${Number_Text(currentTemp - feels)}°`;
+  const hasLocalClock = Boolean(local.date && local.clock);
 
   return {
     ...Location_View(data.location),
     width: Weather_Image_Width,
+    height: Weather_Image_Height,
     tone: scene.tone,
     luma: scene.luma,
+    headLuma: scene.headLuma || scene.luma,
+    heroLuma: scene.heroLuma || scene.luma,
+    axisLuma: scene.axisLuma || scene.luma,
+    footLuma: scene.footLuma || scene.luma,
     sceneSvg: scene.svg,
     fxSvg: scene.fxSvg,
     sourceName: Source_Names[sourceKey] || String(data.source || "综合气象数据"),
-    updateDate: Format_Host_Date(renderDate).replaceAll("-", "."),
-    updateClock: Format_Host_Clock(renderDate),
+    telemetryVerb: hasLocalClock ? "实况" : "更新",
+    updateDate: (hasLocalClock ? local.date : local.date || Format_Host_Date(renderDate)).replaceAll("-", "."),
+    updateClock: hasLocalClock ? local.clock : Format_Host_Clock(renderDate),
     dataDate: local.date ? local.date.replaceAll("-", ".") : "",
+    dataClock: local.clock || "",
     tempText: currentTemp === null ? Unknown : Number_Text(currentTemp),
     condition: String(data.condition || "天气状况暂缺"),
-    stale,
-    staleText: stale ? "缓存数据" : "",
     todayRange: Today_Range(today),
     feelsText: feels === null ? Unknown : `${Number_Text(feels)}°C`,
     feelsNote,
@@ -172,4 +198,4 @@ export function Build_Weather_View(data, options = {}) {
   };
 }
 
-export default { Build_Weather_View, Weather_Image_Width };
+export default { Build_Weather_View, Weather_Image_Width, Weather_Image_Height };

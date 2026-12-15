@@ -628,6 +628,13 @@
     box-shadow: 0 2px 0 #020617, inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 
+  .stat-icon-wrap img {
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+    display: block;
+  }
+
   .stat-icon-wrap svg {
     width: 28px;
     height: 28px;
@@ -1079,68 +1086,11 @@
                   <path d="M22 31H32" stroke="#34d399" stroke-width="2" stroke-linecap="round" />
                 </svg>
                 {{ else if index === 1 }}
-                
-                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
-                  <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
-                  <g transform="rotate(-12 24 9)">
-                      <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
-                      <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
-                      <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
-                  </g>
-                  <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-                  <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
-                  <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
-                  <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
-                  <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
-                  <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
-                  <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
-                  <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-                  <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-                  <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
-                  <circle cx="21.2" cy="19" r="1" fill="#fde047" />
-                  <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-                  <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
-                </svg>
+                <img src="{{ResPool_Res_Path}}picture/game_logos/gs_paimon.png" alt="原神">
                 {{ else if index === 2 }}
-                
-                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  
-                  <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-                  <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-                  
-                  <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-                  <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-                  
-                  <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
-                  <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
-                  
-                  <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-                  <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
-                  <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-                  
-                  <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-                  <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-                  <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
-                  <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
-                  <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
-                  <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
-                  <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-                  <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-                  <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-                  
-                  <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
-                  <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
-                </svg>
+                <img src="{{ResPool_Res_Path}}picture/game_logos/sr_pompom.png" alt="星铁">
                 {{ else }}
-                
-                <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <rect x="9" y="13" width="22" height="18" rx="3.5" transform="rotate(-6 9 13)" fill="#e2e8f0" />
-                  <rect x="14" y="16" width="24" height="19" rx="3.5" fill="#fbbf24" stroke="#fef3c7" stroke-width="1.6" />
-                  <circle cx="21" cy="22" r="2.2" fill="#ea580c" />
-                  <path d="M16 33L22 25L27 29L31 24L36 33H16Z" fill="#ffffff" />
-                </svg>
+                <img src="{{ResPool_Res_Path}}picture/game_logos/repo4_combo.png" alt="综合库">
                 {{ /if }}
                 <span class="stat-index-badge">{{ index + 1 }}</span>
               </div>

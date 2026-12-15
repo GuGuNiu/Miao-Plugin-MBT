@@ -335,6 +335,13 @@ export function Filter(ctx = {}) {
       return Render_Ban_List(e, Hades);
     }
 
+    const bareMatch = msg.match(/^#咕咕牛(封禁|解禁)\s*$/i);
+    if (bareMatch) {
+      if (!isMaster) return Pheme.noPerm(e);
+      const actionVerb = bareMatch[1] === "封禁" ? "封禁" : "解禁";
+      return Pheme.quote(e, `要${actionVerb}哪个图片？格式：#咕咕牛${actionVerb} 角色名+编号 / GID，或 #咕咕牛封禁 <二级标签>`);
+    }
+
     const addMatch = msg.match(/^#咕咕牛封禁\s*(.+)/i);
     const delMatch = msg.match(/^#咕咕牛解禁\s*(.+)/i);
     if (!addMatch && !delMatch) return false;

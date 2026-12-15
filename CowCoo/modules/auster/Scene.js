@@ -1,6 +1,6 @@
 import { Resolve_Scene_Params, Scene_Key_Of } from "./SceneParams.js";
 import { Scene_Layout_Map } from "./SceneLayout.js";
-import { Build_Scene_Svg } from "./SceneSvg.js";
+import { Build_Scene_Svg, Scene_Zone_Lumas } from "./SceneSvg.js";
 import { Build_Fx_Svg } from "./SceneFx.js";
 
 const Scene_Cache_Max = 8;
@@ -32,7 +32,16 @@ export function Scene(ctx = {}) {
     const back = Build_Fx_Svg(params, layout, "back");
     const svg = Build_Scene_Svg(params, { layout, fxSvg: back });
     const front = Build_Fx_Svg(params, layout, "front");
-    const entry = { svg, fxSvg: front, luma: params.luma, tone: params.tone, key, bytes: Buffer.byteLength(svg, "utf8") + Buffer.byteLength(front, "utf8") };
+    const zoneLumas = Scene_Zone_Lumas(params, { layout });
+    const entry = {
+      svg,
+      fxSvg: front,
+      luma: params.luma,
+      ...zoneLumas,
+      tone: params.tone,
+      key,
+      bytes: Buffer.byteLength(svg, "utf8") + Buffer.byteLength(front, "utf8")
+    };
     if (limit > 0) {
       cache.set(key, entry);
       state.bytes += entry.bytes;

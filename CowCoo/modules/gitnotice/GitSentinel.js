@@ -54,18 +54,14 @@ const Timeout_Error = () => {
   return error;
 };
 
-const isAbortReason = (reason = null) =>
-  reason?.name === "AbortError" ||
-  reason?.code === "ABORT_ERR" ||
-  reason?.code === "ERR_ABORTED" ||
-  reason?.code === "E_Http_Aborted" ||
-  reason?.error?.name === "AbortError" ||
-  reason?.error?.code === "ABORT_ERR" ||
-  reason?.error?.code === "ERR_ABORTED" ||
-  reason?.error?.code === "E_Http_Aborted";
+const isAbortReason = (reason = null, signal = null) => {
+  if (signal?.aborted) return true;
+  if (reason?.code === "GIT_SENTINEL_ABORTED" || reason?.message === "GIT_SENTINEL_ABORTED") return true;
+  return false;
+};
 
 const Throw_If_Aborted = (signal = null, reason = null) => {
-  if (!signal?.aborted && !isAbortReason(reason)) return;
+  if (!signal?.aborted && !isAbortReason(reason, signal)) return;
   throw Abort_Error(signal);
 };
 

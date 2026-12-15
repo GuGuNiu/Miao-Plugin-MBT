@@ -12,6 +12,38 @@ const DirNames = Array.isArray(workerData?.dirNames) && workerData.dirNames.leng
 
 const MaxConcurrency = Math.min(workerData?.concurrency || 32, 64);
 
+const Max_Concurrency_Limit = 64;
+
+const ioState = { limit: MaxConcurrency, inflight: 0, completed: 0, failed: 0 };
+
+const ioWaiters = [];
+
+const acquireIo = () => {
+    if (ioState.inflight < ioState.limit) {
+        ioState.inflight += 1;
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => ioWaiters.push(resolve));
+};
+
+const releaseIo = () => {
+    const next = ioWaiters.shift();
+    if (next) {
+        next();
+        return;
+    }
+    ioState.inflight = Math.max(0, ioState.inflight - 1);
+};
+
+const withIoPermit = async (fn) => {
+    await acquireIo();
+    try {
+        return await fn();
+    } finally {
+        releaseIo();
+    }
+};
+
 async function dispatchPool(items, limit, fn) {
     if (items.length === 0) return [];
     const results = new Array(items.length);
@@ -35,12 +67,12 @@ async function dispatchPool(items, limit, fn) {
 async function probeCREDir(dirPath) {
     const stats = { images: 0, size: 0 };
     try {
-        const files = await fs.readdir(dirPath, { withFileTypes: true });
+        const files = await withIoPermit(() => fs.readdir(dirPath, { withFileTypes: true }));
         const imgFiles = files.filter(f => f.isFile() && Img_Re.test(f.name));
         if (imgFiles.length === 0) return stats;
         stats.images = imgFiles.length;
         const sizes = await dispatchPool(imgFiles, MaxConcurrency, async (f) => {
-            try { return (await fs.stat(path.join(dirPath, f.name))).size; } catch { return 0; }
+            try { return (await withIoPermit(() => fs.stat(path.join(dirPath, f.name)))).size; } catch { return 0; }
         });
         stats.size = sizes.reduce((sum, s) => sum + (s || 0), 0);
     } catch {}
@@ -50,7 +82,7 @@ async function probeCREDir(dirPath) {
 async function probeGameDir(gamePath) {
     const gameStats = { roles: 0, images: 0, size: 0 };
     try {
-        const entries = await fs.readdir(gamePath, { withFileTypes: true });
+        const entries = await withIoPermit(() => fs.readdir(gamePath, { withFileTypes: true }));
         const validDirs = entries.filter(e => e.isDirectory() && !e.name.startsWith('.') && !Skip_Dirs.has(e.name.toLowerCase()));
         gameStats.roles = validDirs.length;
         if (validDirs.length === 0) return gameStats;
@@ -84,8 +116,8 @@ async function syncBatch(payload) {
     let success = 0, fail = 0;
     const results = await dispatchPool(payload, MaxConcurrency, async ({ src, dest }) => {
         try {
-            await fs.mkdir(path.dirname(dest), { recursive: true });
-            await fs.copyFile(src, dest);
+            await withIoPermit(() => fs.mkdir(path.dirname(dest), { recursive: true }));
+            await withIoPermit(() => fs.copyFile(src, dest));
             return true;
         } catch {
             return false;
@@ -126,7 +158,7 @@ async function walkMeasure(root) {
     while (pending.length > 0) {
         const batch = pending.splice(0, 16);
         const listed = await dispatchPool(batch, batch.length, async (dir) => {
-            const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+            const entries = await withIoPermit(() => fs.readdir(dir, { withFileTypes: true })).catch(() => []);
             const subDirs = [];
             const files = [];
             for (const e of entries) {
@@ -141,7 +173,7 @@ async function walkMeasure(root) {
             pending.push(...subDirs);
             statJobs.push(...files);
         }
-        const sizes = await dispatchPool(statJobs, MaxConcurrency, (f) => fs.stat(f).then((s) => s.size).catch(() => 0));
+        const sizes = await dispatchPool(statJobs, MaxConcurrency, (f) => withIoPermit(() => fs.stat(f)).then((s) => s.size).catch(() => 0));
         stats.files += statJobs.length;
         for (const s of sizes) stats.size += typeof s === "number" ? s : 0;
     }
@@ -165,7 +197,7 @@ async function measureDir(payload) {
 async function hashBatch(payload) {
     const files = Array.isArray(payload) ? payload : (Array.isArray(payload?.files) ? payload.files : []);
     const digests = await dispatchPool(files, MaxConcurrency, async (file) => {
-        const buf = await fs.readFile(file).catch(() => null);
+        const buf = await withIoPermit(() => fs.readFile(file)).catch(() => null);
         return { file, digest: buf ? crypto.createHash('md5').update(buf).digest('hex') : null };
     });
     const hashes = {};
@@ -184,16 +216,33 @@ const _dispatch = {
 
 parentPort.on('message', async (msg) => {
     const { type, id, payload } = msg;
+    if (type === 'SET_LIMITS') {
+        const next = Math.floor(Number(payload?.concurrency));
+        if (Number.isFinite(next) && next >= 1) ioState.limit = Math.min(next, Max_Concurrency_Limit);
+        parentPort.postMessage({ type: 'DONE', id, result: { concurrency: ioState.limit, inflight: ioState.inflight } });
+        return;
+    }
+    if (type === 'STATS') {
+        parentPort.postMessage({
+            type: 'DONE',
+            id,
+            result: { concurrency: ioState.limit, inflight: ioState.inflight, waiting: ioWaiters.length, completed: ioState.completed, failed: ioState.failed }
+        });
+        return;
+    }
     const beat = startBeat(id);
     try {
         const fn = _dispatch[type];
         if (!fn) {
+            ioState.failed += 1;
             parentPort.postMessage({ type: 'ERROR', id, error: `未知任务类型: ${type}` });
             return;
         }
         const result = await fn(payload);
+        ioState.completed += 1;
         parentPort.postMessage({ type: 'DONE', id, result });
     } catch (err) {
+        ioState.failed += 1;
         parentPort.postMessage({ type: 'ERROR', id, error: err.message });
     } finally {
         clearInterval(beat);

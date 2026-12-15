@@ -180,8 +180,8 @@ const Count_Tornado_Debris = (power) => Math.round(8 + power * 26);
 const Build_Fx_Context = (params, layout, layer) => {
   const safeParams = params ?? {};
   const safeLayout = layout ?? Scene_Layout_Map;
-  const canvas = safeLayout.Canvas ?? { x: 0, y: 0, width: 1280, height: 720 };
-  const ground = safeLayout.Ground_Band ?? { x: 0, y: 650, width: 1280, height: 70 };
+  const canvas = safeLayout.Canvas ?? { x: 0, y: 0, width: 640, height: 960 };
+  const ground = safeLayout.Ground_Band ?? { x: 0, y: 856, width: 640, height: 104 };
   const wind = clamp01(safeParams.wind);
   const windDir = Number(safeParams.windDir) < 0 ? -1 : 1;
   const seed = (Number(safeParams.seed) || 0) >>> 0;
@@ -192,7 +192,7 @@ const Build_Fx_Context = (params, layout, layer) => {
     isFront,
     canvas,
     ground,
-    horizon: Number(safeLayout.Horizon_Y) || 650,
+    horizon: Number(safeLayout.Horizon_Y) || 856,
     zones: isFront ? [...textZones, ...cardZones] : textZones,
     textZones,
     cardZones,
@@ -345,19 +345,19 @@ const Build_Dust_Back = (ctx) => {
   ctx.defs.push(`<radialGradient id="fx-back-dust"><stop offset="0" stop-color="${tint}" stop-opacity=".62"/><stop offset=".55" stop-color="${tint}" stop-opacity=".26"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></radialGradient>`);
   const blobCount = Math.round(3 + ctx.dust * 6);
   for (let i = 0; i < blobCount; i += 1) {
-    const centerX = roundTo(pickRange(rng, -60, ctx.canvas.width + 60));
-    const centerY = roundTo(pickRange(rng, ctx.horizon - 320, ctx.horizon + 40));
-    const rx = roundTo(pickRange(rng, 150, 360));
-    const ry = roundTo(pickRange(rng, 28, 78));
+    const centerX = roundTo(pickRange(rng, -40, ctx.canvas.width + 40));
+    const centerY = roundTo(pickRange(rng, Math.max(80, ctx.horizon - 620), ctx.horizon + 40));
+    const rx = roundTo(pickRange(rng, 100, 220));
+    const ry = roundTo(pickRange(rng, 22, 64));
     const tilt = roundTo(pickRange(rng, -6, 6));
     parts.push(`<ellipse cx="${centerX}" cy="${centerY}" rx="${rx}" ry="${ry}" fill="url(#fx-back-dust)" opacity="${roundTo(0.34 + ctx.dust * 0.5, 2)}" transform="rotate(${tilt} ${centerX} ${centerY})"/>`);
   }
   const streaks = [];
   const streakCount = Count_Dust_Streak(ctx.dust, ctx.wind);
   for (let i = 0; i < streakCount; i += 1) {
-    const len = pickRange(rng, 140, 460);
-    const startX = pickRange(rng, -60, ctx.canvas.width - 60);
-    const startY = pickRange(rng, ctx.horizon - 430, ctx.horizon + 50);
+    const len = pickRange(rng, 100, 280);
+    const startX = pickRange(rng, -40, ctx.canvas.width - 40);
+    const startY = pickRange(rng, Math.max(60, ctx.horizon - 680), ctx.horizon + 50);
     const bend = pickRange(rng, -26, 26);
     streaks.push(
       `<path d="M${roundTo(startX)} ${roundTo(startY)}C${roundTo(startX + ctx.windDir * len * 0.35)} ${roundTo(startY + bend)} ${roundTo(startX + ctx.windDir * len * 0.7)} ${roundTo(startY - bend)} ${roundTo(startX + ctx.windDir * len)} ${roundTo(startY)}" stroke-opacity="${roundTo(pickRange(rng, 0.18, 0.44), 2)}" stroke-width="${roundTo(pickRange(rng, 1, 2.4), 2)}"/>`
@@ -431,10 +431,10 @@ const Build_Tornado_Back = (ctx) => {
   const rng = ctx.rng("tornado");
   const fill = Tint_Of(ctx, "tornado");
   const edge = Tint_Of(ctx, "tornadoEdge");
-  const topY = pickRange(rng, 96, 150);
+  const topY = pickRange(rng, 108, 160);
   const baseY = ctx.horizon - 6;
-  const centerX = pickRange(rng, 380, 900);
-  const topRx = 120 + power * 110;
+  const centerX = pickRange(rng, ctx.canvas.width * 0.56, ctx.canvas.width * 0.85);
+  const topRx = 68 + power * 60;
   const phase = pickRange(rng, 0, 6.28);
   const lean = ctx.slant * 70;
   const Spine_At = (ratio) => {
@@ -501,10 +501,16 @@ const Build_Lightning_Back = (ctx) => {
   const boltCount = power >= 0.75 ? 2 : 1;
   let firstX = 0;
   for (let boltIndex = 0; boltIndex < boltCount; boltIndex += 1) {
-    const mainX = boltIndex === 0 ? pickRange(rng, 150, 1130) : firstX > 640 ? pickRange(rng, 120, 520) : pickRange(rng, 760, 1160);
+    const midX = ctx.canvas.width / 2;
+    const mainX =
+      boltIndex === 0
+        ? pickRange(rng, ctx.canvas.width * 0.14, ctx.canvas.width * 0.88)
+        : firstX > midX
+          ? pickRange(rng, ctx.canvas.width * 0.12, ctx.canvas.width * 0.42)
+          : pickRange(rng, ctx.canvas.width * 0.58, ctx.canvas.width * 0.88);
     if (boltIndex === 0) firstX = mainX;
-    const topY = pickRange(rng, 4, 40);
-    const endY = boltIndex === 0 ? pickRange(rng, 330, 560) : pickRange(rng, 200, 380);
+    const topY = pickRange(rng, 4, 48);
+    const endY = boltIndex === 0 ? pickRange(rng, ctx.horizon * 0.32, ctx.horizon * 0.56) : pickRange(rng, ctx.horizon * 0.22, ctx.horizon * 0.42);
     const points = [[mainX, topY]];
     let x = mainX;
     let y = topY;
@@ -547,7 +553,7 @@ const Build_Lightning_Back = (ctx) => {
       );
     }
     parts.push(
-      `<ellipse cx="${roundTo(mainX)}" cy="${roundTo(topY + 18)}" rx="${roundTo(230 + power * 130)}" ry="${roundTo(110 + power * 60)}" fill="url(#fx-back-flash)" opacity="${roundTo(boltIndex === 0 ? 0.28 + power * 0.32 : 0.24, 2)}"/>`
+      `<ellipse cx="${roundTo(mainX)}" cy="${roundTo(topY + 18)}" rx="${roundTo(160 + power * 90)}" ry="${roundTo(90 + power * 50)}" fill="url(#fx-back-flash)" opacity="${roundTo(boltIndex === 0 ? 0.28 + power * 0.32 : 0.24, 2)}"/>`
     );
   }
   return [`<g filter="url(#fx-back-glow)">${glowGroup.join("")}</g>`, ...parts];
@@ -560,8 +566,8 @@ const Build_Wind_Back = (ctx) => {
   const arcs = [];
   const count = Count_Wind_Arc(ctx.wind);
   for (let i = 0; i < count; i += 1) {
-    const len = pickRange(rng, 180, 520);
-    const startX = ctx.windDir > 0 ? pickRange(rng, -80, ctx.canvas.width - 100) : pickRange(rng, 100, ctx.canvas.width + 80);
+    const len = pickRange(rng, 120, 310);
+    const startX = ctx.windDir > 0 ? pickRange(rng, -60, ctx.canvas.width - 70) : pickRange(rng, 70, ctx.canvas.width + 60);
     const startY = pickRange(rng, 30, ctx.horizon + 40);
     const bend = pickRange(rng, -34, 34);
     let pathData = `M${roundTo(startX)} ${roundTo(startY)}C${roundTo(startX + ctx.windDir * len * 0.34)} ${roundTo(startY + bend)} ${roundTo(startX + ctx.windDir * len * 0.68)} ${roundTo(startY - bend)} ${roundTo(startX + ctx.windDir * len)} ${roundTo(startY)}`;
@@ -698,13 +704,13 @@ const Build_Dust_Front = (ctx) => {
   const grains = [];
   const streaks = [];
   for (let i = 0; i < grainCount; i += 1) {
-    const spot = Place_Front_Spot(rng, ctx, { x0: 0, x1: ctx.canvas.width, y0: ctx.horizon - 400, y1: ctx.horizon + 60 }, 12);
+    const spot = Place_Front_Spot(rng, ctx, { x0: 0, x1: ctx.canvas.width, y0: Math.max(60, ctx.horizon - 680), y1: ctx.horizon + 60 }, 12);
     if (!spot) continue;
     grains.push(`<circle cx="${roundTo(spot[0])}" cy="${roundTo(spot[1])}" r="${roundTo(pickRange(rng, 1, 2.2), 2)}" fill-opacity="${roundTo(pickRange(rng, 0.4, 0.7), 2)}"/>`);
   }
   for (let i = 0; i < streakCount; i += 1) {
-    const len = pickRange(rng, 120, 300);
-    const placed = Place_Front_Mark(rng, ctx, { x0: -40, x1: ctx.canvas.width - 60, y0: ctx.horizon - 400, y1: ctx.horizon + 50 }, 16, (start) => {
+    const len = pickRange(rng, 80, 190);
+    const placed = Place_Front_Mark(rng, ctx, { x0: -20, x1: ctx.canvas.width - 40, y0: Math.max(60, ctx.horizon - 680), y1: ctx.horizon + 50 }, 16, (start) => {
       const end = [start[0] + ctx.windDir * len, start[1]];
       const bend = pickRange(rng, -12, 12);
       const first = [start[0] + ctx.windDir * len * 0.35, start[1] + bend];
@@ -783,8 +789,8 @@ const Build_Wind_Front = (ctx) => {
   const tint = Tint_Of(ctx, "wind");
   const arcs = [];
   for (let i = 0; i < count; i += 1) {
-    const len = pickRange(rng, 150, 340);
-    const placed = Place_Front_Mark(rng, ctx, { x0: -40, x1: ctx.canvas.width - 80, y0: 20, y1: ctx.horizon + 30 }, 20, (start) => {
+    const len = pickRange(rng, 90, 210);
+    const placed = Place_Front_Mark(rng, ctx, { x0: -20, x1: ctx.canvas.width - 40, y0: 20, y1: ctx.horizon + 30 }, 20, (start) => {
       const end = [start[0] + ctx.windDir * len, start[1]];
       const bend = pickRange(rng, -24, 24);
       const first = [start[0] + ctx.windDir * len * 0.34, start[1] + bend];
@@ -818,34 +824,7 @@ const Build_Tornado_Front = (ctx) => {
   return [`<g fill="none" stroke="${tint}" stroke-opacity=".7" stroke-width="1.6" stroke-linecap="round">${chips.join("")}</g>`];
 };
 
-const Flash_Margin = 2;
-
-const Free_Rects_Of = (rects, zones, pad) =>
-  zones.reduce(
-    (kept, zone) =>
-      kept.flatMap((rect) => {
-        const left = Math.max(rect.x, zone.x - pad);
-        const right = Math.min(rect.x + rect.width, zone.x + zone.width + pad);
-        const top = Math.max(rect.y, zone.y - pad);
-        const bottom = Math.min(rect.y + rect.height, zone.y + zone.height + pad);
-        if (left >= right || top >= bottom) return [rect];
-        const pieces = [];
-        if (top > rect.y) pieces.push({ x: rect.x, y: rect.y, width: rect.width, height: top - rect.y });
-        if (bottom < rect.y + rect.height) pieces.push({ x: rect.x, y: bottom, width: rect.width, height: rect.y + rect.height - bottom });
-        if (left > rect.x) pieces.push({ x: rect.x, y: top, width: left - rect.x, height: bottom - top });
-        if (right < rect.x + rect.width) pieces.push({ x: right, y: top, width: rect.x + rect.width - right, height: bottom - top });
-        return pieces;
-      }),
-    rects
-  );
-
-const Build_Lightning_Front = (ctx) => {
-  if (ctx.lightning <= 0.02) return [];
-  const opacity = roundTo(Math.min(0.12, 0.04 + ctx.lightning * 0.08), 3);
-  const rects = Free_Rects_Of([ctx.canvas], ctx.zones, Flash_Margin);
-  if (rects.length === 0) return [];
-  return [`<g fill="#ffffff" opacity="${opacity}">${rects.map((rect) => `<rect x="${roundTo(rect.x)}" y="${roundTo(rect.y)}" width="${roundTo(rect.width)}" height="${roundTo(rect.height)}"/>`).join("")}</g>`];
-};
+const Build_Lightning_Front = () => [];
 
 const Layer_Builder_Map = {
   back: [Build_Dust_Back, Build_Heat_Back, Build_Tornado_Back, Build_Lightning_Back, Build_Wind_Back, Build_Hail_Back, Build_Rain_Back, Build_Snow_Back, Build_Petal_Back, Build_Leaf_Back, Build_Catkin_Back],

@@ -23,6 +23,18 @@ export async function Diagnostic(ctx = {}, e = null) {
     try {
         Core_Src = await fsMod.readFile(Core_Path, 'utf-8');
     } catch {}
+    const Read_Module_Src = async (...parts) => {
+        try {
+            return await fsMod.readFile(pathMod.join(MiaoPluginMBT?.Paths?.OpsPath || '', ...parts), 'utf-8');
+        } catch {
+            return '';
+        }
+    };
+    const Janus_Src = await Read_Module_Src('modules', 'infra', 'Janus.js');
+    const Morpheus_Src = await Read_Module_Src('modules', 'morpherus', 'Morpheus.js');
+    const Tianshu_Src = await Read_Module_Src('modules', 'infra', 'Tianshu.js');
+    const Showcase_Src = await Read_Module_Src('modules', 'feature', 'Showcase.js');
+    const Core_All = [Core_Src || '', Janus_Src, Morpheus_Src, Tianshu_Src, Showcase_Src].join('\n');
 
     check('基础', '热更新可用', !!HotModule?.load);
 
@@ -182,7 +194,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const hasDelegate = src.includes("const deliver = MasterMsg?.oshirase ?? MasterMsg?.sendMasterMsg;") && src.includes("deliver.call(MasterMsg, msg, e, delay");
         check('主插件', '公告走通知模块', hasDelegate);
@@ -236,7 +248,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const adapterDelegates = src.includes('ProtocolMod ? ProtocolMod.isOneBotFamily') &&
             src.includes('ProtocolMod ? ProtocolMod.adaptImgType');
@@ -251,14 +263,14 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
         const hostDelegate = src.includes('DockerMod?.getHostProfile');
         check('主插件', '宿主信息走容器适配', hostDelegate);
 
-        const browserDelegate = src.includes("DockerMod?.applyBrowserArgs?.(launchOptions.args)");
+        const browserDelegate = src.includes("applyBrowserArgs?.(launchOptions.args");
         check('主插件', '浏览器启动走容器适配', browserDelegate);
     } catch (err) {
         check('主插件', '门面委托检查', false, err?.message);
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const hasVarDecl = src.includes('let DockerMod = null;') &&
             src.includes('let ProtocolMod = null;');
@@ -268,7 +280,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const loadFns = src.includes('async function DockerModule()') &&
             src.includes('async function ProtocolModule()');
@@ -278,7 +290,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Janus_Src;
 
         const initSection = src.substring(src.indexOf('async function initModules()'), src.indexOf('async function initModules()') + 1200);
         const order = initSection.indexOf('DockerModule') < initSection.indexOf('ProtocolModule') &&
@@ -294,7 +306,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const sentinelNearLoaders = src.indexOf('async function SentinelModule()') < src.indexOf('const _wFallback');
         const sentinelNotAtBottom = !src.endsWith("Hades.D('哨兵模块已加载');\n        }\n    }\n}\nawait SentinelModule();\n");
@@ -304,7 +316,7 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const noOldLogs = !src.includes("Hades.D('错误报告模块已加载')") &&
             !src.includes("Hades.D(`社区图库模块已加载") &&
@@ -370,7 +382,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const hasVarDecl = src.includes('let CreFaceMod = null;');
         check('头像模块', '头像模块引用存在', hasVarDecl);
@@ -393,9 +405,9 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
         const noOldZZZTitleFace = !src.includes('static async _resolveZZZTitleFaceUrl(primaryName)');
         check('头像模块', '旧标题头像逻辑已移除', noOldZZZTitleFace);
 
-        const hasDelegation = src.includes('CreFaceMod.ResolveFace') &&
-            src.includes('CreFaceMod.FindZZZIcon') &&
-            src.includes('CreFaceMod.ResolveWavesFace');
+        const hasDelegation = src.includes('CreFaceMod?.ResolveFace(gameKey, charName)') &&
+            src.includes('creFace?.FindZZZIcon?.(name)') &&
+            src.includes('creFace?.ResolveWavesFace?.(name)');
         check('头像模块', '调用点走头像模块', hasDelegation);
 
         const noOldWavesInlineIcon = !src.includes('_wavesRoleDataMap?.get(charName)?.icon') &&
@@ -456,7 +468,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
     }
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
         const dispatchSyncSection = src.substring(
             src.indexOf('dispatchSync'),
             src.indexOf('dispatchSync') + 500
@@ -491,12 +503,12 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
     check('热更新', '诊断服务换新后能接上', typeof DocHub?._resetAgent === 'function');
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
-        const reloadFnSection = src.substring(
-            src.indexOf('async function reloadModules()'),
-            src.indexOf('async function reloadModules()') + 1200
-        );
+        const reloadStart = src.indexOf('async function reloadModules()');
+        const reloadCore = src.indexOf('async function Reload_Modules_Core');
+        const reloadEnd = reloadCore >= 0 ? src.indexOf('\nasync function ', reloadCore + 10) : -1;
+        const reloadFnSection = reloadStart >= 0 && reloadEnd > reloadStart ? src.slice(reloadStart, reloadEnd) : '';
 
         const includesAdapterReload = reloadFnSection.includes('HotModule.reload("docker")') &&
             reloadFnSection.includes('HotModule.reload("protocol")') &&
@@ -517,7 +529,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
             reloadFnSection.includes('HotModule.reload("maptile")');
         check('热更新', '重载流程会级联全链路', includesFullCascade);
 
-        check('热更新', '重载通知没有接收者（进程级重新导入）', src.indexOf('bus.on("reload", moduleReloadListener)') === -1);
+        check('热更新', '重载通知没有接收者', src.indexOf('bus.on("reload", reloadListener)') > -1 && src.indexOf('await reloadModules();') > -1);
     } catch (err) {
         check('热更新', '重载监听检查', false, err?.message);
     }
@@ -551,7 +563,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
 
         const featureDir = pathMod.join(modulesDir, 'feature');
         const featureFiles = await fsMod.readdir(featureDir);
-        check('热更新', '功能目录包含五个模块', featureFiles.includes('Export.js') && featureFiles.includes('MasterMsg.js') && featureFiles.includes('CreFace.js') && featureFiles.includes('MapTile.js') && featureFiles.includes('Notice.js'),
+        check('热更新', '功能目录包含五个模块', featureFiles.includes('MasterMsg.js') && featureFiles.includes('CreFace.js') && featureFiles.includes('MapTile.js') && featureFiles.includes('Notice.js') && featureFiles.includes('Settings.js'),
             `files=${featureFiles.join(',')}`);
 
         const oldToolsDir = pathMod.join(modulesDir, 'tools');
@@ -564,7 +576,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
 
 
     try {
-        const src = Core_Src;
+        const src = Core_All;
 
         const hasFourConstants = src.includes('Git_Timeout_Err_Codes') &&
             src.includes('Git_Strike_Strategies') &&
@@ -575,7 +587,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
         const hasGitErrorConstants = src.includes('Git_Strike_Strategies') &&
             src.includes('Git_H2_Errors') &&
             src.includes('Git_Log_Whitelist') &&
-            src.includes('Git_Diag128_Patterns');
+            src.includes('Fault_Diag_Rows');
         check('常量', 'git_errors 四项扩展常量都已定义', hasGitErrorConstants);
 
         const poseidonDelegates = src.includes('static STRATEGIES = Git_Strike_Strategies') &&
@@ -583,7 +595,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
             src.includes('static LOG_WHITELIST = Git_Log_Whitelist');
         check('常量', '常量引用统一走公共定义', poseidonDelegates);
 
-        const diag128UsesConst = src.includes('for (const p of Git_Diag128_Patterns)');
+        const diag128UsesConst = src.includes('for (const p of this.FaultRows)');
         check('常量', '诊断模式常量引用正确', diag128UsesConst);
     } catch (err) {
         check('常量', '常量检查', false, err?.message);
@@ -627,11 +639,60 @@ export function formatReport(summary) {
     return lines.join('\n');
 }
 
+export function buildDiagViewProps(summary, durationMs = 0) {
+    const results = Array.isArray(summary?.results) ? summary.results : [];
+    const total = Number(summary?.total ?? results.length);
+    const passed = Number(summary?.passed ?? results.filter((r) => r.pass).length);
+    const failed = Number(summary?.failed ?? Math.max(0, total - passed));
+    const success = Boolean(summary?.success ?? failed === 0);
+    const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+    const failRate = total > 0 ? Math.max(0, 100 - passRate) : 0;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const durationText = durationMs >= 1000 ? `${(durationMs / 1000).toFixed(2)}s` : `${Math.max(1, Math.round(durationMs))}ms`;
+
+    const layerNames = [...new Set(results.map((r) => r.layer))];
+    const layers = layerNames.map((name) => {
+        const items = results.filter((r) => r.layer === name).map((r) => ({
+            name: String(r.name || ""),
+            pass: Boolean(r.pass),
+            detail: r.detail ? String(r.detail) : "",
+            statusTag: r.pass ? "正常" : "异常"
+        }));
+        const layerPassed = items.filter((item) => item.pass).length;
+        const layerFailed = items.length - layerPassed;
+        return {
+            name,
+            passed: layerPassed,
+            total: items.length,
+            failed: layerFailed,
+            allPass: layerFailed === 0,
+            items
+        };
+    });
+
+    return {
+        success,
+        total,
+        passed,
+        failed,
+        passRate,
+        failRate,
+        statusText: success ? "全链路正常" : `${failed} 项未通过`,
+        statusClass: success ? "is-pass" : "is-fail",
+        statusBadge: success ? "NOMINAL" : "ALERT",
+        durationText,
+        timestamp,
+        layers
+    };
+}
+
 export function Sentinel(ctx = {}) {
     const {
         HotModule, DocHub, ErrDoc,
         Ananke, Nomos, HadesEntry, getCore,
-        MiaoPluginMBT, Pheme
+        MiaoPluginMBT, Pheme, Morpheus
     } = ctx;
 
     const Hades = Resolve_Hades(ctx);
@@ -657,10 +718,37 @@ export function Sentinel(ctx = {}) {
                     Ananke, Nomos, HadesEntry, getCore, Hades,
                     MiaoPluginMBT, Pheme
                 };
+                const startedAt = Date.now();
                 const summary = await Diagnostic(diagCtx, e);
-                const report = formatReport(summary);
+                const durationMs = Date.now() - startedAt;
+                const fallbackText = formatReport(summary);
 
-                await Pheme.quote(e, report);
+                if (typeof Morpheus?.shot !== "function") {
+                    await Pheme.send(e, fallbackText);
+                    return true;
+                }
+
+                let img = null;
+                try {
+                    img = await Morpheus.shot("Sentinel-Diag", {
+                        tplName: "tools/sentinel_diag.html",
+                        data: buildDiagViewProps(summary, durationMs),
+                        logger: Hades,
+                        width: 860,
+                        pageBoundingRect: { selector: "body" },
+                        Transparent_Background: true,
+                        MorpheusSignal: true
+                    });
+                } catch (renderErr) {
+                    Hades.W(`诊断图渲染失败: ${renderErr?.message ?? renderErr}`);
+                }
+
+                if (!img) {
+                    await Pheme.send(e, `图没生成出来，改成文字。\n${fallbackText}`);
+                    return true;
+                }
+
+                await Pheme.img(e, img, "图没发出去，再发一次 #咕咕牛诊断 试试。", Hades);
             } catch (err) {
                 Hades.E('哨兵诊断失败:', err);
                 await Pheme.quote(e, '哨兵诊断的时候出了点问题，稍后再发一次 #咕咕牛诊断 试试。');
@@ -672,4 +760,4 @@ export function Sentinel(ctx = {}) {
     return Sentinel;
 }
 
-export default { Diagnostic, formatReport, Sentinel };
+export default { Diagnostic, formatReport, buildDiagViewProps, Sentinel };

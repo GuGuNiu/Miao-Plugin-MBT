@@ -57,7 +57,18 @@ async function callProvider(providerSpec, requestBody, Hades, Hermes, options = 
   const { provider, api, name } = providerSpec;
   const maxRetries = Math.min(options.maxRetries ?? api?.max_retries ?? 2, options.maxAttemptsCap ?? Oracle_Max_Attempts);
   const timeoutCapMs = options.timeoutCapMs ?? Oracle_Timeout_Cap_Ms;
-  const timeoutMs = Math.max(500, Math.min(options.timeoutMs ?? api?.timeout_ms ?? 30000, timeoutCapMs));
+  const baseTimeoutMs = options.timeoutMs ?? api?.timeout_ms ?? 30000;
+  const deadlineAt = Number.isFinite(options.deadlineAt) ? options.deadlineAt : null;
+  const resolveTimeout = () => {
+    let candidate = baseTimeoutMs;
+    if (deadlineAt !== null) {
+      const remaining = deadlineAt - Date.now();
+      if (remaining <= 0) return 0;
+      candidate = Math.min(candidate, remaining);
+    }
+    const floor = deadlineAt !== null ? 50 : 500;
+    return Math.max(floor, Math.min(candidate, timeoutCapMs));
+  };
   let retryCount = 0;
 
   const magicWord = provider.decryptKey(api.key_encrypted);
@@ -68,9 +79,13 @@ async function callProvider(providerSpec, requestBody, Hades, Hermes, options = 
   while (retryCount < maxRetries) {
     retryCount += 1;
     try {
+      const timeoutMs = resolveTimeout();
+      if (timeoutMs <= 0) return { success: false, content: `模型 ${name} 的请求时间到了` };
+      const extraHeaders = typeof provider.headers === "function" ? provider.headers(providerSpec) : provider.headers;
       const result = await Hermes.request(api.url, {
         method: "POST",
         headers: {
+          ...(extraHeaders && typeof extraHeaders === "object" ? extraHeaders : {}),
           "Content-Type": "application/json",
           Authorization: `Bearer ${magicWord}`
         },
@@ -155,7 +170,7 @@ const Builtin_Task_Spec_Table = {
 };
 
 export function Agent(ctx = {}) {
-  const { Ananke, Nomos, Hermes = null, Cerberus = null, fallbackConfig = null, poolSource = null, specLoader = null } = ctx;
+  const { Ananke, Nomos, Hermes = null, Cerberus = null, getCore = null, fallbackConfig = null, poolSource = null, specLoader = null } = ctx;
 
   const Run_Llm_Scheduled = (spec, fn) => {
     const schedule = Cerberus?.getInstance?.()?.schedule;
@@ -166,6 +181,7 @@ export function Agent(ctx = {}) {
   };
 
   let _pool = null;
+  let _lastMagpiePool = null;
   const taskRegistry = new Map();
   const taskCache = new Map();
   const inflightMap = new Map();
@@ -194,10 +210,19 @@ export function Agent(ctx = {}) {
     return null;
   }
 
-  async function getPool(Hades) {
-    if (typeof poolSource === "function") {
-      return await poolSource(Hades);
+  const Use_Model_Gateway = () => typeof poolSource !== "function" && typeof specLoader !== "function";
+
+  const Get_Magpie_Runtime = () => {
+    if (!Use_Model_Gateway()) return null;
+    try {
+      const core = typeof getCore === "function" ? getCore() : null;
+      return core?.MagpieRuntime ?? null;
+    } catch {
+      return null;
     }
+  };
+
+  async function getLocalPool(Hades) {
     if (_pool) return _pool;
 
     _pool = ProviderPool(Hades);
@@ -209,6 +234,34 @@ export function Agent(ctx = {}) {
     }
 
     return _pool;
+  }
+
+  function getMagpiePool(Hades) {
+    if (!Use_Model_Gateway()) return null;
+    const runtime = Get_Magpie_Runtime();
+    if (!runtime || typeof runtime.resolvePoolSpecs !== "function") return null;
+    let specs = null;
+    try {
+      specs = runtime.resolvePoolSpecs();
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(specs) || specs.length === 0) return null;
+    const pool = ProviderPool(Hades);
+    for (const spec of specs) {
+      if (spec?.enabled === false || !spec?.provider) continue;
+      pool.register(spec);
+    }
+    if (pool.size() === 0) return null;
+    _lastMagpiePool = pool;
+    return { runtime, pool };
+  }
+
+  async function getPool(Hades) {
+    if (typeof poolSource === "function") {
+      return await poolSource(Hades);
+    }
+    return await getLocalPool(Hades);
   }
 
   async function invokePool(pool, buildRequest, callOptions, Hades, inspectContent = null) {
@@ -257,6 +310,52 @@ export function Agent(ctx = {}) {
     return { ok: false, content: lastError };
   }
 
+  async function invokeWithFallback(buildRequest, callOptions, Hades, inspectContent = null) {
+    if (!Use_Model_Gateway()) {
+      const pool = await getPool(Hades);
+      if (!pool || pool.size() === 0) return { ok: false, reason: "no_provider", content: "没有可用的模型" };
+      return await invokePool(pool, buildRequest, callOptions, Hades, inspectContent);
+    }
+
+    const startedAt = Date.now();
+    const capMs = Number(callOptions.timeoutCapMs ?? Oracle_Timeout_Cap_Ms);
+    const requested = Number(callOptions.timeoutMs ?? 10000);
+    const overallMs = Math.max(500, Math.min(Number.isFinite(requested) ? requested : 10000, capMs));
+    const deadlineAt = startedAt + overallMs;
+    const gatewayDeadline = startedAt + Math.min(overallMs, Math.max(300, Math.floor(overallMs * 0.55)));
+    let lastOutcome = null;
+    let gatewayTried = false;
+    const gateway = getMagpiePool(Hades);
+
+    if (gateway) {
+      gatewayTried = true;
+      const gatewayOptions = {
+        ...callOptions,
+        maxProviderAttempts: 1,
+        timeoutMs: overallMs,
+        timeoutCapMs: Math.min(capMs, overallMs),
+        deadlineAt: gatewayDeadline
+      };
+      const outcome = await invokePool(gateway.pool, buildRequest, gatewayOptions, Hades, inspectContent);
+      if (outcome?.ok) {
+        gateway.runtime.markSuccess?.();
+        return outcome;
+      }
+      gateway.runtime.markFailure?.(outcome?.reason ?? outcome?.content ?? "magpie_failed");
+      lastOutcome = outcome;
+    }
+
+    const localPool = await getLocalPool(Hades);
+    if (!localPool || localPool.size() === 0) {
+      return lastOutcome ?? { ok: false, reason: "no_provider", content: "没有可用的模型" };
+    }
+    if (gatewayTried && Date.now() >= deadlineAt) {
+      return lastOutcome ?? { ok: false, content: "模型请求时间到了" };
+    }
+    const localOptions = gatewayTried ? { ...callOptions, timeoutCapMs: capMs, deadlineAt } : callOptions;
+    return await invokePool(localPool, buildRequest, localOptions, Hades, inspectContent);
+  }
+
   function readCache(cacheKey) {
     if (!cacheKey) return null;
     const hit = taskCache.get(cacheKey);
@@ -301,26 +400,23 @@ export function Agent(ctx = {}) {
     const promptConfig = config.ai_config.prompt;
     if (!promptConfig?.system) return "云露分析没法继续：诊断方案没同步上。";
 
-    const pool = await getPool(Hades);
-    if (!pool || pool.size() === 0) return "云露分析没做成：没有可用的 AI 模型。";
-
     const prompt = Build_Diagnosis_Prompt(promptConfig.system, operationName, error, context);
     const outcome = await Run_Llm_Scheduled(
       { channel: "llm_agent", priority: "P2", kind: "oracle_consult" },
       () =>
-        invokePool(
-          pool,
+        invokeWithFallback(
           (provider, model) => provider.buildBody(model, promptConfig, prompt),
           { timeoutMs: Oracle_Timeout_Cap_Ms },
           Hades
         )
     );
 
-    if (outcome.ok) {
+    if (outcome?.reason === "no_provider") return "云露分析没做成：没有可用的 AI 模型。";
+    if (outcome?.ok) {
       return Sanitize_Diagnosis_Text(outcome.content);
     }
 
-    return `云露分析没做成：所有 AI 模型都没法用。最后一次报错：${outcome.content}`;
+    return `云露分析没做成：所有 AI 模型都没法用。最后一次报错：${outcome?.content ?? "原因还不清楚"}`;
   }
 
   async function executeTask(taskTypeOrSpec, payload = {}, options = {}) {
@@ -336,11 +432,6 @@ export function Agent(ctx = {}) {
     }
 
     const runCore = async () => {
-      const pool = await getPool(Hades);
-      if (!pool || pool.size() === 0) {
-        return { ok: false, reason: "no_provider" };
-      }
-
       const systemPrompt = typeof spec.systemPrompt === "function" ? spec.systemPrompt(payload, options) : spec.systemPrompt ?? options.systemPrompt ?? "";
       const userPrompt = typeof spec.buildPrompt === "function" ? spec.buildPrompt(payload, options) : String(payload?.text ?? payload ?? "");
       const bodyOptions = {
@@ -396,8 +487,7 @@ export function Agent(ctx = {}) {
           signal: options.signal ?? null
         },
         () =>
-          invokePool(
-            pool,
+          invokeWithFallback(
             (provider, model) => provider.buildBody(model, {}, userPrompt, bodyOptions),
             callOptions,
             Hades,
@@ -405,7 +495,10 @@ export function Agent(ctx = {}) {
           )
       );
 
-      if (!outcome.ok) {
+      if (outcome?.reason === "no_provider") {
+        return { ok: false, reason: "no_provider" };
+      }
+      if (!outcome?.ok) {
         if (outcome.reason && outcome.reason !== "provider_failed") {
           breakerFailures = 0;
           breakerOpenUntil = 0;
@@ -484,7 +577,9 @@ export function Agent(ctx = {}) {
   }
 
   function getPoolStatus() {
-    return _pool?.getStatus?.() ?? [];
+    const local = _pool?.getStatus?.().map((item) => ({ ...item, source: "local" })) ?? [];
+    const gateway = _lastMagpiePool?.getStatus?.().map((item) => ({ ...item, source: "magpie" })) ?? [];
+    return [...gateway, ...local];
   }
 
   function dispose() {
@@ -493,6 +588,7 @@ export function Agent(ctx = {}) {
     breakerFailures = 0;
     breakerOpenUntil = 0;
     _pool = null;
+    _lastMagpiePool = null;
   }
 
   return {

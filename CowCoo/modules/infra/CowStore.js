@@ -829,6 +829,23 @@ export function CowStore(options = {}) {
     });
   };
 
+  const Gn_Unclaim = async (receiptKey = "") => {
+    if (!receiptKey || !Is_Domain_Writable("gitnotice")) return false;
+    if (state.backend === "sql") {
+      let removed = false;
+      await Tx((conn) => {
+        const result = Sql_Run(conn, "DELETE FROM gitnotice.gn_receipt WHERE receipt_key = ?", [receiptKey]);
+        removed = Number(result.changes) > 0;
+      });
+      return removed;
+    }
+    return File_Tx(() => {
+      if (!Object.prototype.hasOwnProperty.call(state.file.gn_receipt, receiptKey)) return false;
+      delete state.file.gn_receipt[receiptKey];
+      return true;
+    });
+  };
+
   const Gn_Receipt_Prune = async (now = Date.now()) => {
     if (!Is_Domain_Writable("gitnotice")) return 0;
     if (state.backend === "sql") {
@@ -1413,6 +1430,7 @@ export function CowStore(options = {}) {
     Gn_Runtime_Save,
     Gn_Runtime_All,
     Gn_Claim,
+    Gn_Unclaim,
     Gn_Receipt_Prune,
     St_Watch_List,
     St_Watch_Add,

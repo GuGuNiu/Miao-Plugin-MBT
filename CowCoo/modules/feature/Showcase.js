@@ -61,7 +61,10 @@ export function Showcase(ctx = {}) {
     getCreTargets,
     toPosix,
     toFileUrl,
-    toBase64Url
+    toBase64Url,
+    HotModule = null,
+    getPanelApi = null,
+    getExtensionCount = null
   } = ctx;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
   const panelOf = () => (typeof ctx.getPanel === "function" ? ctx.getPanel() : null) ?? null;
@@ -258,18 +261,38 @@ export function Showcase(ctx = {}) {
       const activeRepos = Nomos.ScanQueue(MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
       const auditPromises = activeRepos.map((repo) => Ananke.Audit(repo.gitPath).then((exists) => (exists ? { ...repo, exists } : null)));
       const scanRepos = (await Promise.all(auditPromises)).filter(Boolean).map((r) => ({ name: String(r.num), path: r.path, exists: true }));
+      const statsCache = await Promise.resolve()
+        .then(() => tianshu?.ReadStats?.({ ttlMs: DFC?.Repo_Stats_TTL }))
+        .catch(() => null);
+      const cachedRepos = statsCache?.stats ?? {};
+      const Cached_Git_Size = (name) => {
+        const measured = Number(cachedRepos[`git:${name}`]?.size) || 0;
+        if (measured > 0) return measured;
+        return Number(cachedRepos[name]?.gitSize) || 0;
+      };
       const worker = await ctx.loadHarma();
-      const repoTasks = scanRepos.map((r) =>
-        Promise.all([tianshu?.ResolveGitNode?.(r.path) ?? "未知", Ananke.measure(path.join(r.path, ".git")), Nomos.getRepoStatus(r.path).then((res) => res.sha.slice(0, 15))])
-      );
+      const repoTasks = scanRepos.map((r) => Promise.all([tianshu?.ResolveGitNode?.(r.path) ?? "未知", Nomos.getRepoStatus(r.path).then((res) => res.sha.slice(0, 15))]));
+      const scanBudgetMs = Math.max(1000, Number(DFC?.Status_Scan_Budget_Ms) || 8000);
+      const scanTask = Promise.resolve()
+        .then(() => worker.run("SCAN_STATS", scanRepos))
+        .then((res) => ({ res }))
+        .catch(() => ({ res: null }));
+      const scanBounded = Promise.race([
+        scanTask,
+        new Promise((resolve) => {
+          const timer = setTimeout(() => resolve({ res: null }), scanBudgetMs);
+          timer.unref?.();
+        })
+      ]);
 
-      const [scanResults, diskStats, robotSizeRaw, installStats, ...repoResults] = await Promise.all([
-        worker.run("SCAN_STATS", scanRepos),
+      const [scanOutcome, diskStats, robotSizeRaw, installStats, ...repoResults] = await Promise.all([
+        scanBounded,
         statfs(MiaoPluginMBT.Paths.YzPath).catch(() => ({ blocks: 0, bsize: 0, bfree: 0 })),
         MiaoPluginMBT.CachedRobotSize(Hades),
         Ananke.stat(MiaoPluginMBT.Paths.MountRepoPath).catch(() => null),
         ...repoTasks
       ]);
+      const scanResults = scanOutcome?.res ?? {};
 
       const Universe = Nomos.Universe;
       const keyDir = {};
@@ -303,24 +326,33 @@ export function Showcase(ctx = {}) {
       });
 
       let gitWorkingSize = 0;
+      let scanKnownCount = 0;
+      let gitKnownCount = 0;
       scanRepos.forEach((repo, index) => {
-        const data = scanResults[repo.name] || { summary: { filesSize: 0 }, games: {} };
-        const [nodeName, gitSize, currentSha] = repoResults[index] || ["未知", 0, "N/A"];
-        gitWorkingSize += gitSize;
+        const data = scanResults[repo.name] || null;
+        const [nodeName, currentSha] = repoResults[index] || ["未知", "N/A"];
+        const scanKnown = Boolean(data?.summary);
+        const gitSize = Cached_Git_Size(repo.name);
+        if (scanKnown) scanKnownCount++;
+        if (gitSize > 0) {
+          gitKnownCount++;
+          gitWorkingSize += gitSize;
+        }
 
         statsData.repos[repo.name] = {
           name: [Repo1, Repo2, Repo3, Repo4][parseInt(repo.name, 10) - 1],
           nodeName,
           sha: currentSha,
           exists: true,
-          filesSize: data.summary.filesSize,
+          filesSize: scanKnown ? data.summary.filesSize : 0,
           gitSize,
           filesSizeFormatted: "计算中...",
           gitSizeFormatted: "计算中...",
           sizeFormatted: "计算中..."
         };
 
-        for (const [dirName, gameStats] of Object.entries(data.games)) {
+        if (!scanKnown) return;
+        for (const [dirName, gameStats] of Object.entries(data.games || {})) {
           const gameKey = keyDir[dirName];
           if (gameKey) {
             const cnName = Universe[gameKey].name;
@@ -340,18 +372,22 @@ export function Showcase(ctx = {}) {
       }
       for (const repoName of Object.keys(statsData.repos)) {
         const r = statsData.repos[repoName];
-        fmtTasks.push(Ananke.measure(r.filesSize, true).then((s) => (r.filesSizeFormatted = s)));
-        fmtTasks.push(Ananke.measure(r.gitSize, true).then((s) => (r.gitSizeFormatted = s)));
-        fmtTasks.push(Ananke.measure(r.filesSize + r.gitSize, true).then((s) => (r.sizeFormatted = s)));
+        const scanKnown = Boolean(scanResults[repoName]?.summary);
+        const gitKnown = Cached_Git_Size(repoName) > 0;
+        if (scanKnown) fmtTasks.push(Ananke.measure(r.filesSize, true).then((s) => (r.filesSizeFormatted = s)));
+        if (gitKnown) fmtTasks.push(Ananke.measure(r.gitSize, true).then((s) => (r.gitSizeFormatted = s)));
+        if (scanKnown && gitKnown) fmtTasks.push(Ananke.measure(r.filesSize + r.gitSize, true).then((s) => (r.sizeFormatted = s)));
       }
       statsData.scan.gitSize = gitWorkingSize;
       statsData.scan.size = statsData.scan.filesSize + gitWorkingSize;
-      fmtTasks.push(Ananke.measure(gitWorkingSize, true).then((s) => (statsData.scan.gitSizeFormatted = s)));
-      fmtTasks.push(Ananke.measure(statsData.scan.size, true).then((s) => (statsData.scan.sizeFormatted = s)));
-      fmtTasks.push(Ananke.measure(statsData.scan.filesSize, true).then((s) => (statsData.scan.filesSizeFormatted = s)));
+      if (scanKnownCount > 0) fmtTasks.push(Ananke.measure(statsData.scan.filesSize, true).then((s) => (statsData.scan.filesSizeFormatted = s)));
+      if (gitKnownCount > 0) {
+        fmtTasks.push(Ananke.measure(gitWorkingSize, true).then((s) => (statsData.scan.gitSizeFormatted = s)));
+        if (scanKnownCount > 0) fmtTasks.push(Ananke.measure(statsData.scan.size, true).then((s) => (statsData.scan.sizeFormatted = s)));
+      }
       const robotSize = robotSizeRaw;
-      let robotSizeFormatted = "0 B";
-      fmtTasks.push(Ananke.measure(robotSize, true).then((s) => (robotSizeFormatted = s)));
+      let robotSizeFormatted = "计算中...";
+      if (robotSize > 0) fmtTasks.push(Ananke.measure(robotSize, true).then((s) => (robotSizeFormatted = s)));
       await Promise.all(fmtTasks);
 
       if (MiaoPluginMBT._MetaCache) {
@@ -406,6 +442,93 @@ export function Showcase(ctx = {}) {
       footprint.Occupancy = { raw: pluginSize, display: statsData.scan.sizeFormatted };
 
       const filterMod = filterOf();
+      const hotSnap = HotModule?.snapshot?.() ?? {};
+      const panelSnap = panelOf()?.snapshot?.() ?? {};
+      const panelApiOn = getPanelApi?.()?.snapshot?.()?.enabled === true;
+      const panelMode = panelSnap.mode || Nomos.PanelMode || "M0";
+      const panelComposite = panelMode === "M0" ? "M0" : panelApiOn ? `${panelMode}+M0` : panelMode;
+      const panelModeTextMap = { M2: "动态注入", M1: "创建副本", M0: "空载运行" };
+      const panelModeText = panelModeTextMap[panelMode] ?? "空载运行";
+
+      const Resolve_Module_Card = (key, title, code, readyHint, iconKey) => {
+        const entry = hotSnap[key];
+        const hmrGen = entry?.gen ?? entry?.moiraiGen ?? 0;
+        if (!entry) return { key, title, code, iconKey, hmrGen: 0, stateClass: "is-err", stateText: "未加载", hintText: "请检查" };
+        if (entry.restartRequired) return { key, title, code, iconKey, hmrGen, stateClass: "is-warn", stateText: "需重启", hintText: "待重载" };
+        if (entry.loaded) return { key, title, code, iconKey, hmrGen, stateClass: "is-ready", stateText: "已加载", hintText: readyHint };
+        return { key, title, code, iconKey, hmrGen, stateClass: "is-standby", stateText: "待命", hintText: "按需启用" };
+      };
+
+      const panelCard = (() => {
+        const entry = hotSnap.panel;
+        const hmrGen = entry?.gen ?? entry?.moiraiGen ?? 0;
+        if (entry?.restartRequired) return { key: "panel", title: "面板图供给", code: "PANEL", iconKey: "panel", hmrGen, stateClass: "is-warn", stateText: "需重启", hintText: "待重载" };
+        if (entry?.loaded || panelSnap.status === "ready") {
+          return { key: "panel", title: "面板图供给", code: "PANEL", iconKey: "panel", hmrGen, stateClass: "is-ready", stateText: "已加载", hintText: `${panelComposite} · ${panelModeText}` };
+        }
+        if (entry) return { key: "panel", title: "面板图供给", code: "PANEL", iconKey: "panel", hmrGen, stateClass: "is-standby", stateText: "待命", hintText: "按需启用" };
+        return { key: "panel", title: "面板图供给", code: "PANEL", iconKey: "panel", hmrGen: 0, stateClass: "is-err", stateText: "未加载", hintText: "请检查" };
+      })();
+
+      const extEntries = Object.entries(hotSnap).filter(([k]) => k.startsWith("ext:"));
+      const extTotal = Math.max(extEntries.length, Number(getExtensionCount?.() ?? 0));
+      const extRestart = extEntries.filter(([, v]) => v?.restartRequired).length;
+      const extReady = extEntries.filter(([, v]) => v?.loaded && !v?.restartRequired).length;
+      const extHmrGen = extEntries.reduce((max, [, v]) => Math.max(max, v?.gen ?? v?.moiraiGen ?? 0), 0);
+      const extCard =
+        extTotal === 0
+          ? { key: "ext", title: "扩展挂载", code: "EXT: 0", iconKey: "ext", hmrGen: 0, stateClass: "is-standby", stateText: "待命", hintText: "待挂载" }
+          : extRestart > 0
+            ? { key: "ext", title: "扩展挂载", code: `EXT: ${extTotal}`, iconKey: "ext", hmrGen: extHmrGen, stateClass: "is-warn", stateText: `${extRestart} 需重启`, hintText: "待重载" }
+            : extReady > 0
+              ? { key: "ext", title: "扩展挂载", code: `EXT: ${extTotal}`, iconKey: "ext", hmrGen: extHmrGen, stateClass: "is-ready", stateText: "已挂载", hintText: "已启用" }
+              : { key: "ext", title: "扩展挂载", code: `EXT: ${extTotal}`, iconKey: "ext", hmrGen: extHmrGen, stateClass: "is-err", stateText: "未加载", hintText: "请检查" };
+
+      const submodules = [
+        panelCard,
+        Resolve_Module_Card("gitnotice", "仓库推送", "GITNOTICE", "运行中", "gitnotice"),
+        Resolve_Module_Card("aphrodite", "图站鉴赏", "APHRODITE", "运行中", "aphrodite"),
+        Resolve_Module_Card("auster", "全球天气", "AUSTER", "运行中", "auster"),
+        Resolve_Module_Card("tyche", "大盘交易", "TYCHE", "运行中", "tyche"),
+        extCard
+      ];
+
+      const yunzaiDiskPercentage = diskUsed > 0 ? ((robotSize / diskUsed) * 100).toFixed(2) : "0.00";
+      const yunzaiBarWidth = diskUsed > 0 ? Math.min(100, Math.max(2, Number(((robotSize / diskUsed) * 100).toFixed(2)))).toFixed(2) : "0";
+
+      const mStatus = Morpheus?.status?.() ?? {};
+      const backendRaw = String(mStatus.backend || "shotium").toLowerCase();
+      const activeBackendLabel = backendRaw === "puppeteer" ? "Puppeteer" : "Shotium";
+      const shotiumState = mStatus.shotiumUnavailable
+        ? { stateClass: "is-err", stateText: "不可用" }
+        : mStatus.shotiumReleaseFailed
+          ? { stateClass: "is-warn", stateText: "降级" }
+          : mStatus.shotiumAlive
+            ? { stateClass: "is-ready", stateText: "在线" }
+            : { stateClass: "is-standby", stateText: "待命" };
+      const pupState = mStatus.degraded && !mStatus.shotiumReleaseFailed
+        ? { stateClass: "is-warn", stateText: "降级" }
+        : mStatus.browserAlive
+          ? { stateClass: "is-ready", stateText: "在线" }
+          : { stateClass: "is-standby", stateText: "待命" };
+      const renderEngine = {
+        activeBackendLabel,
+        shotium: {
+          ...shotiumState,
+          sinceRelease: Number(mStatus.shotiumSinceRelease ?? 0),
+          releaseEvery: Number(mStatus.shotiumReleaseEvery ?? 100),
+          releaseCount: Number(mStatus.shotiumReleaseCount ?? 0),
+          activeShots: Number(mStatus.shotiumActiveShots ?? 0)
+        },
+        puppeteer: {
+          ...pupState,
+          shotCount: Number(mStatus.shotCount ?? 0),
+          threshold: Number(mStatus.shotThreshold ?? 200),
+          generation: Number(mStatus.generation ?? 0),
+          activePages: Number(mStatus.activePages ?? 0)
+        }
+      };
+
       const viewProps = {
         stats: statsData,
         config: {
@@ -437,8 +560,12 @@ export function Showcase(ctx = {}) {
         Footprint: footprint,
         robotChartData: {
           size: { raw: robotSize, display: robotSizeFormatted },
-          sizeFormatted: robotSizeFormatted
+          sizeFormatted: robotSizeFormatted,
+          diskPercentage: yunzaiDiskPercentage,
+          diskBarWidth: yunzaiBarWidth
         },
+        submodules,
+        renderEngine,
         JSON,
         Date
       };
@@ -908,13 +1035,78 @@ export function Showcase(ctx = {}) {
     );
   };
 
-  const DeliverUpdateReport = async ({ e, isScheduled = false, duration = "0.0", reportResults = [], allSuccess = false, isAnyChanged = false, errorList = [], preIndex = null, javaScriptSyncStatus = false, logger }) => {
+  const Resolve_Failed_Repos = (failedRepos = [], reportResults = []) => {
+    if (Array.isArray(failedRepos) && failedRepos.length > 0) {
+      return failedRepos.filter((item) => item && item.error);
+    }
+    return (Array.isArray(reportResults) ? reportResults : [])
+      .filter((item) => item?.statusClass === "status-fail" && item?.error)
+      .map((item) => ({ name: item.name, error: item.error }));
+  };
+
+  const Brief_Failure_Reason = (err) => {
+    const rawMsg = String(err?.message ?? "").replace(/^命令执行失败\s*\([^)]*\)\s*:\s*[^|\n]*\|\s*/, "").trim();
+    const stderrLines = String(err?.stderr ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line && !line.includes("未知Git错误"));
+    const picked = stderrLines.find((line) => /^fatal:/i.test(line)) ?? stderrLines[0] ?? rawMsg;
+    return (picked || "同步没成功").slice(0, 140);
+  };
+
+  const Build_Update_Failure_Report = (failedItems, duration) => {
+    const names = failedItems.map((item) => item.name).filter(Boolean);
+    const summaryMsg = `${failedItems.length} 个仓库没更新成功：${names.join(" · ")}`;
+    const aggregatedErr = new Error(summaryMsg);
+    const firstErr = failedItems[0]?.error;
+    aggregatedErr.name = firstErr?.name ?? "Error";
+    aggregatedErr.stack = firstErr?.stack ?? aggregatedErr.stack;
+
+    const nonNumericCodes = [...new Set(
+      failedItems
+        .map((item) => item.error?.code)
+        .filter((code) => code !== undefined && code !== null && !/^\d+$/.test(String(code)))
+        .map((code) => String(code))
+    )];
+    if (nonNumericCodes.length === 1) aggregatedErr.code = nonNumericCodes[0];
+
+    const perRepoBudget = Math.max(180, Math.floor(1050 / Math.max(1, failedItems.length)));
+    const stderrBlocks = failedItems
+      .map((item) => {
+        const body = String(item.error?.stderr || item.error?.message || "").trim();
+        if (!body) return "";
+        return `error: [${item.name}]\n${body.slice(0, perRepoBudget)}`;
+      })
+      .filter(Boolean);
+    if (stderrBlocks.length > 0) aggregatedErr.stderr = stderrBlocks.join("\n");
+
+    const stdoutBlocks = failedItems
+      .map((item) => {
+        const body = String(item.error?.stdout || "").trim();
+        if (!body) return "";
+        return `error: [${item.name}]\n${body.slice(0, perRepoBudget)}`;
+      })
+      .filter(Boolean);
+    if (stdoutBlocks.length > 0) aggregatedErr.stdout = stdoutBlocks.join("\n");
+
+    const ctxLines = [
+      `失败仓库数: ${failedItems.length} 个`,
+      `更新耗时: ${duration}s`,
+      ...failedItems.map((item) => {
+        const codePrefix = item.error?.code !== undefined && item.error?.code !== null ? `退出码 ${item.error.code} · ` : "";
+        return `${item.name}: ${codePrefix}${Brief_Failure_Reason(item.error)}`;
+      })
+    ];
+    return { error: aggregatedErr, context: ctxLines.join("\n") };
+  };
+
+  const DeliverUpdateReport = async ({ e, isScheduled = false, duration = "0.0", reportResults = [], allSuccess = false, isAnyChanged = false, failedRepos = [], preIndex = null, javaScriptSyncStatus = false, logger }) => {
     const Hades = Resolve_Hades(ctx, logger);
     const now = new Date();
     const pad2 = (n) => String(n).padStart(2, "0");
     const reportTime = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}   ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
 
-    let summaryText = "更新过程中遇到问题，详情可以看后台日志。";
+    let summaryText = "更新过程中遇到问题，详情见诊断报告。";
     if (allSuccess) {
       if (isAnyChanged) {
         summaryText = "所有仓库更新检查完成，部分仓库有更新！";
@@ -944,34 +1136,54 @@ export function Showcase(ctx = {}) {
       });
     }
 
+    const failedItems = Resolve_Failed_Repos(failedRepos, reportResults);
+    const docHub = docHubOf();
+    const Deliver_Aggregated_Error = async (deliverTarget) => {
+      if (allSuccess || failedItems.length === 0 || typeof docHub?.report !== "function") return;
+      const { error: aggregatedErr, context: aggregatedCtx } = Build_Update_Failure_Report(failedItems, duration);
+      const opName = isScheduled ? "定时更新咕咕牛" : "更新咕咕牛";
+      try {
+        await docHub.report(deliverTarget, opName, aggregatedErr, aggregatedCtx, Hades);
+      } catch (reportErr) {
+        Hades.E(`发送聚合错误报告失败:`, reportErr);
+      }
+    };
+
     if (imgBuffer) {
       const imgSegment = MiaoPluginMBT.ToImgSeg(imgBuffer);
       if (!isScheduled && e) {
         await Pheme.send(e, imgSegment);
         await Send_Shots(e, isScheduled, newShots, Hades);
-        if (!allSuccess && errorList.length > 0) {
+        if (!allSuccess && failedItems.length > 0) {
           await common.sleep(500);
-          try {
-            await Pheme.forward(e, errorList, "咕咕牛更新失败详情");
-          } catch (fwdError) {
-            Hades.E(`发送详细错误合并消息失败:`, fwdError);
-          }
+          await Deliver_Aggregated_Error(e);
         }
       } else if (notifyStatus) {
         await MiaoPluginMBT.Oshirase(imgSegment, e, 0, Hades);
         await Send_Shots(e, isScheduled, newShots, Hades);
-        if (!allSuccess && errorList.length > 0) {
-          await MiaoPluginMBT.Oshirase(await common.makeForwardMsg(e, errorList, "咕咕牛定时更新失败详情"), e, 1000, Hades);
+        if (!allSuccess && failedItems.length > 0) {
+          await common.sleep(1000);
+          await Deliver_Aggregated_Error({ reply: async (seg) => await MiaoPluginMBT.Oshirase(seg, null, 0, Hades) });
         }
       }
     } else if (updateRenderFlag) {
-      let reliefMsg = `更新检查完成（图片生成失败）。\n`;
+      let reliefMsg = `更新检查完成（状态图没生成出来）。\n`;
       reportResults.forEach((res) => {
         reliefMsg += `${res.name}: ${res.statusText}\n`;
-        if (res.error?.message) reliefMsg += `  错误: ${res.error.message.split("\n")[0]}\n`;
       });
-      if (e && !isScheduled) await Pheme.send(e, reliefMsg);
-      else if (notifyStatus) await MiaoPluginMBT.Oshirase(reliefMsg, e, 0, Hades);
+      if (e && !isScheduled) {
+        await Pheme.send(e, reliefMsg);
+        if (!allSuccess && failedItems.length > 0) {
+          await common.sleep(500);
+          await Deliver_Aggregated_Error(e);
+        }
+      } else if (notifyStatus) {
+        await MiaoPluginMBT.Oshirase(reliefMsg, e, 0, Hades);
+        if (!allSuccess && failedItems.length > 0) {
+          await common.sleep(1000);
+          await Deliver_Aggregated_Error({ reply: async (seg) => await MiaoPluginMBT.Oshirase(seg, null, 0, Hades) });
+        }
+      }
     } else if (!isScheduled && e && !viewProps.HasAnyChanges && viewProps.allSuccess) {
       await Pheme.quote(e, "更新检查完成，图库已是最新。");
     }

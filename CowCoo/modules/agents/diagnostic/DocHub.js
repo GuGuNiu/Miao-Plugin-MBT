@@ -216,9 +216,21 @@ export function DocHub(ctx = {}) {
         return null;
     }
 
+    function _decodePathText(raw) {
+        const s = String(raw ?? "");
+        if (!/%[0-9A-Fa-f]{2}/.test(s)) return s;
+        try { return decodeURIComponent(s); } catch { return s; }
+    }
+
     function _normalizePath(raw) {
-        const s = String(raw ?? "").replace(/^file:\/\//, "").replace(/\\/g, "/");
+        const s = _decodePathText(String(raw ?? "").replace(/^file:\/\//, "").replace(/\\/g, "/"));
         return s.replace(/^\/([A-Za-z]:)/, "$1");
+    }
+
+    function _decodeStackPaths(stack) {
+        return String(stack ?? "").replace(/[^\s()]*[\\/][^\s()]*%[0-9A-Fa-f]{2}[^\s()]*/g, (token) => {
+            try { return decodeURIComponent(token); } catch { return token; }
+        });
     }
 
     function _shortPath(raw) {
@@ -397,16 +409,38 @@ export function DocHub(ctx = {}) {
         return true;
     }
 
+    const Severity_Label_Map = {
+        SEV1: "严重异常",
+        SEV2: "重要故障",
+        SEV3: "一般异常",
+        SEV4: "轻微提示"
+    };
+    const Nature_Label_Map = {
+        transient: "临时波动",
+        permanent: "需要修复",
+        config: "配置问题",
+        user: "操作提示",
+        internal: "内部运行异常"
+    };
+
+    function _formatSeverityLabel(sev) {
+        return Severity_Label_Map[String(sev || "").toUpperCase()] || "异常提醒";
+    }
+
+    function _formatNatureLabel(nature) {
+        return Nature_Label_Map[String(nature || "").toLowerCase()] || "运行异常";
+    }
+
     function _degradeMode(diagnosis) {
         if (errDoc.isSystemStressed()) return "text";
-        if (diagnosis.undetermined && diagnosis.confidence < 0.3) return "text";
         return "poster";
     }
 
     function _verdict(opName, diagnosis) {
         const head = "操作 [" + opName + "] 没成功";
-        const tail = diagnosis.severity + " · " + diagnosis.nature + " · " + diagnosis.category;
-        return head + "（" + tail + "，置信度 " + diagnosis.confidence.toFixed(2) + "）";
+        const sevLabel = _formatSeverityLabel(diagnosis.severity);
+        const natureLabel = _formatNatureLabel(diagnosis.nature);
+        return head + "（" + sevLabel + " · " + natureLabel + "）";
     }
 
     function _plainSuggestion(text) {
@@ -426,7 +460,7 @@ export function DocHub(ctx = {}) {
             contextInfo: safeCtx || "（没有更多上下文）",
             suggestions: suggs.join("\n"),
             suggestionList: suggs,
-            stack: err?.stack || "（调用栈没记录下来）",
+            stack: _decodeStackPaths(err?.stack) || "（调用栈没记录下来）",
             diagType: type,
             errName: err?.name || "Error",
             errCode: resolvedCode,
@@ -563,8 +597,10 @@ export function DocHub(ctx = {}) {
                 aiSolutionHtml: markdownToHtml(aiSolution),
                 verdict: _verdict(opName, diagnosis),
                 severity: diagnosis.severity,
+                severityLabel: _formatSeverityLabel(diagnosis.severity),
                 severityClass: "sev-" + String(diagnosis.severity).slice(-1),
                 nature: diagnosis.nature,
+                natureLabel: _formatNatureLabel(diagnosis.nature),
                 category: diagnosis.category,
                 confidence: diagnosis.confidence.toFixed(2),
                 confidenceRaw: diagnosis.confidence,
@@ -633,9 +669,10 @@ export function DocHub(ctx = {}) {
             ].filter(Boolean).join(" | ") : "";
             ctxInfo = baseCtx ? (ctxInfo ? baseCtx + "\n附加信息：" + ctxInfo : baseCtx) : ctxInfo;
 
-            diagnosis = _diagnose(opName, err, ctxInfo);
             await errDoc.loadConfig();
+            diagnosis = _diagnose(opName, err, ctxInfo);
             const errCode = diagnosis.errCode;
+            Hades.E(`诊断记录 [${opName}] code=${errCode} severity=${diagnosis.severity} nature=${diagnosis.nature} category=${diagnosis.category} confidence=${diagnosis.confidence.toFixed(2)} fingerprint=${diagnosis.fingerprint}`, err);
 
             if (!errDoc.shouldReport(opName, errCode, diagnosis.fingerprint)) {
                 counters.throttled += 1;
@@ -652,7 +689,7 @@ export function DocHub(ctx = {}) {
                 elapsed: (Date.now() - startedAt) + " ms"
             });
             mark("异常捕获", diagnosis.errName + " / " + diagnosis.diagType);
-            mark("故障分类", diagnosis.severity + " · " + diagnosis.category);
+            mark("故障分类", _formatSeverityLabel(diagnosis.severity) + " · " + _formatNatureLabel(diagnosis.nature));
             mark("指纹归组", diagnosis.fingerprint);
             mark("调用栈解析", diagnosis.frames.length + " 帧");
 
@@ -690,13 +727,22 @@ export function DocHub(ctx = {}) {
             const deliverMode = imgBuffer ? "poster" : mode === "poster" ? "render-failed" : mode;
             const msg = _buildText(opName, err, diagnosis, aiSolution);
 
+            if (!_deliverAllowed(e)) {
+                counters.throttled += 1;
+                return { ok: false, reason: "throttled", mode: deliverMode, diagType: diagnosis.diagType, errCode, severity: diagnosis.severity, confidence: diagnosis.confidence };
+            }
+
             try {
-                if (!_deliverAllowed(e)) throw new Error("投递节流");
                 const deliveryResult = imgBuffer ? await Pheme.img(e, imgBuffer, msg, Hades) : await Pheme.send(e, msg);
                 if (deliveryResult === false) throw new Error("消息接口返回失败");
                 counters.delivered += 1;
             } catch (sendErr) {
                 Hades.E("报告发送失败:", sendErr);
+                const textResult = imgBuffer ? await Pheme.send(e, msg).catch(() => false) : false;
+                if (textResult !== false) {
+                    counters.delivered += 1;
+                    return { ok: true, mode: "text", diagType: diagnosis.diagType, errCode, severity: diagnosis.severity, confidence: diagnosis.confidence };
+                }
                 Pheme.quote(e, "这次诊断报告没发出去，稍后再发一次 #咕咕牛诊断 试试。").catch(() => {});
                 return { ok: false, reason: "delivery-failed", mode: deliverMode, diagType: diagnosis.diagType, errCode, severity: diagnosis.severity, confidence: diagnosis.confidence };
             }

@@ -424,7 +424,7 @@ export function Community(ctx) {
     }
 
     async _resolveUltraLarge(Url) {
-      const Res = { isUltraLarge: false, manifest: null, sizeBytes: 0, blobCount: 0, sizeSource: "unknown" };
+      const Res = { isUltraLarge: false, manifest: null, sizeBytes: 0, blobCount: 0, sizeSource: "unknown", notFound: false };
       const Urp = String(Url || "").match(Gh_Repo_Pat)?.[1]?.replace(/\.git$/i, "");
       if (!Urp) return Res;
       const [Owner, Repo] = Urp.split("/");
@@ -441,6 +441,7 @@ export function Community(ctx) {
       } catch {}
       try {
         const MR = await Hermes_Json_Fetch(hermes, `${Gh_Api_Repos}${Owner}/${Repo}`);
+        if (MR.status === 404) Res.notFound = true;
         if (MR.ok) {
           const Data = await MR.json();
           if (typeof Data.size === "number") {
@@ -1178,6 +1179,11 @@ export function Community(ctx) {
               }
               this._checkDup(url);
               const Ultra = await this._resolveUltraLarge(url);
+              if (Ultra.notFound) {
+                await Pheme.quote(e, "没找到这个图库仓库：确认一下地址有没有写错，或者仓库是不是公开的。");
+                ctx.markNoOp();
+                return;
+              }
               const Verdict = await this.ResolveTransportVerdict(DfcRp, Ultra.isUltraLarge, { sizeBytes: Ultra.sizeBytes });
               const RpRf = { ...DfcRp, transport: Verdict.transport, bound: Verdict.bound, executionBound: Verdict.executionBound, ultra: Ultra };
               currentRpRf = RpRf;
@@ -1267,6 +1273,11 @@ export function Community(ctx) {
             if (MtDfc && MtDfc.alias !== alias) await Pheme.quote(e, `这个是内置图库 [${MtDfc.alias}]：${MtDfc.repoInfo.aboutDisplay || ""}，会按内置镜像来装。`);
             this._checkDup(url);
             const Ultra = await this._resolveUltraLarge(url);
+            if (Ultra.notFound) {
+              await Pheme.quote(e, "没找到这个图库仓库：确认一下地址有没有写错，或者仓库是不是公开的。");
+              ctx.markNoOp();
+              return;
+            }
             const Verdict = await this.ResolveTransportVerdict(DfcInfo, Ultra.isUltraLarge, { sizeBytes: Ultra.sizeBytes, pinnedDepth: depth > 0 ? depth : undefined });
             const RpRf = { ...(DfcInfo || {}), transport: Verdict.transport, bound: Verdict.bound, executionBound: Verdict.executionBound, ultra: Ultra };
             currentRpRf = RpRf;

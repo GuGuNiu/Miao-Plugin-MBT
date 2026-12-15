@@ -24,78 +24,114 @@
 
         .theme-gs,
         .theme-waves {
+            --bezel-bg: repeating-linear-gradient(-45deg, #dde5f6 0px, #dde5f6 8px, #eef2fc 8px, #eef2fc 16px);
+            --bezel-border: #c5d5ef;
+            --bezel-shadow: 0 8px 0 #dbe4f3, inset 0 1px 0 #ffffff;
             --panel-bg: #fcfdff;
-            --panel-border: #dbe4f3;
-            --panel-shadow: 0 18px 40px -16px rgba(59, 130, 246, 0.22), 0 8px 0 #dbe4f3;
+            --panel-border: #ffffff;
+            --panel-inner-ring: inset 0 0 0 1.5px #e8eef9;
             --card-bg: #ffffff;
-            --card-border: #e6edf8;
-            --card-shadow: 0 5px 0 #e8effb, 0 12px 22px -14px rgba(59, 130, 246, 0.2);
+            --card-border: #dce6f5;
+            --card-shadow: 0 5px 0 #e2eaf8, inset 0 2px 0 #ffffff;
             --txt: #1e3a8a;
             --txt2: #5b6b8c;
             --muted: #93a4c2;
-            --item-bg: #fbfdff;
-            --item-border: #eaf0fa;
-            --item-shadow: 0 3px 0 #e9f0fb;
+            --item-bg: linear-gradient(180deg, #ffffff 0%, #f5f9ff 100%);
+            --item-border: #e2eaf6;
+            --item-shadow: 0 4px 0 #e4ecf9, inset 0 2px 0 #ffffff;
             --face-bg: #eef4fb;
             --face-ring: #cfe0fa;
             --face-border: #ffffff;
-            --chip-bg: rgba(255, 255, 255, 0.86);
-            --chip-border: rgba(255, 255, 255, 0.95);
+            --face-shadow: 0 0 0 2px var(--face-ring), 0 3px 6px -2px rgba(30, 58, 138, 0.14);
+            --chip-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 248, 255, 0.92) 100%);
+            --chip-border: #cbe0fa;
+            --chip-shadow: 0 4px 0 #d5e3f7, inset 0 2px 0 #ffffff;
             --chip-txt: #1e3a8a;
-            --tag: #4a5f86;
-            --foot: #94a3bd;
-            --pattern: radial-gradient(circle, rgba(59, 130, 246, 0.09) 1.4px, transparent 1.6px);
-            --pattern-size: 26px 26px;
+            --tag-bg: linear-gradient(90deg, #2563eb 0%, #60a5fa 100%);
+            --tag-border: #1e40af;
+            --tag-shadow: 2px 2px 0 #bfdbfe;
+            --tag-txt: #ffffff;
+            --rail-color: #93c5fd;
+            --foot: #64748b;
+            --foot-icon-fill: #334155;
+            --foot-icon-bg: #e2e8f0;
+            --foot-icon-stroke: #475569;
+            --pattern: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.45'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23cbd5e1' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23cbd5e1' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23cbd5e1' opacity='0.35'/%3E%3C/svg%3E");
+            --pattern-size: 140px 140px;
         }
 
         .theme-sr {
-            --panel-bg: rgba(13, 15, 26, 0.72);
-            --panel-border: #2c3350;
-            --panel-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 8px 0 rgba(0, 0, 0, 0.4);
-            --card-bg: #171b2a;
-            --card-border: #2a3352;
-            --card-shadow: 0 5px 0 rgba(0, 0, 0, 0.45), 0 12px 24px rgba(0, 0, 0, 0.4);
+            --bezel-bg: repeating-linear-gradient(-45deg, #1b2238 0px, #1b2238 8px, #13182a 8px, #13182a 16px);
+            --bezel-border: #2c3556;
+            --bezel-shadow: 0 8px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            --panel-bg: rgba(13, 15, 26, 0.78);
+            --panel-border: rgba(52, 65, 104, 0.65);
+            --panel-inner-ring: inset 0 0 0 1.5px rgba(120, 145, 210, 0.14);
+            --card-bg: rgba(18, 25, 38, 0.78);
+            --card-border: #283352;
+            --card-shadow: 0 5px 0 #070a12, inset 0 1.5px 0 rgba(255, 255, 255, 0.06);
             --txt: #e8edf7;
             --txt2: #93a2c4;
             --muted: #7f8db0;
-            --item-bg: #1c2233;
-            --item-border: #2b3453;
-            --item-shadow: 0 3px 0 rgba(0, 0, 0, 0.4);
+            --item-bg: linear-gradient(180deg, rgba(30, 38, 58, 0.92) 0%, rgba(22, 28, 44, 0.96) 100%);
+            --item-border: #2d3859;
+            --item-shadow: 0 4px 0 #070a12, inset 0 1.5px 0 rgba(255, 255, 255, 0.06);
             --face-bg: #1c2233;
             --face-ring: #455681;
             --face-border: #252d45;
-            --chip-bg: rgba(22, 28, 48, 0.7);
-            --chip-border: rgba(140, 160, 210, 0.28);
+            --face-shadow: 0 0 0 2px var(--face-ring), 0 3px 6px rgba(0, 0, 0, 0.35);
+            --chip-bg: rgba(20, 27, 46, 0.85);
+            --chip-border: rgba(140, 160, 210, 0.34);
+            --chip-shadow: 0 4px 0 #070a12, inset 0 1px 0 rgba(255, 255, 255, 0.1);
             --chip-txt: #dfe6f5;
-            --tag: rgba(200, 214, 245, 0.65);
+            --tag-bg: linear-gradient(90deg, #33488a 0%, #526ab8 100%);
+            --tag-border: #6f88d6;
+            --tag-shadow: 2px 2px 0 #0a0e1d;
+            --tag-txt: #e8edf7;
+            --rail-color: rgba(147, 177, 253, 0.45);
             --foot: #8a99c0;
-            --pattern: radial-gradient(circle, rgba(150, 170, 255, 0.1) 1.3px, transparent 1.6px);
-            --pattern-size: 28px 28px;
+            --foot-icon-fill: #cbd5e1;
+            --foot-icon-bg: #1e293b;
+            --foot-icon-stroke: #64748b;
+            --pattern: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%2364748b' stroke-width='1.2' stroke-linecap='round' opacity='0.28'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23818cf8' opacity='0.28'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%2364748b' stroke-width='1.2' opacity='0.24'/%3E%3Cpath d='M114 98L118 92' stroke='%2364748b' stroke-width='1.2' stroke-linecap='round' opacity='0.24'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%2394a3b8' opacity='0.22'/%3E%3C/svg%3E");
+            --pattern-size: 140px 140px;
         }
 
         .theme-zzz {
+            --bezel-bg: repeating-linear-gradient(-45deg, #2e303a 0px, #2e303a 8px, #25262e 8px, #25262e 16px);
+            --bezel-border: #434654;
+            --bezel-shadow: 0 8px 0 #14151a, inset 0 1px 0 rgba(255, 255, 255, 0.08);
             --panel-bg: #24252c;
             --panel-border: #3a3c46;
-            --panel-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 8px 0 rgba(0, 0, 0, 0.35);
+            --panel-inner-ring: inset 0 0 0 1.5px rgba(232, 200, 74, 0.12);
             --card-bg: #2d2e37;
             --card-border: #3e4049;
-            --card-shadow: 0 5px 0 rgba(0, 0, 0, 0.32), 0 12px 22px rgba(0, 0, 0, 0.35);
+            --card-shadow: 0 5px 0 #17181d, inset 0 1.5px 0 rgba(255, 255, 255, 0.06);
             --txt: #f2f0e8;
             --txt2: #c9c3ad;
             --muted: #a8a394;
-            --item-bg: #383945;
+            --item-bg: linear-gradient(180deg, #3c3e4b 0%, #32333e 100%);
             --item-border: #4a4c58;
-            --item-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+            --item-shadow: 0 4px 0 #1a1b21, inset 0 1.5px 0 rgba(255, 255, 255, 0.06);
             --face-bg: #111111;
             --face-ring: #e8c84a;
             --face-border: #2d2e37;
-            --chip-bg: rgba(20, 20, 24, 0.55);
-            --chip-border: rgba(232, 200, 74, 0.35);
+            --face-shadow: 0 0 0 2px var(--face-ring), 0 3px 6px rgba(0, 0, 0, 0.35);
+            --chip-bg: rgba(24, 25, 30, 0.9);
+            --chip-border: rgba(232, 200, 74, 0.45);
+            --chip-shadow: 0 4px 0 #14151a, inset 0 1px 0 rgba(255, 255, 255, 0.08);
             --chip-txt: #f0ecd8;
-            --tag: rgba(240, 236, 216, 0.6);
+            --tag-bg: linear-gradient(90deg, #ca9a1c 0%, #e8c84a 100%);
+            --tag-border: #8a640a;
+            --tag-shadow: 2px 2px 0 #14151a;
+            --tag-txt: #18181b;
+            --rail-color: rgba(232, 200, 74, 0.45);
             --foot: #b7ad86;
-            --pattern: radial-gradient(circle, rgba(232, 200, 74, 0.08) 1.3px, transparent 1.6px);
-            --pattern-size: 26px 26px;
+            --foot-icon-fill: #e8c84a;
+            --foot-icon-bg: #1f2027;
+            --foot-icon-stroke: #8a7322;
+            --pattern: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23e8c84a' stroke-width='1.2' stroke-linecap='round' opacity='0.18'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23e8c84a' opacity='0.2'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%2394a3b8' stroke-width='1.2' opacity='0.18'/%3E%3Cpath d='M114 98L118 92' stroke='%23e8c84a' stroke-width='1.2' stroke-linecap='round' opacity='0.18'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%2394a3b8' opacity='0.18'/%3E%3C/svg%3E");
+            --pattern-size: 140px 140px;
         }
 
         * {
@@ -111,54 +147,64 @@
         body {
             font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
             background: transparent !important;
-            padding: 5px 6px 18px 6px;
+            padding: 8px 12px 18px 12px;
             font-size: 14px;
             line-height: 1.5;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
-        body:has(.theme-sr),
-        body:has(.theme-zzz) {
-            padding: 12px 30px 48px 30px;
+        .main-wrapper {
+            width: 100%;
+            margin: 0 auto;
+            position: relative;
+            border-radius: 32px;
+            padding: 5px;
+            background: var(--bezel-bg);
+            border: 2.5px solid var(--bezel-border);
+            box-shadow: var(--bezel-shadow);
+            overflow: hidden;
+        }
+
+        .theme-gs.main-wrapper {
+            max-width: 1412px;
+        }
+
+        .theme-sr.main-wrapper {
+            max-width: 1460px;
+        }
+
+        .theme-zzz.main-wrapper {
+            max-width: 1060px;
+        }
+
+        .theme-waves.main-wrapper {
+            max-width: 1012px;
         }
 
         .map-container {
             width: 100%;
-            margin: 0 auto;
-            border-radius: 28px;
+            border-radius: 26px;
             overflow: hidden;
             position: relative;
+            z-index: 1;
             background-color: var(--panel-bg);
             border: 2px solid var(--panel-border);
-            box-shadow: var(--panel-shadow);
+            box-shadow: var(--panel-inner-ring);
             color: var(--txt);
         }
 
-        .theme-gs.map-container {
-            max-width: 1412px;
-        }
-
-        .theme-sr.map-container {
-            max-width: 1460px;
+        .theme-sr .map-container {
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
         }
 
-        .theme-zzz.map-container {
-            max-width: 1060px;
-        }
-
-        .theme-waves.map-container {
-            max-width: 1012px;
-        }
-
-        .theme-sr.map-container::before {
+        .theme-sr .map-container::before {
             content: '';
             position: absolute;
             inset: 0;
-            background: linear-gradient(165deg, rgba(8, 10, 22, 0.72) 0%, rgba(8, 10, 22, 0.82) 100%);
+            background: linear-gradient(165deg, rgba(8, 10, 22, 0.72) 0%, rgba(8, 10, 22, 0.84) 100%);
             z-index: 0;
             pointer-events: none;
         }
@@ -168,8 +214,8 @@
             align-items: center;
             justify-content: space-between;
             gap: 20px;
-            padding: 22px 30px;
-            min-height: 132px;
+            padding: 20px 28px;
+            min-height: 128px;
             position: relative;
             z-index: 2;
             overflow: hidden;
@@ -179,8 +225,8 @@
         }
 
         .theme-gs .game-header {
-            min-height: 158px;
-            background-size: 100% 100%;
+            min-height: 154px;
+            background-size: 108% 128%;
             background-position: center;
         }
 
@@ -188,26 +234,26 @@
             content: '';
             position: absolute;
             inset: 0;
-            background: linear-gradient(100deg, rgba(30, 58, 138, 0.34) 0%, rgba(30, 58, 138, 0.08) 42%, rgba(30, 58, 138, 0) 66%);
+            background: linear-gradient(100deg, rgba(30, 58, 138, 0.36) 0%, rgba(30, 58, 138, 0.1) 44%, rgba(30, 58, 138, 0) 68%);
             z-index: 1;
             pointer-events: none;
         }
 
         .theme-waves .game-header {
-            background: linear-gradient(130deg, #d9efff 0%, #e9f2ff 52%, #f2edff 100%);
-            border-bottom: 2px dashed #c9e0f5;
+            background: linear-gradient(180deg, #e5f2ff 0%, #f1f6ff 65%, rgba(252, 253, 255, 0) 100%);
+            padding-bottom: 26px;
         }
 
         .theme-waves .game-header::after {
             content: '';
             position: absolute;
-            right: 36px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(126, 179, 247, 0.28) 0%, rgba(126, 179, 247, 0) 70%);
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 22px;
+            background-repeat: repeat-x;
+            background-size: 480px 22px;
+            background-image: url("data:image/svg+xml,%3Csvg width='480' height='22' viewBox='0 0 480 22' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 10C80 2 160 18 240 10C320 2 400 18 480 10V22H0V10Z' fill='%23fcfdff' fill-opacity='0.72'/%3E%3Cpath d='M0 14C90 6 170 20 260 12C350 4 420 18 480 13V22H0V14Z' fill='%23fcfdff'/%3E%3C/svg%3E");
             z-index: 1;
             pointer-events: none;
         }
@@ -218,13 +264,14 @@
         }
 
         .theme-zzz .game-header {
-            background: linear-gradient(135deg, #35373f 0%, #17181d 100%);
+            background: linear-gradient(135deg, #35373f 0%, #1d1e24 100%);
             border-bottom: 1.5px solid rgba(232, 200, 74, 0.3);
         }
 
         .game-head-info {
             display: flex;
             flex-direction: column;
+            align-items: flex-start;
             gap: 8px;
             min-width: 0;
             position: relative;
@@ -238,76 +285,125 @@
         }
 
         .theme-gs .game-logo {
-            height: 120px;
-            max-width: 300px;
-            filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.45));
+            height: 112px;
+            max-width: 280px;
+            filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.42));
         }
 
         .theme-sr .game-logo {
-            height: 104px;
+            height: 100px;
             max-width: 240px;
-            filter: none;
         }
 
         .theme-zzz .game-logo {
-            height: 96px;
+            height: 92px;
             max-width: 240px;
-            filter: none;
         }
 
         .theme-waves .game-logo {
-            height: 88px;
-            max-width: 250px;
-            filter: drop-shadow(0 2px 6px rgba(30, 90, 160, 0.25));
+            height: 86px;
+            max-width: 240px;
+            filter: drop-shadow(0 2px 5px rgba(30, 90, 160, 0.22));
+        }
+
+        .header-subtitle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+
+        .header-subtitle::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--rail-color);
+            padding-left: 52px;
+            margin-left: 2px;
+            background: repeating-linear-gradient(90deg, var(--rail-color) 0, var(--rail-color) 4px, transparent 4px, transparent 8px) left center / 44px 2px no-repeat;
+            pointer-events: none;
+        }
+
+        .theme-gs .header-subtitle::after {
+            color: rgba(255, 255, 255, 0.85);
+            background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.85) 0, rgba(255, 255, 255, 0.85) 4px, transparent 4px, transparent 8px) left center / 44px 2px no-repeat;
         }
 
         .game-tag {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 22px;
+            padding: 3px 11px 2px 9px;
+            border-radius: 6px 10px 10px 2px;
+            background: var(--tag-bg);
+            border: 1.5px solid var(--tag-border);
+            box-shadow: var(--tag-shadow);
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.4px;
+            line-height: 1;
             text-transform: uppercase;
-            color: var(--tag);
+            color: var(--tag-txt);
+            white-space: nowrap;
         }
 
-        .theme-gs .game-tag {
-            color: rgba(255, 255, 255, 0.9);
-            text-shadow: 0 1px 3px rgba(15, 23, 42, 0.4);
+        .game-tag::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            flex-shrink: 0;
+        }
+
+        .theme-zzz .game-tag::before {
+            background: #18181b;
         }
 
         .game-summary-stats {
-            font-family: 'Orbitron', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-weight: 700;
-            font-size: 17px;
+            font-size: 16px;
+            line-height: 1.2;
             white-space: nowrap;
-            padding: 11px 20px;
-            border-radius: 16px;
+            padding: 11px 20px 9px 20px;
+            border-radius: 15px;
             color: var(--chip-txt);
             background: var(--chip-bg);
-            border: 1.6px solid var(--chip-border);
-            box-shadow: 0 4px 0 rgba(30, 58, 138, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            border: 2px solid var(--chip-border);
+            box-shadow: var(--chip-shadow);
             position: relative;
             z-index: 2;
         }
 
-        .theme-sr .game-summary-stats,
-        .theme-zzz .game-summary-stats {
-            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-        }
-
         .game-content-block {
-            padding: 22px 22px 4px 22px;
+            padding: 20px 24px 10px 24px;
             position: relative;
             z-index: 2;
             background-image: var(--pattern);
             background-size: var(--pattern-size);
         }
 
+        .theme-waves .game-content-block {
+            padding-top: 12px;
+        }
+
         .elements-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 22px;
+            gap: 20px;
             align-items: start;
+        }
+
+        .elements-grid--single {
+            grid-template-columns: 1fr;
+            gap: 18px;
         }
 
         .element-group-wrapper {
@@ -322,14 +418,15 @@
         .sr-element-header {
             display: flex;
             align-items: center;
-            gap: 13px;
-            height: 60px;
-            padding: 0 20px;
+            gap: 12px;
+            height: 58px;
+            padding: 0 18px;
             color: #ffffff;
             position: relative;
             overflow: hidden;
             background: linear-gradient(135deg, var(--e-a, #8fa3c7) 0%, var(--e-b, #5b6f96) 100%);
             background-color: var(--e-a, #8fa3c7);
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.28);
         }
 
         .element-banner-container::before,
@@ -356,8 +453,8 @@
             width: 34px;
             height: 34px;
             border-radius: 11px;
-            background: rgba(255, 255, 255, 0.2);
-            border: 1.4px solid rgba(255, 255, 255, 0.45);
+            background: rgba(255, 255, 255, 0.22);
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
             display: flex;
             align-items: center;
@@ -375,33 +472,35 @@
         }
 
         .element-name-label {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 800;
             letter-spacing: 0.5px;
             white-space: nowrap;
             position: relative;
             z-index: 2;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
         }
 
         .element-stats-label {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 12.5px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
             font-weight: 600;
+            line-height: 1;
             white-space: nowrap;
             margin-left: auto;
-            padding: 5px 12px;
+            padding: 6px 12px 5px 12px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.18);
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
             position: relative;
             z-index: 2;
         }
 
         .theme-zzz .element-banner-container {
             background: linear-gradient(135deg, #41434e 0%, #26272f 100%);
-            border-left: 5px solid #e8c84a;
+            border-top: 3px solid #e8c84a;
+            border-bottom: 1.5px solid rgba(232, 200, 74, 0.22);
         }
 
         .theme-zzz .element-banner-container::before {
@@ -424,7 +523,7 @@
 
         .theme-zzz .element-stats-label {
             background: rgba(0, 0, 0, 0.25);
-            border-color: rgba(232, 200, 74, 0.25);
+            border-color: rgba(232, 200, 74, 0.28);
             color: var(--txt2);
             text-shadow: none;
         }
@@ -524,7 +623,7 @@
         .character-list {
             display: grid;
             gap: 12px;
-            padding: 16px 15px 17px 15px;
+            padding: 16px 16px 20px 16px;
             margin: 0;
             list-style: none;
         }
@@ -537,13 +636,13 @@
 
         .theme-waves .character-list {
             gap: 14px;
-            padding: 18px;
+            padding: 16px 18px 20px 18px;
         }
 
         .theme-zzz .character-list {
             grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
             gap: 14px;
-            padding: 18px;
+            padding: 16px 18px 20px 18px;
         }
 
         .character-item {
@@ -551,7 +650,7 @@
             flex-direction: column;
             align-items: center;
             text-align: center;
-            padding: 12px 6px 10px 6px;
+            padding: 12px 8px 10px 8px;
             border-radius: 16px;
             min-width: 0;
             background: var(--item-bg);
@@ -563,7 +662,7 @@
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            margin-bottom: 9px;
+            margin-bottom: 8px;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -571,7 +670,7 @@
             flex-shrink: 0;
             background: var(--face-bg);
             border: 3px solid var(--face-border);
-            box-shadow: 0 0 0 2px var(--face-ring), 0 4px 8px -2px rgba(30, 58, 138, 0.18);
+            box-shadow: var(--face-shadow);
         }
 
         .character-face {
@@ -603,7 +702,7 @@
         }
 
         .character-info .stats {
-            font-family: 'Orbitron', sans-serif;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 10.5px;
             font-weight: 600;
             letter-spacing: 0.2px;
@@ -616,26 +715,23 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 12px;
+            gap: 8px;
             text-align: center;
-            padding: 22px 0 18px 0;
-            font-family: 'Orbitron', sans-serif;
-            font-size: 12.5px;
+            padding: 14px 24px 18px 24px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
             font-weight: 600;
-            letter-spacing: 1.6px;
+            letter-spacing: 0.8px;
             color: var(--foot);
             position: relative;
             z-index: 2;
         }
 
-        .footer::before,
-        .footer::after {
-            content: '';
-            width: 34px;
-            height: 1.5px;
-            border-radius: 2px;
-            background: currentColor;
-            opacity: 0.35;
+        .footer svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            display: block;
         }
 
         .theme-sr .stars {
@@ -658,58 +754,77 @@
 
 <body style="width: {{currentRenderWidth}}px; {{RenderMatrix}}">
     {{ each games game }}
-    <div class="map-container theme-{{game.key}}" {{ if game.key==='sr' && game.bodyBgUrl
-        }}style="background-image: url('{{ game.bodyBgUrl }}');" {{ /if }}>
-        <div class="game-header" {{ if game.key==='gs' && game.headerBgUrl
-            }}style="background-image: url('{{ game.headerBgUrl }}');" {{ /if }}>
-            <div class="game-head-info">
-                <img class="game-logo"
-                    src="{{ Cow_Res_Path }}picture/map/{{ game.key }}.{{ if game.key === 'zzz' }}svg{{ else }}png{{ /if }}"
-                    alt="{{ game.name }} Logo">
-                <span class="game-tag">图库总览 · GALLERY MAP</span>
+    <div class="main-wrapper theme-{{game.key}}">
+        <div class="map-container" {{ if game.key==='sr' && game.bodyBgUrl
+            }}style="background-image: url('{{ game.bodyBgUrl }}');" {{ /if }}>
+            <div class="game-header" {{ if game.key==='gs' && game.headerBgUrl
+                }}style="background-image: url('{{ game.headerBgUrl }}');" {{ /if }}>
+                <div class="game-head-info">
+                    <img class="game-logo"
+                        src="{{ Cow_Res_Path }}picture/map/{{ game.key }}.{{ if game.key === 'zzz' }}svg{{ else }}png{{ /if }}"
+                        alt="{{ game.name }} Logo">
+                    <div class="header-subtitle">
+                        <span class="game-tag">图库总览 · GALLERY MAP</span>
+                    </div>
+                </div>
+                <span class="game-summary-stats">共 {{ game.imgCountDisplay }} 张 | 总占用: {{ game.assetsSizeFormatted }}</span>
             </div>
-            <span class="game-summary-stats">共 {{ game.imgCountDisplay }} 张 | 总占用: {{ game.assetsSizeFormatted }}</span>
-        </div>
-        <div class="game-content-block">
-            <div class="{{if game.key === 'gs' || game.key === 'sr'}}elements-grid{{/if}}">
-                {{ if game.haselemGrouping && game.elements && game.elements.length > 0 }}
-                {{ each game.elements elemGroup }}
-                <div class="element-group-wrapper">
-                    {{ if game.key === 'sr' }}
-                    <div class="sr-element-header {{ elemGroup.key }}">
-                        <span class="element-emblem"><svg viewBox="0 0 32 32" fill="none"
-                                xmlns="http://www.w3.org/2000/svg">
-                                <path d="M16 3.5 L26.5 10 L26.5 22 L16 28.5 L5.5 22 L5.5 10 Z" stroke="currentColor"
-                                    stroke-width="2.4" stroke-linejoin="round" />
-                                <path d="M16 10.5 L20.8 13.6 L20.8 18.9 L16 22 L11.2 18.9 L11.2 13.6 Z"
-                                    fill="currentColor" fill-opacity="0.9" />
-                            </svg></span>
-                        <span class="element-name-label">{{ elemGroup.name }}元素</span>
-                        <span class="element-stats-label">共 {{ elemGroup.elemImgCount }}张 · {{
-                            elemGroup.displaySize }}</span>
+            <div class="game-content-block">
+                <div class="{{if game.key === 'gs' || game.key === 'sr'}}elements-grid{{else if game.key === 'waves'}}elements-grid elements-grid--single{{/if}}">
+                    {{ if game.haselemGrouping && game.elements && game.elements.length > 0 }}
+                    {{ each game.elements elemGroup }}
+                    <div class="element-group-wrapper">
+                        {{ if game.key === 'sr' }}
+                        <div class="sr-element-header {{ elemGroup.key }}">
+                            <span class="element-emblem"><svg viewBox="0 0 32 32" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M16 3.5 L26.5 10 L26.5 22 L16 28.5 L5.5 22 L5.5 10 Z" stroke="currentColor"
+                                        stroke-width="2.4" stroke-linejoin="round" />
+                                    <path d="M16 10.5 L20.8 13.6 L20.8 18.9 L16 22 L11.2 18.9 L11.2 13.6 Z"
+                                        fill="currentColor" fill-opacity="0.9" />
+                                </svg></span>
+                            <span class="element-name-label">{{ elemGroup.name }}元素</span>
+                            <span class="element-stats-label">共 {{ elemGroup.elemImgCount }}张 · {{
+                                elemGroup.displaySize }}</span>
+                        </div>
+                        {{ else }}
+                        <div class="element-banner-container {{ elemGroup.key }}" {{ if game.key==='gs' &&
+                            elemGroup.bannerUrl }}style="background-image: url('{{ elemGroup.bannerUrl }}');" {{ /if
+                            }}>
+                            <span class="element-emblem"><svg viewBox="0 0 32 32" fill="none"
+                                    xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M16 3.5 L26.5 10 L26.5 22 L16 28.5 L5.5 22 L5.5 10 Z" stroke="currentColor"
+                                        stroke-width="2.4" stroke-linejoin="round" />
+                                    <path d="M16 10.5 L20.8 13.6 L20.8 18.9 L16 22 L11.2 18.9 L11.2 13.6 Z"
+                                        fill="currentColor" fill-opacity="0.9" />
+                                </svg></span>
+                            <span class="element-name-label">{{ elemGroup.name }}{{ if game.key === 'gs' }}元素{{ else if
+                                game.key === 'waves'}}属性{{/if}}</span>
+                            <span class="element-stats-label">共 {{ elemGroup.elemImgCount }}张 · {{
+                                elemGroup.displaySize }}</span>
+                        </div>
+                        {{ /if }}
+                        <ul class="character-list">
+                            {{ each elemGroup.characters character }}
+                            <li class="character-item">
+                                <div class="character-face-wrapper"><img src="{{ character.faceUrl }}"
+                                        alt="{{ character.name }}" class="character-face"></div>
+                                <div class="character-info">
+                                    <span class="name">{{ character.name }}</span>
+                                    <span class="stats">{{ character.imageCount }}张 | <span class="size">{{ character.sizeFormatted }}</span></span>
+                                </div>
+                            </li>
+                            {{ /each }}
+                        </ul>
                     </div>
-                    {{ else }}
-                    <div class="element-banner-container {{ elemGroup.key }}" {{ if game.key==='gs' &&
-                        elemGroup.bannerUrl }}style="background-image: url('{{ elemGroup.bannerUrl }}');" {{ /if
-                        }}>
-                        <span class="element-emblem"><svg viewBox="0 0 32 32" fill="none"
-                                xmlns="http://www.w3.org/2000/svg">
-                                <path d="M16 3.5 L26.5 10 L26.5 22 L16 28.5 L5.5 22 L5.5 10 Z" stroke="currentColor"
-                                    stroke-width="2.4" stroke-linejoin="round" />
-                                <path d="M16 10.5 L20.8 13.6 L20.8 18.9 L16 22 L11.2 18.9 L11.2 13.6 Z"
-                                    fill="currentColor" fill-opacity="0.9" />
-                            </svg></span>
-                        <span class="element-name-label">{{ elemGroup.name }}{{ if game.key === 'gs' }}元素{{ else if
-                            game.key === 'waves'}}属性{{/if}}</span>
-                        <span class="element-stats-label">共 {{ elemGroup.elemImgCount }}张 · {{
-                            elemGroup.displaySize }}</span>
-                    </div>
-                    {{ /if }}
+                    {{ /each }}
+                    {{ else if game.characters && game.characters.length > 0 }}
                     <ul class="character-list">
-                        {{ each elemGroup.characters character }}
+                        {{ each game.characters character }}
                         <li class="character-item">
-                            <div class="character-face-wrapper"><img src="{{ character.faceUrl }}"
-                                    alt="{{ character.name }}" class="character-face"></div>
+                            <div class="character-face-wrapper">
+                                <img src="{{ character.faceUrl }}" alt="{{ character.name }}" class="character-face">
+                            </div>
                             <div class="character-info">
                                 <span class="name">{{ character.name }}</span>
                                 <span class="stats">{{ character.imageCount }}张 | <span class="size">{{ character.sizeFormatted }}</span></span>
@@ -717,36 +832,29 @@
                         </li>
                         {{ /each }}
                     </ul>
+                    {{ /if }}
                 </div>
-                {{ /each }}
-                {{ else if game.characters && game.characters.length > 0 }}
-                <ul class="character-list">
-                    {{ each game.characters character }}
-                    <li class="character-item">
-                        <div class="character-face-wrapper">
-                            <img src="{{ character.faceUrl }}" alt="{{ character.name }}" class="character-face">
-                        </div>
-                        <div class="character-info">
-                            <span class="name">{{ character.name }}</span>
-                            <span class="stats">{{ character.imageCount }}张 | <span class="size">{{ character.sizeFormatted }}</span></span>
-                        </div>
-                    </li>
-                    {{ /each }}
-                </ul>
-                {{ /if }}
             </div>
+            <footer class="footer">
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="10" fill="var(--foot-icon-bg)" stroke="var(--foot-icon-stroke)" stroke-width="1.6" />
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="var(--foot-icon-fill)" />
+                </svg>
+                <span>Github库: Miao-Plugin-MBT & CowCoo 面板图库 © 2026</span>
+            </footer>
+            {{ if game.key === 'sr' }}<div class="stars"></div>{{ /if }}
         </div>
-        <div class="footer">Miao-Plugin-MBT & CowCoo 面板图库 © 2026</div>
-        {{ if game.key === 'sr' }}<div class="stars"></div>{{ /if }}
     </div>
     {{ /each }}
-  <script>
-    window.addEventListener('load', function() {
-      requestAnimationFrame(function() {
-        console.log('CowCoo:Morpheus-Ready');
-      });
-    });
-  </script>
+    <script>
+        window.addEventListener('load', function() {
+            Promise.resolve(document.fonts && document.fonts.ready).then(function() {
+                requestAnimationFrame(function() {
+                    console.log('CowCoo:Morpheus-Ready');
+                });
+            });
+        });
+    </script>
 </body>
 
 </html>

@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>咕咕牛哨兵 - 全息诊断投影</title>
+  <style>
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 900;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    :root {
+      --holo-cyan: #38bdf8;
+      --holo-ice: #bae6fd;
+      --holo-emerald: #34d399;
+      --holo-rose: #fb7185;
+      --holo-amber: #fbbf24;
+      --text-main: #f0f9ff;
+      --text-sub: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 860px;
+      padding: 12px 16px 16px;
+      margin: 0 auto;
+      background: transparent !important;
+      font-family: 'Noto Sans SC', sans-serif;
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .projector-rig {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    .holo-field {
+      position: relative;
+      width: 86%;
+      padding: 16px 20px 16px;
+      border-radius: 14px 14px 6px 6px;
+      background:
+        linear-gradient(180deg, rgba(12, 36, 68, 0.34) 0%, rgba(16, 52, 92, 0.24) 65%, rgba(56, 189, 248, 0.14) 100%);
+      border-top: 1.5px solid rgba(125, 211, 252, 0.65);
+      border-left: 1px solid rgba(56, 189, 248, 0.32);
+      border-right: 1px solid rgba(56, 189, 248, 0.32);
+      border-bottom: 1px dashed rgba(125, 211, 252, 0.45);
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.24);
+      overflow: hidden;
+    }
+
+    .holo-field::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        repeating-linear-gradient(
+          180deg,
+          rgba(125, 211, 252, 0.06) 0px,
+          rgba(125, 211, 252, 0.06) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cg stroke='%237dd3fc' stroke-width='1.2' stroke-linecap='round' opacity='0.18'%3E%3Cpath d='M22 18v6M19 21h6'/%3E%3Cpath d='M104 96l5-5'/%3E%3Ccircle cx='78' cy='34' r='1.3' fill='%237dd3fc' stroke='none'/%3E%3Ccircle cx='34' cy='112' r='1.3' fill='%237dd3fc' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 100% 100%, 140px 140px;
+      z-index: 0;
+    }
+
+    .holo-meter-top {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .meter-tick {
+      width: 1.5px;
+      height: 4px;
+      background: rgba(125, 211, 252, 0.55);
+    }
+
+    .meter-tick-main {
+      width: 2px;
+      height: 7px;
+      background: #7dd3fc;
+    }
+
+    .holo-header {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1.5px dashed rgba(56, 189, 248, 0.38);
+    }
+
+    .holo-brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .holo-emblem {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+      border-radius: 14px;
+      background: rgba(14, 34, 66, 0.65);
+      border: 1.5px solid rgba(125, 211, 252, 0.65);
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .holo-title-block {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .holo-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 30px;
+    }
+
+    .holo-title {
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 28px;
+      color: #f0f9ff;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(4, 14, 30, 0.85);
+    }
+
+    .holo-sub-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 20px;
+    }
+
+    .dual-plate {
+      display: inline-flex;
+      align-items: stretch;
+      height: 19px;
+      overflow: hidden;
+      border-radius: 5px 9px 9px 2px;
+      border: 1.5px solid rgba(56, 189, 248, 0.75);
+      flex-shrink: 0;
+    }
+
+    .dual-plate-left {
+      background: rgba(56, 189, 248, 0.9);
+      color: #082f49;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 900;
+      padding: 4px 10px 2px 8px;
+      line-height: 1;
+      letter-spacing: 0.5px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+    }
+
+    .dual-plate-right {
+      background: rgba(15, 34, 64, 0.78);
+      color: #bae6fd;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 4px 9px 2px 6px;
+      line-height: 1;
+      letter-spacing: 0.5px;
+    }
+
+    .version-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      background: rgba(16, 48, 44, 0.7);
+      border: 1.5px solid rgba(52, 211, 153, 0.75);
+      color: #6ee7b7;
+      border-radius: 99px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px 2px 8px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .guide-rail {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 24px;
+    }
+
+    .guide-dashes {
+      flex: 1;
+      height: 2px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(125, 211, 252, 0.5) 0px,
+        rgba(125, 211, 252, 0.5) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+    }
+
+    .guide-slash {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 900;
+      color: #7dd3fc;
+      line-height: 1;
+    }
+
+    .holo-telemetry {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .status-beacon {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(52, 211, 153, 0.8);
+      background: rgba(12, 44, 38, 0.68);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    .status-beacon.is-fail {
+      border-color: rgba(251, 113, 133, 0.85);
+      background: rgba(62, 14, 28, 0.72);
+    }
+
+    .beacon-tag {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      padding: 4px 7px 2px 7px;
+      border-radius: 5px;
+      line-height: 1;
+      background: #34d399;
+      color: #052e16;
+    }
+
+    .status-beacon.is-fail .beacon-tag {
+      background: #fb7185;
+      color: #4c0519;
+    }
+
+    .beacon-text {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 18px;
+      color: #ecfdf5;
+    }
+
+    .status-beacon.is-fail .beacon-text {
+      color: #ffe4e6;
+    }
+
+    .telemetry-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 20px;
+    }
+
+    .tele-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 20px;
+      background: rgba(14, 30, 58, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 7px;
+      padding: 4px 8px 2px 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+      line-height: 1;
+    }
+
+    .tele-pill strong {
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+
+    .tele-pill.is-fail strong {
+      color: #fda4af;
+    }
+
+    .summary-strip {
+      position: relative;
+      z-index: 1;
+      margin-top: 10px;
+      background: rgba(12, 34, 66, 0.32);
+      border: 1px solid rgba(125, 211, 252, 0.34);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .progress-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 22px;
+    }
+
+    .tips-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 99px;
+      background: rgba(16, 40, 74, 0.65);
+      border: 1px dashed rgba(125, 211, 252, 0.65);
+      color: #bae6fd;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 20px;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1;
+      height: 10px;
+      border-radius: 99px;
+      background: rgba(7, 15, 32, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .progress-fill-pass {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+    }
+
+    .progress-fill-fail {
+      height: 100%;
+      background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+    }
+
+    .progress-pct {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      line-height: 18px;
+      color: #34d399;
+      flex-shrink: 0;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .progress-pct.is-fail {
+      color: #fb7185;
+    }
+
+    .layer-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .layer-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 20px;
+      background: rgba(10, 28, 56, 0.42);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      border-radius: 7px;
+      padding: 4px 8px 2px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #f0f9ff;
+      text-shadow: 0 1px 2px rgba(4, 14, 30, 0.85);
+      line-height: 1;
+    }
+
+    .layer-chip.is-fail {
+      border-color: rgba(251, 113, 133, 0.75);
+      background: rgba(62, 14, 28, 0.68);
+      color: #fecdd3;
+    }
+
+    .chip-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #34d399;
+      margin-top: -2px;
+      flex-shrink: 0;
+    }
+
+    .layer-chip.is-fail .chip-dot {
+      background: #fb7185;
+    }
+
+    .chip-count {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+
+    .layer-chip.is-fail .chip-count {
+      color: #fda4af;
+    }
+
+    .holo-checklist {
+      position: relative;
+      z-index: 1;
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .shelf-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .shelf-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 20px;
+      padding: 0 2px;
+    }
+
+    .shelf-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .shelf-section.is-fail .shelf-dot {
+      background: #fb7185;
+    }
+
+    .shelf-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 18px;
+      color: #f0f9ff;
+      text-shadow: 0 1px 2px rgba(4, 14, 30, 0.9);
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+
+    .shelf-count-pill {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(12, 44, 38, 0.68);
+      border: 1px solid rgba(52, 211, 153, 0.65);
+      border-radius: 99px;
+      padding: 4px 8px 2px 7px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .shelf-section.is-fail .shelf-count-pill {
+      color: #fecdd3;
+      background: rgba(62, 14, 28, 0.72);
+      border-color: rgba(251, 113, 133, 0.78);
+    }
+
+    .shelf-rail {
+      flex: 1;
+      height: 1.5px;
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(56, 189, 248, 0.42) 0px,
+        rgba(56, 189, 248, 0.42) 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    .shelf-slash {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 900;
+      color: #7dd3fc;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .diag-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 36px;
+      background: rgba(12, 34, 66, 0.34);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-width: 0;
+    }
+
+    .diag-item.is-single {
+      grid-column: 1 / -1;
+    }
+
+    .diag-item.is-fail {
+      background: rgba(88, 16, 36, 0.56);
+      border: 1.5px solid rgba(251, 113, 133, 0.88);
+    }
+
+    .diag-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(12, 48, 40, 0.72);
+      border: 1px solid rgba(52, 211, 153, 0.75);
+    }
+
+    .diag-item.is-fail .diag-icon {
+      background: rgba(76, 12, 28, 0.82);
+      border-color: rgba(251, 113, 133, 0.9);
+    }
+
+    .diag-body {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .diag-name-row {
+      display: flex;
+      align-items: center;
+      height: 17px;
+      min-width: 0;
+    }
+
+    .diag-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 17px;
+      color: #f8fafc;
+      text-shadow: 0 1px 2px rgba(4, 14, 30, 0.9);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .diag-detail-row {
+      display: flex;
+      align-items: center;
+      height: 14px;
+      min-width: 0;
+    }
+
+    .diag-detail {
+      font-family: 'Consolas', 'Menlo', monospace;
+      font-size: 9.5px;
+      line-height: 14px;
+      color: #bae6fd;
+      text-shadow: 0 1px 2px rgba(4, 14, 30, 0.9);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .diag-item.is-fail .diag-detail {
+      color: #fecdd3;
+    }
+
+    .diag-tag {
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 5px;
+      line-height: 1;
+      flex-shrink: 0;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+    }
+
+    .diag-item.is-fail .diag-tag {
+      background: rgba(251, 113, 133, 0.24);
+      border-color: rgba(251, 113, 133, 0.72);
+      color: #ffe4e6;
+    }
+
+    .projection-stage {
+      position: relative;
+      width: 100%;
+      height: 70px;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      margin-top: -1px;
+      margin-bottom: -2px;
+      z-index: 1;
+    }
+
+    .projection-svg {
+      width: 100%;
+      height: 70px;
+      display: block;
+    }
+
+    .metal-base-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    .emitter-crown {
+      width: 48%;
+      height: 18px;
+      background: linear-gradient(180deg, #64748b 0%, #475569 55%, #334155 100%);
+      border: 2.5px solid #0f172a;
+      border-bottom: none;
+      border-radius: 12px 12px 0 0;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+    }
+
+    .emitter-lens-bar {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 22%, #e0f2fe 50%, #38bdf8 78%, #0284c7 100%);
+      border: 1.5px solid #0c4a6e;
+    }
+
+    .metal-chassis {
+      position: relative;
+      width: 100%;
+      border-radius: 16px 16px 22px 22px;
+      background: linear-gradient(180deg, #52637a 0%, #37465c 46%, #1e293b 100%);
+      border: 2.5px solid #0f172a;
+      box-shadow:
+        0 6px 0 #070b14,
+        inset 0 2px 0 rgba(255, 255, 255, 0.34),
+        inset 0 -3px 0 rgba(15, 23, 42, 0.58);
+      padding: 12px 22px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .chassis-top-deck {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      height: 24px;
+    }
+
+    .chassis-vents {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .vent-slot {
+      width: 14px;
+      height: 6px;
+      border-radius: 3px;
+      background: #0f172a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      transform: skewX(-20deg);
+    }
+
+    .chassis-leds {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .led-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 20px;
+      background: #172133;
+      border: 1.5px solid #475569;
+      border-radius: 99px;
+      padding: 0 9px 0 7px;
+      font-family: 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      line-height: 1;
+    }
+
+    .led-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .led-cyan {
+      background: #38bdf8;
+    }
+
+    .led-green {
+      background: #34d399;
+    }
+
+    .led-amber {
+      background: #fbbf24;
+    }
+
+    .chassis-bottom-plate {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 22px;
+      padding-top: 7px;
+      border-top: 1.5px dashed rgba(148, 163, 184, 0.28);
+    }
+
+    .rivet-pair {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rivet {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #94a3b8 0%, #475569 100%);
+      border: 1.5px solid #0f172a;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    .footer-copyright {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 15px;
+      letter-spacing: 1.1px;
+      color: #cbd5e1;
+    }
+
+    .chassis-feet {
+      width: 84%;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 28px;
+    }
+
+    .base-foot {
+      width: 68px;
+      height: 10px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #060912;
+      border-top: none;
+      border-radius: 0 0 8px 8px;
+      box-shadow: 0 3px 0 #04070d;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="projector-rig">
+    <div class="holo-field">
+      <div class="holo-meter-top" aria-hidden="true">
+        <span class="meter-tick"></span>
+        <span class="meter-tick"></span>
+        <span class="meter-tick meter-tick-main"></span>
+        <span class="meter-tick"></span>
+        <span class="meter-tick"></span>
+      </div>
+
+      <header class="holo-header">
+        <div class="holo-brand">
+          <div class="holo-emblem" aria-hidden="true">
+            <svg width="42" height="42" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="24" cy="24" r="18" fill="#38bdf8" opacity="0.18" />
+              <path d="M9 12L10.2 9.5L11.4 12L13.9 13.2L11.4 14.4L10.2 16.9L9 14.4L6.5 13.2Z" fill="#bae6fd" />
+              <circle cx="38" cy="12" r="1.6" fill="#34d399" />
+              <path d="M24 7V12" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="24" cy="6.5" r="2.2" fill="#34d399" stroke="#082f49" stroke-width="1.5" />
+              <path d="M13 18C13 13 17 11 24 11C31 11 35 13 35 18V32C35 35.5 31.5 38 24 38C16.5 38 13 35.5 13 32Z" fill="#e0f2fe" stroke="#1e3a8a" stroke-width="2.2" stroke-linejoin="round" />
+              <path d="M12 15C9 13 8 16 11 19" fill="#bae6fd" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M36 15C39 13 40 16 37 19" fill="#bae6fd" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <rect x="15.5" y="18.5" width="17" height="8" rx="4" fill="#0f172a" stroke="#1e3a8a" stroke-width="2" />
+              <circle cx="20.5" cy="22.5" r="1.8" fill="#38bdf8" />
+              <circle cx="27.5" cy="22.5" r="1.8" fill="#38bdf8" />
+              <path d="M17.5 20.5H23" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.7" />
+              <ellipse cx="24" cy="31.5" rx="6" ry="3.5" fill="#fecdd3" stroke="#1e3a8a" stroke-width="1.8" />
+              <circle cx="22" cy="31.5" r="0.9" fill="#9f1239" />
+              <circle cx="26" cy="31.5" r="0.9" fill="#9f1239" />
+            </svg>
+          </div>
+          <div class="holo-title-block">
+            <div class="holo-title-row">
+              <h1 class="holo-title">咕咕牛的诊断</h1>
+            </div>
+            <div class="holo-sub-row">
+              <div class="dual-plate">
+                <span class="dual-plate-left">SENTINEL</span>
+                <span class="dual-plate-right">/HOLOGRAM HUD/</span>
+              </div>
+              <span class="version-pill">v{{Version}}</span>
+              <div class="guide-rail" aria-hidden="true">
+                <span class="guide-dashes"></span>
+                <span class="guide-slash">/</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="holo-telemetry">
+          <div class="status-beacon {{statusClass}}">
+            <span class="beacon-tag">{{statusBadge}}</span>
+            <span class="beacon-text">{{statusText}}</span>
+          </div>
+          <div class="telemetry-pills">
+            <span class="tele-pill {{statusClass}}">通过 <strong>{{passed}}/{{total}}</strong></span>
+            <span class="tele-pill">耗时 <strong>{{durationText}}</strong></span>
+            <span class="tele-pill">TIME <strong>{{timestamp}}</strong></span>
+          </div>
+        </div>
+      </header>
+
+      <section class="summary-strip">
+        <div class="progress-row">
+          <span class="tips-badge">
+            <svg width="14" height="10" viewBox="0 0 20 14" fill="none" aria-hidden="true">
+              <rect x="1" y="9" width="18" height="4" rx="1.5" fill="#38bdf8" />
+              <path d="M5 9L14 5" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" />
+              <circle cx="15" cy="5" r="2" fill="#e0f2fe" />
+              <path d="M16.5 2.5C18 3.5 18.5 5 18 6.5" stroke="#7dd3fc" stroke-width="1.3" stroke-linecap="round" />
+            </svg>
+            <span>全链路健康度</span>
+          </span>
+          <div class="progress-track">
+            <div class="progress-fill-pass" style="width: {{passRate}}%;"></div>
+            {{if failed > 0}}
+            <div class="progress-fill-fail" style="width: {{failRate}}%;"></div>
+            {{/if}}
+          </div>
+          <span class="progress-pct {{statusClass}}">{{passRate}}%</span>
+        </div>
+
+        <div class="layer-chip-row">
+          {{each layers layer}}
+          <span class="layer-chip {{if !layer.allPass}}is-fail{{/if}}">
+            <i class="chip-dot"></i>
+            <span>{{layer.name}}</span>
+            <span class="chip-count">{{layer.passed}}/{{layer.total}}</span>
+          </span>
+          {{/each}}
+        </div>
+      </section>
+
+      <main class="holo-checklist">
+        {{each layers layer}}
+        <section class="shelf-section {{if !layer.allPass}}is-fail{{/if}}">
+          <div class="shelf-head">
+            <i class="shelf-dot"></i>
+            <h2 class="shelf-title">{{layer.name}}</h2>
+            <span class="shelf-count-pill">{{layer.passed}}/{{layer.total}}</span>
+            <span class="shelf-rail"></span>
+            <span class="shelf-slash">/</span>
+          </div>
+          <div class="diag-grid">
+            {{each layer.items item}}
+            <div class="diag-item {{if !item.pass}}is-fail{{/if}}{{if layer.items.length === 1}} is-single{{/if}}">
+              <div class="diag-icon" aria-hidden="true">
+                {{if item.pass}}
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M3.2 8.4L6.6 11.6L12.8 4.6" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                {{else}}
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                  <path d="M4.2 4.2L11.8 11.8M11.8 4.2L4.2 11.8" stroke="#fb7185" stroke-width="2.4" stroke-linecap="round" />
+                </svg>
+                {{/if}}
+              </div>
+              <div class="diag-body">
+                <div class="diag-name-row">
+                  <span class="diag-name">{{item.name}}</span>
+                </div>
+                {{if item.detail}}
+                <div class="diag-detail-row">
+                  <span class="diag-detail">{{item.detail}}</span>
+                </div>
+                {{/if}}
+              </div>
+              <span class="diag-tag">{{item.statusTag}}</span>
+            </div>
+            {{/each}}
+          </div>
+        </section>
+        {{/each}}
+      </main>
+    </div>
+
+    <div class="projection-stage" aria-hidden="true">
+      <svg class="projection-svg" viewBox="0 0 828 70" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="holoConeOuter" x1="414" y1="70" x2="414" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.62" />
+            <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.26" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.16" />
+          </linearGradient>
+          <linearGradient id="holoConeMid" x1="414" y1="70" x2="414" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.68" />
+            <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.10" />
+          </linearGradient>
+          <linearGradient id="holoConeCore" x1="414" y1="70" x2="414" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f0f9ff" stop-opacity="0.82" />
+            <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.08" />
+          </linearGradient>
+        </defs>
+        <polygon points="274,70 554,70 762,0 66,0" fill="url(#holoConeOuter)" />
+        <polygon points="314,70 514,70 676,0 152,0" fill="url(#holoConeMid)" />
+        <polygon points="362,70 466,70 546,0 282,0" fill="url(#holoConeCore)" />
+        <line x1="274" y1="70" x2="66" y2="0" stroke="#7dd3fc" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.82" />
+        <line x1="554" y1="70" x2="762" y2="0" stroke="#7dd3fc" stroke-width="1.8" stroke-dasharray="6 4" opacity="0.82" />
+        <line x1="336" y1="70" x2="196" y2="0" stroke="#bae6fd" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.6" />
+        <line x1="492" y1="70" x2="632" y2="0" stroke="#bae6fd" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.6" />
+        <line x1="414" y1="70" x2="414" y2="0" stroke="#e0f2fe" stroke-width="1.4" stroke-dasharray="5 4" opacity="0.65" />
+        <line x1="204" y1="18" x2="624" y2="18" stroke="#7dd3fc" stroke-width="1" stroke-dasharray="3 6" opacity="0.4" />
+        <line x1="248" y1="38" x2="580" y2="38" stroke="#bae6fd" stroke-width="1" stroke-dasharray="2 6" opacity="0.4" />
+        <circle cx="222" cy="30" r="2.2" fill="#e0f2fe" opacity="0.85" />
+        <circle cx="606" cy="30" r="2.2" fill="#e0f2fe" opacity="0.85" />
+        <circle cx="322" cy="16" r="1.8" fill="#34d399" opacity="0.9" />
+        <circle cx="506" cy="16" r="1.8" fill="#34d399" opacity="0.9" />
+      </svg>
+    </div>
+
+    <div class="metal-base-wrap">
+      <div class="emitter-crown">
+        <div class="emitter-lens-bar"></div>
+      </div>
+
+      <footer class="metal-chassis">
+        <div class="chassis-top-deck">
+          <div class="chassis-vents" aria-hidden="true">
+            <span class="vent-slot"></span>
+            <span class="vent-slot"></span>
+            <span class="vent-slot"></span>
+            <span class="vent-slot"></span>
+            <span class="vent-slot"></span>
+          </div>
+
+          <div class="chassis-leds">
+            <span class="led-pill"><i class="led-dot led-cyan"></i><span>光束</span></span>
+            <span class="led-pill"><i class="led-dot led-green"></i><span>同步</span></span>
+            <span class="led-pill"><i class="led-dot led-amber"></i><span>诊断</span></span>
+          </div>
+        </div>
+
+        <div class="chassis-bottom-plate">
+          <div class="rivet-pair" aria-hidden="true">
+            <span class="rivet"></span>
+            <span class="rivet"></span>
+          </div>
+
+          <div class="footer-copyright">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="#cbd5e1" aria-hidden="true">
+              <path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+            </svg>
+            <span>Github库: Miao-Plugin-MBT &amp; CowCoo 面板图库 © 2026</span>
+          </div>
+
+          <div class="rivet-pair" aria-hidden="true">
+            <span class="rivet"></span>
+            <span class="rivet"></span>
+          </div>
+        </div>
+      </footer>
+
+      <div class="chassis-feet" aria-hidden="true">
+        <span class="base-foot"></span>
+        <span class="base-foot"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('load', function() {
+      Promise.resolve(document.fonts && document.fonts.ready).then(function() {
+        requestAnimationFrame(function() {
+          console.log('CowCoo:Morpheus-Ready');
+        });
+      });
+    });
+  </script>
+</body>
+
+</html>

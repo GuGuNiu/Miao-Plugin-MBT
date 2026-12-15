@@ -178,8 +178,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-wrap: wrap;
-            gap: 6px;
+            flex-wrap: nowrap;
+            gap: 5px;
             margin-top: 14px;
             position: relative;
             z-index: 2;
@@ -189,12 +189,13 @@
             height: 20px;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 3.5px 9px;
+            gap: 4px;
+            padding: 3px 7px;
             font-family: 'Orbitron', sans-serif;
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: 700;
-            letter-spacing: 1.4px;
+            letter-spacing: 0.7px;
+            white-space: nowrap;
             color: #ffffff;
             background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%);
             border: 1.5px solid #5b21b6;
@@ -417,9 +418,15 @@
             gap: 11px;
         }
 
+        .repo-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
         .repo-card {
             display: flex;
-            align-items: stretch;
+            flex-direction: column;
             background: var(--card-bg);
             border: 2px solid var(--card-border);
             border-radius: 20px;
@@ -430,15 +437,28 @@
                 inset 0 2px 0 #ffffff;
         }
 
+        .repo-top-band {
+            display: flex;
+            align-items: stretch;
+        }
+
+        .repo-body-band {
+            padding: 14px 16px 14px;
+            border-top: 1.5px dashed #e6e0f8;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: linear-gradient(180deg, #fcfbff 0%, #ffffff 100%);
+        }
+
         .side-scene {
-            width: 74px;
-            height: 74px;
+            width: 44px;
+            height: 44px;
             flex-shrink: 0;
             position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 1px;
         }
 
         .side-scene-deco {
@@ -449,8 +469,8 @@
         }
 
         .side-scene-logo {
-            width: 37px;
-            height: 37px;
+            width: 24px;
+            height: 24px;
             object-fit: contain;
             position: relative;
             z-index: 2;
@@ -459,10 +479,11 @@
         .repo-main {
             flex: 1;
             min-width: 0;
-            padding: 12px 12px 11px 14px;
+            padding: 13px 14px 13px 16px;
             display: flex;
             flex-direction: column;
-            gap: 7px;
+            justify-content: center;
+            gap: 8px;
         }
 
         .repo-row {
@@ -544,53 +565,175 @@
             gap: 4px;
         }
 
-        .game-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 1.5px 3px 1.5px 7px;
-            font-size: 10px;
-            font-weight: 700;
-            color: #6d28d9;
-            background: #f8f5ff;
-            border: 1.2px solid #ddd6fe;
-            border-radius: 999px;
-            box-shadow: 0 1.5px 0 #ece7fb;
+        .repo-tags {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 10px;
+            width: 100%;
         }
 
-        .game-tag.has-avatar {
-            padding-left: 3px;
-            gap: 5px;
+        .game-tag {
+            position: relative;
+            overflow: hidden;
+            grid-column: span 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 9px 11px 8px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #6366f1 0%, #818cf8 60%, #a5b4fc 100%);
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 5px 12px -4px rgba(99, 102, 241, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .game-tag.is-wide {
+            grid-column: span 3;
+            gap: 9px;
+            padding: 10px 12px 9px;
+        }
+
+        .game-tag.tag-gs {
+            background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 58%, #93c5fd 100%);
+            box-shadow: 0 5px 12px -4px rgba(59, 130, 246, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .game-tag.tag-sr {
+            background: linear-gradient(135deg, #7c4dff 0%, #9b72ff 58%, #b89aff 100%);
+            box-shadow: 0 5px 12px -4px rgba(124, 77, 255, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .game-tag.tag-zzz {
+            background: linear-gradient(135deg, #f97316 0%, #fb923c 58%, #fdba74 100%);
+            box-shadow: 0 5px 12px -4px rgba(249, 115, 22, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .game-tag.tag-waves {
+            background: linear-gradient(135deg, #4b5563 0%, #6b7280 58%, #9ca3af 100%);
+            box-shadow: 0 5px 12px -4px rgba(75, 85, 99, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+
+        .game-tag.tag-unknown {
+            background: linear-gradient(135deg, #6366f1 0%, #818cf8 58%, #a5b4fc 100%);
+            box-shadow: 0 5px 12px -4px rgba(99, 102, 241, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .tag-watermark {
+            position: absolute;
+            right: -6px;
+            top: -8px;
+            width: 66px;
+            height: 66px;
+            opacity: 0.13;
+            pointer-events: none;
+            filter: grayscale(1) contrast(1.4);
+            mix-blend-mode: multiply;
+        }
+
+        .game-tag.is-wide .tag-watermark {
+            width: 72px;
+            height: 72px;
+            right: 4px;
+            top: -8px;
+        }
+
+        .tag-top {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .tag-head-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .tag-label {
+            position: relative;
+            z-index: 2;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .game-tag.is-wide .tag-label {
+            font-size: 13.5px;
         }
 
         .tag-count {
+            position: relative;
+            z-index: 2;
             font-family: 'Orbitron', sans-serif;
-            font-size: 9px;
-            font-weight: 700;
-            color: #6d28d9;
-            background: #ede9fe;
-            border: 1px solid #ddd6fe;
-            border-radius: 999px;
-            padding: 0.5px 5px;
-            line-height: 1.3;
+            font-size: 16px;
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1;
+        }
+
+        .game-tag.is-wide .tag-count {
+            font-size: 18px;
         }
 
         .game-avatar {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
             overflow: hidden;
             flex-shrink: 0;
             background: #ffffff;
-            border: 1.2px solid #ffffff;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.18);
             display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
         }
 
+        .game-tag.is-wide .game-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+        }
+
+        .game-avatar.is-unknown {
+            background: rgba(255, 255, 255, 0.26);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 14px;
+            font-weight: 900;
+            box-shadow: none;
+        }
+
+        .game-avatar img,
         .game-avatar svg {
             width: 100%;
             height: 100%;
+            object-fit: cover;
             display: block;
+        }
+
+        .tag-progress-track {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.28);
+            overflow: hidden;
+        }
+
+        .tag-progress-fill {
+            height: 100%;
+            min-width: 7px;
+            border-radius: 999px;
+            background: #ffffff;
         }
 
         .avatar-sprite {
@@ -678,20 +821,84 @@
         }
 
         .repo-side {
-            width: 140px;
+            width: 196px;
             flex-shrink: 0;
             position: relative;
-            padding: 10px 8px 10px 18px;
+            padding: 10px 12px 10px 22px;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 2px;
+            gap: 7px;
             background: linear-gradient(150deg, #f6f1ff 0%, #ece4ff 100%);
         }
 
         .repo-side.is-missing {
             background: linear-gradient(150deg, #f9fafc 0%, #eef2f7 100%);
+        }
+
+        .side-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .side-metrics {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: nowrap;
+            gap: 5px;
+            width: 100%;
+        }
+
+        .side-metric-pill {
+            display: inline-flex;
+            align-items: stretch;
+            overflow: hidden;
+            background: #ffffff;
+            border: 1.2px solid #ddd6fe;
+            border-radius: 7px;
+            white-space: nowrap;
+            box-shadow: 0 1.5px 0 rgba(139, 92, 246, 0.12);
+        }
+
+        .side-metric-key {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 5px;
+            background: #ede9fe;
+            color: #6d28d9;
+            font-size: 9px;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .side-metric-val {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 6px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--accent-deep);
+            line-height: 1.2;
+        }
+
+        .repo-side.is-missing .side-metric-pill {
+            border-color: #cbd5e1;
+            box-shadow: none;
+        }
+
+        .repo-side.is-missing .side-metric-key {
+            background: #e2e8f0;
+            color: #64748b;
+        }
+
+        .repo-side.is-missing .side-metric-val {
+            color: var(--text-muted);
         }
 
         .wave-divider-svg {
@@ -768,56 +975,6 @@
 </head>
 
 <body style="{{RenderMatrix}}">
-    <svg class="avatar-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <symbol id="avatar-gs" viewBox="0 0 48 48">
-            <circle cx="24" cy="25" r="19" fill="#dbeafe" />
-            <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
-            <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
-            <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
-            <g transform="rotate(-12 24 9)">
-                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
-                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
-                <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
-            </g>
-            <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
-            <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
-            <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
-            <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
-            <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
-            <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-            <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
-            <circle cx="21.2" cy="19" r="1" fill="#fde047" />
-            <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
-        </symbol>
-        <symbol id="avatar-sr" viewBox="0 0 48 48">
-            <circle cx="24" cy="25" r="19" fill="#e2e8f0" />
-            <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-            <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-            <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
-            <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
-            <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
-            <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-            <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-            <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-            <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
-            <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
-            <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
-            <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
-            <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-            <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-            <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
-            <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
-        </symbol>
-    </svg>
     <div class="main-wrapper">
     <div class="container">
         <header class="header">
@@ -912,34 +1069,120 @@
                     {{ each repos item }}
                     {{ if item.default }}
                     <div class="repo-card{{ if item.notInstalled }} is-missing{{ /if }}">
-                        <div class="repo-main">
-                            <div class="repo-row">
-                                <span class="repo-label">简 称</span>
-                                <div class="repo-head">
-                                    <span class="repo-alias">{{ item.alias }}</span>
+                        <div class="repo-top-band">
+                            <div class="repo-main">
+                                <div class="repo-row">
+                                    <span class="repo-label">简 称</span>
+                                    <div class="repo-head">
+                                        <span class="repo-alias">{{ item.alias }}</span>
+                                    </div>
+                                </div>
+                                <div class="repo-row">
+                                    <span class="repo-label">来 源</span>
+                                    <span class="repo-url">{{ item.url }}</span>
+                                </div>
+                                {{ if item.notInstalled }}
+                                <div class="repo-row">
+                                    <span class="repo-label">状 态</span>
+                                    <span class="repo-note">尚未安装，安装后可查看内容与同步时间</span>
+                                </div>
+                                {{ /if }}
+                            </div>
+                            <div class="repo-side{{ if item.notInstalled }} is-missing{{ /if }}">
+                                <svg class="wave-divider-svg" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">
+                                    <path class="wave-fill" d="M0 0 H9 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100 H0 Z" />
+                                    <path class="wave-stroke" d="M9 0 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100" />
+                                </svg>
+                                <div class="side-top-row">
+                                    <div class="side-scene">
+                                        <svg class="side-scene-deco" viewBox="0 0 74 74" fill="none" aria-hidden="true">
+                                            <path d="M37 2c14 0 26 5 30 17 4 12 1 26-7 35-8 9-21 14-33 12C15 64 4 54 2 42-0.2 30 5 18 15 10 21 5 29 2 37 2Z" fill="#ffffff" opacity="0.55" />
+                                            <path d="M37 8c11 0 21 4 24 13 3 9 1 20-6 27-7 7-17 11-26 9C20 55 11 47 9 38 7 29 11 20 19 14 24 10 30 8 37 8Z" fill="#ffffff" opacity="0.45" />
+                                        </svg>
+                                        <img class="side-scene-logo" src="{{ if item.url.includes('github') }}{{ Cow_Res_Path }}picture/code/github.png{{ else if item.url.includes('gitee') }}{{ Cow_Res_Path }}picture/code/gitee.png{{ else if item.url.includes('gitcode') }}{{ Cow_Res_Path }}picture/code/gitcode.png{{ else }}{{ Cow_Res_Path }}picture/code/github.png{{ /if }}" alt="{{ item.platform }}">
+                                    </div>
+                                    <span class="status-pill{{ if item.notInstalled }} is-missing{{ /if }}">{{ if item.notInstalled }}未安装{{ else }}已安装{{ /if }}</span>
+                                </div>
+                                <div class="side-metrics">
+                                    <span class="side-metric-pill"><span class="side-metric-key">体积</span><span class="side-metric-val">{{ item.CommRepoSize || '0 B' }}</span></span>
+                                    {{ if item.filesCount > 0 }}<span class="side-metric-pill"><span class="side-metric-key">文件</span><span class="side-metric-val">{{ item.filesCount }}</span></span>{{ /if }}
                                 </div>
                             </div>
-                            {{ if item.notInstalled }}
+                        </div>
+                        {{ if !item.notInstalled }}
+                        <div class="repo-body-band">
                             <div class="repo-row">
-                                <span class="repo-label">来 源</span>
-                                <span class="repo-url">{{ item.url }}</span>
-                            </div>
-                            <div class="repo-row">
-                                <span class="repo-label">状 态</span>
-                                <span class="repo-note">尚未安装，安装后可查看内容与同步时间</span>
-                            </div>
-                            {{ else }}
-                            <div class="repo-row">
-                                <span class="repo-label">来 源</span>
-                                <span class="repo-url">{{ item.url }}</span>
-                            </div>
-                            <div class="repo-row">
+                                {{ set totalMapCount = (item.contentMap.gs || 0) + (item.contentMap.sr || 0) + (item.contentMap.zzz || 0) + (item.contentMap.waves || 0) + (item.contentMap.unknown || 0) }}
                                 <div class="repo-tags">
-                                    {{ if item.contentMap.gs > 0 }}<span class="game-tag has-avatar"><span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-gs" /></svg></span>原神<span class="tag-count">{{ item.contentMap.gs }}</span></span>{{ /if }}
-                                    {{ if item.contentMap.sr > 0 }}<span class="game-tag has-avatar"><span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-sr" /></svg></span>星铁<span class="tag-count">{{ item.contentMap.sr }}</span></span>{{ /if }}
-                                    {{ if item.contentMap.zzz > 0 }}<span class="game-tag">绝区零<span class="tag-count">{{ item.contentMap.zzz }}</span></span>{{ /if }}
-                                    {{ if item.contentMap.waves > 0 }}<span class="game-tag">鸣潮<span class="tag-count">{{ item.contentMap.waves }}</span></span>{{ /if }}
-                                    {{ if item.contentMap.unknown > 0 }}<span class="game-tag">未识别<span class="tag-count">{{ item.contentMap.unknown }}</span></span>{{ /if }}
+                                    {{ if item.contentMap.gs > 0 }}
+                                    {{ set pctGs = totalMapCount > 0 ? (item.contentMap.gs * 100 / totalMapCount).toFixed(1) : 0 }}
+                                    <div class="game-tag tag-gs is-wide">
+                                        <img class="tag-watermark" src="{{ Cow_Res_Path }}picture/game_logos/gs_paimon.png" alt="">
+                                        <div class="tag-top">
+                                            <div class="tag-head-left">
+                                                <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/gs_paimon.png" alt="原神"></span>
+                                                <span class="tag-label">原神</span>
+                                            </div>
+                                            <span class="tag-count">{{ item.contentMap.gs }}</span>
+                                        </div>
+                                        <div class="tag-progress-track"><div class="tag-progress-fill" style="width: {{ pctGs }}%;"></div></div>
+                                    </div>
+                                    {{ /if }}
+                                    {{ if item.contentMap.sr > 0 }}
+                                    {{ set pctSr = totalMapCount > 0 ? (item.contentMap.sr * 100 / totalMapCount).toFixed(1) : 0 }}
+                                    <div class="game-tag tag-sr is-wide">
+                                        <img class="tag-watermark" src="{{ Cow_Res_Path }}picture/game_logos/sr_pompom.png" alt="">
+                                        <div class="tag-top">
+                                            <div class="tag-head-left">
+                                                <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/sr_pompom.png" alt="星铁"></span>
+                                                <span class="tag-label">星穹铁道</span>
+                                            </div>
+                                            <span class="tag-count">{{ item.contentMap.sr }}</span>
+                                        </div>
+                                        <div class="tag-progress-track"><div class="tag-progress-fill" style="width: {{ pctSr }}%;"></div></div>
+                                    </div>
+                                    {{ /if }}
+                                    {{ if item.contentMap.zzz > 0 }}
+                                    {{ set pctZzz = totalMapCount > 0 ? (item.contentMap.zzz * 100 / totalMapCount).toFixed(1) : 0 }}
+                                    <div class="game-tag tag-zzz">
+                                        <img class="tag-watermark" src="{{ Cow_Res_Path }}picture/game_logos/zzz_bangboo.png" alt="">
+                                        <div class="tag-top">
+                                            <div class="tag-head-left">
+                                                <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/zzz_bangboo.png" alt="绝区零"></span>
+                                                <span class="tag-label">绝区零</span>
+                                            </div>
+                                            <span class="tag-count">{{ item.contentMap.zzz }}</span>
+                                        </div>
+                                        <div class="tag-progress-track"><div class="tag-progress-fill" style="width: {{ pctZzz }}%;"></div></div>
+                                    </div>
+                                    {{ /if }}
+                                    {{ if item.contentMap.waves > 0 }}
+                                    {{ set pctWaves = totalMapCount > 0 ? (item.contentMap.waves * 100 / totalMapCount).toFixed(1) : 0 }}
+                                    <div class="game-tag tag-waves">
+                                        <img class="tag-watermark" src="{{ Cow_Res_Path }}picture/game_logos/waves_yangyang.png" alt="">
+                                        <div class="tag-top">
+                                            <div class="tag-head-left">
+                                                <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/waves_yangyang.png" alt="鸣潮"></span>
+                                                <span class="tag-label">鸣潮</span>
+                                            </div>
+                                            <span class="tag-count">{{ item.contentMap.waves }}</span>
+                                        </div>
+                                        <div class="tag-progress-track"><div class="tag-progress-fill" style="width: {{ pctWaves }}%;"></div></div>
+                                    </div>
+                                    {{ /if }}
+                                    {{ if item.contentMap.unknown > 0 }}
+                                    {{ set pctUnk = totalMapCount > 0 ? (item.contentMap.unknown * 100 / totalMapCount).toFixed(1) : 0 }}
+                                    <div class="game-tag tag-unknown">
+                                        <div class="tag-top">
+                                            <div class="tag-head-left">
+                                                <span class="game-avatar is-unknown">?</span>
+                                                <span class="tag-label">未知</span>
+                                            </div>
+                                            <span class="tag-count">{{ item.contentMap.unknown }}</span>
+                                        </div>
+                                        <div class="tag-progress-track"><div class="tag-progress-fill" style="width: {{ pctUnk }}%;"></div></div>
+                                    </div>
+                                    {{ /if }}
                                 </div>
                             </div>
                             <div class="repo-times">
@@ -958,32 +1201,8 @@
                                     </span>
                                 </div>
                             </div>
-                            {{ /if }}
                         </div>
-                        <div class="repo-side{{ if item.notInstalled }} is-missing{{ /if }}">
-                            <svg class="wave-divider-svg" viewBox="0 0 18 100" preserveAspectRatio="none" aria-hidden="true">
-                                <path class="wave-fill" d="M0 0 H9 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100 H0 Z" />
-                                <path class="wave-stroke" d="M9 0 C16 16, 3 33, 10 50 C17 67, 3 84, 10 100" />
-                            </svg>
-                            <div class="side-scene">
-                                <svg class="side-scene-deco" viewBox="0 0 74 74" fill="none" aria-hidden="true">
-                                    <path d="M37 2c14 0 26 5 30 17 4 12 1 26-7 35-8 9-21 14-33 12C15 64 4 54 2 42-0.2 30 5 18 15 10 21 5 29 2 37 2Z" fill="#ffffff" opacity="0.42" />
-                                    <path d="M37 8c11 0 21 4 24 13 3 9 1 20-6 27-7 7-17 11-26 9C20 55 11 47 9 38 7 29 11 20 19 14 24 10 30 8 37 8Z" fill="#ffffff" opacity="0.34" />
-                                    <path d="M19 20c4-6 10-9 17-9" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
-                                    <rect x="50" y="42" width="17" height="12" rx="2.6" transform="rotate(-13 58.5 48)" fill="#ffffff" stroke="#ddd6fe" stroke-width="1.4" />
-                                    <rect x="5" y="45" width="13" height="10" rx="2.2" transform="rotate(11 11.5 50)" fill="#fbfaff" stroke="#e6e0f8" stroke-width="1.1" opacity="0.9" />
-                                    <path d="M16 15l2 4.4 4.4 2-4.4 2-2 4.4-2-4.4L9.6 21.4l4.4-2z" fill="#c4b5fd" opacity="0.95" />
-                                    <path d="M59 11l1.4 3 3 1.4-3 1.4-1.4 3-1.4-3-3-1.4 3-1.4z" fill="#ddd6fe" opacity="0.9" />
-                                    <circle cx="62" cy="19" r="2.2" fill="#c4b5fd" opacity="0.85" />
-                                    <circle cx="25" cy="55" r="2" fill="#c4b5fd" opacity="0.8" />
-                                    <circle cx="56" cy="57" r="1.6" fill="#ddd6fe" />
-                                </svg>
-                                <img class="side-scene-logo" src="{{ if item.url.includes('github') }}{{ Cow_Res_Path }}picture/code/github.png{{ else if item.url.includes('gitee') }}{{ Cow_Res_Path }}picture/code/gitee.png{{ else if item.url.includes('gitcode') }}{{ Cow_Res_Path }}picture/code/gitcode.png{{ else }}{{ Cow_Res_Path }}picture/code/github.png{{ /if }}" alt="{{ item.platform }}">
-                            </div>
-                            <span class="side-size">{{ item.CommRepoSize }}{{ if item.filesCount > 0 }} · {{ item.filesCount }} 个文件{{ /if }}</span>
-                            <span class="side-label">SIZE</span>
-                            <span class="status-pill{{ if item.notInstalled }} is-missing{{ /if }}">{{ if item.notInstalled }}未安装{{ else }}已安装{{ /if }}</span>
-                        </div>
+                        {{ /if }}
                     </div>
                     {{ /if }}
                     {{ /each }}

@@ -336,21 +336,66 @@
 
         .banner {
             position: relative;
-            min-height: 178px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 215px;
             margin: 16px 0 14px;
-            padding: 20px 22px;
-            border: 1.5px solid #f5d4b0;
-            border-radius: 22px;
-            background-color: var(--line-tint);
-            background-image:
-                radial-gradient(circle at 88% 26%, #fde3c4 0%, transparent 58%),
-                radial-gradient(circle at 12% 84%, #fff7ed 0%, transparent 60%),
-                linear-gradient(158deg, #ffffff 0%, #fffaf5 52%, #ffeed9 100%);
+            padding: 18px 24px;
+            border: 2.5px solid #fb923c;
+            border-radius: 24px;
+            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_stock.png');
+            background-size: 100% auto;
+            background-position: center 76%;
             box-shadow:
-                inset 0 1px 0 rgba(255, 255, 255, 0.95),
-                0 5px 0 #fde6c8,
-                0 8px 18px rgba(234, 88, 12, 0.07);
+                0 6px 0 #fed7aa,
+                0 10px 24px rgba(234, 88, 12, 0.12);
             overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 1px 3px rgba(124, 45, 18, 0.45));
+        }
+
+        .banner-caption-pill {
+            position: relative;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(124, 45, 18, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 99px;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(124, 45, 18, 0.28);
+            margin-left: 4px;
+            margin-bottom: 2px;
+        }
+
+        .banner-caption-tag {
+            font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 900;
+            color: #7c2d12;
+            background: linear-gradient(90deg, #fed7aa, #fb923c);
+            padding: 2px 9px;
+            border-radius: 99px;
+            letter-spacing: 0.5px;
         }
 
         .banner-veil {
@@ -1043,56 +1088,24 @@
             </div>
 
             <div class="banner">
-                <div class="banner-veil"></div>
-                <span class="banner-frame"></span>
-                <span class="banner-rec">REC</span>
-                <div class="banner-copy">
-                    <span class="banner-kicker">STOCK MARKET · QUICK GUIDE</span>
-                    <h2 class="banner-title">从盘面到个股，快速查行情</h2>
-                    <p class="banner-desc">A股、港股、美股行情查询，支持个股周期、自选清单与大盘推送。</p>
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 164" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M2 142V159C2 160.657 3.34315 162 5 162H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 162H805C806.657 162 808 160.657 808 159V142" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <path d="M365 162V157M380 162V159M395 162V157M410 162V154M425 162V157M440 162V159M455 162V157" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <rect x="736" y="10" width="56" height="20" rx="10" fill="rgba(124, 45, 18, 0.58)" />
+                        <circle cx="748" cy="20" r="4" fill="#fb923c" />
+                        <text x="756" y="23.5" fill="#ffffff" font-family="Orbitron, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2">REC</text>
+                        <text x="698" y="152" fill="#ffffff" font-family="Orbitron, monospace" font-size="8.5" font-weight="700" letter-spacing="1" opacity="0.9">TYCHE // MARKET</text>
+                    </svg>
                 </div>
-                <svg class="market-chart" viewBox="0 0 322 148" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="行情趋势示意图">
-                    <defs>
-                        <linearGradient id="stock-help-area" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#fed7aa" stop-opacity="0.38" />
-                            <stop offset="0.55" stop-color="#fff7ed" stop-opacity="0.14" />
-                            <stop offset="1" stop-color="#ea580c" stop-opacity="0" />
-                        </linearGradient>
-                        <linearGradient id="stock-help-line" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0" stop-color="#fdba74" />
-                            <stop offset="0.55" stop-color="#fb923c" />
-                            <stop offset="1" stop-color="#ea580c" />
-                        </linearGradient>
-                    </defs>
-                    <text x="4" y="23" font-family="Orbitron" font-size="8" font-weight="700" letter-spacing="1.2" fill="#ea580c">MARKET PULSE</text>
-                    <text x="318" y="23" text-anchor="end" font-family="Noto Sans SC" font-size="9" fill="#94a3b8">趋势示意</text>
-                    <path d="M4 38H318M4 68H318M4 98H318M4 128H318" stroke="#94a3b8" stroke-opacity="0.34" stroke-dasharray="3 5" />
-                    <path d="M4 117C24 110 35 115 53 98C70 82 82 96 99 84C118 70 127 79 143 65C159 50 175 68 191 55C211 39 225 52 242 41C262 27 281 39 318 22V128H4Z" fill="url(#stock-help-area)" />
-                    <g stroke-width="1.5" opacity="0.72">
-                        <path d="M35 79V110M35 88H35" stroke="#10b981" />
-                        <rect x="30" y="88" width="10" height="14" rx="1" fill="#10b981" />
-                        <path d="M68 66V99" stroke="#f43f5e" />
-                        <rect x="63" y="73" width="10" height="17" rx="1" fill="#f43f5e" />
-                        <path d="M101 71V105" stroke="#10b981" />
-                        <rect x="96" y="78" width="10" height="18" rx="1" fill="#10b981" />
-                        <path d="M134 45V81" stroke="#f43f5e" />
-                        <rect x="129" y="54" width="10" height="17" rx="1" fill="#f43f5e" />
-                        <path d="M167 48V82" stroke="#10b981" />
-                        <rect x="162" y="55" width="10" height="17" rx="1" fill="#10b981" />
-                        <path d="M200 32V69" stroke="#f43f5e" />
-                        <rect x="195" y="40" width="10" height="18" rx="1" fill="#f43f5e" />
-                        <path d="M233 37V69" stroke="#10b981" />
-                        <rect x="228" y="43" width="10" height="16" rx="1" fill="#10b981" />
-                        <path d="M266 19V57" stroke="#f43f5e" />
-                        <rect x="261" y="27" width="10" height="18" rx="1" fill="#f43f5e" />
-                    </g>
-                    <path d="M4 117C24 110 35 115 53 98C70 82 82 96 99 84C118 70 127 79 143 65C159 50 175 68 191 55C211 39 225 52 242 41C262 27 281 39 318 22" stroke="url(#stock-help-line)" stroke-width="2.2" stroke-linecap="round" />
-                    <circle cx="318" cy="22" r="4" fill="#ffffff" stroke="#ea580c" stroke-width="2" />
-                    <text x="318" y="142" text-anchor="end" font-family="Orbitron" font-size="7" letter-spacing="1" fill="#94a3b8">ILLUSTRATIVE CHART</text>
-                </svg>
-                <div class="banner-caption">
-                    <span class="caption-tag">注意</span>
-                    <span class="caption-text">{{ disclaimer }}</span>
+
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">注意 // MARKET</span>
+                    <span>{{ disclaimer }}</span>
                 </div>
             </div>
 

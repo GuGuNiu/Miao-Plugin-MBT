@@ -687,7 +687,7 @@ export function Tyche(ctx = {}) {
         data: viewProps,
         width: viewProps.width,
         logger: Hades,
-        pageGotoParams: { waitUntil: "networkidle2", timeout: 20000 },
+        navOpts: { waitUntil: "networkidle2", timeout: 20000 },
         pageBoundingRect: { selector: "body" },
         Transparent_Background: true,
         MorpheusSignal: true
@@ -1248,6 +1248,13 @@ export function Tyche(ctx = {}) {
   };
 
   let cachedAgent = null;
+  let cachedAgentVersion = null;
+
+  const Current_Agent_Version = () => {
+    const snap = HotModule?.snapshot?.()?.agents;
+    if (!snap) return null;
+    return `${snap.gen ?? 0}:${snap.moiraiGen ?? 0}:${snap.reloadSeq ?? 0}:${snap.path ?? ""}`;
+  };
 
   const Resolve_Agent = async () => {
     if (typeof AgentSource === "function") {
@@ -1258,14 +1265,23 @@ export function Tyche(ctx = {}) {
       }
     }
     if (!HotModule?.load) return null;
-    if (cachedAgent) return cachedAgent;
+    const version = Current_Agent_Version();
+    if (cachedAgent && version && version === cachedAgentVersion) return cachedAgent;
     try {
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
-      if (typeof factory !== "function") return null;
-      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus });
+      if (typeof factory !== "function") {
+        cachedAgent = null;
+        cachedAgentVersion = null;
+        return null;
+      }
+      cachedAgent?.dispose?.();
+      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
+      cachedAgentVersion = Current_Agent_Version() || version;
       return cachedAgent;
     } catch {
+      cachedAgent = null;
+      cachedAgentVersion = null;
       return null;
     }
   };
@@ -1340,8 +1356,13 @@ export function Tyche(ctx = {}) {
   const Resolve_Tyche_L3 = async (e, rawText, parseOptions) => {
     const trimmed = String(rawText ?? "").trim();
     if (trimmed.length < 2) return true;
+    const Reply_Fallback = async (reason, detail = "") => {
+      Hades?.D?.(`L3意图判定: [${reason}] (${detail || "无详情"})`);
+      await Pheme?.quote?.(e, "没看懂这条大盘指令，可以发 #大盘帮助 看看支持的写法。");
+      return true;
+    };
     const agent = await Resolve_Agent();
-    if (!agent?.classifyIntent) return true;
+    if (!agent?.classifyIntent) return Reply_Fallback("no_agent", "分类器不可用");
 
     const remain = Cooldown_Check(Cooldown_Key(e, "l3"), As_Number(Read_Config("Stock_L3_Cooldown_S", 5), 5));
     if (remain > 0) return true;
@@ -1356,10 +1377,12 @@ export function Tyche(ctx = {}) {
       }
     });
 
-    if (!res?.ok || !res.data || res.data.intent === "none") return true;
+    if (!res?.ok || !res.data || res.data.intent === "none") {
+      return Reply_Fallback(res?.reason ?? "no_intent", `置信度 ${res?.confidence ?? "-"}`);
+    }
 
     const parsed = await Map_L3_Tyche_Intent(res.data, parseOptions);
-    if (!parsed) return true;
+    if (!parsed) return Reply_Fallback("unmapped", `意图 ${res.data.intent ?? "-"}`);
 
     return Execute_Tyche_Parsed(e, parsed);
   };
@@ -1379,6 +1402,11 @@ export function Tyche(ctx = {}) {
     const combinedBody = marketPrefix + rawText;
     const parsed = Parse_Args(combinedBody, parseOptions);
     if (parsed) return Execute_Tyche_Parsed(e, parsed);
+
+    if (/^(?:查看|详情|档案|detail)$/i.test(rawText.trim())) {
+      await Pheme?.quote?.(e, "要看哪只股票？带上代码或名字，例如 #大盘查看 600519。");
+      return true;
+    }
 
     const l2Parsed = await Resolve_Tyche_L2(combinedBody, parseOptions);
     if (l2Parsed) return Execute_Tyche_Parsed(e, l2Parsed);

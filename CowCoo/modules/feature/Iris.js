@@ -12,10 +12,8 @@ import {
 } from "./iris/Media.js";
 
 const Iris_Timeout_Ms = 12000;
+const Iris_Hedge_Delay_Ms = 300;
 const Iris_Scan_Max = 240000;
-const Iris_Ua_Iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
-const Iris_Ua_Pc = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
-const Iris_Ua_App = "com.ss.android.ugc.aweme/170400 (Linux; U; Android 13; zh_CN; Pixel 6; Build/TQ3A.230805.001; Cronet/58.0.2991.0)";
 const Iris_Douyin_Feed_List = Unseal_List([
   ["JIPO1eodsoaQ", "Jw5jiGjCkDkj", "-Hg_FPCr0BU"],
   ["KY6qT-DIZ-X9", "lXdhkNp_L1FL", "yKV2nj6btHE"],
@@ -46,9 +44,9 @@ const Iris_Bare_Brand_List = Unseal_List([
 const Iris_Bare_Pat = new RegExp(`(?<![A-Za-z0-9._\\/\\-])((?:[A-Za-z0-9-]+\\.)*(?:${Iris_Bare_Brand_List.join("|")})\\.com[\\/?][^\\s"'<>()（）【】「」《》，。！？、]*)`, "i");
 const Iris_Link_Tail_Pat = /[)\]"'】》。，、！？；：.,;:!]+$/;
 const Iris_Link_Char_Pat = /[^A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]/;
-const Bili_Enable = false;
 const Iris_Dy_Domain = Unseal_Text(["QuUpCbU_", "rMoUDCEp"]);
 const Iris_Dy_Home_Base = `https://www.${Iris_Dy_Domain}/`;
+const Iris_Dy_Detail_Base = Unseal_Text(["iS6spa7BjksiEKkvojde-", "bHlOiRuE-yGBN1qsPvUx0", "nXApuOByDbmhCtpwzrQw"]);
 const Iris_Ks_Domain_List = Unseal_List([
   ["R-A8iiI-tv", "vDAkjz1lw"],
   ["TOshSvcqY", "ej-qaNwQx", "89E6k9Ng"],
@@ -77,11 +75,16 @@ const Iris_Dy_Route_Bases = Unseal_List([
   ["tRKTbmIvsXKvxmCt", "ZrpCIEuuy3EEhOut", "1mFlyb1YIIgIm6Q"],
   ["uh32iY6q8yiY9ZtKs2", "5XrxcJCJKgSjWr6M4s", "rU7aN7SDkivnnu6g"]
 ]);
-const Iris_Host_List = [Iris_Dy_Domain, ...Iris_Ks_Domain_List].concat(Bili_Enable ? Iris_Bl_Domain_List : []);
+const Iris_Host_List = [Iris_Dy_Domain, ...Iris_Ks_Domain_List, ...Iris_Bl_Domain_List];
 const Iris_Host_Pat = new RegExp(`(?:${Iris_Host_List.map((host) => host.replace(/\./g, "\\.")).join("|")})`, "i");
-const Iris_Detect_Source = Bili_Enable ? `${Iris_Host_Pat.source}|${Iris_Bv_Pat.source}` : Iris_Host_Pat.source;
+const Iris_Detect_Source = `${Iris_Host_Pat.source}|${Iris_Bv_Pat.source}`;
 const Iris_Detect_Pat = new RegExp(`(?:${Iris_Detect_Source})`, "i");
 const Iris_Switch_Key = "VideoParse_Ops";
+const Iris_Platform_Switch_Map = {
+  bilibili: { key: "VideoParse_Bili", fallback: false },
+  kuaishou: { key: "VideoParse_Kuaishou", fallback: true },
+  douyin: { key: "VideoParse_Douyin", fallback: true }
+};
 const Iris_Fail_Text = "视频没解析出来，稍后再发一次";
 const Iris_Queue_Full_Text = "排队处理视频的任务有点多，稍后再发一次";
 const Iris_Wait_Long_Text = "前面排队等待时间太长了，先不排了，稍后再试";
@@ -131,6 +134,11 @@ function Safe_Json(text) {
   }
 }
 
+function Cache_Put(cache, key, value, limit = 200) {
+  cache.set(key, value);
+  if (cache.size > limit) cache.delete(cache.keys().next().value);
+}
+
 function Unescape_Json_Text(text) {
   return String(text ?? "")
     .replace(/\\\//g, "/")
@@ -171,13 +179,13 @@ function Balanced_Json(text, marker) {
 function Deep_Find(root, predicate) {
   const queue = [root];
   const seen = new Set();
-  let scanned = 0;
-  while (queue.length) {
-    const node = queue.shift();
+  let cursor = 0;
+  while (cursor < queue.length) {
+    const node = queue[cursor];
+    cursor++;
     if (!node || typeof node !== "object" || seen.has(node)) continue;
     seen.add(node);
-    scanned++;
-    if (scanned > Iris_Scan_Max) return null;
+    if (cursor > Iris_Scan_Max) return null;
     if (predicate(node)) return node;
     const values = Array.isArray(node) ? node : Object.values(node);
     for (const value of values) {
@@ -227,7 +235,7 @@ function Is_Work_Link(link) {
   if (Iris_Kuaishou_Short_List.includes(host)) return true;
   if (Iris_Kuaishou_F_Pat.test(link)) return true;
   if (Iris_Kuaishou_Pat.test(link)) return true;
-  if (Bili_Enable && (Iris_Bv_Pat.test(link) || Iris_Av_Pat.test(link))) return true;
+  if (Iris_Bv_Pat.test(link) || Iris_Av_Pat.test(link)) return true;
   return false;
 }
 
@@ -247,8 +255,8 @@ function Platform_Of(link) {
   const host = Host_Of(link);
   if (host.includes(Iris_Dy_Domain)) return "douyin";
   if (Iris_Ks_Domain_List.some((domain) => host.includes(domain))) return "kuaishou";
-  if (Bili_Enable && Iris_Bl_Domain_List.some((domain) => host.includes(domain))) return "bilibili";
-  if (Bili_Enable && (Iris_Bv_Pat.test(link) || Iris_Av_Pat.test(link))) return "bilibili";
+  if (Iris_Bl_Domain_List.some((domain) => host.includes(domain))) return "bilibili";
+  if (Iris_Bv_Pat.test(link) || Iris_Av_Pat.test(link)) return "bilibili";
   if (Iris_Aweme_Pat.test(link) || Iris_Douyin_Digit_Pat.test(link)) return "douyin";
   if (Iris_Kuaishou_Pat.test(link)) return "kuaishou";
   return "";
@@ -273,27 +281,27 @@ function Extract_Platform_Link(text) {
 let Iris_Hermes = null;
 let Iris_Ua_Source = null;
 
-async function Iris_Ua_Pick(platform, fallback) {
+async function Iris_Ua_Pick(platform) {
   try {
     const picked = await Iris_Ua_Source?.(platform);
-    return typeof picked === "string" && picked.length > 0 ? picked : fallback;
+    return typeof picked === "string" ? picked.trim() : "";
   } catch {
-    return fallback;
+    return "";
   }
 }
 
 async function Fetch_Text(targetUrl, options = {}) {
-  const { ua: givenUa, headers = {}, timeoutMs = Iris_Timeout_Ms } = options;
-  const ua = givenUa || (await Iris_Ua_Pick("ios", Iris_Ua_Iphone));
+  const { ua: givenUa, headers = {}, timeoutMs = Iris_Timeout_Ms, signal = null } = options;
+  const ua = String(givenUa || (await Iris_Ua_Pick("ios")) || "").trim();
   if (!Iris_Hermes?.request) {
     const fail = new Error("网络请求没成功：网络通道还没准备好");
     fail.code = "iris_network";
     throw fail;
   }
   try {
-    const res = await Iris_Hermes.request(targetUrl, {
+    const requestOptions = {
       headers: {
-        "user-agent": ua,
+        ...(ua ? { "user-agent": ua } : {}),
         accept: "text/html,application/json;q=0.9,*/*;q=0.8",
         "accept-language": "zh-CN,zh;q=0.9,en;q=0.8",
         ...headers
@@ -301,7 +309,9 @@ async function Fetch_Text(targetUrl, options = {}) {
       timeout: timeoutMs,
       buffer: false,
       retries: 0
-    });
+    };
+    if (signal) requestOptions.signal = signal;
+    const res = await Iris_Hermes.request(targetUrl, requestOptions);
     if (!res?.success) {
       const fail = new Error(`网络请求没成功：${res?.error?.message ?? `HTTP ${res?.status ?? 0}`}`);
       fail.code = "iris_network";
@@ -327,9 +337,99 @@ async function Fetch_Json(targetUrl, options) {
   return json;
 }
 
-async function Follow_Redirect(link, ua) {
-  const res = await Fetch_Text(link, { ua });
+async function Follow_Redirect(link, ua, signal = null) {
+  const res = await Fetch_Text(link, { ua, signal });
   return res.url || link;
+}
+
+function Hedge_Race(lanes, options = {}) {
+  const { delayMs = Iris_Hedge_Delay_Ms, signal = null } = options;
+  const list = Array.isArray(lanes) ? lanes.filter((lane) => typeof lane === "function") : [];
+  return new Promise((resolve, reject) => {
+    if (!list.length) {
+      reject(new Error("没有可用的解析线路"));
+      return;
+    }
+    if (signal?.aborted) {
+      reject(signal.reason || new Error("处理已取消"));
+      return;
+    }
+    let cursor = 0;
+    let active = 0;
+    let settled = false;
+    let timer = null;
+    let lastError = null;
+    const controllers = new Set();
+    const cleanup = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (signal) signal.removeEventListener("abort", onAbort);
+      for (const ctrl of controllers) {
+        try {
+          ctrl.abort("hedge_lost");
+        } catch {}
+      }
+      controllers.clear();
+    };
+    const finish = (ok, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (ok) resolve(value);
+      else reject(value);
+    };
+    const scheduleNext = (delay) => {
+      if (settled) return;
+      if (cursor >= list.length) {
+        if (active === 0) finish(false, lastError || new Error("没有拿到可用结果"));
+        return;
+      }
+      const wait = Math.max(0, delay);
+      if (timer) {
+        if (wait > 0) return;
+        clearTimeout(timer);
+        timer = null;
+      }
+      timer = setTimeout(() => {
+        timer = null;
+        launch();
+      }, wait);
+    };
+    const launch = () => {
+      if (settled || cursor >= list.length) return;
+      const lane = list[cursor];
+      cursor++;
+      const ctrl = new AbortController();
+      controllers.add(ctrl);
+      const laneSignal = signal ? AbortSignal.any([signal, ctrl.signal]) : ctrl.signal;
+      active += 1;
+      Promise.resolve()
+        .then(() => lane(laneSignal))
+        .then((value) => {
+          active -= 1;
+          controllers.delete(ctrl);
+          if (settled) return;
+          if (value !== null && value !== undefined && value !== false && value !== "") {
+            finish(true, value);
+            return;
+          }
+          scheduleNext(active === 0 ? 0 : delayMs);
+        })
+        .catch((err) => {
+          active -= 1;
+          controllers.delete(ctrl);
+          lastError = err || lastError;
+          if (settled) return;
+          scheduleNext(active === 0 ? 0 : delayMs);
+        });
+      scheduleNext(delayMs);
+    };
+    const onAbort = () => finish(false, signal.reason || new Error("处理已取消"));
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    launch();
+  });
 }
 
 function Bili_Page(link) {
@@ -351,7 +451,7 @@ async function Bili_Locate(link) {
   if (bvid) return { bvid, aid: "", page: Bili_Page(link) };
   const aid = link.match(Iris_Av_Pat)?.[1] ?? "";
   if (aid) return { bvid: "", aid, page: Bili_Page(link) };
-  const finalUrl = await Follow_Redirect(link, await Iris_Ua_Pick("windows", Iris_Ua_Pc));
+  const finalUrl = await Follow_Redirect(link, await Iris_Ua_Pick("windows"));
   const finalBv = finalUrl.match(Iris_Bv_Pat)?.[0] ?? "";
   if (finalBv) return { bvid: finalBv, aid: "", page: Bili_Page(finalUrl) };
   const finalAid = finalUrl.match(Iris_Av_Pat)?.[1] ?? "";
@@ -361,10 +461,15 @@ async function Bili_Locate(link) {
   throw err;
 }
 
-async function Bili_Resolve(link) {
-  const located = await Bili_Locate(link);
+const Iris_Bili_Result_Ttl_Ms = 10 * 60 * 1000;
+const Iris_Bili_Result_Cache = new Map();
+const Iris_Bili_Inflight = new Map();
+
+async function Bili_Resolve_One(located) {
+  const ua = await Iris_Ua_Pick("windows");
   const query = located.bvid ? `bvid=${located.bvid}` : `aid=${located.aid}`;
-  const view = await Fetch_Json(`${Iris_Bili_View_Base}${query}`, { ua: await Iris_Ua_Pick("windows", Iris_Ua_Pc), headers: { referer: Iris_Bili_Referer } });
+  const spiJob = Fetch_Json(Iris_Bili_Spi_Url, { ua, headers: { referer: Iris_Bili_Referer } }).catch(() => null);
+  const view = await Fetch_Json(`${Iris_Bili_View_Base}${query}`, { ua, headers: { referer: Iris_Bili_Referer } });
   if (view?.code !== 0) throw Bili_Fail(view, "B站视频信息");
   const data = view.data ?? {};
   const pages = Array.isArray(data.pages) ? data.pages : [];
@@ -376,14 +481,14 @@ async function Bili_Resolve(link) {
     err.code = "iris_bili_cid";
     throw err;
   }
-  const spi = await Fetch_Json(Iris_Bili_Spi_Url, { ua: await Iris_Ua_Pick("windows", Iris_Ua_Pc), headers: { referer: Iris_Bili_Referer } }).catch(() => null);
+  const spi = await spiJob;
   const buvid3 = spi?.data?.b_3 ?? "";
   const buvid4 = spi?.data?.b_4 ?? "";
   const cookie = buvid3 ? `buvid3=${buvid3}${buvid4 ? `; buvid4=${buvid4}` : ""}` : "";
   const playQuery = `bvid=${bvid}&cid=${cid}&qn=64&fnver=0&fourk=0&platform=html5&high_quality=1`;
   const playHeaders = { referer: `${Iris_Web_Bili_Base}${bvid}` };
   if (cookie) playHeaders.cookie = cookie;
-  const play = await Fetch_Json(`${Iris_Bili_Play_Base}${playQuery}`, { ua: await Iris_Ua_Pick("windows", Iris_Ua_Pc), headers: playHeaders });
+  const play = await Fetch_Json(`${Iris_Bili_Play_Base}${playQuery}`, { ua, headers: playHeaders });
   if (play?.code !== 0) throw Bili_Fail(play, "B站播放地址");
   const durl = Array.isArray(play.data?.durl) ? play.data.durl : [];
   const address = durl[0]?.url ?? "";
@@ -405,20 +510,49 @@ async function Bili_Resolve(link) {
   };
 }
 
+async function Bili_Resolve(link) {
+  const located = await Bili_Locate(link);
+  const cacheKey = `${located.bvid || located.aid}|${located.page}`;
+  const cached = Iris_Bili_Result_Cache.get(cacheKey);
+  if (cached && Date.now() - cached.at < Iris_Bili_Result_Ttl_Ms) return cached.value;
+  if (Iris_Bili_Inflight.has(cacheKey)) return Iris_Bili_Inflight.get(cacheKey);
+  const job = Bili_Resolve_One(located)
+    .then((value) => {
+      Cache_Put(Iris_Bili_Result_Cache, cacheKey, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => Iris_Bili_Inflight.delete(cacheKey));
+  Iris_Bili_Inflight.set(cacheKey, job);
+  return job;
+}
+
 function Kuaishou_Id(link) {
   const raw = Iris_Kuaishou_Pat.exec(link)?.[1] ?? Iris_Kuaishou_F_Pat.exec(link)?.[1] ?? "";
   return /^[0-9A-Za-z_-]{8,}$/.test(raw) ? raw : "";
 }
 
+const Iris_Ks_Result_Ttl_Ms = 10 * 60 * 1000;
+const Iris_Ks_Link_Ttl_Ms = 30 * 60 * 1000;
+const Iris_Ks_Result_Cache = new Map();
+const Iris_Ks_Link_Cache = new Map();
+const Iris_Ks_Inflight = new Map();
+
 async function Kuaishou_Locate(link) {
   const direct = Kuaishou_Id(link);
   if (direct) return direct;
-  for (const ua of [await Iris_Ua_Pick("windows", Iris_Ua_Pc), await Iris_Ua_Pick("ios", Iris_Ua_Iphone)]) {
-    const finalUrl = await Follow_Redirect(link, ua).catch(() => "");
-    const id = Kuaishou_Id(finalUrl);
-    if (id) return id;
+  const uas = [await Iris_Ua_Pick("windows"), await Iris_Ua_Pick("ios")].filter(Boolean);
+  try {
+    return await Hedge_Race(
+      uas.map((ua) => async (signal) => {
+        const finalUrl = await Follow_Redirect(link, ua, signal);
+        const id = Kuaishou_Id(finalUrl);
+        if (!id) throw new Error("miss");
+        return id;
+      })
+    );
+  } catch {
+    return "";
   }
-  return "";
 }
 
 function Kuaishou_Is_Photo(node) {
@@ -426,6 +560,15 @@ function Kuaishou_Is_Photo(node) {
   if (Array.isArray(node.mainMvUrls)) return true;
   if (node.manifest) return true;
   return Boolean(node.caption) && Boolean(node.coverUrls);
+}
+
+function Kuaishou_Bytes(photo) {
+  const candidates = [photo?.photoSize, photo?.fileSize, photo?.size, photo?.videoSize, photo?.mainMvUrls?.[0]?.size, photo?.mainMvUrls?.[0]?.data_size];
+  for (const value of candidates) {
+    const num = Number(value);
+    if (Number.isFinite(num) && num > 0) return num;
+  }
+  return 0;
 }
 
 function Kuaishou_Build(photo, photoId, albumCount) {
@@ -439,44 +582,71 @@ function Kuaishou_Build(photo, photoId, albumCount) {
     cover,
     videoUrl: address,
     quality: "",
+    bytes: Kuaishou_Bytes(photo),
     durationS: Math.round(Number(photo.duration) / 1000) || 0,
     note: address ? "" : albumCount > 0 ? `这是图集作品，共 ${albumCount} 张图片，没有视频直链` : "这条作品没有给出视频直链"
   };
 }
 
-async function Kuaishou_Resolve(link) {
-  const photoId = await Kuaishou_Locate(link);
-  if (!photoId) {
-    const err = new Error("链接里没有解析出快手作品号");
-    err.code = "iris_ks_id";
-    throw err;
-  }
-  const routes = Iris_Ks_Route_Bases.map((base) => `${base}${photoId}`);
+async function Kuaishou_Race(photoId) {
   const reasons = [];
-  for (const route of routes) {
+  const ua = await Iris_Ua_Pick("ios");
+  const lanes = Iris_Ks_Route_Bases.map((base) => async (signal) => {
     let res = null;
     try {
-      res = await Fetch_Text(route, { ua: await Iris_Ua_Pick("ios", Iris_Ua_Iphone) });
+      res = await Fetch_Text(`${base}${photoId}`, { ua, signal });
     } catch (err) {
       reasons.push(err?.message ?? "连不上服务器");
-      continue;
+      throw err;
     }
     if (res.status !== 200) {
       reasons.push(`HTTP ${res.status}`);
-      continue;
+      throw new Error("miss");
     }
     const state = Balanced_Json(res.text, "window.INIT_STATE") ?? Balanced_Json(res.text, "__APOLLO_STATE__");
     const photo = state ? Deep_Find(state, Kuaishou_Is_Photo) : null;
     if (!photo) {
       reasons.push("页面里没有作品数据");
-      continue;
+      throw new Error("miss");
     }
     const atlasNode = Deep_Find(state, (node) => Array.isArray(node?.atlas?.list));
     return Kuaishou_Build(photo, photoId, atlasNode?.atlas?.list?.length ?? 0);
+  });
+  try {
+    return await Hedge_Race(lanes);
+  } catch {
+    const err = new Error(`快手页面没有返回作品数据（${Join_Reasons(reasons)}）`);
+    err.code = "iris_ks_empty";
+    throw err;
   }
-  const err = new Error(`快手页面没有返回作品数据（${Join_Reasons(reasons)}）`);
-  err.code = "iris_ks_empty";
-  throw err;
+}
+
+async function Kuaishou_Resolve(link) {
+  let photoId = Kuaishou_Id(link);
+  if (!photoId) {
+    const cachedLink = Iris_Ks_Link_Cache.get(link);
+    if (cachedLink && Date.now() - cachedLink.at < Iris_Ks_Link_Ttl_Ms) photoId = cachedLink.id;
+  }
+  if (!photoId) {
+    photoId = await Kuaishou_Locate(link);
+    if (photoId) Cache_Put(Iris_Ks_Link_Cache, link, { at: Date.now(), id: photoId });
+  }
+  if (!photoId) {
+    const err = new Error("链接里没有解析出快手作品号");
+    err.code = "iris_ks_id";
+    throw err;
+  }
+  const cached = Iris_Ks_Result_Cache.get(photoId);
+  if (cached && Date.now() - cached.at < Iris_Ks_Result_Ttl_Ms) return cached.value;
+  if (Iris_Ks_Inflight.has(photoId)) return Iris_Ks_Inflight.get(photoId);
+  const job = Kuaishou_Race(photoId)
+    .then((value) => {
+      Cache_Put(Iris_Ks_Result_Cache, photoId, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => Iris_Ks_Inflight.delete(photoId));
+  Iris_Ks_Inflight.set(photoId, job);
+  return job;
 }
 
 function Douyin_Id(link) {
@@ -489,15 +659,38 @@ function Douyin_Is_Bucket(node) {
   return Array.isArray(list) && list.length > 0;
 }
 
+function Douyin_Pick_Stream(video) {
+  const list = Array.isArray(video?.bit_rate) ? video.bit_rate : [];
+  const cands = list
+    .map((b) => {
+      const addr = b?.play_addr ?? {};
+      return {
+        url: Normalize_Urls(addr.url_list ?? addr)[0] ?? "",
+        bytes: Number(addr.data_size ?? 0) || 0,
+        width: Number(addr.width ?? b?.width ?? 0) || 0,
+        height: Number(addr.height ?? b?.height ?? 0) || 0,
+        rate: Number(b?.bit_rate ?? 0) || 0,
+        h265: Number(b?.is_h265 ?? 0) === 1 || /bytevc1|h265/i.test(String(b?.gear_name ?? "")) ? 1 : 0
+      };
+    })
+    .filter((c) => c.url && c.bytes > 0 && c.bytes <= Iris_Max_Send_Bytes);
+  cands.sort((a, b) => a.h265 - b.h265 || Math.min(b.width, b.height) - Math.min(a.width, a.height) || b.rate - a.rate);
+  return cands[0] ?? null;
+}
+
 function Douyin_Build(item, itemId) {
   const video = item.video ?? {};
+  const picked = Douyin_Pick_Stream(video);
   const address = video.play_addr ?? video.play_addr_h264 ?? video.download_addr ?? video.bit_rate?.[0]?.play_addr ?? {};
-  const raw = Normalize_Urls(address.url_list ?? address)[0] ?? "";
+  const raw = picked?.url || (Normalize_Urls(address.url_list ?? address)[0] ?? "");
+  const bytes = picked?.bytes || Number(address.data_size ?? 0) || 0;
   const images = Normalize_Urls(item.images);
-  const width = Number(video.width ?? 0);
-  const height = Number(video.height ?? 0);
+  const width = Number(picked?.width || video.width || 0);
+  const height = Number(picked?.height || video.height || 0);
   const short = width > 0 && height > 0 ? Math.min(width, height) : height;
   return {
+    awemeId: itemId,
+    bytes,
     platform: "抖音",
     title: item.desc ?? `抖音作品 ${itemId}`,
     author: item.author?.nickname ?? "",
@@ -535,21 +728,39 @@ function Iris_Cookie_Store() {
   };
 }
 
+const Iris_Dy_Cookie_Ttl_Ms = 30 * 60 * 1000;
+const Iris_Dy_Result_Ttl_Ms = 10 * 60 * 1000;
+const Iris_Dy_Fast_Timeout_Ms = 8000;
+const Iris_Dy_Shared_Store = Iris_Cookie_Store();
+let Iris_Dy_Cookie_At = 0;
+let Iris_Dy_Warm_Pending = null;
+const Iris_Dy_Result_Cache = new Map();
+const Iris_Dy_Inflight = new Map();
+
 async function Douyin_Warm(store) {
   if (!store) return false;
-  try {
-    store.absorb(await Fetch_Text(Iris_Dy_Home_Base, { ua: Iris_Ua_Pc }));
-  } catch {
-    return false;
+  if (store === Iris_Dy_Shared_Store && store.header() && Date.now() - Iris_Dy_Cookie_At < Iris_Dy_Cookie_Ttl_Ms) return true;
+  if (!Iris_Dy_Warm_Pending) {
+    Iris_Dy_Warm_Pending = Iris_Ua_Pick("windows")
+      .then((ua) => Fetch_Text(Iris_Dy_Home_Base, { ua, timeoutMs: Iris_Dy_Fast_Timeout_Ms }))
+      .then((res) => {
+        store.absorb(res);
+        if (store.header()) Iris_Dy_Cookie_At = Date.now();
+      })
+      .catch(() => {})
+      .finally(() => {
+        Iris_Dy_Warm_Pending = null;
+      });
   }
+  await Iris_Dy_Warm_Pending;
   return store.header() !== "";
 }
 
-async function Douyin_Share_Item(route, ua, store, reasons) {
+async function Douyin_Share_Item(route, ua, store, reasons, signal = null) {
   let res = null;
   try {
     const cookie = store ? store.header() : "";
-    res = await Fetch_Text(route, cookie ? { ua, headers: { cookie } } : { ua });
+    res = await Fetch_Text(route, cookie ? { ua, headers: { cookie }, timeoutMs: Iris_Dy_Fast_Timeout_Ms, signal } : { ua, timeoutMs: Iris_Dy_Fast_Timeout_Ms, signal });
   } catch (err) {
     reasons.push(err?.message ?? "连不上服务器");
     return null;
@@ -573,52 +784,99 @@ async function Douyin_Share_Item(route, ua, store, reasons) {
   return item;
 }
 
-async function Douyin_Feed(itemId, reasons) {
-  for (const host of Iris_Douyin_Feed_List) {
-    const targetUrl = `${host}/aweme/v1/feed/${Iris_Douyin_Feed_Query}${itemId}`;
-    try {
-      const res = await Fetch_Text(targetUrl, { ua: Iris_Ua_App, headers: { accept: "application/json" } });
-      if (res.status !== 200) {
-        reasons.push(`作品接口 HTTP ${res.status}`);
-        continue;
-      }
-      const item = Douyin_Match(Safe_Json(res.text), itemId);
-      if (!item) {
-        reasons.push("作品接口没有返回这条作品");
-        continue;
-      }
-      return item;
-    } catch (err) {
-      reasons.push(err?.message ?? "连不上服务器");
+async function Douyin_Detail_One(itemId, reasons, signal = null) {
+  try {
+    const res = await Fetch_Text(`${Iris_Dy_Detail_Base}?aid=6383&device_platform=web&version_code=190500&aweme_id=${itemId}`, {
+      ua: await Iris_Ua_Pick("android"),
+      headers: { accept: "application/json" },
+      timeoutMs: Iris_Dy_Fast_Timeout_Ms,
+      signal
+    });
+    if (res.status !== 200) {
+      reasons.push(`作品详情接口 HTTP ${res.status}`);
+      return null;
     }
+    const json = Safe_Json(res.text);
+    const item = Douyin_Match(json, itemId);
+    if (!item) {
+      reasons.push(json?.status_code !== undefined ? `作品详情接口返回 ${json.status_code}` : "作品详情接口没有返回这条作品");
+      return null;
+    }
+    return item;
+  } catch (err) {
+    reasons.push(err?.message ?? "连不上服务器");
+    return null;
   }
-  return null;
+}
+
+async function Douyin_Feed_One(host, itemId, reasons, signal = null) {
+  try {
+    const res = await Fetch_Text(`${host}/aweme/v1/feed/${Iris_Douyin_Feed_Query}${itemId}`, {
+      ua: await Iris_Ua_Pick("android"),
+      headers: { accept: "application/json" },
+      timeoutMs: Iris_Dy_Fast_Timeout_Ms,
+      signal
+    });
+    if (res.status !== 200) {
+      reasons.push(`作品接口 HTTP ${res.status}`);
+      return null;
+    }
+    const item = Douyin_Match(Safe_Json(res.text), itemId);
+    if (!item) reasons.push("作品接口没有返回这条作品");
+    return item;
+  } catch (err) {
+    reasons.push(err?.message ?? "连不上服务器");
+    return null;
+  }
 }
 
 async function Douyin_Resolve(link) {
-  const itemId = Douyin_Id(link) || Douyin_Id(await Follow_Redirect(link, await Iris_Ua_Pick("ios", Iris_Ua_Iphone)));
+  const itemId = Douyin_Id(link) || Douyin_Id(await Follow_Redirect(link, await Iris_Ua_Pick("ios")));
   if (!itemId) {
     const err = new Error("链接里没有解析出抖音作品号");
     err.code = "iris_dy_id";
     throw err;
   }
+  const cached = Iris_Dy_Result_Cache.get(itemId);
+  if (cached && Date.now() - cached.at < Iris_Dy_Result_Ttl_Ms) return cached.value;
+  if (Iris_Dy_Inflight.has(itemId)) return Iris_Dy_Inflight.get(itemId);
+  const job = Douyin_Race(itemId)
+    .then((value) => {
+      Cache_Put(Iris_Dy_Result_Cache, itemId, { at: Date.now(), value });
+      return value;
+    })
+    .finally(() => Iris_Dy_Inflight.delete(itemId));
+  Iris_Dy_Inflight.set(itemId, job);
+  return job;
+}
+
+async function Douyin_Race(itemId) {
   const reasons = [];
-  const ua = await Iris_Ua_Pick("ios", Iris_Ua_Iphone);
-  const store = Iris_Cookie_Store();
-  const cookieRoutes = [`${Iris_Dy_Route_Bases[1]}${itemId}/`, `${Iris_Dy_Route_Bases[0]}${itemId}/`, `${Iris_Dy_Route_Bases[2]}${itemId}/`];
-  if (await Douyin_Warm(store)) {
-    for (const route of cookieRoutes) {
-      const shareItem = await Douyin_Share_Item(route, ua, store, reasons);
-      if (shareItem) return Douyin_Build(shareItem, itemId);
-    }
-  }
-  const direct = await Douyin_Feed(itemId, reasons);
-  if (direct) return Douyin_Build(direct, itemId);
-  const shareRoutes = [`${Iris_Dy_Route_Bases[0]}${itemId}/`, `${Iris_Dy_Route_Bases[1]}${itemId}`, `${Iris_Dy_Route_Bases[2]}${itemId}/`];
-  for (const route of shareRoutes) {
-    const shareItem = await Douyin_Share_Item(route, ua, null, reasons);
-    if (shareItem) return Douyin_Build(shareItem, itemId);
-  }
+  const ua = await Iris_Ua_Pick("ios");
+  const store = Iris_Dy_Shared_Store;
+  const orThrow = (item) => {
+    if (!item) throw new Error("miss");
+    return item;
+  };
+  const detailLane = (signal) => Douyin_Detail_One(itemId, reasons, signal).then(orThrow);
+  const feedLane = (signal) =>
+    Hedge_Race(Iris_Douyin_Feed_List.map((host) => (laneSignal) => Douyin_Feed_One(host, itemId, reasons, laneSignal).then(orThrow)), { signal });
+  const bareLane = (signal) =>
+    Hedge_Race(
+      [0, 1, 2].map((i) => (laneSignal) => Douyin_Share_Item(`${Iris_Dy_Route_Bases[i]}${itemId}/`, ua, null, reasons, laneSignal).then(orThrow)),
+      { signal }
+    );
+  const cookieLane = async (signal) => {
+    if (!(await Douyin_Warm(store))) throw new Error("miss");
+    return Hedge_Race(
+      [1, 0, 2].map((i) => (laneSignal) => Douyin_Share_Item(`${Iris_Dy_Route_Bases[i]}${itemId}/`, ua, store, reasons, laneSignal).then(orThrow)),
+      { signal }
+    );
+  };
+  try {
+    const item = await Hedge_Race([detailLane, feedLane, bareLane, cookieLane]);
+    return Douyin_Build(item, itemId);
+  } catch {}
   const err = new Error(`抖音没有返回这条作品（${Join_Reasons(reasons)}），可能是作品删了，或者平台临时不让未登录读取`);
   err.code = "iris_dy_empty";
   throw err;
@@ -659,12 +917,18 @@ export function Iris(ctx = {}) {
   Iris_Ua_Source = UA_Pool || Iris_Ua_Source;
   const hermesInstance = Hermes;
   const nowMs = typeof ctx.now === "function" ? ctx.now : Date.now;
-  const mediaTools = ctx.media || IrisMedia({ Hermes: hermesInstance || Iris_Hermes });
+  const mediaTools = ctx.media || IrisMedia({ Hermes: hermesInstance || Iris_Hermes, UA_Pool: UA_Pool || Iris_Ua_Source });
   const deliverWaitNotice = ctx.notifyQueued !== false;
   let disposed = false;
   let encodeFactorEwma = Iris_Cold_Encode_Factor;
 
   const Switch_On = () => (MiaoPluginMBT?.MBTConfig?.[Iris_Switch_Key] ?? DFC?.[Iris_Switch_Key] ?? true) === true;
+
+  const Platform_Switch_On = (platform) => {
+    const spec = Iris_Platform_Switch_Map[platform];
+    if (!spec) return false;
+    return (MiaoPluginMBT?.MBTConfig?.[spec.key] ?? DFC?.[spec.key] ?? spec.fallback) === true;
+  };
 
   const Iris_Ffmpeg_Of = (() => {
     let cached = null;
@@ -1096,7 +1360,7 @@ export function Iris(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』视频解析",
-        dsc: "抖音快手链接自动解析（免登录）",
+        dsc: "抖音快手B站链接自动解析（免登录）",
         event: "message",
         priority: 42,
         rule: Iris_Rules
@@ -1152,6 +1416,8 @@ export function Iris(ctx = {}) {
       if (raw.trimStart().startsWith("#")) return false;
       const link = Extract_Platform_Link(raw);
       if (!link) return false;
+      const platform = Platform_Of(link);
+      if (!Platform_Switch_On(platform)) return false;
       try {
         const parsed = await Resolve_Link(link);
         const delivered = await this._Deliver(e, parsed);

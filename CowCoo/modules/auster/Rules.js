@@ -98,6 +98,8 @@ export const Weather_Source_Catalog = Object.freeze({
 });
 
 const Weather_Base_Order = Object.freeze(["noaa", "openmeteo", "wttr", "metno", "qweather", "weaoo", "weathercn", "baidu", "bing"]);
+const Weather_Cn_Order = Object.freeze(["noaa", "weathercn", "weaoo", "qweather", "baidu", "bing", "openmeteo", "wttr", "metno"]);
+const Weather_Cn_Geo_Order = Object.freeze(["noaa", "qweather", "weaoo", "weathercn", "baidu", "bing", "openmeteo", "wttr", "metno"]);
 const Weather_Priority_Source = Object.freeze({ baidu_first: "baidu", bing_first: "bing" });
 const Weather_Lane_Reasons = Object.freeze({
   observation: "observation_match",
@@ -112,10 +114,11 @@ function Resolve_Rule(rawMode) {
   return Object.hasOwn(Weather_Priority_Source, mode) || mode === "layered" ? mode : "layered";
 }
 
-function Resolve_Order(rule, profile) {
+function Resolve_Order(rule, profile, region, isGeoReady) {
+  const baseOrder = profile === "place" && region === "cn" ? (isGeoReady ? Weather_Cn_Geo_Order : Weather_Cn_Order) : Weather_Base_Order;
   const prioritySource = profile === "place" ? Weather_Priority_Source[rule] : undefined;
-  if (!prioritySource) return Weather_Base_Order;
-  return [prioritySource, ...Weather_Base_Order.filter((source) => source !== prioritySource)];
+  if (!prioritySource) return baseOrder;
+  return [prioritySource, ...baseOrder.filter((source) => source !== prioritySource)];
 }
 
 function Resolve_Reason(entry, profile) {
@@ -124,13 +127,15 @@ function Resolve_Reason(entry, profile) {
 
 export function Resolve_Weather_Plan(classified = {}, cfg = {}, providers = []) {
   const profile = classified?.kind ?? "";
+  const region = profile === "place" ? String(classified?.region ?? "").trim().toLowerCase() : "";
+  const isGeoReady = region === "cn" && Boolean(classified?.isGeoReady);
   const rule = Resolve_Rule(cfg?.Weather_Pool_Mode);
   const fields = cfg?.Weather_Fields === "forecast" ? "forecast" : "basic";
   const allowedProviders = new Set(Array.isArray(providers) ? providers : []);
   const scheduledSources = new Set();
   const steps = [];
 
-  for (const source of Resolve_Order(rule, profile)) {
+  for (const source of Resolve_Order(rule, profile, region, isGeoReady)) {
     const entry = Weather_Source_Catalog[source];
     if (!entry?.implemented || scheduledSources.has(source) || !allowedProviders.has(source)) continue;
     if (!entry.kinds.includes(profile) || !entry.fields.includes(fields)) continue;
@@ -138,7 +143,7 @@ export function Resolve_Weather_Plan(classified = {}, cfg = {}, providers = []) 
     steps.push({ source, lane: entry.lane, reason: Resolve_Reason(entry, profile) });
   }
 
-  return { profile, rule, fields, steps, limits: { ...Weather_Lane_Limits } };
+  return { profile, rule, region, isGeoReady, fields, steps, limits: { ...Weather_Lane_Limits } };
 }
 
 export default { Weather_Source_Catalog, Resolve_Weather_Plan };

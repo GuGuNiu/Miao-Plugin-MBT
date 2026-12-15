@@ -280,21 +280,66 @@
 
         .banner {
             position: relative;
-            min-height: 178px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 215px;
             margin: 16px 0 14px;
-            padding: 20px 22px;
-            border: 1.5px solid #c7dcf7;
-            border-radius: 22px;
-            background-color: var(--line-tint);
-            background-image:
-                radial-gradient(circle at 88% 26%, #cde5fd 0%, transparent 58%),
-                radial-gradient(circle at 12% 84%, #e0f2fe 0%, transparent 60%),
-                linear-gradient(158deg, #ffffff 0%, #f8fcff 52%, #e6f2ff 100%);
+            padding: 18px 24px;
+            border: 2.5px solid #7eb3f7;
+            border-radius: 24px;
+            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_push.png');
+            background-size: 100% auto;
+            background-position: center 76%;
             box-shadow:
-                inset 0 1px 0 rgba(255, 255, 255, 0.95),
-                0 5px 0 #dbeafe,
-                0 8px 18px rgba(2, 132, 199, 0.07);
+                0 6px 0 #dbeafe,
+                0 10px 24px rgba(2, 132, 199, 0.12);
             overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 1px 3px rgba(12, 74, 110, 0.5));
+        }
+
+        .banner-caption-pill {
+            position: relative;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(12, 74, 110, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 99px;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(12, 74, 110, 0.28);
+            margin-left: 4px;
+            margin-bottom: 2px;
+        }
+
+        .banner-caption-tag {
+            font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 900;
+            color: #0c4a6e;
+            background: linear-gradient(90deg, #bae6fd, #38bdf8);
+            padding: 2px 9px;
+            border-radius: 99px;
+            letter-spacing: 0.5px;
         }
 
         .banner-veil {
@@ -1005,82 +1050,24 @@
             </div>
 
             <div class="banner">
-                <div class="banner-veil"></div>
-                <span class="banner-frame"></span>
-                <span class="banner-rec">ACTIVE</span>
-                <div class="banner-copy">
-                    <span class="banner-kicker">GIT REPO · PUSH DISPATCHER</span>
-                    <h2 class="banner-title">代码更新不漏看，全自动推送看板</h2>
-                    <p class="banner-desc">支持 GitHub、Gitee 等代码平台，免登录轻量订阅，Commit、Release、PR 多维动态即时推送。</p>
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 164" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M2 142V159C2 160.657 3.34315 162 5 162H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 162H805C806.657 162 808 160.657 808 159V142" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <path d="M365 162V157M380 162V159M395 162V157M410 162V154M425 162V157M440 162V159M455 162V157" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <rect x="722" y="10" width="70" height="20" rx="10" fill="rgba(12, 74, 110, 0.6)" />
+                        <circle cx="734" cy="20" r="4" fill="#38bdf8" />
+                        <text x="742" y="23.5" fill="#ffffff" font-family="Orbitron, monospace" font-size="9" font-weight="700" letter-spacing="1">ACTIVE</text>
+                        <text x="688" y="152" fill="#ffffff" font-family="Orbitron, monospace" font-size="8.5" font-weight="700" letter-spacing="1" opacity="0.9">GIT // DISPATCHER</text>
+                    </svg>
                 </div>
-                <svg class="git-chart" viewBox="0 0 340 148" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Git 分支流转与提交图谱">
-                    <defs>
-                        <linearGradient id="git-area-wash" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0" stop-color="#bae6fd" stop-opacity="0.34" />
-                            <stop offset="0.65" stop-color="#e0f2fe" stop-opacity="0.1" />
-                            <stop offset="1" stop-color="#0284c7" stop-opacity="0" />
-                        </linearGradient>
-                        <linearGradient id="git-line-main" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0" stop-color="#38bdf8" />
-                            <stop offset="0.55" stop-color="#0284c7" />
-                            <stop offset="1" stop-color="#0369a1" />
-                        </linearGradient>
-                        <linearGradient id="git-line-feat" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0" stop-color="#34d399" />
-                            <stop offset="1" stop-color="#059669" />
-                        </linearGradient>
-                        <linearGradient id="git-line-ci" x1="0" y1="0" x2="1" y2="0">
-                            <stop offset="0" stop-color="#818cf8" />
-                            <stop offset="1" stop-color="#6366f1" />
-                        </linearGradient>
-                    </defs>
-                    <text x="4" y="18" font-family="Orbitron" font-size="8" font-weight="800" letter-spacing="1.2" fill="#0284c7">REPO PIPELINE</text>
-                    <text x="336" y="18" text-anchor="end" font-family="Noto Sans SC" font-size="8.5" font-weight="600" fill="#94a3b8">Smart HTTP</text>
-                    <path d="M4 42H336M4 69H336M4 96H336M4 123H336" stroke="#94a3b8" stroke-opacity="0.28" stroke-dasharray="3 5" />
-                    <path d="M28 120V126M68 120V126M108 120V126M148 120V126M188 120V126M228 120V126M268 120V126M308 120V126" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="1" />
-                    <path d="M14 54H314V123H14Z" fill="url(#git-area-wash)" />
-                    <g opacity="0.45">
-                        <rect x="25" y="106" width="6" height="17" rx="3" fill="#bae6fd" />
-                        <rect x="51" y="99" width="6" height="24" rx="3" fill="#7dd3fc" />
-                        <rect x="77" y="108" width="6" height="15" rx="3" fill="#a7f3d0" />
-                        <rect x="103" y="94" width="6" height="29" rx="3" fill="#6ee7b7" />
-                        <rect x="129" y="102" width="6" height="21" rx="3" fill="#c7d2fe" />
-                        <rect x="155" y="92" width="6" height="31" rx="3" fill="#a5b4fc" />
-                        <rect x="181" y="101" width="6" height="22" rx="3" fill="#6ee7b7" />
-                        <rect x="207" y="96" width="6" height="27" rx="3" fill="#c7d2fe" />
-                        <rect x="233" y="88" width="6" height="35" rx="3" fill="#6ee7b7" />
-                        <rect x="267" y="95" width="6" height="28" rx="3" fill="#a5b4fc" />
-                        <rect x="309" y="84" width="6" height="39" rx="3" fill="#7dd3fc" />
-                    </g>
-                    <path d="M118 54C134 54 138 108 156 108H232C250 108 254 54 270 54" stroke="url(#git-line-ci)" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round" />
-                    <path d="M54 54C72 54 76 82 96 82H196C216 82 220 54 236 54" stroke="url(#git-line-feat)" stroke-width="2.2" stroke-linecap="round" />
-                    <path d="M14 54H312" stroke="url(#git-line-main)" stroke-width="2.6" stroke-linecap="round" />
-                    <circle cx="28" cy="54" r="4.8" fill="#ffffff" stroke="#0284c7" stroke-width="2.2" />
-                    <circle cx="54" cy="54" r="4.2" fill="#059669" stroke="#ffffff" stroke-width="1.6" />
-                    <circle cx="118" cy="54" r="4.2" fill="#6366f1" stroke="#ffffff" stroke-width="1.6" />
-                    <circle cx="174" cy="54" r="4.5" fill="#ffffff" stroke="#0284c7" stroke-width="2.2" />
-                    <circle cx="236" cy="54" r="5.5" fill="#059669" stroke="#ffffff" stroke-width="1.8" />
-                    <circle cx="236" cy="54" r="2" fill="#ffffff" />
-                    <circle cx="270" cy="54" r="4.5" fill="#6366f1" stroke="#ffffff" stroke-width="1.8" />
-                    <circle cx="104" cy="82" r="4.2" fill="#ffffff" stroke="#059669" stroke-width="2" />
-                    <circle cx="148" cy="82" r="4.2" fill="#059669" stroke="#ffffff" stroke-width="1.6" />
-                    <circle cx="190" cy="82" r="4.2" fill="#ffffff" stroke="#059669" stroke-width="2" />
-                    <circle cx="164" cy="108" r="4" fill="#ffffff" stroke="#6366f1" stroke-width="1.8" />
-                    <circle cx="212" cy="108" r="4" fill="#6366f1" stroke="#ffffff" stroke-width="1.6" />
-                    <circle cx="312" cy="54" r="14" fill="#38bdf8" fill-opacity="0.16" />
-                    <circle cx="312" cy="54" r="9.5" fill="#0284c7" fill-opacity="0.22" />
-                    <circle cx="312" cy="54" r="6" fill="#0369a1" stroke="#ffffff" stroke-width="2" />
-                    <circle cx="312" cy="54" r="2" fill="#ffffff" />
-                    <text x="28" y="38" text-anchor="middle" font-family="Orbitron" font-size="7" font-weight="700" fill="#64748b">INIT</text>
-                    <text x="148" y="74" text-anchor="middle" font-family="Orbitron" font-size="7" font-weight="700" fill="#059669">FEAT</text>
-                    <text x="236" y="38" text-anchor="middle" font-family="Orbitron" font-size="7" font-weight="700" fill="#059669">PR MERGE</text>
-                    <text x="188" y="101" text-anchor="middle" font-family="Orbitron" font-size="6.5" font-weight="700" fill="#6366f1">CI</text>
-                    <text x="312" y="35" text-anchor="middle" font-family="Orbitron" font-size="7" font-weight="800" fill="#0369a1">RELEASE</text>
-                    <text x="336" y="142" text-anchor="end" font-family="Orbitron" font-size="7" font-weight="700" letter-spacing="1" fill="#94a3b8">GIT SENTINEL</text>
-                </svg>
-                <div class="banner-caption">
-                    <span class="caption-tag">贴士</span>
-                    <span class="caption-text">群聊只发 #咕咕牛订阅 自动关联本地仓库到本群，带地址可指定仓库</span>
+
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">贴士 // PUSH</span>
+                    <span>群聊只发 #咕咕牛订阅 自动关联本地仓库到本群，带地址可指定仓库</span>
                 </div>
             </div>
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "rules_version": "2026.12.04",
+  "rules_version": "2026.12.06",
   "diagnosis": {
     "rules": {
       "NETWORK": {
@@ -107,6 +107,8 @@
       "GIT": {
         "keywords": [
           "not a git repository",
+          "does not appear to be a git repository",
+          "could not read from remote repository",
           "lock file",
           "index.lock",
           "shallow.lock",

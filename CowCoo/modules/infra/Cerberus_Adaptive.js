@@ -3,15 +3,24 @@ import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { Resolve_Hades } from "./Hades.js";
 
 const Kernel_Unlimited_Sentinel = 0x7ffffffffffff000;
 const Default_Tick_Ms = 5000;
-const Default_Bad_Threshold = 2;
-const Default_Good_Threshold = 5;
+const Default_Bad_Threshold = 3;
+const Default_Good_Threshold = 2;
 const Default_Min_Free_Bytes = 256 * 1024 * 1024;
 const Default_Disk_Floor_Bytes = 512 * 1024 * 1024;
-const Default_Eld_P99_Warn_Ms = 80;
+const Default_Eld_P99_Warn_Ms = 250;
 const Default_Elu_Warn = 0.85;
+const Channel_Names = new Set(["network_git", "network_media", "network_web", "browser_render", "browser_fetch", "media_transcode", "disk_io", "llm_agent", "periodic_bg"]);
+const Gradient_Excluded_Channels = new Set(["disk_io", "media_transcode", "periodic_bg"]);
+const Gradient_Floor = 0.5;
+const Gradient_Ceiling = 1;
+const Gradient_Bad_Threshold = 0.72;
+const Gradient_Stale_Ms = 30000;
+const Bad_Decay_Ratio = 0.75;
+const Good_Grow_Ratio = 0.25;
 
 const Read_Text_Safe = (filePath) => {
   try {
@@ -172,6 +181,8 @@ export function CerberusAdaptive(ctx = {}) {
     monoFn = () => performance.now()
   } = ctx;
 
+  const Hades = Resolve_Hades(ctx);
+
   const capFloor = Math.max(1, Math.round(Number(minCap) || 1));
   const capCeiling = Math.max(capFloor, Math.round(Number(maxCap) || 32));
   const state = {
@@ -187,6 +198,7 @@ export function CerberusAdaptive(ctx = {}) {
     lastSample: null,
     timer: null,
     eld: null,
+    channels: new Map(),
     subscribers: new Set()
   };
 
@@ -197,21 +209,77 @@ export function CerberusAdaptive(ctx = {}) {
     state.eld = null;
   }
 
+  const Channel_Of = (name) => (Channel_Names.has(name) ? name : "other");
+
+  const Compute_Gradient = (entry) => {
+    const baseRatio = entry.longExecMs / Math.max(1, entry.shortExecMs);
+    const queueInflation = entry.shortSojournMs > entry.shortExecMs * 3 ? Math.max(Gradient_Floor, entry.shortExecMs / entry.shortSojournMs) : 1;
+    return Math.min(Gradient_Ceiling, Math.max(Gradient_Floor, baseRatio * queueInflation));
+  };
+
+  const Compute_State_Gradient = (nowMs = Number(nowFn()) || Date.now()) => {
+    let floor = Gradient_Ceiling;
+    let fresh = 0;
+    for (const [name, entry] of state.channels) {
+      if (Gradient_Excluded_Channels.has(name)) continue;
+      if (!entry.updatedAt || nowMs - entry.updatedAt > Gradient_Stale_Ms) continue;
+      floor = Math.min(floor, entry.gradient);
+      fresh += 1;
+    }
+    return fresh > 0 ? floor : Gradient_Ceiling;
+  };
+
+  const Accumulate = (entry, execMs, sojournMs) => {
+    if (entry.shortExecMs === 0) {
+      entry.shortExecMs = execMs;
+      entry.longExecMs = execMs;
+      entry.shortSojournMs = sojournMs;
+      return;
+    }
+    entry.shortExecMs = entry.shortExecMs * 0.75 + execMs * 0.25;
+    entry.longExecMs = entry.longExecMs * 0.95 + execMs * 0.05;
+    entry.shortSojournMs = entry.shortSojournMs * 0.75 + sojournMs * 0.25;
+  };
+
+  const Channel_Entry = (name) => {
+    let entry = state.channels.get(name);
+    if (!entry) {
+      entry = { name, shortExecMs: 0, longExecMs: 0, shortSojournMs: 0, gradient: 1, samples: 0, updatedAt: 0, outcomes: { succeeded: 0, failed: 0, cancelled: 0 } };
+      state.channels.set(name, entry);
+    }
+    return entry;
+  };
+
+  const Snapshot_Channels = () => {
+    const channels = {};
+    for (const [name, entry] of state.channels) {
+      channels[name] = {
+        shortExecMs: Number(entry.shortExecMs.toFixed(3)),
+        longExecMs: Number(entry.longExecMs.toFixed(3)),
+        sojournMs: Number(entry.shortSojournMs.toFixed(3)),
+        gradient: Number(entry.gradient.toFixed(4)),
+        samples: entry.samples,
+        outcomes: { ...entry.outcomes }
+      };
+    }
+    return channels;
+  };
+
   const Record_Latency = (metric = {}) => {
+    const channel = Channel_Of(metric?.channel);
     const execMs = Math.max(0.1, Number(metric.execMs) || 0.1);
     const sojournMs = Math.max(execMs, Number(metric.sojournMs ?? execMs) || execMs);
-    if (state.shortExecMs === 0) {
-      state.shortExecMs = execMs;
-      state.longExecMs = execMs;
-      state.shortSojournMs = sojournMs;
-    } else {
-      state.shortExecMs = state.shortExecMs * 0.75 + execMs * 0.25;
-      state.longExecMs = state.longExecMs * 0.95 + execMs * 0.05;
-      state.shortSojournMs = state.shortSojournMs * 0.75 + sojournMs * 0.25;
+    const entry = Channel_Entry(channel);
+    Accumulate(entry, execMs, sojournMs);
+    entry.gradient = Compute_Gradient(entry);
+    entry.samples += 1;
+    entry.updatedAt = Number(nowFn()) || Date.now();
+    const outcome = metric.outcome === "failed" ? "failed" : metric.outcome === "cancelled" ? "cancelled" : "succeeded";
+    entry.outcomes[outcome] += 1;
+    if (!Gradient_Excluded_Channels.has(channel)) {
+      Accumulate(state, execMs, sojournMs);
+      state.gradient = Compute_State_Gradient(entry.updatedAt);
     }
-    const baseRatio = state.longExecMs / Math.max(1, state.shortExecMs);
-    const queueInflation = state.shortSojournMs > state.shortExecMs * 3 ? Math.max(0.5, state.shortExecMs / state.shortSojournMs) : 1;
-    state.gradient = Math.min(1, Math.max(0.5, baseRatio * queueInflation));
     return state.gradient;
   };
 
@@ -271,6 +339,9 @@ export function CerberusAdaptive(ctx = {}) {
     const diskFreeBytes = overrides.diskFreeBytes !== undefined ? overrides.diskFreeBytes : await Probe_Disk();
     const retryAfterActive = state.retryAfterUntil > now || overrides.retryAfterActive === true;
 
+    const effectiveGradient = overrides.gradient === undefined ? Compute_State_Gradient(now) : Number(overrides.gradient);
+    if (overrides.gradient === undefined) state.gradient = effectiveGradient;
+
     return {
       at: now,
       monoAt: Number(monoFn()) || 0,
@@ -281,7 +352,7 @@ export function CerberusAdaptive(ctx = {}) {
       eldP99Ms,
       loadAvg1m,
       diskFreeBytes,
-      gradient: Number(overrides.gradient ?? state.gradient),
+      gradient: effectiveGradient,
       retryAfterActive,
       memPressureHigh: freeMemBytes < minFreeBytes || cg.memPsiSome >= 10 || cg.memPsiFull >= 2,
       cpuPressureHigh: eluUtil >= Default_Elu_Warn || eldP99Ms >= Default_Eld_P99_Warn_Ms || cg.cpuPsiSome >= 20,
@@ -295,7 +366,6 @@ export function CerberusAdaptive(ctx = {}) {
       signals.cpuPressureHigh ||
       signals.diskLow ||
       signals.retryAfterActive ||
-      signals.gradient < 0.72 ||
       signals.forcedBad === true;
 
     const prevCap = state.currentCap;
@@ -303,25 +373,30 @@ export function CerberusAdaptive(ctx = {}) {
       state.badStreak += 1;
       state.goodStreak = 0;
       if (state.badStreak >= Default_Bad_Threshold) {
-        state.currentCap = Math.max(capFloor, Math.floor(state.currentCap * 0.7));
+        state.currentCap = Math.max(capFloor, Math.floor(state.currentCap * Bad_Decay_Ratio));
       }
     } else {
       state.goodStreak += 1;
       state.badStreak = 0;
       if (state.goodStreak >= Default_Good_Threshold) {
-        state.currentCap = Math.min(capCeiling, state.currentCap + 1);
+        state.currentCap = Math.min(capCeiling, state.currentCap + Math.max(1, Math.floor(state.currentCap * Good_Grow_Ratio)));
       }
     }
 
     const directive = {
       isBad,
+      pressure: state.badStreak >= Default_Bad_Threshold,
       prevCap,
       currentCap: state.currentCap,
       changed: state.currentCap !== prevCap,
       badStreak: state.badStreak,
       goodStreak: state.goodStreak,
+      channels: Snapshot_Channels(),
       signals
     };
+    if (directive.changed) {
+      Hades.W(`调度并发上限调整: (${prevCap} → ${state.currentCap}, 判定 ${isBad ? "压力" : "正常"}, 梯度 ${state.gradient.toFixed(3)}, 连续压力 ${state.badStreak}, 事件循环延迟 p99 ${signals.eldP99Ms}ms, 事件循环利用率 ${signals.eluUtil})`);
+    }
     state.lastSample = directive;
     for (const listener of state.subscribers) {
       try {
@@ -371,10 +446,11 @@ export function CerberusAdaptive(ctx = {}) {
     currentCap: state.currentCap,
     badStreak: state.badStreak,
     goodStreak: state.goodStreak,
-    gradient: state.gradient,
+    gradient: Compute_State_Gradient(),
     shortExecMs: state.shortExecMs,
     longExecMs: state.longExecMs,
     retryAfterUntil: state.retryAfterUntil,
+    channels: Snapshot_Channels(),
     lastSample: state.lastSample
   });
 

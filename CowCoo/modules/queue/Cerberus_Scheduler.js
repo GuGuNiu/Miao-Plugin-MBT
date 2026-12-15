@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 import { Resolve_Hades } from "../infra/Hades.js";
 
@@ -8,6 +9,7 @@ const Channel_Spec_Map = Object.freeze({
   network_media: { cap: 3, weight: 2 },
   network_web: { cap: 6, weight: 3 },
   browser_render: { cap: 2, weight: 2 },
+  browser_fetch: { cap: 2, weight: 2 },
   media_transcode: { cap: 1, weight: 1 },
   disk_io: { cap: 4, weight: 2 },
   llm_agent: { cap: 2, weight: 1 },
@@ -16,6 +18,9 @@ const Channel_Spec_Map = Object.freeze({
 const Channel_Order = Object.keys(Channel_Spec_Map);
 const Default_Global_Cap = 16;
 const Default_Aging_Step_Ms = 15000;
+const Watchdog_Interval_Ms = 10000;
+const Watchdog_Stale_Ms = 30000;
+const Watchdog_Repeat_Ms = 60000;
 
 const Create_Abort_Error = (message, code = "ABORT_ERR") => {
   const err = new Error(message);
@@ -31,6 +36,7 @@ export function CerberusScheduler(ctx = {}) {
     globalCap = Default_Global_Cap,
     agingStepMs = Default_Aging_Step_Ms,
     generationFn = () => 0,
+    channelCapFn = null,
     monoFn = () => performance.now(),
     nowFn = Date.now
   } = ctx;
@@ -55,9 +61,11 @@ export function CerberusScheduler(ctx = {}) {
   let rrCursor = 0;
   let safepointMode = "running";
   const runningMap = new Map();
+  const Watchdog_Reported = new Map();
   const activeOrderingKeys = new Set();
   const waitingUserMap = new Map();
   const executorMap = new Map();
+  const Task_Context = new AsyncLocalStorage();
 
   const Bind_External_Signal = (item) => {
     if (!item.externalSignal) return;
@@ -67,6 +75,7 @@ export function CerberusScheduler(ctx = {}) {
     }
     const onAbort = () => {
       item.controller.abort(item.externalSignal.reason || Create_Abort_Error("任务收到外部取消"));
+      Report_Queue_Abort(item);
       Remove_Queued_Item(item, Create_Abort_Error("任务等待期间已取消"));
     };
     item.onExternalAbort = onAbort;
@@ -94,6 +103,57 @@ export function CerberusScheduler(ctx = {}) {
     item.reject(err);
     return true;
   };
+
+  const Running_Text = () => {
+    const parts = [];
+    for (const [taskId, entry] of runningMap.entries()) {
+      const item = entry.item;
+      const heldMs = Math.max(0, Math.round((Number(monoFn()) || 0) - entry.startedMono));
+      parts.push(`${item.channel}/${item.kind}/${taskId}/${heldMs}ms/gen${item.generation}`);
+    }
+    return parts.length > 0 ? parts.join(", ") : "无";
+  };
+
+  const Queue_Text = () => {
+    const parts = [];
+    for (const ch of channels.values()) {
+      if (ch.queue.length === 0) continue;
+      for (const item of ch.queue) {
+        const waitedMs = Math.max(0, Math.round((Number(monoFn()) || 0) - item.enqueuedMono));
+        parts.push(`${item.channel}/${item.kind}/${item.taskId}/等待${waitedMs}ms`);
+      }
+    }
+    return parts.length > 0 ? parts.join(", ") : "无";
+  };
+
+  const Report_Queue_Abort = (item) => {
+    const reason = item.externalSignal?.reason;
+    const reasonText = reason ? String(reason.message ?? reason) : "无原因";
+    Hades.W(`渲染排队被撤销: [${item.channel}/${item.kind}] (原因 ${reasonText}, 全局上限 ${capGlobal}, 占用中 ${Running_Text()}, 排队中 ${Queue_Text()})`);
+  };
+
+  const Watchdog_Tick = () => {
+    const monoNow = Number(monoFn()) || 0;
+    const renderCh = channels.get("browser_render");
+    const renderQueued = renderCh?.queue ?? [];
+    let oldestWait = 0;
+    for (const item of renderQueued) {
+      oldestWait = Math.max(oldestWait, monoNow - item.enqueuedMono);
+    }
+    if (oldestWait < Watchdog_Stale_Ms) return;
+    const lastAt = Watchdog_Reported.get("render_block") ?? 0;
+    if (monoNow - lastAt < Watchdog_Repeat_Ms) return;
+    Watchdog_Reported.set("render_block", monoNow);
+    const holders = [];
+    for (const [taskId, entry] of runningMap.entries()) {
+      const heldMs = monoNow - entry.startedMono;
+      holders.push(`${entry.item.channel}/${entry.item.kind}/${taskId}/${Math.round(heldMs)}ms/gen${entry.item.generation}`);
+    }
+    Hades.W(`渲染调度被占位阻塞: [${renderQueued.map((item) => `${item.channel}/${item.kind}/${item.taskId}`).join(", ")}] (等待 ${Math.round(oldestWait)}ms, 全局上限 ${capGlobal}, 占用 ${holders.length} 个, 占用中 ${holders.length > 0 ? holders.join(", ") : "无"})`);
+  };
+
+  const Watchdog_Timer = setInterval(Watchdog_Tick, Watchdog_Interval_Ms);
+  Watchdog_Timer.unref?.();
 
   const Effective_Priority = (item, monoNow) => {
     if (item.basePriority <= 1) return item.basePriority;
@@ -176,7 +236,7 @@ export function CerberusScheduler(ctx = {}) {
         if (item.controller.signal.aborted) {
           throw item.controller.signal.reason || Create_Abort_Error("任务执行前已中止");
         }
-        return item.taskFn(taskCtx);
+        return Task_Context.run(item, () => item.taskFn(taskCtx));
       })
       .then((res) => {
         if (waitingUserMap.has(item.taskId)) waitingUserMap.delete(item.taskId);
@@ -246,6 +306,51 @@ export function CerberusScheduler(ctx = {}) {
     const fn = typeof taskFn === "function" ? taskFn : executorMap.get(String(spec.kind ?? ""));
     if (typeof fn !== "function") {
       return { ok: false, reason: "missing_executor", promise: Promise.reject(new Error(`缺少任务执行器: ${spec.kind ?? "unknown"}`)) };
+    }
+    const parent = Task_Context.getStore();
+    if (parent && parent.channel === channel && spec.durable !== true) {
+      const parentSignal = parent.controller.signal;
+      const specSignal = spec.signal ?? null;
+      if (parentSignal.aborted) {
+        const err = parentSignal.reason || Create_Abort_Error("任务执行前已中止");
+        return { ok: false, reason: "aborted", promise: Promise.reject(err) };
+      }
+      if (specSignal?.aborted) {
+        const err = specSignal.reason || Create_Abort_Error("任务提交前已中止");
+        return { ok: false, reason: "aborted", promise: Promise.reject(err) };
+      }
+      const nestedController = new AbortController();
+      const nestedSources = specSignal && specSignal !== parentSignal ? [parentSignal, specSignal] : [parentSignal];
+      const onNestedAbort = (sig) => nestedController.abort(sig.reason || Create_Abort_Error("任务已中止"));
+      const nestedHandlers = [];
+      for (const sig of nestedSources) {
+        if (sig.aborted) {
+          onNestedAbort(sig);
+          break;
+        }
+        const handler = () => onNestedAbort(sig);
+        sig.addEventListener("abort", handler, { once: true });
+        nestedHandlers.push([sig, handler]);
+      }
+      const nestedTaskId = String(spec.taskId ?? "").trim() || parent.taskId;
+      const nestedCtx = {
+        taskId: nestedTaskId,
+        channel,
+        priority: basePriority,
+        fencingToken: 0,
+        signal: nestedController.signal,
+        nested: true,
+        heartbeat: () => ({ ok: true })
+      };
+      const promise = Promise.resolve()
+        .then(() => {
+          if (nestedController.signal.aborted) throw nestedController.signal.reason || Create_Abort_Error("任务执行前已中止");
+          return fn(nestedCtx);
+        })
+        .finally(() => {
+          for (const [sig, handler] of nestedHandlers) sig.removeEventListener("abort", handler);
+        });
+      return { ok: true, taskId: nestedTaskId, channel, priority: basePriority, fencingToken: 0, nested: true, promise };
     }
     const now = Number(nowFn()) || Date.now();
     const taskId = String(spec.taskId ?? "").trim() || `cbs_${now.toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
@@ -351,6 +456,7 @@ export function CerberusScheduler(ctx = {}) {
   };
 
   const Prepare_Safepoint = async (options = {}) => {
+    if (options?.stopWatchdog === true) clearInterval(Watchdog_Timer);
     const timeoutMs = Math.max(50, Number(options.timeoutMs ?? 5000));
     const startMono = Number(monoFn()) || 0;
     safepointMode = "suspending";
@@ -528,7 +634,8 @@ export function CerberusScheduler(ctx = {}) {
   };
 
   const Dispose = async (options = {}) => {
-    const res = await Prepare_Safepoint(options);
+    clearInterval(Watchdog_Timer);
+    const res = await Prepare_Safepoint({ ...options, stopWatchdog: true });
     waitingUserMap.clear();
     return res;
   };
@@ -537,6 +644,10 @@ export function CerberusScheduler(ctx = {}) {
     CerberusAdaptive.Subscribe((directive) => {
       if (directive?.changed) {
         Set_Global_Cap(directive.currentCap);
+      }
+      if (typeof channelCapFn === "function") {
+        const channelCaps = channelCapFn(directive) ?? {};
+        for (const [name, cap] of Object.entries(channelCaps)) Set_Channel_Cap(name, cap);
       }
     });
   }

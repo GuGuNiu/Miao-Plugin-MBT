@@ -1,24 +1,8 @@
 ![](https://files.seeusercontent.com/2026/10/26/1paE/Generated-Image-October-26-2026-.jpg)
 
   
- Yunzai的插件角色面板图资源补充，图库创建于2023年10月目前涵盖了**原神&星铁&绝区零&鸣潮**的面板图资源，图库使用自研工作流二次创作面板图能在减少占用体积的前提下提升相对清晰度，希望能够提供更优质的面板图资源，留学移民可进群交流：<a href="https://qm.qq.com/q/cyXMqRBzY6" target="_blank" style="text-decoration: none;">
-  <button style="
-    padding: 10px 20px;
-    font-size: 16px;
-    font-weight: bold;
-    color: white;
-    background: linear-gradient(to right, #00aaff, #0077ff);
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    transition: background 0.3s ease;
-  " onmouseover="this.style.background='linear-gradient(to right, #0099dd, #0055dd)'"
-     onmouseout="this.style.background='linear-gradient(to right, #00aaff, #0077ff)'">
-    💬 留学移民交流群
-  </button>
-</a>；
-
+ Yunzai的插件角色面板图资源补充，图库创建于2023年10月目前涵盖了**原神&星铁&绝区零&鸣潮**的面板图资源，图库使用自研工作流二次创作面板图能在减少占用体积的前提下提升相对清晰度。
+ 
 ## 内容净化与过滤
 
 > [!WARNING]
@@ -47,7 +31,7 @@
 
 | Mode | 原理 | 特点 |
 | :---: | :--- | :--- |
-| M0 | 不复制文件也不拦截，只开放 HTTP API 供外部请求 [API 文档在此](./CowCoo/docs/api.md) | 可供早柚核心框架、Fork喵喵插件使用，支持无损压缩传输 |
+| M0 | 不复制文件也不拦截，只开放 HTTP API 供外部请求 [API 文档在此](./CowCoo/docs/api.md) | 可供早柚核心框架、二改喵喵插件使用 |
 | M1 | 把图库里的图片复制一份，放进喵喵找图用的文件夹 | 兼容性最好，代价是同一张图存两份占磁盘 |
 | M2 | 只在喵喵找图那一刻，把咕咕牛拼成一份列表递过去相当于一个虚拟图库 | 不占额外磁盘，图库更新后立刻生效 |
 
@@ -62,7 +46,7 @@
 ```
     喵喵要生成立绘 → CharImg.getProfileImgPool(name, isSuper)
        │
-       │  · 模式二下这个函数会被 patchReadChain 包一层：
+       │  · 模式二下这个函数会被 patchReadChain 包一层：*
        │    用 AsyncLocalStorage（ReadCtx）记下 gen 与 mode，
        │    相当于给"这次读取确实来自喵喵的合法链路"留个凭证。
        │
@@ -100,7 +84,7 @@
 
 </details>
 
-### 对社区图库的支持项
+### 社区图库的支持项
 
 使用一键部署命令 `#咕咕牛安装 作者名` 完成自动安装与管理，社区图库会每隔两天自动更新一次，社区图库同样支持挂载 M0、M2 的供图模式。
 
@@ -110,18 +94,6 @@
 | 夜 | [查看仓库](https://github.com/ye3011/normal-character) | 喵喵插件面板图 | 5.5GB + |
 | 阿修 | [查看仓库](https://github.com/AxiuCN/miao-plugin-ProfileImg) | Yunzai 的原神与星铁面板图图库 | 700MB + |
 
-
-## 子模块中心
-
-| 模块 | 说明 |
-| :--- | :--- |
-| 更新接力 | Yunzai的插件更新遭遇网络异常或断流时自动静默接力完成更新 |
-| 通用下载 | 只要是Git协议都可以下载，如果是插件还能自动安装依赖 |
-| 股票大盘 | A股、港股、美股行情查询，支持板块排序、个股周期图、自选清单与大盘推送 |
-| 仓库推送 | 免账户登录的仓库动态信息获取，动态获取的更快 |
-| 全球天气 | 免账户登录的获取全球天气数据 |
-| 视频解析 | 免账户登录，主页、直播、搜索这类页面不解析，B站默认关闭，最轻量 |
-| CowStudio | 内容管理工作站，发送 `#咕咕牛登录`可获取入口 |
 
 ## 图库的安装方式
 
@@ -138,52 +110,17 @@ curl -o "./plugins/example/咕咕牛图库管理器.js" -L "https://cdn.jsdelivr
 
 - **图库使用付费的商业资源严禁用于任何商业用途**，**商业资源**仅用于展示用途且仓库持有者不拥有其版权**后续使用或传播行为与本项目无关**。
 
+## 子模块
+
+| 模块 | 说明 |
+| :--- | :--- |
+| 更新接力 | Yunzai的插件更新遭遇网络异常或断流时自动静默接力完成更新 |
+| 股票大盘 | A股、港股、美股行情查询，支持板块排序、个股周期图、自选清单与大盘推送 |
+| 仓库推送 | 免账户登录的仓库动态信息获取，动态获取的更快 |
+| 全球天气 | 免账户登录的获取全球天气数据 |
+| 视频解析 | 免账户登录，主页、直播、搜索这类页面不解析，B站默认关闭，最轻量 |
+
 ---
-
-## 项目透明墙
-
-> 以下对"数字资产持有者"、"面板图二次创作使用来源“、"数字影像所有者"统称为**原创者**
-
-<table border="1" style="width: 100%; table-layout: fixed;">
-  <tr>
-    <th>模块/功能</th> 
-    <th>具体说明</th>
-  </tr>
-  <tr>
-    <td>远程封禁</td> 
-    <td><strong>远程封禁模块/功能</strong>仅用于保障<strong>“原创者“</strong>的版权追溯，<br>
-    <strong>远程封禁模块/功能</strong>不涉及任何 <strong>后门</strong>，咕咕牛仅作为协助<strong>暂停图像分发</strong>，<br>
-    任何行为应遵循<strong>“原创者“</strong>当地法律，咕咕牛不承担因此产生的任何<strong>法律责任</strong>。</td> 
-  </tr>
-  
-  <tr>
-    <td style="white-space: nowrap;">树复制</td> 
-    <td>以下对该模块/功能简称<strong>"资源同步":</strong> <br>
-     <strong>资源同步模块/功能</strong>仅用于保障<strong>“原创者“</strong>的版权追溯清理遗留在用户本地的图片文件<br>
-  </tr>
-
-</table>
-
-
-## 其它仓库
-
-<div align="center">
-  <a href="https://github.com/GuGuNiu/Miao-Plugin-MBT-2">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=GuGuNiu&repo=Miao-Plugin-MBT-2&theme=default" width="32%" alt="Miao-Plugin-MBT-2" />
-  </a>
-  <a href="https://github.com/GuGuNiu/Miao-Plugin-MBT-3">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=GuGuNiu&repo=Miao-Plugin-MBT-3&theme=default" width="32%" alt="Miao-Plugin-MBT-3" />
-  </a>
-  <a href="https://github.com/GuGuNiu/Miao-Plugin-MBT-4">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=GuGuNiu&repo=Miao-Plugin-MBT-4&theme=default" width="32%" alt="Miao-Plugin-MBT-4" />
-  </a>
-  <a href="https://github.com/Siluluna/Genshin-CR-Repos">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=Siluluna&repo=Genshin-CR-Repos&theme=default" width="32%" alt="Genshin-CR-Repos" />
-  </a>
-  <a href="https://github.com/Siluluna/StarRail-CR-Repos">
-    <img src="https://github-readme-stats.vercel.app/api/pin/?username=Siluluna&repo=StarRail-CR-Repos&theme=default" width="32%" alt="StarRail-CR-Repos" />
-  </a>
-</div>
 
 <p align="center">
   <a href="https://github.com/GuGuNiu/Miao-Plugin-MBT">

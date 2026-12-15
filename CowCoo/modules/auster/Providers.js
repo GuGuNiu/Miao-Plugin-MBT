@@ -11,6 +11,7 @@ import {
   Wind_To_Mps
 } from "./Normalize.js";
 import { Create_Page_Providers } from "./Pages.js";
+import { Parse_Place_Query, Resolve_Country_Spec, isCountryMatch, isValidGeoFeature } from "./GeoLexicon.js";
 
 const Baidu_Search_Url = Unseal_Text(["EbYEpvg5jPo6", "kVSae5fw3QWH", "qYu6u4KhNQ"]);
 const Bing_Cn_Url = Unseal_Text(["MpU8d48RVTsGu", "JO2frfphxhG7I", "jhcKZDBT-kLw"]);
@@ -408,7 +409,8 @@ export function Create_Providers(ctx = {}) {
     if (queryMeta.kind && queryMeta.kind !== "place") return { ok: false, miss: true };
     const query = String(queryMeta.place || queryMeta.query || "").trim();
     if (!query) return { ok: false, miss: true };
-    const searchUrl = Baidu_Search_Url + "?wd=" + encodeURIComponent(query + "天气") + "&ie=utf-8";
+    const searchKeyword = String((queryMeta.qualifier && queryMeta.query) || query).trim();
+    const searchUrl = Baidu_Search_Url + "?wd=" + encodeURIComponent(searchKeyword + "天气") + "&ie=utf-8";
     const timeoutMs = Math.min(cfg.Weather_Request_Timeout_Ms, Math.max(1, remainingMs));
     const ssrRes = await transport.Fetch_Text(searchUrl, {
       timeoutMs,
@@ -446,9 +448,10 @@ export function Create_Providers(ctx = {}) {
   const Query_Bing = async (queryMeta, cfg, signal, remainingMs) => {
     const query = String(queryMeta.place || queryMeta.query || "").trim();
     if (!query) return { ok: false, miss: true };
-    const useCn = !/^[a-zA-Z0-9\s,.-]+$/.test(query);
+    const searchKeyword = String((queryMeta.qualifier && queryMeta.query) || query).trim();
+    const useCn = !/^[a-zA-Z0-9\s,.-]+$/.test(searchKeyword);
     const baseUrl = useCn ? Bing_Cn_Url : Bing_Www_Url;
-    const qParam = useCn ? `${query}天气` : `${query} weather`;
+    const qParam = useCn ? `${searchKeyword}天气` : `${searchKeyword} weather`;
     const searchUrl = `${baseUrl}?q=${encodeURIComponent(qParam)}&setlang=${useCn ? "zh-hans&cc=cn" : "en-us"}`;
     const timeoutMs = Math.min(cfg.Weather_Request_Timeout_Ms, Math.max(1, remainingMs));
     const ssrRes = await transport.Fetch_Text(searchUrl, {
@@ -495,88 +498,142 @@ export function Create_Providers(ctx = {}) {
 
   const Geocode_Place = async (query, cfg, signal, remainingMs) => {
     const deadlineAt = Date.now() + Math.max(0, Number(remainingMs) || 0);
-    const raw = String(query || "").trim();
+    const parsed = Parse_Place_Query(query);
+    const raw = parsed.raw;
     if (!raw) return { resolved: false, candidates: [] };
-    let targetName = raw;
-    const fetchGeo = async (name) => {
-      if (Date.now() >= deadlineAt) return [];
-      const url = `${OpenMeteo_Geo_Url}?name=${encodeURIComponent(name)}&count=5&language=zh&format=json`;
+    let targetName = parsed.place || raw;
+    let countryCode = parsed.countryCode || "";
+    let hint = parsed.qualifier || "";
+    let cityFilter = "";
+    let qualifierTokens = [...(parsed.adminTokens || [])];
+    const englishPlace = parsed.englishPlace || "";
+    const displayName = parsed.displayName || "";
+
+    const fetchGeo = async (name, cc = "") => {
+      if (Date.now() >= deadlineAt || !name) return [];
+      const countryParam = cc ? `&countryCode=${encodeURIComponent(cc)}` : "";
+      const url = `${OpenMeteo_Geo_Url}?name=${encodeURIComponent(name)}&count=10&language=zh${countryParam}&format=json`;
       const res = await transport.Fetch_Json(url, {
         timeoutMs: Math.min(cfg.Weather_Request_Timeout_Ms, Math.max(1, deadlineAt - Date.now())),
         maxBodyBytes: 512 * 1024,
         signal
       });
       if (res.waf?.blocked) throw Object.assign(new Error("地理编码受限"), { waf: res.waf, status: res.status });
-      return Deduplicate_Geo_Candidates(res.data?.results || []);
+      return Deduplicate_Geo_Candidates(res.data?.results || []).filter(isValidGeoFeature);
     };
-    let candidates = await fetchGeo(raw);
-    let hint = "";
-    let cityFilter = "";
-    let qualifierTokens = [];
-    if (!candidates.length) {
-      const prefixMatch = /^(中国|美国|加拿大|日本|韩国|英国|法国|德国|澳大利亚)\s*(.+)$/.exec(raw);
-      if (prefixMatch) {
-        hint = prefixMatch[1];
-        const rest = prefixMatch[2].trim();
-        targetName = rest;
-        candidates = await fetchGeo(rest);
-        if (!candidates.length && rest.endsWith("市") && rest.length >= 3) {
-          cityFilter = rest;
-          candidates = await fetchGeo(rest.slice(0, -1));
-        }
-      } else if (raw.endsWith("市") && raw.length >= 3) {
-        cityFilter = raw;
-        targetName = raw.slice(0, -1);
-        candidates = await fetchGeo(targetName);
-      } else if (/\s+/.test(raw)) {
-        const parts = raw.split(/\s+/).filter(Boolean);
-        if (parts.length >= 2) {
-          hint = parts[0];
-          targetName = parts.slice(1).join(" ");
-          candidates = await fetchGeo(targetName);
+
+    const filterCandidates = (list) => {
+      let filtered = [...list];
+      if (countryCode || hint) {
+        filtered = filtered.filter((candidate) => (countryCode ? isCountryMatch(candidate, countryCode, hint) : isGeoQualifierMatch(candidate, [hint])));
+      }
+      if (qualifierTokens.length) {
+        filtered = filtered.filter((candidate) => isGeoQualifierMatch(candidate, qualifierTokens));
+      }
+      if (cityFilter) {
+        const stem = cityFilter.replace(/市$/, "");
+        const narrowedCity = filtered.filter((candidate) =>
+          [candidate.admin1, candidate.admin2, candidate.name].some((field) => field && (field === cityFilter || field.includes(cityFilter) || field === stem))
+        );
+        if (narrowedCity.length > 0) filtered = narrowedCity;
+      }
+      return filtered;
+    };
+
+    let candidates = [];
+    if (raw === targetName && !englishPlace) {
+      candidates = filterCandidates(await fetchGeo(raw, countryCode));
+    } else if (raw !== targetName) {
+      const directRaw = filterCandidates(await fetchGeo(raw, countryCode));
+      if (directRaw.length) {
+        candidates = directRaw;
+      } else {
+        candidates = filterCandidates(await fetchGeo(targetName, countryCode));
+        if (!candidates.length && targetName.endsWith("市") && targetName.length >= 3) {
+          cityFilter = targetName;
+          targetName = targetName.slice(0, -1);
+          candidates = filterCandidates(await fetchGeo(targetName, countryCode));
         }
       }
     }
-    if (!candidates.length) {
+
+    if (!candidates.length && englishPlace) {
+      candidates = filterCandidates(await fetchGeo(englishPlace, countryCode));
+      if (candidates.length) targetName = englishPlace;
+    }
+
+    if (!candidates.length && !countryCode && !hint && raw.endsWith("市") && raw.length >= 3) {
+      cityFilter = raw;
+      targetName = raw.slice(0, -1);
+      candidates = filterCandidates(await fetchGeo(targetName, ""));
+    }
+
+    if (!candidates.length && !countryCode && !hint && /\s+/.test(raw)) {
+      const parts = raw.split(/\s+/).filter(Boolean);
+      if (parts.length >= 2) {
+        const countrySpec = Resolve_Country_Spec(parts[0]);
+        if (countrySpec) {
+          countryCode = countrySpec.code;
+          hint = countrySpec.zhName;
+        } else {
+          hint = parts[0];
+        }
+        targetName = parts.slice(1).join(" ");
+        candidates = filterCandidates(await fetchGeo(targetName, countryCode));
+      }
+    }
+
+    if (!candidates.length && !countryCode && !hint) {
       const splits = Build_Qualifier_Splits(raw).slice(0, Geo_Split_Attempt_Max);
       for (const split of splits) {
-        const tokens = Split_Qualifier_Tokens(split.qualifier);
-        if (!tokens.length) continue;
-        const fetched = await fetchGeo(split.place);
+        const countrySpec = Resolve_Country_Spec(split.qualifier);
+        const tokens = countrySpec ? [] : Split_Qualifier_Tokens(split.qualifier);
+        if (!countrySpec && !tokens.length) continue;
+        const fetched = await fetchGeo(split.place, countrySpec?.code || "");
         if (!fetched.length) continue;
-        const matched = fetched.filter((candidate) => isGeoQualifierMatch(candidate, tokens));
+        const matched = fetched.filter((candidate) => (countrySpec ? isCountryMatch(candidate, countrySpec.code, countrySpec.zhName) : isGeoQualifierMatch(candidate, tokens)));
         if (!matched.length) continue;
         candidates = matched;
         targetName = split.place;
-        qualifierTokens = tokens;
+        if (countrySpec) {
+          countryCode = countrySpec.code;
+          hint = countrySpec.zhName;
+        } else {
+          qualifierTokens = tokens;
+        }
         break;
       }
     }
-    if (hint && candidates.length > 1) {
-      const narrowed = candidates.filter((candidate) => isGeoQualifierMatch(candidate, [hint]));
-      if (narrowed.length > 0) candidates = narrowed;
-    }
-    if (cityFilter && candidates.length > 1) {
-      const narrowedCity = candidates.filter((c) => c.admin1 === cityFilter || c.admin1.includes(cityFilter));
-      if (narrowedCity.length > 0) candidates = narrowedCity;
-    }
-    if (qualifierTokens.length && candidates.length > 1) {
-      const narrowedQualifier = candidates.filter((candidate) => isGeoQualifierMatch(candidate, qualifierTokens));
-      if (narrowedQualifier.length > 0) candidates = narrowedQualifier;
-    }
+
+    candidates = filterCandidates(candidates);
     if (candidates.length > 1) {
       const expected = targetName.trim().toLowerCase();
-      const exactName = candidates.filter((candidate) => String(candidate.name || "").trim().toLowerCase() === expected);
-      if (exactName.length === 1) candidates = exactName;
+      const expectedDisplay = displayName.trim().toLowerCase();
+      const exactName = candidates.filter((candidate) => {
+        const name = String(candidate.name || "").trim().toLowerCase();
+        return name === expected || (expectedDisplay && name === expectedDisplay);
+      });
+      if (exactName.length > 0 && exactName.length < candidates.length) candidates = exactName;
     }
-    if (!candidates.length) return { resolved: false, candidates: [] };
-    if (candidates.length === 1) return { resolved: true, candidate: candidates[0], candidates };
+
+    if (!candidates.length) {
+      return { resolved: false, reason: countryCode || hint || qualifierTokens.length ? "qualifier_mismatch" : "not_found", candidates: [] };
+    }
+    const formatCandidate = (candidate) => {
+      if (!displayName) return candidate;
+      const candName = String(candidate.name || "").trim().toLowerCase();
+      const sameEn = englishPlace && candName === englishPlace.toLowerCase();
+      if (!sameEn && candName !== displayName.toLowerCase()) return candidate;
+      const admin1Clean = String(candidate.admin1 || "").trim().toLowerCase() === englishPlace.toLowerCase() ? "" : candidate.admin1;
+      return { ...candidate, name: displayName, admin1: admin1Clean };
+    };
+    if (candidates.length === 1) return { resolved: true, candidate: formatCandidate(candidates[0]), candidates: candidates.map(formatCandidate) };
     const ranked = Rank_Geo_Candidates(candidates);
     if (cfg?.Weather_Geo_Auto_Resolve !== false) {
       const dominant = Pick_Dominant_Geo_Candidate(ranked);
-      if (dominant) return { resolved: true, candidate: dominant, candidates };
+      if (dominant) return { resolved: true, candidate: formatCandidate(dominant), candidates: ranked.map(formatCandidate) };
     }
-    return { resolved: false, ambiguous: true, candidates: ranked.slice(0, 5) };
+    return { resolved: false, ambiguous: true, candidates: ranked.slice(0, 5).map(formatCandidate) };
   };
 
   const Query_OpenMeteo = async (queryMeta, cfg, signal, remainingMs) => {
@@ -621,7 +678,7 @@ export function Create_Providers(ctx = {}) {
       ? `${queryMeta.lat.toFixed(4)},${queryMeta.lon.toFixed(4)}`
       : queryMeta.geoCandidate
         ? `${queryMeta.geoCandidate.lat.toFixed(4)},${queryMeta.geoCandidate.lon.toFixed(4)}`
-        : queryMeta.place || queryMeta.icao || queryMeta.query;
+        : queryMeta.englishPlace || (queryMeta.qualifier && queryMeta.query) || queryMeta.place || queryMeta.icao || queryMeta.query;
     if (!target) return { ok: false, miss: true };
     const bases = [Wttr_In_Url, Wttr_Is_Url];
     let lastFail = { ok: false, miss: true };

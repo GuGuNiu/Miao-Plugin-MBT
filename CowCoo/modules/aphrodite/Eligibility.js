@@ -192,7 +192,7 @@ export async function Resolve_Ouo_Shortlink(ouoUrl, { Morpheus, Hades, timeoutMs
         await new Promise((resolve) => setTimeout(resolve, clicked ? 1600 : 1200));
       }
       return { ok: false, url: page.url(), reason: "短链挑战等待超时" };
-    }, Hades);
+    }, Hades, { deadlineMs: timeoutMs + 5000 });
   } catch (err) {
     return { ok: false, url: "", reason: err?.message || "短链跳转没有完成" };
   }

@@ -5,13 +5,16 @@ import { Create_Providers } from "./Providers.js";
 import { Create_Pool } from "./Pool.js";
 import { Render_Weather_Card } from "./WeatherRender.js";
 import { Auster_Intent_Spec } from "./IntentSpec.js";
+import { Format_Region_Blocked_Copy, Match_Blocked_Region, Resolve_Region_Capital } from "./GeoLexicon.js";
 
-const Query_Cmd_Pat = /^#(.+?)天气$/;
+const Query_Cmd_Pat = /^#(?:(.+?)天气|([1-5]))$/;
 const Candidate_Ttl_Ms = 5 * 60 * 1000;
+const Candidate_Max_Entries = 512;
 const Long_Query_Copy = "地名太长了，最多 128 个字符，简短点再发吧。";
 const Bad_Coords_Copy = "经纬度格式不对，要按「经度,纬度」写（例如 #-79.3832,43.6532天气），经度 -180 到 180，纬度 -90 到 90。";
 const Fail_Copy = "这次没取到天气，稍后再发一次。";
-const Candidate_Expire_Copy = "这个地点选择已失效，请重新发送 #地名天气。";
+const Candidate_Expire_Copy = "这个地点选择已经超时了，重新发一次 #地名天气 就行。";
+const No_Candidate_Copy = "这里没有等你选的地点，先发 #地名天气 查一个，再按提示回复 #1 到 #5 就行。";
 const Intent_Place_Max = 32;
 
 const Source_Kind_Copy = {
@@ -50,9 +53,9 @@ export function Format_Ambiguous_Reply(query, candidates = []) {
   const shown = candidates.slice(0, 5).map((item, index) => {
     const detail = [item.country, item.admin1, item.name].filter(Boolean).join(" ");
     const zone = item.timezone ? `（${item.timezone}）` : "";
-    return `${index + 1}. ${detail}${zone}`;
+    return `#${index + 1} ${detail}${zone}`;
   });
-  return `找到几个 ${query}，请在 5 分钟内回复 #序号天气 选择：\n${shown.join("\n")}`;
+  return `找到几个${query}，5 分钟内回复 #1 这样的序号就能选（超时自动取消）：\n${shown.join("\n")}`;
 }
 
 export function Auster(ctx = {}) {
@@ -104,6 +107,22 @@ export function Auster(ctx = {}) {
     return { ...rendered, delivered: delivered !== false, fallback: delivered === false ? "text" : "" };
   };
 
+  const Reply_Region_Capital = async (e, region, generation = currentGen) => {
+    const entry = Match_Blocked_Region(region?.name) ?? region ?? {};
+    const capital = Resolve_Region_Capital(entry);
+    if (!capital) {
+      await Reply_Text(e, Format_Region_Blocked_Copy(entry), generation);
+      return { ok: false, reason: "region_unresolved" };
+    }
+    const result = await Query_Weather(capital, { fields: "forecast" });
+    if (disposed || generation !== currentGen) return { ok: false, reason: "stale_generation" };
+    if (!result?.ok || !result.data) {
+      await Reply_Text(e, Fail_Copy, generation);
+      return { ok: false, reason: "region_query_failed" };
+    }
+    return Reply_Image(e, result.data, generation);
+  };
+
   const Query_Weather = async (rawPlace, opts = {}) => {
     const generation = currentGen;
     const cfg = Cfg();
@@ -132,6 +151,13 @@ export function Auster(ctx = {}) {
   };
 
   let cachedAgent = null;
+  let cachedAgentVersion = null;
+
+  const Current_Agent_Version = () => {
+    const snap = HotModule?.snapshot?.()?.agents;
+    if (!snap) return null;
+    return `${snap.gen ?? 0}:${snap.moiraiGen ?? 0}:${snap.reloadSeq ?? 0}:${snap.path ?? ""}`;
+  };
 
   const Resolve_Agent = async () => {
     if (typeof ctx.AgentSource === "function") {
@@ -142,14 +168,23 @@ export function Auster(ctx = {}) {
       }
     }
     if (!HotModule?.load) return null;
-    if (cachedAgent) return cachedAgent;
+    const version = Current_Agent_Version();
+    if (cachedAgent && version && version === cachedAgentVersion) return cachedAgent;
     try {
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
-      if (typeof factory !== "function") return null;
-      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus });
+      if (typeof factory !== "function") {
+        cachedAgent = null;
+        cachedAgentVersion = null;
+        return null;
+      }
+      cachedAgent?.dispose?.();
+      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
+      cachedAgentVersion = Current_Agent_Version() || version;
       return cachedAgent;
     } catch {
+      cachedAgent = null;
+      cachedAgentVersion = null;
       return null;
     }
   };
@@ -166,10 +201,22 @@ export function Auster(ctx = {}) {
         context: { candidates }
       });
       const data = res?.ok ? res.data : null;
-      if (!data || data.intent === "none" || !data.qualifier || !data.place) return null;
-      const rewritten = `${data.qualifier}${data.place}`;
-      if (rewritten === text) return null;
-      return { place: rewritten, qualifier: data.qualifier, target: data.place };
+      if (!data || data.intent === "none" || !data.place) return null;
+      if (data.adminType === "province" && data.confidence >= 0.85) {
+        return {
+          provinceBlocked: true,
+          region: { name: data.place || text, kindLabel: "省级或州级行政区", examples: [] }
+        };
+      }
+      const hasExpansion = Boolean(data.englishPlace || data.countryCode || data.qualifier);
+      if (!hasExpansion) return null;
+      return {
+        query: text,
+        place: data.place,
+        qualifier: data.qualifier || "",
+        englishPlace: data.englishPlace || "",
+        countryCode: data.countryCode || ""
+      };
     } catch (error) {
       Hades?.E?.("地名语义拆解失败:", error);
       return null;
@@ -192,16 +239,34 @@ export function Auster(ctx = {}) {
 
   const Candidate_Key = (e) => [e?.group_id || "private", e?.user_id ?? e?.sender?.user_id ?? "unknown"].join(":");
 
-  const Resolve_Candidate = (e, place) => {
+  const Save_Candidates = (e, candidates = []) => {
+    const now = nowFn();
+    for (const [existingKey, entry] of candidateMap.entries()) {
+      if (!entry || now - entry.createdAt > Candidate_Ttl_Ms) candidateMap.delete(existingKey);
+    }
+    while (candidateMap.size >= Candidate_Max_Entries) {
+      const oldest = candidateMap.keys().next().value;
+      if (oldest === undefined) break;
+      candidateMap.delete(oldest);
+    }
+    candidateMap.set(Candidate_Key(e), { candidates: candidates.slice(0, 5), createdAt: now });
+  };
+
+  const Resolve_Candidate = (e, place, { silentWhenMissing = false } = {}) => {
     if (!/^[1-5]$/.test(place)) return { place, candidate: null };
     const key = Candidate_Key(e);
     const pending = candidateMap.get(key);
-    if (!pending || nowFn() - pending.createdAt > Candidate_Ttl_Ms) {
+    if (!pending) {
+      return silentWhenMissing ? { place, candidate: null, passThrough: true } : { place, candidate: null, expired: true };
+    }
+    if (nowFn() - pending.createdAt > Candidate_Ttl_Ms) {
       candidateMap.delete(key);
       return { place, candidate: null, expired: true };
     }
     const candidate = pending.candidates[Number(place) - 1];
-    if (!candidate) return { place, candidate: null, expired: true };
+    if (!candidate) {
+      return { place, candidate: null, outOfRange: true, maxIndex: pending.candidates.length };
+    }
     candidateMap.delete(key);
     if (!Number.isFinite(candidate.lat) || !Number.isFinite(candidate.lon)) return { place, candidate: null, expired: true };
     return { place: `${candidate.lon},${candidate.lat}`, candidate };
@@ -291,13 +356,22 @@ export function Auster(ctx = {}) {
       const msg = String(e?.msg ?? "").trim();
       const match = Query_Cmd_Pat.exec(msg);
       if (!match) return false;
-      const rawPlace = String(match[1] ?? "").trim();
+      const isDirectIndex = Boolean(match[2]);
+      const rawPlace = String(match[1] ?? match[2] ?? "").trim();
       if (!rawPlace) return false;
       if (rawPlace.length > 128) {
         await Reply_Text(e, Long_Query_Copy, generation);
         return true;
       }
-      const selected = Resolve_Candidate(e, rawPlace);
+      const selected = Resolve_Candidate(e, rawPlace, { silentWhenMissing: isDirectIndex });
+      if (selected.passThrough) {
+        await Reply_Text(e, No_Candidate_Copy, generation);
+        return true;
+      }
+      if (selected.outOfRange) {
+        await Reply_Text(e, `可选序号是 1 到 ${selected.maxIndex}，发 #1 到 #${selected.maxIndex} 就行。`, generation);
+        return true;
+      }
       if (selected.expired) {
         await Reply_Text(e, Candidate_Expire_Copy, generation);
         return true;
@@ -307,15 +381,36 @@ export function Auster(ctx = {}) {
       }
       let res = await Query_Weather(selected.place, { fields: "forecast" });
       if (disposed || generation !== currentGen || res.reason === "stale_generation") return true;
+      if (res.reason === "province_not_allowed") {
+        await Reply_Region_Capital(e, res.region, generation);
+        return true;
+      }
       let ambiguousQuery = rawPlace;
-      if (cfg.Weather_Intent_Assist && !res.ok && !selected.candidate && (res.ambiguous || res.reason === "all_failed" || res.reason === "no_provider")) {
+      if (cfg.Weather_Intent_Assist && !res.ok && !selected.candidate && (res.ambiguous || res.geoMiss || res.reason === "not_found" || res.reason === "qualifier_mismatch")) {
         const assisted = await Resolve_Qualified_Place(rawPlace, res.candidates ?? []);
+        if (assisted?.provinceBlocked && !disposed && generation === currentGen) {
+          await Reply_Region_Capital(e, assisted.region, generation);
+          return true;
+        }
         if (assisted && !disposed && generation === currentGen) {
-          const retry = await Query_Weather(assisted.place, { fields: "forecast" });
+          const retry = await Query_Weather(
+            {
+              query: assisted.query,
+              place: assisted.place,
+              englishPlace: assisted.englishPlace,
+              qualifier: assisted.qualifier,
+              countryCode: assisted.countryCode
+            },
+            { fields: "forecast" }
+          );
           if (disposed || generation !== currentGen || retry.reason === "stale_generation") return true;
+          if (retry.reason === "province_not_allowed") {
+            await Reply_Region_Capital(e, retry.region, generation);
+            return true;
+          }
           if (retry.ok || retry.ambiguous) {
             res = retry;
-            ambiguousQuery = assisted.place;
+            ambiguousQuery = assisted.qualifier ? `${assisted.qualifier}${assisted.place}` : assisted.place;
           }
         }
       }
@@ -338,7 +433,7 @@ export function Auster(ctx = {}) {
         return true;
       }
       if (res.ambiguous && Array.isArray(res.candidates)) {
-        candidateMap.set(Candidate_Key(e), { candidates: res.candidates.slice(0, 5), createdAt: nowFn() });
+        Save_Candidates(e, res.candidates);
         await Reply_Text(e, Format_Ambiguous_Reply(ambiguousQuery, res.candidates), generation);
         return true;
       }

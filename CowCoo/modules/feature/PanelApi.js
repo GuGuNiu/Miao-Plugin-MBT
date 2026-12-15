@@ -581,6 +581,25 @@ export function PanelApi(ctx = {}) {
   };
 
   const endpointMap = {
+    "/diag": () => {
+      const provider = typeof ctx.DiagSource === "function" ? ctx.DiagSource() : null;
+      const source = provider ?? {};
+      return {
+        status: 200,
+        payload: {
+          success: true,
+          data: {
+            capturedAt: Date.now(),
+            renderer: source.renderer ?? null,
+            pool: source.pool ?? null,
+            scheduler: source.scheduler ?? null,
+            adaptive: source.adaptive ?? null,
+            memory: source.memory ?? null,
+            traces: Array.isArray(source.traces) ? source.traces : []
+          }
+        }
+      };
+    },
     "/health": () => {
       const mode = PanelSource()?.snapshot?.()?.mode ?? "M0";
       const cfg = ApiConfig();
@@ -658,7 +677,7 @@ export function PanelApi(ctx = {}) {
     const subRoute = at >= 0 ? target.slice(at + Prefix.length) : target;
     const clean = subRoute.split("?")[0].replace(/\/+$/, "") || "/";
     const endpoint = Object.prototype.hasOwnProperty.call(endpointMap, clean) ? endpointMap[clean] : null;
-    if (!endpoint) return { status: 404, payload: { success: false, error: "没有「" + clean + "」这个接口，可用接口有 /health、/games、/chars、/random、/image" } };
+    if (!endpoint) return { status: 404, payload: { success: false, error: "没有「" + clean + "」这个接口，可用接口有 /diag、/health、/games、/chars、/random、/image" } };
     try {
       return await endpoint({ rawQuery, headers });
     } catch (err) {
@@ -981,7 +1000,7 @@ export function PanelApi(ctx = {}) {
     served: state.served,
     startedAt: state.startedAt,
     catalog: catalog().length,
-    endpoints: ["/health", "/games", "/chars", "/random", "/image"]
+    endpoints: ["/diag", "/health", "/games", "/chars", "/random", "/image"]
   });
 
   const PanelApiSource = { start, stop, dispose, terminate: dispose, sync, settle, follow: followOnce, settingsStatus, digestLine, route, dispatch: route, snapshot, pick, overview, chars, catalog, compressPayload, jsonOf };

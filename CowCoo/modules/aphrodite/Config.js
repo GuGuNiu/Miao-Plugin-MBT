@@ -50,7 +50,10 @@ const Sealed_Vocabulary = {
     ["3Xq_KHh-XD", "Jrxxq5JPc"]
   ],
   protagonistKeywords: [],
-  tagKeywords: [["5EP", "1ig"]]
+  tagKeywords: [
+    ["5EP", "1ig"],
+    ["Xfq5d0_W", "ZKJ42jlu", "m6MVc8s"]
+  ]
 };
 
 export const Aphrodite_Site_Config = {

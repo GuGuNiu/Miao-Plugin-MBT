@@ -170,6 +170,7 @@ const Stealth_Accept = {
 const Stealth_Names = ["chrome", "chrome-mac", "edge", "firefox", "safari"];
 const Accept_Encoding = typeof zlib.createZstdDecompress === "function" ? "gzip, deflate, br, zstd" : "gzip, deflate, br";
 const Fatal_Codes = new Set([
+  "E_Http_Aborted",
   "E_Http_Target_Refused",
   "E_Http_Protocol_Refused",
   "E_Http_Url_Invalid",
@@ -276,14 +277,14 @@ const Collect_Body_Limit = (stream, maxBodyBytes, asBuffer = false, headers = nu
     };
     const onEnd = () => {
       ended = true;
-      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Premature_Close", "响应流在未完整接收前结束，已终止本次请求"));
       finish();
     };
     const onError = (err) => fail(err);
-    const onAborted = () => fail(Build_Limit_Error("E_Http_Aborted", "响应传输中断，已终止本次请求"));
+    const onAborted = () => fail(Build_Limit_Error("E_Http_Premature_Close", "响应传输中断，已终止本次请求"));
     const onClose = () => {
       if (settled) return;
-      if (!ended || stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应连接提前关闭，已终止本次请求"));
+      if (!ended || stream.complete === false) fail(Build_Limit_Error("E_Http_Premature_Close", "响应连接提前关闭，已终止本次请求"));
       else finish();
     };
     stream.on("data", onData);
@@ -339,19 +340,19 @@ const Collect_Decoded = (stream, decoder, maxBodyBytes, asBuffer, headers) => {
       chunks.push(chunk);
     };
     const onDecoderEnd = () => {
-      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+      if (stream.complete === false) return fail(Build_Limit_Error("E_Http_Premature_Close", "响应流在未完整接收前结束，已终止本次请求"));
       finish();
     };
     const onDecoderError = (err) => fail(Build_Limit_Error("E_Http_Decompress_Failed", `响应解压没有完成: ${err.message}`));
     const onStreamEnd = () => {
       resEnded = true;
-      if (stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应流在未完整接收前结束，已终止本次请求"));
+      if (stream.complete === false) fail(Build_Limit_Error("E_Http_Premature_Close", "响应流在未完整接收前结束，已终止本次请求"));
     };
     const onStreamError = (err) => fail(err);
-    const onStreamAborted = () => fail(Build_Limit_Error("E_Http_Aborted", "响应传输中断，已终止本次请求"));
+    const onStreamAborted = () => fail(Build_Limit_Error("E_Http_Premature_Close", "响应传输中断，已终止本次请求"));
     const onStreamClose = () => {
       if (settled) return;
-      if (!resEnded || stream.complete === false) fail(Build_Limit_Error("E_Http_Aborted", "响应连接提前关闭，已终止本次请求"));
+      if (!resEnded || stream.complete === false) fail(Build_Limit_Error("E_Http_Premature_Close", "响应连接提前关闭，已终止本次请求"));
     };
     decoder.on("data", onDecoderData);
     decoder.on("end", onDecoderEnd);
@@ -451,18 +452,25 @@ const Build_Err = (code, message) => {
   return err;
 };
 
-const Error_Code_Of = (err) => {
+const Error_Code_Of = (err, externalAbort = false) => {
+  let cur = err;
+  for (let depth = 0; cur && depth < 6; depth += 1) {
+    const code = String(cur?.code || "");
+    if (code.startsWith("E_Http_")) return code;
+    if (cur?.name === "TimeoutError") return "E_Http_Total_Timeout";
+    cur = cur?.cause;
+  }
+  if (err?.name === "AbortError" || err?.code === "ABORT_ERR") {
+    return externalAbort ? "E_Http_Aborted" : "E_Http_Network";
+  }
   const code = String(err?.code || "");
-  if (code.startsWith("E_Http_")) return code;
-  if (err?.name === "AbortError") return "E_Http_Aborted";
-  if (err?.name === "TimeoutError") return "E_Http_Total_Timeout";
-  if (code === "ENOTFOUND") return "E_Http_Dns";
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "E_Http_Dns";
   if (code === "CERT_HAS_EXPIRED" || code.startsWith("CERT_") || code.startsWith("ERR_TLS") || code === "EPROTO" || code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE") return "E_Http_Tls";
   return "E_Http_Network";
 };
 
-const From_Error = (err, phase) => {
-  const code = Error_Code_Of(err);
+const From_Error = (err, phase, externalAbort = false) => {
+  const code = Error_Code_Of(err, externalAbort);
   return {
     success: false,
     status: 0,
@@ -475,15 +483,63 @@ const From_Error = (err, phase) => {
   };
 };
 
-const isNoProxy = (hostname) => {
-  const val = process.env.NO_PROXY || process.env.no_proxy || "";
-  if (!val) return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
-  if (val === "*") return true;
-  const list = val.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean).map((entry) => entry.split(":")[0]);
-  const hn = String(hostname || "").toLowerCase();
+const Is_External_Abort = (opts) => Boolean(opts?.extSignal?.aborted || opts?.opSignal?.aborted);
+
+const Await_With_Signal = async (promise, signal = null, buildErr = null) => {
+  if (signal?.aborted) throw signal.reason || (buildErr ? buildErr() : Build_Err("E_Http_Aborted", "请求已取消"));
+  if (!signal) return promise;
+  let onAbort = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        onAbort = () => reject(signal.reason || (buildErr ? buildErr() : Build_Err("E_Http_Aborted", "请求已取消")));
+        signal.addEventListener("abort", onAbort, { once: true });
+      })
+    ]);
+  } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
+};
+
+const isNoProxy = (hostname, extraNoProxy = "") => {
+  const combined = [process.env.NO_PROXY || process.env.no_proxy || "", String(extraNoProxy || "")].filter(Boolean).join(",");
+  const hn = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!hn) return false;
-  if (hn === "localhost" || hn === "127.0.0.1" || hn === "::1") return true;
-  return list.some((entry) => (entry.startsWith(".") ? hn.endsWith(entry) : hn === entry));
+  if (hn === "localhost" || hn === "127.0.0.1" || hn === "::1" || hn === "host.docker.internal") return true;
+  if (!combined) return false;
+  const entries = combined
+    .split(/[,;\s]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  for (const rawEntry of entries) {
+    if (rawEntry === "*") return true;
+    if (rawEntry === "<local>") {
+      if (!hn.includes(".")) return true;
+      continue;
+    }
+    let hostPattern = rawEntry;
+    if (hostPattern.startsWith("[")) {
+      const endBracket = hostPattern.indexOf("]");
+      if (endBracket > 0) hostPattern = hostPattern.slice(1, endBracket);
+    } else if (!net.isIP(hostPattern)) {
+      hostPattern = hostPattern.replace(/:\d+$/, "");
+    }
+    hostPattern = hostPattern.replace(/\.$/, "");
+    if (!hostPattern) continue;
+    if (hostPattern.startsWith("*.")) {
+      const domain = hostPattern.slice(2);
+      if (domain && (hn === domain || hn.endsWith(`.${domain}`))) return true;
+      continue;
+    }
+    if (hostPattern.startsWith(".")) {
+      const domain = hostPattern.slice(1);
+      if (domain && (hn === domain || hn.endsWith(hostPattern))) return true;
+      continue;
+    }
+    if (hn === hostPattern || (!net.isIP(hostPattern) && hn.endsWith(`.${hostPattern}`))) return true;
+  }
+  return false;
 };
 
 const Tunnel_Watch = (raw, tlsSocket, opts) => {
@@ -553,29 +609,42 @@ export function HermesClient(ctx = {}) {
     return blockV6;
   };
 
-  const isBlockedAddress = (address) => {
+  const isFakeIpV4 = (address) => {
+    const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(address || ""));
+    if (!v4) return false;
+    return Number(v4[1]) === 198 && (Number(v4[2]) === 18 || Number(v4[2]) === 19);
+  };
+
+  const isBlockedAddress = (address, allowFakeIp = false) => {
     const raw = String(address || "").replace(/^\[|\]$/g, "");
     const mapped = raw.match(/^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i);
-    if (mapped) return isBlockedAddress(mapped[1]);
+    if (mapped) return isBlockedAddress(mapped[1], allowFakeIp);
     const version = net.isIP(raw);
     if (version === 0) return true;
+    if (allowFakeIp && version === 4 && isFakeIpV4(raw)) return false;
     const list = version === 4 ? V4_List() : V6_List();
     return list.check(raw, version === 4 ? "ipv4" : "ipv6");
   };
 
-  const Lookup_Pinned = async (hostname) => {
+  const Lookup_Pinned = async (hostname, signal = null) => {
     const key = String(hostname || "").toLowerCase();
+    const allowFakeIp = net.isIP(key.replace(/^\[|\]$/g, "")) === 0;
     const now = Date.now();
     const cached = dnsCache.get(key);
     let list = cached && now - cached.at < Dns_Ttl ? cached.list : null;
     if (!list) {
       try {
-        list = await dns.promises.lookup(key, { all: true, verbatim: true });
+        list = await Await_With_Signal(
+          dns.promises.lookup(key, { all: true, verbatim: true }),
+          signal,
+          () => Build_Err("E_Http_Aborted", "请求已取消")
+        );
       } catch (err) {
+        if (String(err?.code || "").startsWith("E_Http_") || err?.name === "AbortError" || err?.name === "TimeoutError") throw err;
         throw Build_Limit_Error("E_Http_Dns", `域名 ${hostname} 无法解析: ${err.code || err.message}`);
       }
       if (!list || list.length === 0) throw Build_Limit_Error("E_Http_Dns", `域名 ${hostname} 无法解析`);
-      const blocked = list.find((item) => isBlockedAddress(item.address));
+      const blocked = list.find((item) => isBlockedAddress(item.address, allowFakeIp));
       if (blocked) throw Build_Limit_Error("E_Http_Target_Refused", `域名 ${hostname} 解析到本机或内网地址(${blocked.address})，已拒绝访问`);
       dnsCache.set(key, { list, at: now });
     }
@@ -843,30 +912,37 @@ export function HermesClient(ctx = {}) {
     return null;
   };
 
-  const Resolve_Route = async (target, opts, isGitcode) => {
-    const noProxy = isNoProxy(target.hostname);
+  const Resolve_Route = async (target, opts, isGitcode, budgetSignal = null) => {
     const family = Number(opts.family) > 0 ? Number(opts.family) : 0;
     const slot = Math.floor(Date.now() / Profile_Ttl);
     const profile = opts.profile && Tls_Profiles[opts.profile] ? opts.profile : Profile_Names[(Host_Hash(target.hostname) + slot) % Profile_Names.length];
     const direct = { useProxy: false, proxy: null, family, profile };
     if (opts.proxy && opts.proxy.host && Number.isFinite(Number(opts.proxy.port))) {
+      const noProxy = isNoProxy(target.hostname, opts.proxy.noProxy || "");
       if (!noProxy || opts.forceProxy) return { useProxy: true, proxy: Proxy_Entry(opts.proxy), family, profile };
       return direct;
     }
     if (opts.skipRoute || opts.skipSense || opts.skipProxy) return direct;
     if (isGitcode && !opts.forceProxy) return direct;
     const env = typeof ctx.getCachedEnv === "function" ? ctx.getCachedEnv() : null;
-    const sense = typeof ctx.getSenseSnapshot === "function" ? await ctx.getSenseSnapshot(env) : null;
+    const sense =
+      typeof ctx.getSenseSnapshot === "function"
+        ? await Await_With_Signal(ctx.getSenseSnapshot(env, { blocking: false, signal: budgetSignal }), budgetSignal)
+        : null;
     const mode = sense?.mode;
     let finalFamily = family;
     if (mode === Proteus?.State?.V6_TURBO) finalFamily = 6;
-    const sysProxy = typeof ctx.getSystemProxy === "function" ? await ctx.getSystemProxy() : null;
+    const sysProxy =
+      typeof ctx.getSystemProxy === "function"
+        ? await Await_With_Signal(ctx.getSystemProxy({ signal: budgetSignal }), budgetSignal)
+        : null;
+    const noProxy = isNoProxy(target.hostname, sysProxy?.noProxy || "");
     const entry = Proxy_Entry(sysProxy, sense?.vector?.proxyContext || null);
     if (entry && mode !== Proteus?.State?.AIRLOCK && !noProxy) return { useProxy: true, proxy: entry, family: finalFamily, profile };
     return { useProxy: false, proxy: null, family: finalFamily, profile };
   };
 
-  const Build_Headers = async (target, opts, profile = "") => {
+  const Build_Headers = async (target, opts, profile = "", budgetSignal = null) => {
     const headers = {};
     if (opts.stealth) Object.assign(headers, buildStealthHeaders(target.href, opts));
     const setHeaderCI = (name, value) => {
@@ -880,7 +956,7 @@ export function HermesClient(ctx = {}) {
     const isHeaderSet = (name) => Object.keys(headers).some((key) => key.toLowerCase() === name);
     if (!isHeaderSet("host")) headers.Host = target.host;
     if (!isHeaderSet("user-agent") && !opts.skipUAPool) {
-      const ua = await Pick_Ua(Profile_Platform[profile] || "");
+      const ua = await Await_With_Signal(Pick_Ua(Profile_Platform[profile] || ""), budgetSignal);
       if (ua) headers["User-Agent"] = ua;
     }
     if (!isHeaderSet("cookie") && opts.cookieJar) {
@@ -1289,7 +1365,7 @@ export function HermesClient(ctx = {}) {
           status: res.statusCode
         });
         if (!req.destroyed) req.destroy();
-        finish(From_Error(err, "body"));
+        finish(From_Error(err, "body", Is_External_Abort(opts)));
       });
   };
 
@@ -1477,23 +1553,69 @@ export function HermesClient(ctx = {}) {
       const headers = { ...opts.headers, Host: target.host };
       if (proxy?.auth) headers["Proxy-Authorization"] = `Basic ${Buffer.from(String(proxy.auth)).toString("base64")}`;
       let settled = false;
+      let req = null;
+      let connectTimer = null;
+      let headerTimer = null;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        if (connectTimer) clearTimeout(connectTimer);
+        if (headerTimer) clearTimeout(headerTimer);
+        if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
         timings.total = Math.round(performance.now() - started);
         if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
       };
-      const req = http.request({ host: proxy.host, port: proxy.port, method: opts.method, timeout: opts.idleTimeout, headers, path: url, family: opts.family, signal: opts.signal }, (res) => {
+      const onAbort = () => {
+        const err = opts.signal?.reason instanceof Error ? opts.signal.reason : Build_Err("E_Http_Aborted", "请求已取消");
+        if (req && !req.destroyed) req.destroy(err);
+        else finish(From_Error(err, "abort", Is_External_Abort(opts)));
+      };
+      const proxyFamily = net.isIP(String(proxy.host || "").replace(/^\[|\]$/g, "")) || undefined;
+      req = http.request({ host: proxy.host, port: proxy.port, method: opts.method, timeout: opts.idleTimeout, headers, path: url, family: proxyFamily, signal: opts.signal }, (res) => {
         timings.firstByte = Math.round(performance.now() - started);
+        if (headerTimer) {
+          clearTimeout(headerTimer);
+          headerTimer = null;
+        }
         if (res.statusCode === 407) {
           res.resume();
           return finish(Build_Fail("E_Http_Proxy_Auth", "代理要账号密码，看看代理账号和密码填得对不对", "connect", false));
         }
         return Dispatch_Response(res, url, opts, redirects, finish, req);
       });
-      req.on("error", (err) => finish(From_Error(err, "connect")));
+      req.on("socket", (socket) => {
+        if (socket.connecting) {
+          connectTimer = setTimeout(() => {
+            req.destroy(Build_Err("E_Http_Connect_Timeout", "代理没连上，看看代理设置对不对"));
+          }, opts.connectTimeout);
+          connectTimer.unref?.();
+          const clearConnect = () => {
+            if (connectTimer) {
+              clearTimeout(connectTimer);
+              connectTimer = null;
+            }
+          };
+          socket.once("connect", () => {
+            timings.connect = Math.round(performance.now() - started);
+            clearConnect();
+          });
+          socket.once("close", clearConnect);
+        }
+      });
+      req.on("error", (err) => finish(From_Error(err, "connect", Is_External_Abort(opts))));
       req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
+      if (opts.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      opts.signal?.addEventListener("abort", onAbort, { once: true });
+      if (!opts.streamRaw) {
+        headerTimer = setTimeout(() => {
+          req.destroy(Build_Err("E_Http_Header_Timeout", `目标在 ${Math.min(opts.headerTimeout, opts.timeout)}ms 内没有返回响应头`));
+        }, Math.min(opts.headerTimeout, opts.timeout));
+        headerTimer.unref?.();
+      }
       Write_Request_Body(req, opts, Host_Key(url));
     });
 
@@ -1504,12 +1626,29 @@ export function HermesClient(ctx = {}) {
       const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
       const targetPort = target.port ? Number(target.port) : 443;
       let settled = false;
+      let activeSocket = null;
+      let activeTls = null;
+      let activeReq = null;
+      let headerTimer = null;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        if (headerTimer) clearTimeout(headerTimer);
+        if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
         timings.total = Math.round(performance.now() - started);
         if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
+      };
+      const destroyActive = (err) => {
+        if (activeReq && !activeReq.destroyed) activeReq.destroy(err);
+        if (activeTls && !activeTls.destroyed) activeTls.destroy();
+        if (activeSocket && !activeSocket.destroyed) activeSocket.destroy();
+      };
+      const onAbort = () => {
+        const err = opts.signal?.reason instanceof Error ? opts.signal.reason : Build_Err("E_Http_Aborted", "请求已取消");
+        destroyActive(err);
+        if (connectReq && !connectReq.destroyed) connectReq.destroy(err);
+        finish(From_Error(err, "abort", Is_External_Abort(opts)));
       };
       const connectHeaders = { Host: `${target.hostname}:${targetPort}`, Connection: "keep-alive", "Proxy-Connection": "keep-alive" };
       if (proxy?.auth) connectHeaders["Proxy-Authorization"] = `Basic ${Buffer.from(String(proxy.auth)).toString("base64")}`;
@@ -1523,6 +1662,7 @@ export function HermesClient(ctx = {}) {
         signal: opts.signal
       });
       connectReq.on("connect", (res, socket) => {
+        activeSocket = socket;
         timings.connect = Math.round(performance.now() - started);
         if (res.statusCode === 407) {
           socket.destroy();
@@ -1532,13 +1672,18 @@ export function HermesClient(ctx = {}) {
           socket.destroy();
           return finish(Build_Fail("E_Http_Proxy_Tunnel", `代理隧道建立失败(状态 ${res.statusCode})`, "connect", true));
         }
+        if (opts.signal?.aborted) {
+          socket.destroy();
+          return finish(From_Error(opts.signal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort", Is_External_Abort(opts)));
+        }
         const tlsSocket = tls.connect({ socket, servername: target.hostname, ...(opts.tls || {}) });
+        activeTls = tlsSocket;
         Tunnel_Watch(socket, tlsSocket, opts);
         socket.resume();
         tlsSocket.once("secureConnect", () => {
           timings.tls = Math.round(performance.now() - started);
         });
-        tlsSocket.once("error", (err) => finish(From_Error(err, "tls")));
+        tlsSocket.once("error", (err) => finish(From_Error(err, "tls", Is_External_Abort(opts))));
         const req = https.request(
           {
             host: target.hostname,
@@ -1553,16 +1698,35 @@ export function HermesClient(ctx = {}) {
           },
           (res2) => {
             timings.firstByte = Math.round(performance.now() - started);
+            if (headerTimer) {
+              clearTimeout(headerTimer);
+              headerTimer = null;
+            }
             return Dispatch_Response(res2, url, opts, redirects, finish, req);
           }
         );
-        req.on("error", (err) => finish(From_Error(err, "connect")));
+        activeReq = req;
+        req.on("error", (err) => finish(From_Error(err, "connect", Is_External_Abort(opts))));
         req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
-        if (opts.signal?.aborted) return finish(From_Error(Build_Err("E_Http_Aborted", "请求已取消"), "abort"));
+        if (opts.signal?.aborted) {
+          onAbort();
+          return;
+        }
+        if (!opts.streamRaw) {
+          headerTimer = setTimeout(() => {
+            req.destroy(Build_Err("E_Http_Header_Timeout", `目标在 ${Math.min(opts.headerTimeout, opts.timeout)}ms 内没有返回响应头`));
+          }, Math.min(opts.headerTimeout, opts.timeout));
+          headerTimer.unref?.();
+        }
         Write_Request_Body(req, opts, Host_Key(url));
       });
-      connectReq.on("error", (err) => finish(From_Error(err, "connect")));
+      connectReq.on("error", (err) => finish(From_Error(err, "connect", Is_External_Abort(opts))));
       connectReq.on("timeout", () => connectReq.destroy(Build_Err("E_Http_Connect_Timeout", "代理没连上，看看代理设置对不对")));
+      if (opts.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      opts.signal?.addEventListener("abort", onAbort, { once: true });
       connectReq.end();
     });
 
@@ -1571,27 +1735,47 @@ export function HermesClient(ctx = {}) {
       const started = performance.now();
       const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
       let settled = false;
+      let activeRaw = null;
+      let activeTls = null;
+      let activeReq = null;
+      let headerTimer = null;
       const finish = (value) => {
         if (settled) return;
         settled = true;
+        if (headerTimer) clearTimeout(headerTimer);
+        if (opts.signal) opts.signal.removeEventListener("abort", onAbort);
         timings.total = Math.round(performance.now() - started);
         if (value && typeof value === "object") value.timings = { ...timings };
         resolve(value);
       };
+      const onAbort = () => {
+        const err = opts.signal?.reason instanceof Error ? opts.signal.reason : Build_Err("E_Http_Aborted", "请求已取消");
+        if (activeReq && !activeReq.destroyed) activeReq.destroy(err);
+        if (activeTls && !activeTls.destroyed) activeTls.destroy();
+        if (activeRaw && !activeRaw.destroyed) activeRaw.destroy();
+        finish(From_Error(err, "abort", Is_External_Abort(opts)));
+      };
+      if (opts.signal?.aborted) {
+        onAbort();
+        return;
+      }
+      opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
         const target = new URL(url);
         const port = target.port ? Number(target.port) : isHttp ? 80 : 443;
         const rawSocket = await Socks_Connect(target.hostname, port, proxy, opts.connectTimeout, opts.signal, opts.max_handshake_bytes);
+        activeRaw = rawSocket;
         timings.connect = Math.round(performance.now() - started);
         let connSocket = rawSocket;
         if (!isHttp) {
           const tlsSocket = tls.connect({ socket: rawSocket, servername: target.hostname, ...(opts.tls || {}) });
+          activeTls = tlsSocket;
           Tunnel_Watch(rawSocket, tlsSocket, opts);
           rawSocket.resume();
           tlsSocket.once("secureConnect", () => {
             timings.tls = Math.round(performance.now() - started);
           });
-          tlsSocket.once("error", (err) => finish(From_Error(err, "tls")));
+          tlsSocket.once("error", (err) => finish(From_Error(err, "tls", Is_External_Abort(opts))));
           connSocket = tlsSocket;
         }
         const lib = isHttp ? http : https;
@@ -1609,14 +1793,29 @@ export function HermesClient(ctx = {}) {
           },
           (res) => {
             timings.firstByte = Math.round(performance.now() - started);
+            if (headerTimer) {
+              clearTimeout(headerTimer);
+              headerTimer = null;
+            }
             return Dispatch_Response(res, url, opts, redirects, finish, req);
           }
         );
-        req.on("error", (err) => finish(From_Error(err, "connect")));
+        activeReq = req;
+        req.on("error", (err) => finish(From_Error(err, "connect", Is_External_Abort(opts))));
         req.on("timeout", () => req.destroy(Build_Err("E_Http_Idle_Timeout", "代理连接长时间没有新数据，已终止")));
+        if (opts.signal?.aborted) {
+          onAbort();
+          return;
+        }
+        if (!opts.streamRaw) {
+          headerTimer = setTimeout(() => {
+            req.destroy(Build_Err("E_Http_Header_Timeout", `目标在 ${Math.min(opts.headerTimeout, opts.timeout)}ms 内没有返回响应头`));
+          }, Math.min(opts.headerTimeout, opts.timeout));
+          headerTimer.unref?.();
+        }
         Write_Request_Body(req, opts, Host_Key(url));
       } catch (err) {
-        finish(From_Error(err, "connect"));
+        finish(From_Error(err, "connect", Is_External_Abort(opts)));
       }
     });
 
@@ -1659,7 +1858,7 @@ export function HermesClient(ctx = {}) {
               ? reason
               : Build_Err("E_Http_Aborted", "请求已取消");
         if (req && !req.destroyed) req.destroy(err);
-        else finish(From_Error(err, "abort"));
+        else finish(From_Error(err, "abort", Is_External_Abort(opts)));
       };
 
       req = lib.request(
@@ -1721,9 +1920,9 @@ export function HermesClient(ctx = {}) {
       req.setTimeout(opts.idleTimeout, () => {
         req.destroy(Build_Err("E_Http_Idle_Timeout", `响应传输超过 ${Math.round(opts.idleTimeout / 1000)}s 没有新数据，已终止`));
       });
-      req.on("error", (err) => finish(From_Error(err, "connect")));
+      req.on("error", (err) => finish(From_Error(err, "connect", Is_External_Abort(opts))));
 
-      if (opts.signal?.aborted) return finish(From_Error(Build_Err("E_Http_Aborted", "请求已取消"), "abort"));
+      if (opts.signal?.aborted) return finish(From_Error(opts.signal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort", Is_External_Abort(opts)));
       opts.signal?.addEventListener("abort", onAbort, { once: true });
 
       headerTimer = setTimeout(() => {
@@ -1755,19 +1954,23 @@ export function HermesClient(ctx = {}) {
         controller.abort(Build_Err("E_Http_Total_Timeout", `本次请求总耗时超过 ${Math.round(opts.timeout / 1000)}s，已终止`));
       }, opts.timeout);
       timer.unref?.();
-      signals.push(AbortSignal.timeout(opts.timeout));
     }
     if (opts.signal) signals.push(opts.signal);
     if (opts.opSignal) signals.push(opts.opSignal);
     const budgetSignal = AbortSignal.any(signals);
+    const extSignal = opts.signal || null;
     try {
-      const lookup = opts.allowPrivate ? null : await Lookup_Pinned(target.hostname);
-      const route = await Resolve_Route(target, opts, isGitcode);
-      const headers = await Build_Headers(target, opts, route.profile);
+      const route = await Resolve_Route(target, opts, isGitcode, budgetSignal);
+      if (budgetSignal.aborted) {
+        return From_Error(budgetSignal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort", Boolean(extSignal?.aborted || opts.opSignal?.aborted));
+      }
+      const lookup = route.useProxy || opts.allowPrivate ? null : await Lookup_Pinned(target.hostname, budgetSignal);
+      const headers = await Build_Headers(target, opts, route.profile, budgetSignal);
       const sendOpts = {
         ...opts,
         headers,
         signal: budgetSignal,
+        extSignal,
         family: route.family,
         lookup,
         tls: Tls_Profiles[route.profile] || Tls_Profiles.native
@@ -1776,7 +1979,7 @@ export function HermesClient(ctx = {}) {
       sendOpts.agent = opts.agent || Acquire_Agent(isHttp, route.profile);
       return await Send_Direct(url, target, sendOpts, redirects, isGitcode);
     } catch (err) {
-      return From_Error(err, "connect");
+      return From_Error(err, "connect", Boolean(extSignal?.aborted || opts.opSignal?.aborted));
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -1804,7 +2007,7 @@ export function HermesClient(ctx = {}) {
     let attempt = 0;
     let result = null;
     while (attempt < maxAttempts) {
-      if (sleepSignal?.aborted) return From_Error(sleepSignal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort");
+      if (sleepSignal?.aborted) return From_Error(sleepSignal.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort", true);
       if (isBreakerBlocked(host)) {
         const open = Build_Fail("E_Http_Breaker_Open", `${host} 连续失败，先暂停访问，30s 后再放一个请求试试`, "breaker", false);
         open.attempts = attempt;
@@ -1817,13 +2020,14 @@ export function HermesClient(ctx = {}) {
       const ok = Boolean(result.success) && !retriableStatus;
       Host_Note(host, ok, result);
       if (ok || attempt >= maxAttempts) return result;
+      if (!result.success && result.error?.retriable === false) return result;
       const isReplayable = opts.retryOnPost || opts.method === "GET" || opts.method === "HEAD" || opts.method === "OPTIONS";
       if (!isReplayable || !Budget_Take(host)) return result;
       Host_State(host).retries += 1;
       const retryAfterMs = Parse_Retry_After_Ms(result?.headers?.["retry-after"], nowMs());
       const delayMs = retryAfterMs > 0 ? retryAfterMs : Math.round(Math.random() * Math.min(Backoff_Cap, Backoff_Base * 2 ** (attempt - 1)));
       const waited = await Sleep_Abortable(delayMs, sleepSignal);
-      if (!waited) return From_Error(sleepSignal?.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort");
+      if (!waited) return From_Error(sleepSignal?.reason || Build_Err("E_Http_Aborted", "请求已取消"), "abort", true);
     }
     return result;
   };
@@ -1867,6 +2071,7 @@ export function HermesClient(ctx = {}) {
       direction,
       opSignal: internal?.signal || null,
       holdGate: Boolean(internal?.holdGate),
+      skipGate: Boolean(options.skipGate),
       timeout,
       retries,
       method: String(options.method || "GET").toUpperCase(),
@@ -1909,6 +2114,7 @@ export function HermesClient(ctx = {}) {
       allowPrivate: Boolean(opts.allowPrivate),
       allowDowngrade: Boolean(opts.allowDowngrade),
       forceProxy: Boolean(opts.forceProxy),
+      skipGate: Boolean(opts.skipGate),
       skipRoute: Boolean(opts.skipRoute),
       skipSense: Boolean(opts.skipSense),
       skipProxy: Boolean(opts.skipProxy),
@@ -1943,10 +2149,31 @@ export function HermesClient(ctx = {}) {
       let opEntry = null;
       let gateHandedOff = false;
       try {
-        if (!opts.holdGate && redirects === 0) {
-          const gateSignal = opts.opSignal && opts.signal ? AbortSignal.any([opts.opSignal, opts.signal]) : opts.signal || opts.opSignal || null;
-          gate = await Acquire_Host_Gate(host, opts.direction, gateSignal);
-          if (!gate.acquired) return gate.error;
+        if (!opts.holdGate && !opts.skipGate && redirects === 0) {
+          const gateCtrl = new AbortController();
+          const gateSignals = [gateCtrl.signal];
+          let gateTimer = null;
+          if (!opts.streamRaw && opts.timeout > 0) {
+            gateTimer = setTimeout(() => {
+              gateCtrl.abort(Build_Err("E_Http_Total_Timeout", `排队等待超过 ${Math.round(opts.timeout / 1000)}s，已终止`));
+            }, opts.timeout);
+            gateTimer.unref?.();
+          }
+          if (opts.opSignal) gateSignals.push(opts.opSignal);
+          if (opts.signal) gateSignals.push(opts.signal);
+          const gateSignal = AbortSignal.any(gateSignals);
+          try {
+            gate = await Acquire_Host_Gate(host, opts.direction, gateSignal);
+          } finally {
+            if (gateTimer) clearTimeout(gateTimer);
+          }
+          if (!gate.acquired) {
+            const errObj = gate.error;
+            if (!errObj?.error?.code?.startsWith("E_Http_") && !opts.signal?.aborted && !opts.opSignal?.aborted && gateCtrl.signal.aborted) {
+              return From_Error(gateCtrl.signal.reason, "queue", false);
+            }
+            return errObj;
+          }
         }
         if (opCtrl) {
           let settleOp;

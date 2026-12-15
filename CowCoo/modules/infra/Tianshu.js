@@ -1,5 +1,33 @@
 import path from "node:path";
+import fsPromises from "node:fs/promises";
 import { Resolve_Hades } from "./Hades.js";
+
+const Default_Repo_Stats_TTL_Ms = 21600000;
+
+export const Parse_Stats_Cache = (text, options = {}) => {
+  const { nowMs = Date.now(), ttlMs = Default_Repo_Stats_TTL_Ms } = options;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(String(text ?? ""));
+  } catch {
+    parsed = null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, fresh: false, stats: {}, robotSize: null, reason: "无法解析" };
+  const stats = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (key === "lastUpdated" || key === "robotSize") continue;
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    stats[key] = value;
+  }
+  const robotRaw = parsed.robotSize;
+  const robotSize = robotRaw && typeof robotRaw === "object" && Number(robotRaw.size) > 0 ? { size: Number(robotRaw.size), at: Number(robotRaw.at) || 0 } : null;
+  const rawUpdated = parsed.lastUpdated;
+  const parsedUpdated = typeof rawUpdated === "number" ? rawUpdated : Date.parse(String(rawUpdated ?? ""));
+  const lastUpdated = Number.isFinite(parsedUpdated) ? parsedUpdated : 0;
+  const fresh = lastUpdated > 0 && nowMs - lastUpdated <= Math.max(0, Number(ttlMs) || 0);
+  const ok = Object.keys(stats).length > 0 || robotSize !== null;
+  return { ok, fresh, stats, robotSize, reason: ok ? (fresh ? "正常" : "过期") : "无有效条目" };
+};
 
 const Endpoint_Key_Bytes = Buffer.from("CwClp#7vN4qR9!xM2zL8pT", "utf8")
 const Endpoint_Magic_Mask = 0xa7
@@ -66,7 +94,7 @@ function Unseal_Endpoint_Text(sealed) {
 const Github_Host = Unseal_Endpoint_Text(["I4TD78cr", "Fwpd-MrH"])
 
 export function Tianshu(ctx = {}) {
-  const { MiaoPluginMBT, Nomos, Ananke, DFC, Valid_Tags, toPosix, toFileUrl, getCore, HotModule } = ctx;
+  const { MiaoPluginMBT, Nomos, Ananke, DFC, Valid_Tags, toPosix, toFileUrl, getCore, HotModule, getCreFace } = ctx;
 
   class Tianshu {
     static async NormalizeName(inputName, options = {}) {
@@ -142,15 +170,34 @@ export function Tianshu(ctx = {}) {
       return cnt;
     }
 
+    static _dpBufA = new Float64Array(64);
+    static _dpBufB = new Float64Array(64);
+    static _blkBuf = new Uint16Array(64);
+
+    static _ensureBuf(n) {
+      if (this._dpBufA.length < n) {
+        const size = Math.max(n, this._dpBufA.length * 2);
+        this._dpBufA = new Float64Array(size);
+        this._dpBufB = new Float64Array(size);
+        this._blkBuf = new Uint16Array(size);
+      }
+    }
+
     static _blkHit(a, b) {
       if (!a || !b) return 0;
-      const dp = Array(b.length + 1).fill(0);
+      const al = a.length;
+      const bl = b.length;
+      this._ensureBuf(bl + 1);
+      const dp = this._blkBuf;
+      dp.fill(0, 0, bl + 1);
       let best = 0;
-      for (let i = 1; i <= a.length; i++) {
-        for (let j = b.length; j >= 1; j--) {
-          if (a[i - 1] === b[j - 1]) {
-            dp[j] = dp[j - 1] + 1;
-            if (dp[j] > best) best = dp[j];
+      for (let i = 1; i <= al; i++) {
+        const ca = a.charCodeAt(i - 1);
+        for (let j = bl; j >= 1; j--) {
+          if (ca === b.charCodeAt(j - 1)) {
+            const v = dp[j - 1] + 1;
+            dp[j] = v;
+            if (v > best) best = v;
           } else {
             dp[j] = 0;
           }
@@ -163,25 +210,38 @@ export function Tianshu(ctx = {}) {
       const al = a.length;
       const bl = b.length;
       if (!al || !bl) return Math.max(al, bl) * 3.2;
-      let prev = Array(bl + 1).fill(0);
-      let curr = Array(bl + 1).fill(0);
+      this._ensureBuf(bl + 1);
+      let prev = this._dpBufA;
+      let curr = this._dpBufB;
       for (let j = 0; j <= bl; j++) prev[j] = j * 2.8;
+      const jHd = bl >= 2 ? 2 : bl;
+      const jTl = bl - 1;
       for (let i = 1; i <= al; i++) {
         curr[0] = i * 2.8;
+        const rowHd = i <= 2;
+        const rowTl = i >= al - 1;
+        const ca = a.charCodeAt(i - 1);
+        let left = curr[0];
+        let diag = prev[0];
         for (let j = 1; j <= bl; j++) {
-          const hd = i <= 2 || j <= 2 ? 1.4 : 1;
-          const tl = i >= al - 1 || j >= bl - 1 ? 1.15 : 1;
-          const wt = hd * tl;
-          const same = a[i - 1] === b[j - 1];
-          const sub = same ? 0 : 3.6 * wt;
-          curr[j] = Math.min(prev[j] + 2.7 * wt, curr[j - 1] + 2.7 * wt, prev[j - 1] + sub);
+          const wt = (rowHd || j <= jHd ? 1.4 : 1) * (rowTl || j >= jTl ? 1.15 : 1);
+          const up = prev[j];
+          const ins = 2.7 * wt;
+          const sub = ca === b.charCodeAt(j - 1) ? diag : diag + 3.6 * wt;
+          let v = up + ins;
+          const v2 = left + ins;
+          if (v2 < v) v = v2;
+          if (sub < v) v = sub;
+          curr[j] = v;
+          left = v;
+          diag = up;
         }
-        [prev, curr] = [curr, prev];
+        const tmp = prev; prev = curr; curr = tmp;
       }
       return prev[bl];
     }
 
-    static _calcSc(q, t) {
+    static _calcSc(q, t, skipAtOrBelow = -Infinity, skipBelow = -Infinity) {
       if (!q || !t) return 0;
       if (q === t) return 999;
       const minLen = Math.min(q.length, t.length);
@@ -190,26 +250,31 @@ export function Tianshu(ctx = {}) {
 
       let sc = 0;
       const gap = maxLen - minLen;
-      if (t.includes(q) || q.includes(t)) sc += 54 - gap * 4;
+      const tHasQ = t.includes(q);
+      const qHasT = q.includes(t);
+      if (tHasQ || qHasT) sc += 54 - gap * 4;
       if (t.startsWith(q) || q.startsWith(t)) sc += 22;
       if (t.endsWith(q) || q.endsWith(t)) sc += 12;
       if (q[0] === t[0]) sc += 9;
       if (q[q.length - 1] === t[t.length - 1]) sc += 6;
+      if (gap > 2) sc -= gap * 4;
+      if (minLen <= 2 && q[0] !== t[0]) sc -= 24;
+      if (!tHasQ && qHasT && t.length < q.length) sc -= (q.length - t.length) * 60;
 
       const seq = Math.max(this._seqHit(q, t), this._seqHit(t, q));
-      const blk = this._blkHit(q, t);
       sc += Math.floor((seq / minLen) * 20);
+
+      const dpCap = Math.max(0, 92 - (gap * 2.7 * 8) / Math.max(1, maxLen));
+      let ub = sc + 28 + dpCap;
+      if (ub <= skipAtOrBelow || ub < skipBelow) return -Infinity;
+
+      const blk = this._blkHit(q, t);
       sc += Math.floor((blk / minLen) * 28);
+      ub = sc + dpCap;
+      if (ub <= skipAtOrBelow || ub < skipBelow) return -Infinity;
 
       const dp = this._dpCost(q, t);
       sc += Math.max(0, 92 - (dp * 8) / Math.max(1, maxLen));
-
-      if (gap > 2) sc -= gap * 4;
-      if (minLen <= 2 && q[0] !== t[0]) sc -= 24;
-
-      if (t.includes(q) === false && q.includes(t) && t.length < q.length) {
-        sc -= (q.length - t.length) * 60;
-      }
       return sc;
     }
 
@@ -221,15 +286,31 @@ export function Tianshu(ctx = {}) {
       return 93;
     }
 
+    static _pickCache = new Map();
+    static _pickCacheMax = 500;
+
     static _pickNm(q, gkList) {
+      const ck = q + "\u0001" + gkList.join(",");
+      if (this._pickCache.has(ck)) return this._pickCache.get(ck);
+      const res = this._pickNmRaw(q, gkList);
+      if (this._pickCache.size >= this._pickCacheMax) {
+        this._pickCache.delete(this._pickCache.keys().next().value);
+      }
+      this._pickCache.set(ck, res);
+      return res;
+    }
+
+    static _pickNmRaw(q, gkList) {
       let best = null;
+      const minSc = this._minSc(q);
       for (const gk of gkList) {
         const rows = this._aliasGameList.get(gk) || [];
         for (const row of rows) {
           let top = 0;
           for (const term of row.terms) {
             if (term === q) return { mn: row.mn, sc: 999, gk };
-            const sc = this._calcSc(q, term);
+            const floor = best && best.sc > top ? best.sc : top;
+            const sc = this._calcSc(q, term, floor, minSc);
             if (sc > top) top = sc;
           }
           if (!best || top > best.sc) best = { mn: row.mn, sc: top, gk };
@@ -369,7 +450,7 @@ export function Tianshu(ctx = {}) {
               }
             }
           }
-          rows.push({ mn: mainName, terms: allTerms });
+          rows.push({ mn: mainName, terms: [...new Set(allTerms)] });
           for (const term of allTerms) {
             em.has(term) || em.set(term, mainName);
             exact.has(term) || exact.set(term, mainName);
@@ -387,6 +468,7 @@ export function Tianshu(ctx = {}) {
       this._aliasReverseIndex = new Map();
       this._aliasGameIndex = new Map();
       this._aliasGameList = new Map();
+      this._pickCache.clear();
     }
 
     static ResetIndexes() {
@@ -432,7 +514,9 @@ export function Tianshu(ctx = {}) {
       return null;
     }
 
-    static async UpdateStats(logger = getCore()) {
+    static async UpdateStats(logger = getCore(), options = {}) {
+      const { signal = null } = options;
+      if (signal?.aborted) return;
       const Hades = Resolve_Hades(ctx, logger ?? getCore());
       const context = await Nomos.getContext();
       const config = await Ananke.loadingConfig(MiaoPluginMBT.Paths.ConfigFilePath, MiaoPluginMBT.MBTConfig);
@@ -443,15 +527,22 @@ export function Tianshu(ctx = {}) {
       if (scanRepos.length > 0) {
         try {
           const worker = await HotModule.load("harma", { dirNames: Nomos.DirNames });
-          scanResults = await worker.run("SCAN_STATS", { repos: scanRepos, _dirNames: Nomos.DirNames });
+          scanResults = await worker.run("SCAN_STATS", { repos: scanRepos, _dirNames: Nomos.DirNames }, { signal });
         } catch (err) {
+          if (signal?.aborted || err?.cancelled === true) return;
           Hades.E("仓库统计扫描失败:", err);
         }
       }
-      const measureTargets = repos.filter((r) => r.path).flatMap((repo) => [{ key: `repo:${repo.num}`, dir: repo.path }, { key: `git:${repo.num}`, dir: repo.gitPath }]);
-      const measureResults = measureTargets.length > 0 ? await MiaoPluginMBT.MeasureDirs(measureTargets, logger).catch(() => ({})) : {};
+      if (signal?.aborted) return;
+      const repoMeasureTargets = repos.filter((r) => r.path).flatMap((repo) => [{ key: `repo:${repo.num}`, dir: repo.path }, { key: `git:${repo.num}`, dir: repo.gitPath }]);
+      const measureTargets = [...repoMeasureTargets, { key: "yz", dir: MiaoPluginMBT.Paths.YzPath }];
+      const measureResults = await MiaoPluginMBT.MeasureDirs(measureTargets, logger, { signal }).catch(() => ({}));
+      if (signal?.aborted) return;
+      const robotSize = Number(measureResults?.yz?.size) || 0;
+      const robotAt = Date.now();
       const results = await Promise.all(
         repos.map(async (repo) => {
+          if (signal?.aborted) return [repo.num, {}];
           if (!repo.path) return [repo.num, {}];
           const gitStatus = await Nomos.getRepoStatus(repo.path);
           let fsCounts = { roles: 0, images: 0 };
@@ -477,13 +568,26 @@ export function Tianshu(ctx = {}) {
           ];
         })
       );
+      if (signal?.aborted) return;
 
       const statsCache = {
         lastUpdated: timestamp,
+        ...(robotSize > 0 ? { robotSize: { size: robotSize, at: robotAt } } : {}),
         ...Object.fromEntries(results)
       };
       await Ananke.writeText(MiaoPluginMBT.Paths.RTCPath, JSON.stringify(statsCache, null, 2)).catch((err) => Hades.E("索引写入仓库统计缓存失败:", err));
-      MiaoPluginMBT.RefreshRobotSize(logger).catch(() => {});
+      MiaoPluginMBT.SetRobotSize?.(robotSize, robotAt);
+    }
+
+    static async ReadStats(options = {}) {
+      const { nowMs = Date.now(), ttlMs = Number(DFC?.Repo_Stats_TTL) || Default_Repo_Stats_TTL_Ms } = options;
+      const raw = await fsPromises.readFile(MiaoPluginMBT.Paths.RTCPath, "utf8").catch(() => "");
+      return Parse_Stats_Cache(raw, { nowMs, ttlMs });
+    }
+
+    static async ReadRobotSize(options = {}) {
+      const parsed = await Tianshu.ReadStats(options);
+      return parsed?.robotSize ?? null;
     }
 
     static GetStrategy(gameKey) {
@@ -535,8 +639,9 @@ export function Tianshu(ctx = {}) {
           }
         },
         resolveIcon: async (charName) => {
-          if (gameKey === "gs" || gameKey === "sr") return CreFaceMod.ResolveFace(gameKey, charName);
-          if (gameKey === "waves") return CreFaceMod.ResolveWavesFace(charName);
+          const CreFaceMod = getCreFace?.();
+          if (gameKey === "gs" || gameKey === "sr") return CreFaceMod?.ResolveFace(gameKey, charName);
+          if (gameKey === "waves") return CreFaceMod?.ResolveWavesFace(charName);
           return null;
         },
         resolveBanner: async (elemKey) => {
@@ -683,4 +788,4 @@ export function Tianshu(ctx = {}) {
   return Tianshu;
 }
 
-export default { Tianshu };
+export default { Tianshu, Parse_Stats_Cache };

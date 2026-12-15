@@ -292,7 +292,7 @@ export function ProviderPool(Hades) {
 
   function register(spec) {
     const api = spec.api?.url_encrypted ? { ...spec.api, url: Provider_Unseal_Text(spec.api.url_encrypted) } : spec.api;
-    _providers.push({ ...spec, api, provider: Provider_Map[spec.name] });
+    _providers.push({ ...spec, api, provider: spec.provider ?? Provider_Map[spec.name] });
     if (!_health.has(spec.name)) {
       _health.set(spec.name, {
         failures: 0,
@@ -392,5 +392,5 @@ export function ProviderPool(Hades) {
   return { register, next, markSuccess, markFailed, size, getStatus };
 }
 
-export { SparkProvider, GLMProvider, TencentProvider, Provider_Map, loadProviderSpecs, Rule_Dir };
-export default { ProviderPool, SparkProvider, GLMProvider, TencentProvider, Provider_Map, loadProviderSpecs, Rule_Dir };
+export { SparkProvider, GLMProvider, TencentProvider, Provider_Map, loadProviderSpecs, Rule_Dir, Build_Common_Body, Provider_Should_Retry };
+export default { ProviderPool, SparkProvider, GLMProvider, TencentProvider, Provider_Map, loadProviderSpecs, Rule_Dir, Build_Common_Body, Provider_Should_Retry };

@@ -313,7 +313,7 @@ async function Scrape_Gallery_Page1_Browser({ articleId, candidateDomains, prefe
       html: page1Hit.html,
       sessionSynced: synced.importedCount > 0 || Boolean(synced.userAgent)
     };
-  }, Hades);
+  }, Hades, { deadlineMs: 45000 });
 }
 
 async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId, activeDomains, activeDomain, Hermes = null, Morpheus, health, pool = null, config, Hades, pauseFn }) {
@@ -347,7 +347,7 @@ async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId
     }
 
     return { pages, activeDomain: currentDomain };
-  }, Hades);
+  }, Hades, { deadlineMs: 45000 });
 }
 
 async function Scrape_Gallery_Browser_Handoff({
@@ -586,7 +586,7 @@ export async function Search_Gallery({
           (item) => !Check_Blocked({ title: item.title, categories: item.category ? [item.category] : [] }, config).blocked
         );
         return { ok: true, keyword: cleanKw, page: pageNo, usedDomain: navHit.domain, mode: "browser", results };
-      }, Hades);
+      }, Hades, { deadlineMs: 45000 });
       if (browserRes?.ok) return browserRes;
     } catch {}
   }
@@ -667,7 +667,7 @@ export async function Search_Random_Gallery({
           if (candidates.length) break;
         }
         return candidates.length ? { ok: true } : null;
-      }, Hades);
+      }, Hades, { deadlineMs: 45000 });
       if (!browserRes?.ok) return { ok: false, blocked: false, reason: "这次没有找到可以展示的图包" };
     } catch {}
   }

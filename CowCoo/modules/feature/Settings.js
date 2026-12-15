@@ -174,20 +174,52 @@ export function Settings(ctx = {}) {
       key: "接管更新",
       cfgKey: "Takeover_Ops",
       name: "更新接管",
+      panel: "advanced",
       parse: Setting_Parse_Bool,
       sideEffect: (on) => takeoverOf()?.ApplySwitch?.(on === true)
     },
     {
       key: "视频解析",
+      aliases: ["视频解析总开关"],
       cfgKey: "VideoParse_Ops",
-      name: "视频解析",
+      name: "视频解析总开关",
+      panel: "advanced",
+      parse: Setting_Parse_Bool,
+      sideEffect: null
+    },
+    {
+      key: "B站解析",
+      aliases: ["视频解析B站", "B站视频解析"],
+      cfgKey: "VideoParse_Bili",
+      name: "B站视频解析",
+      panel: "advanced",
+      parse: Setting_Parse_Bool,
+      sideEffect: null
+    },
+    {
+      key: "快手解析",
+      aliases: ["视频解析快手", "快手视频解析"],
+      cfgKey: "VideoParse_Kuaishou",
+      name: "快手视频解析",
+      panel: "advanced",
+      parse: Setting_Parse_Bool,
+      sideEffect: null
+    },
+    {
+      key: "抖音解析",
+      aliases: ["视频解析抖音", "抖音视频解析"],
+      cfgKey: "VideoParse_Douyin",
+      name: "抖音视频解析",
+      panel: "advanced",
       parse: Setting_Parse_Bool,
       sideEffect: null
     }
   ];
 
-  const Setting_Rule_Map = new Map(Setting_Rule_List.map((rule) => [rule.key.toLowerCase(), rule]));
-  const Setting_Sub_Reg = new RegExp(`^#咕咕牛设置(${Setting_Rule_List.map((rule) => rule.key).join("|")})(开启|关闭|[0-9M]+(?:\\+[0-9M]+)?)$`, "i");
+  const Setting_Rule_Entries = Setting_Rule_List.flatMap((rule) => [rule.key, ...(rule.aliases ?? [])].map((alias) => [alias, rule]));
+  const Setting_Rule_Map = new Map(Setting_Rule_Entries.map(([alias, rule]) => [alias.toLowerCase(), rule]));
+  const Setting_Pattern_Keys = [...new Set(Setting_Rule_Entries.map(([alias]) => alias))].sort((a, b) => b.length - a.length);
+  const Setting_Sub_Reg = new RegExp(`^#咕咕牛设置(${Setting_Pattern_Keys.join("|")})(开启|关闭|[0-9M]+(?:\\+[0-9M]+)?)$`, "i");
   const Validate_Setting_Value = (key, value) => {
     const strategy = Setting_Rule_Map.get(String(key ?? "").toLowerCase());
     if (!strategy || typeof value !== "string") return false;
@@ -228,7 +260,6 @@ export function Settings(ctx = {}) {
         preemptStatus: mapToggle("Preempt", DFC.Preempt),
         MihoyoSplashStatus: mapToggle("MihoyoSplash", DFC.MihoyoSplash),
         sr18Status: mapToggle("SR18_Ops", false),
-        takeoverStatus: mapToggle("Takeover_Ops", DFC.Takeover_Ops),
         RenderScale: { value: config.RenderScale ?? DFC.RenderScale },
         imgSourceStatus: panelApiOf()?.settingsStatus?.(Nomos.PanelMode) ?? (() => {
           const mode = Nomos.PanelMode;
@@ -256,6 +287,51 @@ export function Settings(ctx = {}) {
       logger.E(`生成设置面板失败:`, error);
       const errContext = StatusMsg ? `设置结果：${StatusMsg}` : "打开设置面板";
       await docReport(e, "显示设置面板", error, errContext);
+    }
+
+    return true;
+  }
+
+  async function MBTAdvOpsDeck(e, StatusMsg = "", rawLogger = Hades) {
+    const logger = Resolve_Hades(ctx, rawLogger);
+    const config = MiaoPluginMBT.MBTConfig || {};
+
+    const mapToggle = (key, defaultVal, trueText = "已开启", falseText = "已关闭") => {
+      const val = config[key] ?? defaultVal;
+      return {
+        text: val ? trueText : falseText,
+        class: val ? "value-enabled" : "value-disabled"
+      };
+    };
+
+    try {
+      const ViewProps = {
+        takeoverStatus: mapToggle("Takeover_Ops", DFC.Takeover_Ops),
+        videoParseStatus: mapToggle("VideoParse_Ops", DFC.VideoParse_Ops ?? true),
+        videoBiliStatus: mapToggle("VideoParse_Bili", DFC.VideoParse_Bili ?? false),
+        videoKuaishouStatus: mapToggle("VideoParse_Kuaishou", DFC.VideoParse_Kuaishou ?? true),
+        videoDouyinStatus: mapToggle("VideoParse_Douyin", DFC.VideoParse_Douyin ?? true)
+      };
+
+      const imgBuffer = await Morpheus.shot("AdvSettings", {
+        tplName: "tools/setpanel_advanced.html",
+        data: ViewProps,
+        logger: logger,
+        pageBoundingRect: { selector: "body" },
+        width: 600,
+        Transparent_Background: true
+      });
+
+      if (imgBuffer) {
+        await Pheme.img(e, imgBuffer, "进阶设置面板图没发出去，已改成文字。", rawLogger);
+      } else {
+        const fallbackMsg = StatusMsg ? `${StatusMsg}\n（面板没渲染出来，可以重发一次 #咕咕牛进阶设置 试试）` : `进阶设置面板没生成出来，重发一次 #咕咕牛进阶设置 试试，还是不行的话看下后台日志。`;
+        await Pheme.quote(e, fallbackMsg);
+      }
+    } catch (error) {
+      logger.E(`生成进阶设置面板失败:`, error);
+      const errContext = StatusMsg ? `设置结果：${StatusMsg}` : "打开进阶设置面板";
+      await docReport(e, "显示进阶设置面板", error, errContext);
     }
 
     return true;
@@ -357,7 +433,8 @@ export function Settings(ctx = {}) {
     }
 
     try {
-      await MBTOpsDeck(e, mutation.msg, rawLogger);
+      if (strategy.panel === "advanced") await MBTAdvOpsDeck(e, mutation.msg, rawLogger);
+      else await MBTOpsDeck(e, mutation.msg, rawLogger);
     } catch (err) {
       logger.E("面板渲染失败:", err);
       await docReport(e, `设置${strategy.name}面板`, err, mutation.msg, logger);
@@ -365,7 +442,7 @@ export function Settings(ctx = {}) {
     return true;
   }
 
-  return { MBTOpsDeck, RouteOpsHub, MutateSubState, Validate_Setting_Value };
+  return { MBTOpsDeck, MBTAdvOpsDeck, RouteOpsHub, MutateSubState, Validate_Setting_Value };
 }
 
 export default { Settings };

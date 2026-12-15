@@ -371,8 +371,16 @@ export function NoticeRouter(ctx = {}) {
       masterResult = await DispatchToMaster(msgPayload, { one: false });
     }
 
+    const masterOk = Boolean(shouldNotifyMaster && masterResult !== false && masterResult?.ok !== false);
+    const totalTargets = targetGroups.length + (shouldNotifyMaster ? 1 : 0);
+    const deliveredCount = Number(groupResult?.sentCount || 0) + (masterOk ? 1 : 0);
+    const ok = totalTargets === 0 || deliveredCount > 0;
+
     return {
-      ok: true,
+      ok,
+      ...(ok ? {} : { reason: "delivery_failed" }),
+      deliveredCount,
+      totalTargets,
       groupResult,
       masterResult,
       dispatchedGroups: targetGroups.length,

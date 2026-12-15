@@ -349,7 +349,7 @@ const Render_Push_Help = async (e, args, deps) => {
       await Pheme.img(e, panel, "推送手册没发出去，再发一次 #仓库推送帮助", Hades);
       return true;
     } catch (err) {
-
+      Hades?.W?.(`推送手册图片发送失败: ${err?.message ?? err}`);
     }
   }
 
@@ -366,7 +366,7 @@ const Render_Event_Board = async (e, deps) => {
       await Pheme.img(e, panel, "事件图没发出去，再发一次 #咕咕牛订阅事件", Hades);
       return true;
     } catch (err) {
-
+      Hades?.W?.(`订阅事件图发送失败: ${err?.message ?? err}`);
     }
   }
 
@@ -436,7 +436,7 @@ const Render_Target_Board = async (e, args, deps) => {
       await Pheme.img(e, panel, "推送列表图没发出去，再发一次 #咕咕牛推送列表", Hades);
       return true;
     } catch (err) {
-
+      Hades?.W?.(`推送列表图发送失败: ${err?.message ?? err}`);
     }
   }
 

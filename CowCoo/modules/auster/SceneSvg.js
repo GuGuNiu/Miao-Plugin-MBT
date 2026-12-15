@@ -10,25 +10,25 @@ const Depth_Far_M = 2200;
 const Depth_Mid_M = 1000;
 const Depth_Near_M = 320;
 const Depth_Ground_M = 80;
-const Star_Max_Count = 110;
-const Feather_Px = 96;
-const Feather_Px_Vertical = 64;
+const Star_Max_Count = 96;
+const Feather_Px = 64;
+const Feather_Px_Vertical = 40;
 const Mask_Target_Luminance = 0.84;
-const Mask_Max_Alpha = 0.45;
-const Mask_Max_Alpha_Ground = 0.52;
-const Cloud_Under_Strength = 0.55;
-const Cloud_Base_Min_Width = 170;
-const Cloud_Lit_Min_Radius = 18;
+const Mask_Max_Alpha = 0.26;
+const Mask_Max_Alpha_Ground = 0.18;
+const Cloud_Under_Strength = 0.6;
+const Cloud_Base_Min_Width = 125;
+const Cloud_Lit_Min_Radius = 14;
 const Mask_Color = "#fafcff";
 const Cloud_Layer_List = [
-  { key: "high", count: 5, floor: 0, yMin: 14, yMax: 108, widthMin: 120, widthMax: 200, scaleMin: 0.55, scaleMax: 0.8, alpha: 0.6, haze: 0.4, lit: false },
-  { key: "mid", count: 6, floor: 1, yMin: 44, yMax: 200, widthMin: 140, widthMax: 230, scaleMin: 0.85, scaleMax: 1.15, alpha: 0.86, haze: 0.15, lit: true },
-  { key: "low", count: 5, floor: 0, yMin: 120, yMax: 380, widthMin: 170, widthMax: 260, scaleMin: 1.2, scaleMax: 1.7, alpha: 0.95, haze: 0, lit: true }
+  { key: "high", count: 4, floor: 0, yMin: 22, yMax: 118, widthMin: 95, widthMax: 165, scaleMin: 0.55, scaleMax: 0.8, alpha: 0.56, haze: 0.42, lit: false },
+  { key: "mid", count: 5, floor: 1, yMin: 56, yMax: 215, widthMin: 115, widthMax: 185, scaleMin: 0.82, scaleMax: 1.12, alpha: 0.86, haze: 0.16, lit: true },
+  { key: "low", count: 4, floor: 0, yMin: 132, yMax: 350, widthMin: 135, widthMax: 210, scaleMin: 1.05, scaleMax: 1.4, alpha: 0.94, haze: 0, lit: true }
 ];
 const Ridge_Spec_List = [
-  { key: "far", drop: 52, amp: 46, waves: [1.15, 2.7, 5.3], step: 18 },
-  { key: "mid", drop: 30, amp: 34, waves: [1.6, 3.4, 7.1], step: 14 },
-  { key: "near", drop: 8, amp: 18, waves: [2.1, 4.6, 9.4], step: 10 }
+  { key: "far", drop: 54, amp: 44, waves: [0.9, 2.1, 4.2], step: 14 },
+  { key: "mid", drop: 28, amp: 28, waves: [1.3, 2.8, 5.6], step: 11 },
+  { key: "near", drop: 8, amp: 15, waves: [1.8, 3.9, 7.8], step: 8 }
 ];
 const Soft_Stops = [
   { offset: "0", alpha: "1" },
@@ -75,10 +75,9 @@ const Random_Of = (seed) => {
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 };
-const Span_Of = (rng, low, high) => low + (high - low) * rng();
 const Seed_Of = (params) => {
   if (Number.isFinite(params.seed)) return Math.floor(params.seed) >>> 0;
-  const digest = `${params.base}|${params.time}|${params.season}|${params.env}|${params.cloud}|${params.wind}`;
+  const digest = `${params.base}|${params.secondary ?? ""}|${params.time}|${params.season}|${params.env}|${params.cloud}|${params.wind}`;
   let hash = 2166136261;
   for (let i = 0; i < digest.length; i += 1) {
     hash ^= digest.charCodeAt(i);
@@ -101,15 +100,18 @@ const isHiddenPoint = (ctx, x, y) =>
   ctx.layout.Card_Zones.some((zone) => x >= zone.x - 6 && x <= zone.x + zone.width + 6 && y >= zone.y - 6 && y <= zone.y + zone.height + 6);
 
 const Scene_Tone_Of = (params, layout) => {
-  const sky = params.sky ?? ["#3f86e6", "#7eb3f7", "#d8eaff"];
+  const sky = params.sky ?? ["#468be8", "#84b7f8", "#dcecff"];
   const foliage = params.foliage ?? ["#3f9a4f", "#6fb46a"];
-  const ground = params.ground ?? "#7a8f6a";
+  const ground = params.ground ?? "#677c5f";
   const fogColor = params.fogColor ?? "#d8eaff";
   const dustColor = params.dustColor ?? "#c9a063";
   const cloudColor = params.cloudColor ?? "#ffffff";
-  const cloudShade = params.cloudShade ?? "#b9cbe6";
+  const cloudShade = params.cloudShade ?? "#8fa6c8";
+  const cloudUnderTint = params.cloudUnderTint ?? cloudShade;
+  const horizonGlowColor = params.horizonGlowColor ?? "#ffd8a8";
   const lightColor = params.lightColor ?? "#fff4e0";
   const ambientColor = params.ambientColor ?? "#cfe3ff";
+  const rain = clamp01(params.rain ?? 0);
   const cloud = clamp01(params.cloud ?? 0);
   const fog = clamp01(params.fog ?? 0);
   const haze = clamp01(params.haze ?? 0);
@@ -124,24 +126,32 @@ const Scene_Tone_Of = (params, layout) => {
   const stars = clamp01(params.stars ?? 0);
   const moonLight = clamp01(params.moonLight ?? 0);
   const wind = clamp01(params.wind ?? 0);
-  const sun = params.sun ?? { x: 640, y: 96, radius: 30, opacity: 0 };
-  const moon = params.moon ?? { x: 1150, y: 110, radius: 24, opacity: 0 };
+  const sunRay = clamp01(params.sunRay ?? 0);
+  const stormCurtain = clamp01(params.stormCurtain ?? 0);
+  const frostGlaze = clamp01(params.frostGlaze ?? 0);
+  const horizonGlow = clamp01(params.horizonGlow ?? 0);
+  const cloudRimBoost = clamp01(params.cloudRimBoost ?? 0);
+  const cloudUnderShift = clamp01(params.cloudUnderShift ?? 0);
+  const lampHaloBoost = clamp01(params.lampHaloBoost ?? 0);
+  const windDir = params.windDir === -1 ? -1 : 1;
+  const sun = params.sun ?? { x: 544, y: 168, radius: 26, opacity: 0 };
+  const moon = params.moon ?? { x: 538, y: 196, radius: 21, opacity: 0 };
   const visibility = Math.max(60, params.visibility ?? 30000);
   const beta = Fog_Beta_Numerator / visibility;
   const veilRef = 1 - Math.exp(-beta * Depth_Mid_M);
   const veilColor = Mix_Hex(fogColor, dustColor, clamp01(dust * 1.1) * (1 - 0.5 * fog) * 0.85);
   const skyFog = clamp01(0.85 * Math.max(fog, haze * 0.75) + 0.3 * veilRef);
-  const veilAlpha = clamp01(0.58 * Math.max(fog, haze * 0.8) + 0.22 * veilRef);
-  const bandAlpha = clamp01(0.5 * fog + 0.35 * haze + 0.3 * veilRef);
+  const veilAlpha = clamp01(0.55 * Math.max(fog, haze * 0.8) + 0.2 * veilRef);
+  const bandAlpha = clamp01(0.48 * fog + 0.34 * haze + 0.28 * veilRef);
   const Extinction_Of = (depth) => clamp01(1 - Math.exp(-beta * depth) + (0.22 * fog + 0.12 * haze) * (depth / Depth_Far_M));
   const extFar = Extinction_Of(Depth_Far_M);
   const extMid = Extinction_Of(Depth_Mid_M);
   const extNear = Extinction_Of(Depth_Near_M);
   const extGround = Extinction_Of(Depth_Ground_M);
-  const snowColor = Mix_Hex("#ffffff", Mix_Hex(ambientColor, sky[1], 0.5), clamp01(0.1 + 0.5 * (1 - light)));
-  const nearBase = Mix_Hex(Mix_Hex(foliage[0], ground, 0.3), "#0b1220", 0.16);
+  const snowColor = Mix_Hex("#ffffff", Mix_Hex(ambientColor, sky[1], 0.5), clamp01(0.1 + 0.45 * (1 - light)));
+  const nearBase = Mix_Hex(Mix_Hex(foliage[0], ground, 0.32), "#0b1220", 0.12);
   const midBase = Mix_Hex(foliage[1], foliage[0], 0.5);
-  const farBase = Mix_Hex(foliage[1], sky[2], 0.4);
+  const farBase = Mix_Hex(foliage[1], sky[2], 0.42);
   const farColor = Mix_Hex(Mix_Hex(farBase, snowColor, 0.35 * snowCover), veilColor, extFar);
   const midColor = Mix_Hex(Mix_Hex(midBase, snowColor, 0.28 * snowCover), veilColor, extMid);
   const nearColor = Mix_Hex(Mix_Hex(nearBase, snowColor, 0.18 * snowCover), veilColor, extNear);
@@ -153,8 +163,11 @@ const Scene_Tone_Of = (params, layout) => {
   return {
     sky,
     ground,
+    rain,
     cloudColor,
     cloudShade,
+    cloudUnderTint,
+    horizonGlowColor,
     lightColor,
     ambientColor,
     cloud,
@@ -171,6 +184,14 @@ const Scene_Tone_Of = (params, layout) => {
     stars,
     moonLight,
     wind,
+    sunRay,
+    stormCurtain,
+    frostGlaze,
+    horizonGlow,
+    cloudRimBoost,
+    cloudUnderShift,
+    lampHaloBoost,
+    windDir,
     sun,
     moon,
     luma: params.luma === "dark" ? "dark" : "light",
@@ -184,9 +205,9 @@ const Scene_Tone_Of = (params, layout) => {
     farColor,
     midColor,
     nearColor,
-    groundTop: Mix_Hex(Mix_Hex(ground, sky[2], 0.3), veilColor, extGround),
+    groundTop: Mix_Hex(Mix_Hex(ground, sky[2], 0.34), veilColor, extGround),
     groundMid: groundBase,
-    groundLow: Mix_Hex(Mix_Hex(ground, "#0b1220", 0.22), veilColor, extGround * 0.7),
+    groundLow: Mix_Hex(Mix_Hex(ground, "#0b1220", 0.18), veilColor, extGround * 0.7),
     source,
     shadowLength: clampRange(1 / Math.tan((elevation * Math.PI) / 180), 0.25, 2.4),
     shadowShear: clampRange((layout.Canvas.width / 2 - source.x) / (layout.Canvas.width / 2), -1, 1) * 0.8
@@ -216,14 +237,28 @@ const Sky_Layer = (ctx, tone) => {
     "sc-sky",
     `<linearGradient id="sc-sky" x1="0" y1="0" x2="0" y2="${horizon}" gradientUnits="userSpaceOnUse">${stops.map((stop) => `<stop offset="${formatNum(stop.offset * 100) / 100}" stop-color="${stop.color}"/>`).join("")}</linearGradient>`
   );
-  const light = Soft_Gradient(ctx, "sc-vb", Mix_Hex(tone.sky[2], "#ffffff", 0.2));
-  const dark = Soft_Gradient(ctx, "sc-vd", Mix_Hex(tone.sky[0], "#000000", 0.25));
+  const light = Soft_Gradient(ctx, "sc-vb", Mix_Hex(tone.sky[2], tone.lightColor, 0.32));
+  const dark = Soft_Gradient(ctx, "sc-vd", Mix_Hex(tone.sky[0], "#000000", 0.22));
+  const domeX = tone.sun.opacity > 0.04 ? tone.sun.x : tone.moon.opacity > 0.04 ? tone.moon.x : width * 0.72;
+  const domeY = tone.sun.opacity > 0.04 ? clampRange(tone.sun.y + 36, 96, horizon * 0.72) : horizon * 0.36;
   const blobs = [
-    { x: width * 0.24, y: horizon * 0.3, rx: 560, ry: 170, fill: light, alpha: 0.1 },
-    { x: width * 0.78, y: horizon * 0.5, rx: 620, ry: 210, fill: light, alpha: 0.08 },
-    { x: width * 0.52, y: horizon * 0.12, rx: 520, ry: 130, fill: dark, alpha: 0.07 }
+    { x: domeX, y: domeY, rx: 320, ry: 210, fill: light, alpha: 0.14 },
+    { x: width * 0.24, y: horizon * 0.56, rx: 320, ry: 165, fill: light, alpha: 0.07 },
+    { x: width * 0.5, y: horizon * 0.08, rx: 330, ry: 120, fill: dark, alpha: 0.06 }
   ];
   return `<rect x="0" y="0" width="${width}" height="${horizon}" fill="url(#${id})"/>${blobs.map((blob) => `<ellipse cx="${formatNum(blob.x)}" cy="${formatNum(blob.y)}" rx="${blob.rx}" ry="${blob.ry}" fill="url(#${blob.fill})" opacity="${blob.alpha}"/>`).join("")}`;
+};
+
+const Horizon_Glow_Layer = (ctx, tone) => {
+  if (tone.horizonGlow < 0.04) return "";
+  const { width, horizon } = ctx;
+  const center = clampRange(tone.source.x, width * 0.2, width * 0.86);
+  const glowId = Def_Put(
+    ctx,
+    "sc-hg",
+    `<radialGradient id="sc-hg"><stop offset="0" stop-color="${tone.horizonGlowColor}" stop-opacity="${formatAlpha(0.76 * tone.horizonGlow)}"/><stop offset=".5" stop-color="${tone.horizonGlowColor}" stop-opacity="${formatAlpha(0.32 * tone.horizonGlow)}"/><stop offset="1" stop-color="${tone.horizonGlowColor}" stop-opacity="0"/></radialGradient>`
+  );
+  return `<ellipse cx="${formatNum(center)}" cy="${formatNum(horizon - 22)}" rx="${formatNum(width * 0.84)}" ry="185" fill="url(#${glowId})"/>`;
 };
 
 const Star_Layer = (ctx, tone) => {
@@ -233,40 +268,47 @@ const Star_Layer = (ctx, tone) => {
   const buckets = [
     { size: "1.3", alpha: 0.5, paths: [] },
     { size: "1.9", alpha: 0.75, paths: [] },
-    { size: "2.6", alpha: 0.95, paths: [] }
+    { size: "2.5", alpha: 0.95, paths: [] }
   ];
+  const glints = [];
   for (let i = 0; i < count; i += 1) {
     const x = rng() * width;
-    const y = 4 + Math.pow(rng(), 1.5) * (horizon - 110);
+    const y = 6 + Math.pow(rng(), 1.35) * (horizon - 180);
     const nearSun = Math.hypot(x - tone.sun.x, y - tone.sun.y) < tone.sun.radius * 2.4;
     const nearMoon = Math.hypot(x - tone.moon.x, y - tone.moon.y) < tone.moon.radius * 2;
     if (nearSun || nearMoon) continue;
     const pick = rng();
-    const bucket = pick > 0.9 ? buckets[2] : pick > 0.55 ? buckets[1] : buckets[0];
-    bucket.paths.push(`M${formatNum(x)} ${formatNum(y)}h.1`);
+    if (pick > 0.93 && glints.length < 10) {
+      const arm = 3.2 + rng() * 2.4;
+      glints.push(`<path d="M${formatNum(x - arm)} ${formatNum(y)}H${formatNum(x + arm)}M${formatNum(x)} ${formatNum(y - arm)}V${formatNum(y + arm)}"/>`);
+    } else {
+      const bucket = pick > 0.85 ? buckets[2] : pick > 0.52 ? buckets[1] : buckets[0];
+      bucket.paths.push(`M${formatNum(x)} ${formatNum(y)}h.1`);
+    }
   }
   const groups = buckets.filter((bucket) => bucket.paths.length > 0).map((bucket) => `<path d="${bucket.paths.join("")}" stroke="#ffffff" stroke-width="${bucket.size}" stroke-linecap="round" fill="none" opacity="${formatAlpha(bucket.alpha * clamp01(0.4 + tone.stars))}"/>`);
+  if (glints.length > 0) groups.push(`<path d="${glints.join("")}" stroke="#ffffff" stroke-width="0.9" stroke-linecap="round" fill="none" opacity="${formatAlpha(clamp01(0.4 + tone.stars * 0.5))}"/>`);
   return `<g opacity="${formatAlpha(clamp01(0.35 + tone.stars * 0.75))}">${groups.join("")}</g>`;
 };
 
 const Sun_Layer = (ctx, tone) => {
   const sun = tone.sun;
   if (sun.opacity < 0.02 || sun.radius < 1) return "";
-  const dim = 1 - 0.85 * tone.cloud;
+  const dim = clamp01(1 - 0.82 * tone.cloud + 0.25 * tone.cloudRimBoost);
   const halo = clamp01(sun.opacity * (0.35 + 0.65 * tone.light) * dim);
   const disc = clamp01(sun.opacity * (0.3 + 0.7 * dim));
   const glow = Mix_Hex(tone.lightColor, "#ffffff", 0.35);
-  const discLight = Mix_Hex(tone.lightColor, "#ffffff", 0.5);
-  const discEdge = Mix_Hex(tone.lightColor, "#ffd27a", 0.5);
+  const discLight = Mix_Hex(tone.lightColor, "#ffffff", 0.55);
+  const discEdge = Mix_Hex(tone.lightColor, "#ffd27a", 0.52);
   const wide = Def_Put(
     ctx,
     "sc-sw",
-    `<radialGradient id="sc-sw"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.58 * halo)}"/><stop offset=".2" stop-color="${glow}" stop-opacity="${formatAlpha(0.24 * halo)}"/><stop offset=".55" stop-color="${glow}" stop-opacity="${formatAlpha(0.07 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
+    `<radialGradient id="sc-sw"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.62 * halo)}"/><stop offset=".2" stop-color="${glow}" stop-opacity="${formatAlpha(0.26 * halo)}"/><stop offset=".55" stop-color="${glow}" stop-opacity="${formatAlpha(0.08 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
   );
   const inner = Def_Put(
     ctx,
     "sc-si",
-    `<radialGradient id="sc-si"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.9 * halo)}"/><stop offset=".45" stop-color="${glow}" stop-opacity="${formatAlpha(0.42 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
+    `<radialGradient id="sc-si"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.92 * halo)}"/><stop offset=".45" stop-color="${glow}" stop-opacity="${formatAlpha(0.44 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
   );
   const core = Def_Put(
     ctx,
@@ -274,7 +316,34 @@ const Sun_Layer = (ctx, tone) => {
     `<radialGradient id="sc-sd"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="${discLight}"/><stop offset=".88" stop-color="${discEdge}" stop-opacity=".96"/><stop offset="1" stop-color="${discEdge}" stop-opacity="0"/></radialGradient>`
   );
   const center = `cx="${formatNum(sun.x)}" cy="${formatNum(sun.y)}"`;
-  return `<circle ${center} r="${formatNum(sun.radius * 11)}" fill="url(#${wide})"/><circle ${center} r="${formatNum(sun.radius * 3)}" fill="url(#${inner})"/><circle ${center} r="${formatNum(sun.radius * 1.05)}" fill="url(#${core})" opacity="${formatAlpha(disc)}"/>`;
+  return `<circle ${center} r="${formatNum(sun.radius * 9.5)}" fill="url(#${wide})"/><circle ${center} r="${formatNum(sun.radius * 3)}" fill="url(#${inner})"/><circle ${center} r="${formatNum(sun.radius * 1.05)}" fill="url(#${core})" opacity="${formatAlpha(disc)}"/>`;
+};
+
+const Sun_Ray_Layer = (ctx, tone) => {
+  const effectiveRay = Math.max(tone.sunRay, tone.sun.opacity > 0.6 && tone.cloud < 0.25 ? 0.26 : 0);
+  if (effectiveRay < 0.04 || tone.sun.opacity < 0.08) return "";
+  const { sun } = tone;
+  const rayColor = Mix_Hex(tone.lightColor, "#ffffff", 0.45);
+  const rayId = Def_Put(
+    ctx,
+    "sc-sr",
+    `<linearGradient id="sc-sr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rayColor}" stop-opacity=".44"/><stop offset=".55" stop-color="${rayColor}" stop-opacity=".16"/><stop offset="1" stop-color="${rayColor}" stop-opacity="0"/></linearGradient>`
+  );
+  const rays = [
+    { dx1: -24, dx2: -156, w: 38, len: 270, op: 0.24 },
+    { dx1: -8, dx2: -82, w: 48, len: 315, op: 0.3 },
+    { dx1: 8, dx2: 6, w: 34, len: 275, op: 0.22 },
+    { dx1: 22, dx2: 78, w: 26, len: 225, op: 0.16 }
+  ];
+  const dir = sun.x > ctx.width * 0.5 ? 1 : -1;
+  const shapes = rays.map((ray) => {
+    const x0 = sun.x + ray.dx1 * dir;
+    const y0 = sun.y + 8;
+    const x1 = clampRange(sun.x + ray.dx2 * dir, 12, ctx.width - 12);
+    const y1 = Math.min(ctx.horizon - 20, y0 + ray.len);
+    return `<polygon points="${formatNum(x0 - 6)},${formatNum(y0)} ${formatNum(x0 + 6)},${formatNum(y0)} ${formatNum(x1 + ray.w)},${formatNum(y1)} ${formatNum(x1 - ray.w)},${formatNum(y1)}" opacity="${formatAlpha(ray.op * effectiveRay)}"/>`;
+  });
+  return `<g fill="url(#${rayId})">${shapes.join("")}</g>`;
 };
 
 const Moon_Layer = (ctx, tone) => {
@@ -287,12 +356,12 @@ const Moon_Layer = (ctx, tone) => {
   const haloId = Def_Put(
     ctx,
     "sc-mh",
-    `<radialGradient id="sc-mh"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.55 * halo)}"/><stop offset=".3" stop-color="${glow}" stop-opacity="${formatAlpha(0.2 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
+    `<radialGradient id="sc-mh"><stop offset="0" stop-color="${glow}" stop-opacity="${formatAlpha(0.58 * halo)}"/><stop offset=".32" stop-color="${glow}" stop-opacity="${formatAlpha(0.22 * halo)}"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>`
   );
   const discId = Def_Put(
     ctx,
     "sc-md",
-    `<radialGradient id="sc-md" cx=".42" cy=".4"><stop offset="0" stop-color="${Mix_Hex(body, "#ffffff", 0.5)}"/><stop offset=".7" stop-color="${body}"/><stop offset=".93" stop-color="${body}" stop-opacity=".92"/><stop offset="1" stop-color="${body}" stop-opacity="0"/></radialGradient>`
+    `<radialGradient id="sc-md" cx=".38" cy=".38"><stop offset="0" stop-color="${Mix_Hex(body, "#ffffff", 0.55)}"/><stop offset=".7" stop-color="${body}"/><stop offset=".93" stop-color="${body}" stop-opacity=".92"/><stop offset="1" stop-color="${body}" stop-opacity="0"/></radialGradient>`
   );
   const mare = Mix_Hex(body, tone.sky[0], 0.55);
   const spots = [
@@ -300,38 +369,97 @@ const Moon_Layer = (ctx, tone) => {
     { dx: 0.22, dy: 0.1, rx: 0.2, ry: 0.16 },
     { dx: -0.1, dy: 0.34, rx: 0.16, ry: 0.12 }
   ].map((spot) => Ellipse_Tag(moon.x + spot.dx * moon.radius, moon.y + spot.dy * moon.radius, spot.rx * moon.radius, spot.ry * moon.radius));
-  return `<circle cx="${formatNum(moon.x)}" cy="${formatNum(moon.y)}" r="${formatNum(moon.radius * 5.5)}" fill="url(#${haloId})"/><g opacity="${formatAlpha(moon.opacity * (0.55 + 0.45 * tone.moonLight))}"><circle cx="${formatNum(moon.x)}" cy="${formatNum(moon.y)}" r="${formatNum(moon.radius)}" fill="url(#${discId})"/><g fill="${mare}" opacity=".28">${spots.join("")}</g></g>`;
+  const limb = `<circle cx="${formatNum(moon.x + moon.radius * 0.22)}" cy="${formatNum(moon.y + moon.radius * 0.12)}" r="${formatNum(moon.radius * 0.86)}" fill="${tone.sky[0]}" opacity=".22"/>`;
+  return `<circle cx="${formatNum(moon.x)}" cy="${formatNum(moon.y)}" r="${formatNum(moon.radius * 5.4)}" fill="url(#${haloId})"/><g opacity="${formatAlpha(moon.opacity * (0.55 + 0.45 * tone.moonLight))}"><circle cx="${formatNum(moon.x)}" cy="${formatNum(moon.y)}" r="${formatNum(moon.radius)}" fill="url(#${discId})"/><g fill="${mare}" opacity=".28">${spots.join("")}</g>${limb}</g>`;
 };
 
-const Cloud_Shape = (rng, cx, cy, cloudWidth, cloudHeight) => {
+const Storm_Curtain_Layer = (ctx, tone) => {
+  if (tone.stormCurtain < 0.04) return "";
+  const { width, horizon, rng } = ctx;
+  const curtainColor = Mix_Hex(tone.cloudUnderTint, tone.sky[0], 0.35);
+  const id = Def_Put(
+    ctx,
+    "sc-rc",
+    `<linearGradient id="sc-rc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${curtainColor}" stop-opacity=".38"/><stop offset=".6" stop-color="${curtainColor}" stop-opacity=".18"/><stop offset="1" stop-color="${curtainColor}" stop-opacity="0"/></linearGradient>`
+  );
+  const shelfId = Def_Put(
+    ctx,
+    "sc-st",
+    `<radialGradient id="sc-st"><stop offset="0" stop-color="${tone.cloudUnderTint}" stop-opacity=".55"/><stop offset=".6" stop-color="${tone.cloudUnderTint}" stop-opacity=".24"/><stop offset="1" stop-color="${tone.cloudUnderTint}" stop-opacity="0"/></radialGradient>`
+  );
+  const slant = tone.windDir * (18 + 56 * tone.wind);
+  const bands = [];
+  for (let i = 0; i < 3; i += 1) {
+    const topX = width * (0.15 + i * 0.32) + (rng() - 0.5) * 40;
+    const topY = 155 + rng() * 55;
+    const botX = topX + slant;
+    const halfW = 78 + rng() * 46;
+    bands.push(`<polygon points="${formatNum(topX - halfW)},${formatNum(topY)} ${formatNum(topX + halfW)},${formatNum(topY)} ${formatNum(botX + halfW * 1.25)},${formatNum(horizon)} ${formatNum(botX - halfW * 1.25)},${formatNum(horizon)}" opacity="${formatAlpha(0.35 * tone.stormCurtain)}"/>`);
+  }
+  const shelves = [
+    Ellipse_Tag(width * 0.25, 118, 220, 46),
+    Ellipse_Tag(width * 0.72, 146, 240, 52),
+    Ellipse_Tag(width * 0.48, 196, 260, 44)
+  ];
+  return `<g fill="url(#${shelfId})" opacity="${formatAlpha(0.8 * tone.stormCurtain)}">${shelves.join("")}</g><g fill="url(#${id})">${bands.join("")}</g>`;
+};
+
+const Cloud_Shape = (rng, cx, cy, cloudWidth, cloudHeight, flatness) => {
   const puffs = [];
-  const count = clampRange(Math.round(cloudWidth / 26), 4, 12);
+  const count = clampRange(Math.round(cloudWidth / 24), 4, 10);
+  const ryRatio = 0.78 - 0.16 * clamp01(flatness);
   for (let i = 0; i < count; i += 1) {
     const slot = count === 1 ? 0.5 : i / (count - 1);
     const dome = Math.sin(slot * Math.PI);
-    const radius = cloudWidth * (0.1 + 0.13 * dome) * (0.84 + 0.32 * rng());
+    const radius = cloudWidth * (0.1 + 0.125 * dome) * (0.85 + 0.3 * rng());
     puffs.push({
       x: cx + (slot - 0.5) * cloudWidth + (rng() - 0.5) * cloudWidth * 0.05,
-      y: cy - dome * cloudHeight * (0.45 + 0.35 * rng()),
-      rx: radius * 1.32,
-      ry: radius * 0.84,
-      lit: dome > 0.4,
+      y: cy - dome * cloudHeight * (0.42 + 0.32 * rng()),
+      rx: radius * 1.38,
+      ry: radius * ryRatio,
+      lit: dome > 0.35,
       base: false
     });
   }
-  if (cloudWidth >= Cloud_Base_Min_Width) puffs.push({ x: cx, y: cy + cloudHeight * 0.05, rx: cloudWidth * 0.38, ry: cloudHeight * 0.2, lit: false, base: true });
+  if (cloudWidth >= Cloud_Base_Min_Width) puffs.push({ x: cx, y: cy + cloudHeight * 0.06, rx: cloudWidth * 0.44, ry: cloudHeight * 0.16, lit: false, base: true });
   return puffs;
+};
+
+const Cirrus_Layer = (ctx, tone) => {
+  if (tone.cloud > 0.72) return "";
+  const { rng, width, detail } = ctx;
+  if (detail === 0) return "";
+  const wispColor = Mix_Hex(tone.cloudColor, "#ffffff", 0.35);
+  const id = Def_Put(
+    ctx,
+    "sc-cw",
+    `<linearGradient id="sc-cw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${wispColor}" stop-opacity="0"/><stop offset=".45" stop-color="${wispColor}" stop-opacity=".42"/><stop offset="1" stop-color="${wispColor}" stop-opacity="0"/></linearGradient>`
+  );
+  const streaks = [];
+  const count = detail === 2 ? 4 : 2;
+  for (let i = 0; i < count; i += 1) {
+    const x0 = width * (0.04 + 0.22 * i) + rng() * 40;
+    const y0 = 42 + rng() * 115;
+    const len = 140 + rng() * 150;
+    const lift = -12 - rng() * 18;
+    streaks.push(
+      `<path d="M${formatNum(x0)} ${formatNum(y0)}Q${formatNum(x0 + len * 0.5)} ${formatNum(y0 + lift)} ${formatNum(x0 + len)} ${formatNum(y0 + lift * 0.35)}" stroke-width="${formatNum(2.2 + rng() * 2.8)}" opacity="${formatAlpha(0.32 + (1 - tone.cloud) * 0.24)}"/>`
+    );
+  }
+  return `<g fill="none" stroke="url(#${id})" stroke-linecap="round">${streaks.join("")}</g>`;
 };
 
 const Cloud_Layer = (ctx, tone) => {
   const { rng, width, horizon, detail } = ctx;
   const parts = [];
+  const cirrus = Cirrus_Layer(ctx, tone);
+  if (cirrus) parts.push(cirrus);
   const density = detail === 2 ? 1 : detail === 1 ? 0.7 : 0.45;
-  const spread = (1 + Math.max(0, tone.cloud - 0.55) * 1.3) * (1 + 0.28 * tone.wind);
-  const sheetAlpha = clamp01((tone.cloud - 0.62) * 2.4) * 0.92;
+  const spread = (1 + Math.max(0, tone.cloud - 0.55) * 1.15) * (1 + 0.24 * tone.wind);
+  const sheetAlpha = clamp01((tone.cloud - 0.65) * 2.3) * 0.88;
   if (sheetAlpha > 0.02) {
-    const sheetTop = Mix_Hex(Mix_Hex(tone.cloudShade, tone.sky[0], 0.35), tone.veilColor, tone.skyFog * 0.6);
-    const sheetLow = Mix_Hex(Mix_Hex(tone.cloudShade, tone.sky[2], 0.45), tone.veilColor, tone.skyFog * 0.6);
+    const sheetTop = Mix_Hex(Mix_Hex(tone.cloudShade, tone.sky[0], 0.35 + tone.cloudUnderShift * 0.25), tone.veilColor, tone.skyFog * 0.6);
+    const sheetLow = Mix_Hex(Mix_Hex(tone.cloudUnderTint, tone.sky[2], 0.35), tone.veilColor, tone.skyFog * 0.6);
     const id = Def_Put(
       ctx,
       "sc-ov",
@@ -344,11 +472,12 @@ const Cloud_Layer = (ctx, tone) => {
     if (count < 1) continue;
     const bodyRaw = Mix_Hex(Mix_Hex(tone.cloudColor, tone.sky[2], layer.haze), tone.veilColor, tone.skyFog * 0.6);
     const shadeColor = Mix_Hex(Mix_Hex(tone.cloudShade, bodyRaw, 0.2 + layer.haze * 0.6), tone.veilColor, tone.skyFog * 0.4);
-    const bodyColor = Mix_Hex(bodyRaw, shadeColor, 0.22);
-    const litColor = Mix_Hex(bodyRaw, "#ffffff", clamp01(0.2 + 0.5 * tone.light));
+    const underColor = Mix_Hex(shadeColor, tone.cloudUnderTint, 0.55 + tone.cloudUnderShift * 0.35);
+    const bodyColor = Mix_Hex(bodyRaw, shadeColor, 0.2);
+    const litColor = Mix_Hex(bodyRaw, "#ffffff", clamp01(0.24 + 0.5 * tone.light + 0.28 * tone.cloudRimBoost));
     const shadeId = Soft_Gradient(ctx, `sc-cs${layer.key}`, shadeColor);
     const bodyId = Soft_Gradient(ctx, `sc-cb${layer.key}`, bodyColor);
-    const underId = Soft_Gradient(ctx, `sc-cu${layer.key}`, shadeColor);
+    const underId = Soft_Gradient(ctx, `sc-cu${layer.key}`, underColor);
     const litId = Soft_Gradient(ctx, `sc-cl${layer.key}`, litColor);
     const shade = [];
     const body = [];
@@ -356,22 +485,31 @@ const Cloud_Layer = (ctx, tone) => {
     const lit = [];
     for (let i = 0; i < count; i += 1) {
       const slot = (i + 0.5) / count;
-      const cx = slot * width + (rng() - 0.5) * (width / count) * 0.8;
-      const cy = layer.yMin + rng() * (layer.yMax - layer.yMin);
+      let cx = slot * width + (rng() - 0.5) * (width / count) * 0.8;
+      let cy = layer.yMin + rng() * (layer.yMax - layer.yMin);
+      if (cy < 86 && cx < 236 && (tone.luma === "dark" || tone.horizonGlow > 0.2)) {
+        cy = 96 + rng() * Math.max(20, layer.yMax - 96);
+      }
       const cloudWidth = (layer.widthMin + rng() * (layer.widthMax - layer.widthMin)) * (layer.scaleMin + rng() * (layer.scaleMax - layer.scaleMin)) * spread;
-      const cloudHeight = cloudWidth * (0.28 + 0.12 * rng());
-      for (const puff of Cloud_Shape(rng, cx, cy, cloudWidth, cloudHeight)) {
+      const cloudHeight = cloudWidth * (0.26 + 0.1 * rng());
+      for (const puff of Cloud_Shape(rng, cx, cy, cloudWidth, cloudHeight, tone.cloud)) {
         body.push(Ellipse_Tag(puff.x, puff.y, puff.rx, puff.ry));
-        if (puff.base) continue;
-        shade.push(Ellipse_Tag(puff.x, puff.y + puff.ry * 0.62, puff.rx * 1.06, puff.ry * 0.88));
-        under.push(Ellipse_Tag(puff.x + puff.rx * 0.05, puff.y + puff.ry * 0.52, puff.rx * 0.92, puff.ry * 0.6));
-        if (layer.lit && puff.lit && puff.rx > Cloud_Lit_Min_Radius) lit.push(Ellipse_Tag(puff.x - puff.rx * 0.16, puff.y - puff.ry * 0.36, puff.rx * 0.6, puff.ry * 0.5));
+        if (puff.base) {
+          under.push(Ellipse_Tag(puff.x, puff.y + puff.ry * 0.35, puff.rx * 0.96, puff.ry * 0.72));
+          continue;
+        }
+        shade.push(Ellipse_Tag(puff.x, puff.y + puff.ry * 0.58, puff.rx * 1.04, puff.ry * 0.86));
+        under.push(Ellipse_Tag(puff.x + puff.rx * 0.04, puff.y + puff.ry * 0.52, puff.rx * 0.92, puff.ry * 0.6));
+        if (layer.lit && puff.lit && puff.rx > Cloud_Lit_Min_Radius) {
+          const sunSign = puff.x < tone.source.x ? 1 : -1;
+          lit.push(Ellipse_Tag(puff.x + sunSign * puff.rx * 0.18, puff.y - puff.ry * 0.36, puff.rx * 0.62, puff.ry * 0.48));
+        }
       }
     }
     parts.push(`<g fill="url(#${shadeId})" opacity="${formatAlpha(layer.alpha * 0.85)}">${shade.join("")}</g>`);
     parts.push(`<g fill="url(#${bodyId})" opacity="${layer.alpha}">${body.join("")}</g>`);
-    if (under.length > 0) parts.push(`<g fill="url(#${underId})" opacity="${formatAlpha(layer.alpha * Cloud_Under_Strength)}">${under.join("")}</g>`);
-    if (lit.length > 0) parts.push(`<g fill="url(#${litId})" opacity="${formatAlpha(layer.alpha * (0.35 + 0.5 * tone.light))}">${lit.join("")}</g>`);
+    if (under.length > 0) parts.push(`<g fill="url(#${underId})" opacity="${formatAlpha(layer.alpha * (Cloud_Under_Strength + tone.cloudUnderShift * 0.25))}">${under.join("")}</g>`);
+    if (lit.length > 0) parts.push(`<g fill="url(#${litId})" opacity="${formatAlpha(layer.alpha * clamp01(0.35 + 0.5 * tone.light + 0.35 * tone.cloudRimBoost))}">${lit.join("")}</g>`);
   }
   return parts.join("");
 };
@@ -381,12 +519,12 @@ const Ridge_Set = (ctx) => {
   return Ridge_Spec_List.map((spec) => {
     const phases = spec.waves.map(() => rng() * Math.PI * 2);
     const points = [];
-    let x = -24;
-    while (x <= width + 24) {
+    let x = -20;
+    while (x <= width + 20) {
       const slot = x / width;
       const wave =
         0.55 * Math.sin(slot * spec.waves[0] * Math.PI * 2 + phases[0]) + 0.3 * Math.sin(slot * spec.waves[1] * Math.PI * 2 + phases[1]) + 0.15 * Math.sin(slot * spec.waves[2] * Math.PI * 2 + phases[2]);
-      const y = horizon - spec.drop - spec.amp * (0.5 + 0.5 * wave) - (rng() - 0.5) * (detail === 2 ? 3 : 1);
+      const y = horizon - spec.drop - spec.amp * (0.5 + 0.5 * wave) - (rng() - 0.5) * (detail === 2 ? 2.5 : 1);
       points.push({ x, y });
       const hidden = isHiddenPoint(ctx, x, y);
       x += hidden ? spec.step * (detail === 2 ? 2 : 4) : spec.step * (detail === 0 ? 2 : 1);
@@ -414,6 +552,8 @@ const Ridge_Path = (points, bottom) => {
   return `M${formatNum(head.x)} ${formatNum(bottom)}L${points.map((point) => `${formatNum(point.x)} ${formatNum(point.y)}`).join("L")}L${formatNum(tail.x)} ${formatNum(bottom)}Z`;
 };
 
+const Ridge_Crest_Line = (points) => `M${points.map((point) => `${formatNum(point.x)} ${formatNum(point.y)}`).join("L")}`;
+
 const Snow_Cap_Path = (points, depth) => {
   const top = points.map((point) => `${formatNum(point.x)} ${formatNum(point.y)}`);
   const under = points
@@ -427,18 +567,27 @@ const Terrain_Layer = (ctx, tone, ridges) => {
   const [far, mid, near] = ridges;
   const parts = [];
   parts.push(`<path d="${Ridge_Path(far.points, horizon + 12)}" fill="${tone.farColor}"/>`);
+  const mistTop = horizon - 88;
+  const mistId = Def_Put(
+    ctx,
+    "sc-vm",
+    `<linearGradient id="sc-vm" x1="0" y1="${mistTop}" x2="0" y2="${horizon}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${tone.veilColor}" stop-opacity="0"/><stop offset=".65" stop-color="${tone.veilColor}" stop-opacity="${formatAlpha(0.32 + 0.25 * tone.fog)}"/><stop offset="1" stop-color="${tone.veilColor}" stop-opacity="0"/></linearGradient>`
+  );
+  parts.push(`<rect x="0" y="${mistTop}" width="${width}" height="88" fill="url(#${mistId})"/>`);
   parts.push(`<path d="${Ridge_Path(mid.points, horizon + 12)}" fill="${tone.midColor}"/>`);
   if (tone.snowCover > 0.12) {
     parts.push(`<path d="${Snow_Cap_Path(far.points, 7)}" fill="${tone.snowColor}" opacity="${formatAlpha(0.55 * tone.snowCover)}"/>`);
     parts.push(`<path d="${Snow_Cap_Path(mid.points, 6)}" fill="${tone.snowColor}" opacity="${formatAlpha(0.75 * tone.snowCover)}"/>`);
+  } else if (tone.light > 0.4) {
+    parts.push(`<path d="${Ridge_Crest_Line(mid.points)}" fill="none" stroke="${Mix_Hex(tone.lightColor, "#ffffff", 0.5)}" stroke-width="1.2" opacity="${formatAlpha(0.24 * tone.light)}"/>`);
   }
   const trees = [];
-  const treeStep = detail === 2 ? 26 : detail === 1 ? 44 : 0;
+  const treeStep = detail === 2 ? 22 : detail === 1 ? 38 : 0;
   if (treeStep > 0) {
-    for (let x = 10 + rng() * 20; x < width - 6; x += treeStep * (0.7 + 0.6 * rng())) {
+    for (let x = 8 + rng() * 14; x < width - 6; x += treeStep * (0.7 + 0.6 * rng())) {
       const baseY = Ridge_Y_At(near, x);
       if (isHiddenPoint(ctx, x, baseY - 6)) continue;
-      const treeHeight = 9 + rng() * 13;
+      const treeHeight = 8 + rng() * 11;
       const halfWidth = treeHeight * (0.3 + 0.12 * rng());
       if (rng() > 0.35) {
         trees.push(`M${formatNum(x - halfWidth)} ${formatNum(baseY + 2)}l${formatNum(halfWidth)} ${formatNum(-treeHeight)} ${formatNum(halfWidth)} ${formatNum(treeHeight)}z`);
@@ -460,11 +609,11 @@ const Light_Column = (ctx, tone, strength) => {
   if (source.alpha * strength < 0.05) return "";
   const { horizon, rng } = ctx;
   const parts = [];
-  const rows = 7;
+  const rows = 8;
   for (let i = 0; i < rows; i += 1) {
     const depth = i / (rows - 1);
     parts.push(
-      `<ellipse cx="${formatNum(source.x + (rng() - 0.5) * 12)}" cy="${formatNum(horizon + 8 + depth * 50)}" rx="${formatNum(8 + depth * 28 + rng() * 6)}" ry="${formatNum(1.3 + depth * 1.7)}" opacity="${formatAlpha(source.alpha * strength * (0.62 - depth * 0.36))}"/>`
+      `<ellipse cx="${formatNum(source.x + (rng() - 0.5) * 12)}" cy="${formatNum(horizon + 8 + depth * 46)}" rx="${formatNum(8 + depth * 26 + rng() * 6)}" ry="${formatNum(1.2 + depth * 1.5)}" opacity="${formatAlpha(source.alpha * strength * (0.64 - depth * 0.34))}"/>`
     );
   }
   return `<g fill="${source.color}">${parts.join("")}</g>`;
@@ -480,17 +629,25 @@ const Ground_Layer = (ctx, tone) => {
     `<linearGradient id="sc-gr" x1="0" y1="${horizon}" x2="0" y2="${height}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${tone.groundTop}"/><stop offset=".38" stop-color="${tone.groundMid}"/><stop offset="1" stop-color="${tone.groundLow}"/></linearGradient>`
   );
   parts.push(`<rect x="0" y="${horizon}" width="${width}" height="${band}" fill="url(#${id})"/>`);
-  const darkId = Soft_Gradient(ctx, "sc-gd", Mix_Hex(tone.ground, "#0b1220", 0.45));
+  const darkId = Soft_Gradient(ctx, "sc-gd", Mix_Hex(tone.ground, "#0b1220", 0.38));
   const lightId = Soft_Gradient(ctx, "sc-gl", Mix_Hex(tone.groundTop, "#ffffff", 0.25));
   const bandCount = detail === 0 ? 4 : 7;
   for (let i = 0; i < bandCount; i += 1) {
     const slot = (i + 0.5) / bandCount;
     parts.push(
-      Ellipse_Tag(width * (0.5 + (rng() - 0.5) * 0.7), horizon + 5 + slot * slot * (band - 12), 260 + slot * 520, 2 + slot * 7).replace("/>", ` fill="url(#${i % 2 === 0 ? darkId : lightId})" opacity="${formatAlpha(i % 2 === 0 ? 0.22 : 0.18)}"/>`)
+      Ellipse_Tag(width * (0.5 + (rng() - 0.5) * 0.7), horizon + 5 + slot * slot * (band - 12), 140 + slot * 260, 2 + slot * 7).replace("/>", ` fill="url(#${i % 2 === 0 ? darkId : lightId})" opacity="${formatAlpha(i % 2 === 0 ? 0.18 : 0.16)}"/>`)
     );
   }
   if (tone.wet > 0.02) {
-    parts.push(`<rect x="0" y="${horizon}" width="${width}" height="${band}" fill="${Mix_Hex(tone.ground, "#0a1424", 0.6)}" opacity="${formatAlpha(0.42 * tone.wet)}"/>`);
+    parts.push(`<rect x="0" y="${horizon}" width="${width}" height="${band}" fill="${Mix_Hex(tone.ground, "#0a1424", 0.55)}" opacity="${formatAlpha(0.38 * tone.wet)}"/>`);
+  }
+  if (tone.frostGlaze > 0.04) {
+    const frostId = Def_Put(
+      ctx,
+      "sc-fg",
+      `<linearGradient id="sc-fg" x1="0" y1="${horizon}" x2="0" y2="${height}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#e0f2fe" stop-opacity="${formatAlpha(0.45 * tone.frostGlaze)}"/><stop offset=".45" stop-color="#bae6fd" stop-opacity="${formatAlpha(0.24 * tone.frostGlaze)}"/><stop offset="1" stop-color="#93c5fd" stop-opacity="0"/></linearGradient>`
+    );
+    parts.push(`<rect x="0" y="${horizon}" width="${width}" height="${band}" fill="url(#${frostId})"/>`);
   }
   if (tone.snowCover > 0.02) {
     const snowId = Def_Put(
@@ -500,11 +657,11 @@ const Ground_Layer = (ctx, tone) => {
     );
     parts.push(`<rect x="0" y="${horizon}" width="${width}" height="${band}" fill="url(#${snowId})"/>`);
     const driftId = Soft_Gradient(ctx, "sc-sd2", Mix_Hex(tone.snowColor, tone.ambientColor, 0.45));
-    const driftCount = detail === 0 ? 3 : 6;
+    const driftCount = detail === 0 ? 3 : 5;
     for (let i = 0; i < driftCount; i += 1) {
       const slot = (i + 0.5) / driftCount;
       parts.push(
-        `<ellipse cx="${formatNum(slot * width + (rng() - 0.5) * 90)}" cy="${formatNum(horizon + 12 + rng() * (band - 24))}" rx="${formatNum(120 + rng() * 180)}" ry="${formatNum(4 + rng() * 6)}" fill="url(#${driftId})" opacity="${formatAlpha(0.5 * tone.snowCover)}"/>`
+        `<ellipse cx="${formatNum(slot * width + (rng() - 0.5) * 60)}" cy="${formatNum(horizon + 12 + rng() * (band - 24))}" rx="${formatNum(80 + rng() * 110)}" ry="${formatNum(4 + rng() * 6)}" fill="url(#${driftId})" opacity="${formatAlpha(0.5 * tone.snowCover)}"/>`
       );
     }
   }
@@ -516,27 +673,31 @@ const Ground_Layer = (ctx, tone) => {
       `<radialGradient id="sc-pd"><stop offset="0" stop-color="${puddleColor}" stop-opacity=".88"/><stop offset=".72" stop-color="${puddleColor}" stop-opacity=".7"/><stop offset=".93" stop-color="${puddleColor}" stop-opacity=".3"/><stop offset="1" stop-color="${puddleColor}" stop-opacity="0"/></radialGradient>`
     );
     const rimId = Soft_Gradient(ctx, "sc-pr", Mix_Hex("#ffffff", tone.sky[2], 0.3));
-    const puddleCount = Math.round(2 + tone.wet * 6);
+    const puddleCount = Math.round(2 + tone.wet * 5);
     const puddles = [];
     const rims = [];
     for (let i = 0; i < puddleCount; i += 1) {
       const slot = (i + 0.5) / puddleCount;
-      const x = slot * width + (rng() - 0.5) * 120;
-      const y = horizon + 16 + rng() * (band - 26);
-      const rx = 40 + rng() * 90;
-      const ry = 3.5 + rng() * 8;
+      const x = slot * width + (rng() - 0.5) * 60;
+      const y = horizon + 16 + rng() * (band - 28);
+      const rx = 28 + rng() * 52;
+      const ry = 3 + rng() * 7;
       puddles.push(Ellipse_Tag(x, y, rx, ry));
       rims.push(Ellipse_Tag(x - rx * 0.2, y - ry * 0.35, rx * 0.55, ry * 0.4));
     }
     parts.push(`<g fill="url(#${puddleId})" opacity="${formatAlpha(clamp01(tone.wet * 1.15))}">${puddles.join("")}</g>`);
     parts.push(`<g fill="url(#${rimId})" opacity="${formatAlpha(0.5 * tone.wet)}">${rims.join("")}</g>`);
-    const streakId = Soft_Gradient(ctx, "sc-ws", Mix_Hex(tone.sky[2], "#ffffff", 0.35));
-    const streakCount = detail === 0 ? 3 : 6;
-    const streaks = [];
-    for (let i = 0; i < streakCount; i += 1) {
-      streaks.push(Ellipse_Tag(width * (0.1 + 0.8 * rng()), horizon + 4 + rng() * 8, 90 + rng() * 190, 1.2 + rng() * 1.4));
+    if (tone.rain > 0.2 && detail > 0) {
+      const splashCount = Math.round(4 + tone.rain * 7);
+      const splashes = [];
+      for (let i = 0; i < splashCount; i += 1) {
+        const x = width * (0.08 + 0.84 * rng());
+        const y = horizon + 12 + rng() * (band - 34);
+        const rx = 5 + rng() * 8;
+        splashes.push(Ellipse_Tag(x, y, rx, rx * 0.32));
+      }
+      parts.push(`<g fill="none" stroke="${Mix_Hex(tone.sky[2], "#ffffff", 0.65)}" stroke-width="0.9" opacity="${formatAlpha(0.34 * tone.rain)}">${splashes.join("")}</g>`);
     }
-    parts.push(`<g fill="url(#${streakId})" opacity="${formatAlpha(0.5 * tone.wet)}">${streaks.join("")}</g>`);
   }
   if (tone.water > 0.04) {
     const waterTop = Mix_Hex(Mix_Hex(tone.sky[2], tone.sky[1], 0.35), tone.veilColor, tone.extGround);
@@ -544,26 +705,30 @@ const Ground_Layer = (ctx, tone) => {
     const waterId = Def_Put(
       ctx,
       "sc-wt",
-      `<linearGradient id="sc-wt" x1="0" y1="${horizon + 8}" x2="0" y2="${height}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${waterTop}"/><stop offset="1" stop-color="${waterLow}"/></linearGradient>`
+      `<linearGradient id="sc-wt" x1="0" y1="${horizon + 4}" x2="0" y2="${height}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${waterTop}"/><stop offset="1" stop-color="${waterLow}"/></linearGradient>`
     );
-    const scale = 0.6 + 0.4 * tone.water;
-    const shore = Mix_Hex(tone.ground, "#0b1220", 0.4);
-    const bodies = [
-      { x: width * 0.4, y: horizon + 26, rx: 430, ry: 15 },
-      { x: width * 0.68, y: horizon + 42, rx: 380, ry: 20 },
-      { x: width * 0.22, y: horizon + 52, rx: 260, ry: 14 }
-    ];
-    const bodyTags = bodies.map((body) => Ellipse_Tag(body.x, body.y, body.rx * scale, body.ry * scale));
-    const shoreTags = bodies.map((body) => Ellipse_Tag(body.x, body.y - 1.5, body.rx * scale + 5, body.ry * scale + 2.5));
-    const rippleId = Soft_Gradient(ctx, "sc-wr", Mix_Hex(tone.sky[2], "#ffffff", 0.5));
-    const ripples = [];
-    const rippleCount = detail === 0 ? 5 : 11;
-    for (let i = 0; i < rippleCount; i += 1) {
-      ripples.push(Ellipse_Tag(width * (0.14 + 0.72 * rng()), horizon + 14 + rng() * (band - 24), 26 + rng() * 80, 0.9 + rng() * 0.9));
+    if (tone.water > 0.45) {
+      parts.push(`<rect x="0" y="${horizon + 6}" width="${width}" height="${band - 6}" fill="url(#${waterId})" opacity="${formatAlpha(clamp01(0.45 + 0.5 * tone.water))}"/>`);
+    } else {
+      const scale = 0.6 + 0.4 * tone.water;
+      const shore = Mix_Hex(tone.ground, "#0b1220", 0.38);
+      const bodies = [
+        { x: width * 0.38, y: horizon + 26, rx: 220, ry: 14 },
+        { x: width * 0.68, y: horizon + 44, rx: 195, ry: 18 },
+        { x: width * 0.22, y: horizon + 54, rx: 140, ry: 12 }
+      ];
+      const bodyTags = bodies.map((body) => Ellipse_Tag(body.x, body.y, body.rx * scale, body.ry * scale));
+      const shoreTags = bodies.map((body) => Ellipse_Tag(body.x, body.y - 1.5, body.rx * scale + 5, body.ry * scale + 2.5));
+      parts.push(`<g fill="${shore}" opacity="${formatAlpha(0.32 * tone.water)}">${shoreTags.join("")}</g>`);
+      parts.push(`<g fill="url(#${waterId})" opacity="${formatAlpha(clamp01(0.35 + 0.65 * tone.water))}">${bodyTags.join("")}</g>`);
     }
-    parts.push(`<g fill="${shore}" opacity="${formatAlpha(0.35 * tone.water)}">${shoreTags.join("")}</g>`);
-    parts.push(`<g fill="url(#${waterId})" opacity="${formatAlpha(clamp01(0.35 + 0.65 * tone.water))}">${bodyTags.join("")}</g>`);
-    parts.push(`<g fill="url(#${rippleId})" opacity="${formatAlpha(0.45 * tone.water)}">${ripples.join("")}</g>`);
+    const rippleId = Soft_Gradient(ctx, "sc-wr", Mix_Hex(tone.sky[2], "#ffffff", 0.55));
+    const ripples = [];
+    const rippleCount = detail === 0 ? 5 : 10;
+    for (let i = 0; i < rippleCount; i += 1) {
+      ripples.push(Ellipse_Tag(width * (0.1 + 0.8 * rng()), horizon + 12 + rng() * (band - 22), 20 + rng() * 54, 0.9 + rng() * 0.9));
+    }
+    parts.push(`<g fill="url(#${rippleId})" opacity="${formatAlpha(0.48 * tone.water)}">${ripples.join("")}</g>`);
   }
   const reflect = Math.max(tone.wet * 0.8, tone.water);
   const column = Light_Column(ctx, tone, reflect);
@@ -576,12 +741,12 @@ const Shadow_Layer = (ctx, tone, ridges) => {
   const { width, height, horizon, rng, detail } = ctx;
   const near = ridges[2];
   const length = Math.min(tone.shadowLength, 1.7);
-  const shadowColor = Mix_Hex(tone.ground, "#050a14", 0.62);
-  const reach = 46 * length;
+  const shadowColor = Mix_Hex(tone.ground, "#050a14", 0.55);
+  const reach = 42 * length;
   const id = Def_Put(
     ctx,
     "sc-sh",
-    `<linearGradient id="sc-sh" x1="0" y1="${horizon}" x2="0" y2="${horizon + reach}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${shadowColor}" stop-opacity="${formatAlpha(0.62 * tone.shadow)}"/><stop offset="1" stop-color="${shadowColor}" stop-opacity="0"/></linearGradient>`
+    `<linearGradient id="sc-sh" x1="0" y1="${horizon}" x2="0" y2="${horizon + reach}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${shadowColor}" stop-opacity="${formatAlpha(0.54 * tone.shadow)}"/><stop offset="1" stop-color="${shadowColor}" stop-opacity="0"/></linearGradient>`
   );
   const top = near.points.map((point) => `${formatNum(point.x)} ${formatNum(horizon)}`);
   const bottom = near.points
@@ -592,20 +757,20 @@ const Shadow_Layer = (ctx, tone, ridges) => {
     .reverse();
   const parts = [`<path d="M${top.join("L")}L${bottom.join("L")}Z" fill="url(#${id})"/>`];
   const castId = Soft_Gradient(ctx, "sc-sc", shadowColor);
-  const castCount = detail === 0 ? 3 : 6;
+  const castCount = detail === 0 ? 3 : 5;
   const casts = [];
   for (let i = 0; i < castCount; i += 1) {
     const x = width * (0.08 + 0.84 * rng());
     const y = horizon + 10 + rng() * (height - horizon - 30);
-    casts.push(Ellipse_Tag(x, y, 60 + rng() * 110, 3 + rng() * 5));
+    casts.push(Ellipse_Tag(x, y, 42 + rng() * 64, 3 + rng() * 4.5));
   }
-  parts.push(`<g fill="url(#${castId})" opacity="${formatAlpha(0.3 * tone.shadow)}">${casts.join("")}</g>`);
+  parts.push(`<g fill="url(#${castId})" opacity="${formatAlpha(0.28 * tone.shadow)}">${casts.join("")}</g>`);
   if (tone.cloud > 0.25) {
     const cloudShadow = [];
     for (let i = 0; i < 3; i += 1) {
-      cloudShadow.push(Ellipse_Tag(width * (0.2 + 0.3 * i) + (rng() - 0.5) * 120, horizon + 18 + rng() * 30, 220 + rng() * 160, 8 + rng() * 10));
+      cloudShadow.push(Ellipse_Tag(width * (0.2 + 0.3 * i) + (rng() - 0.5) * 80, horizon + 18 + rng() * 28, 120 + rng() * 90, 7 + rng() * 9));
     }
-    parts.push(`<g fill="url(#${castId})" opacity="${formatAlpha(0.22 * tone.cloud * tone.shadow)}">${cloudShadow.join("")}</g>`);
+    parts.push(`<g fill="url(#${castId})" opacity="${formatAlpha(0.2 * tone.cloud * tone.shadow)}">${cloudShadow.join("")}</g>`);
   }
   return parts.join("");
 };
@@ -613,11 +778,12 @@ const Shadow_Layer = (ctx, tone, ridges) => {
 const Lamp_Layer = (ctx, tone) => {
   if (tone.lamps < 0.03) return "";
   const { rng, width, horizon, height } = ctx;
-  const count = Math.round(4 + tone.lamps * 8);
+  const count = Math.round(4 + tone.lamps * 6);
+  const haloBoost = 1 + tone.lampHaloBoost * 0.65;
   const glowId = Def_Put(
     ctx,
     "sc-lg",
-    `<radialGradient id="sc-lg"><stop offset="0" stop-color="#fff3cf" stop-opacity=".95"/><stop offset=".32" stop-color="#ffcf7a" stop-opacity=".6"/><stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/></radialGradient>`
+    `<radialGradient id="sc-lg"><stop offset="0" stop-color="#fff3cf" stop-opacity=".95"/><stop offset=".35" stop-color="#ffcf7a" stop-opacity=".62"/><stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/></radialGradient>`
   );
   const groundId = Def_Put(
     ctx,
@@ -630,21 +796,21 @@ const Lamp_Layer = (ctx, tone) => {
   const streaks = [];
   for (let i = 0; i < count; i += 1) {
     const slot = (i + 0.5) / count;
-    const x = 50 + slot * (width - 100) + (rng() - 0.5) * 46;
+    const x = 32 + slot * (width - 64) + (rng() - 0.5) * 32;
     const onGround = i % 3 === 1;
-    const y = onGround ? horizon + 12 + rng() * (height - horizon - 40) : horizon - 4 - rng() * 12;
+    const y = onGround ? horizon + 12 + rng() * (height - horizon - 50) : horizon - 4 - rng() * 12;
     const size = onGround ? 2.2 : 1.6;
-    glows.push(`<circle cx="${formatNum(x)}" cy="${formatNum(y)}" r="${formatNum(size * 7)}"/>`);
+    glows.push(`<circle cx="${formatNum(x)}" cy="${formatNum(y)}" r="${formatNum(size * 7 * haloBoost)}"/>`);
     dots.push(`<circle cx="${formatNum(x)}" cy="${formatNum(y)}" r="${formatNum(size)}"/>`);
     if (onGround) {
       const baseY = y + size * 2.4;
-      grounds.push(Ellipse_Tag(x, baseY + 5, 40 + rng() * 30, 7 + rng() * 5));
+      grounds.push(Ellipse_Tag(x, baseY + 5, (30 + rng() * 24) * haloBoost, 6 + rng() * 4));
       if (tone.wet > 0.15 || tone.snowCover > 0.15) {
-        streaks.push(Ellipse_Tag(x, baseY + 12, 9 + rng() * 8, 4 + rng() * 3));
+        streaks.push(Ellipse_Tag(x, baseY + 12, 8 + rng() * 6, 3.5 + rng() * 2.5));
       }
     }
   }
-  const alpha = clamp01(0.3 + tone.lamps * 0.8);
+  const alpha = clamp01(0.32 + tone.lamps * 0.78);
   const parts = [`<g fill="url(#${groundId})" opacity="${formatAlpha(0.7 * tone.lamps)}">${grounds.join("")}</g>`];
   if (streaks.length > 0) parts.push(`<g fill="#ffcf7a" opacity="${formatAlpha(0.3 * tone.lamps)}">${streaks.join("")}</g>`);
   parts.push(`<g fill="url(#${glowId})" opacity="${formatAlpha(alpha)}">${glows.join("")}</g>`);
@@ -659,7 +825,7 @@ const Fog_Layer = (ctx, tone) => {
     parts.push(`<rect x="0" y="0" width="${width}" height="${height}" fill="${tone.veilColor}" opacity="${formatAlpha(tone.veilAlpha)}"/>`);
   }
   if (tone.bandAlpha > 0.015) {
-    const bandTop = horizon - 240;
+    const bandTop = horizon - 200;
     const id = Def_Put(
       ctx,
       "sc-fh",
@@ -674,7 +840,7 @@ const Fog_Layer = (ctx, tone) => {
     const wisps = [];
     for (let i = 0; i < wispCount; i += 1) {
       const slot = (i + 0.5) / wispCount;
-      wisps.push(Ellipse_Tag(slot * width + (rng() - 0.5) * 160, horizon - 90 + rng() * 130, 220 + rng() * 300, 14 + rng() * 22));
+      wisps.push(Ellipse_Tag(slot * width + (rng() - 0.5) * 90, horizon - 75 + rng() * 110, 140 + rng() * 160, 12 + rng() * 18));
     }
     parts.push(`<g fill="url(#${wispId})" opacity="${formatAlpha(0.5 * wispAlpha)}">${wisps.join("")}</g>`);
   }
@@ -726,9 +892,12 @@ const Compose_Scene = (params, layout, fxSvg, detail) => {
   const parts = [
     Base_Rect(ctx, tone),
     Sky_Layer(ctx, tone),
+    Horizon_Glow_Layer(ctx, tone),
     Star_Layer(ctx, tone),
     Sun_Layer(ctx, tone),
+    Sun_Ray_Layer(ctx, tone),
     Moon_Layer(ctx, tone),
+    Storm_Curtain_Layer(ctx, tone),
     Cloud_Layer(ctx, tone),
     Terrain_Layer(ctx, tone, ridges),
     Ground_Layer(ctx, tone),
@@ -738,8 +907,22 @@ const Compose_Scene = (params, layout, fxSvg, detail) => {
     Fog_Layer(ctx, tone),
     Mask_Layer(ctx, tone)
   ];
-  return `<svg class="wx-scene" viewBox="0 0 ${Canvas.width} ${Canvas.height}" width="${Canvas.width}" height="${Canvas.height}" preserveAspectRatio="none" aria-hidden="true"><defs>${[...ctx.defs.values()].join("")}</defs>${parts.join("")}</svg>`;
+  return `<svg class="wx-scene" viewBox="0 0 ${Canvas.width} ${Canvas.height}" width="${Canvas.width}" height="${Canvas.height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${[...ctx.defs.values()].join("")}</defs>${parts.join("")}</svg>`;
 };
+
+export function Scene_Zone_Lumas(params, options = {}) {
+  const { layout = Scene_Layout_Map } = options;
+  const tone = Scene_Tone_Of(params, layout);
+  const headBg = Mix_Hex(Mix_Hex(tone.sky[0], tone.sky[1], 0.08), tone.veilColor, tone.skyFog * 0.85);
+  const rawGround = Mix_Hex(Mix_Hex(tone.groundMid, tone.snowColor, clamp01(0.65 * tone.snowCover + 0.35 * tone.frostGlaze)), tone.groundLow, 0.35);
+  const footBg = Mix_Hex(rawGround, tone.veilColor, clamp01(tone.veilAlpha + tone.bandAlpha * 0.55));
+  return {
+    headLuma: tone.luma === "dark" || Luminance_Of(headBg) < 0.24 ? "dark" : "light",
+    heroLuma: tone.luma,
+    axisLuma: tone.luma,
+    footLuma: Luminance_Of(footBg) < 0.32 ? "dark" : "light"
+  };
+}
 
 export function Build_Scene_Svg(params, options = {}) {
   const { layout = Scene_Layout_Map, fxSvg = "" } = options;

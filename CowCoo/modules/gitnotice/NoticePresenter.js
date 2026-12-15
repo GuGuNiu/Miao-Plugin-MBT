@@ -1110,7 +1110,7 @@ function Split_Repo_Name(repoName = "") {
     : { repo: segments[segments.length - 1], owner: segments.slice(0, -1).join("/") };
 }
 
-export function Generate_Card_Html(eventData = {}, options = {}) {
+function Build_Card_Template_Data(eventData = {}, options = {}) {
   const { resourcesRoot = "" } = options;
   const { provider = "github", repoName = "owner/repo", eventType = "commit", data = {} } = eventData;
 
@@ -1123,28 +1123,53 @@ export function Generate_Card_Html(eventData = {}, options = {}) {
   const eventTime = Resolve_Event_Time(eventType, data);
   const eventTone = Resolve_Header_Tone(eventType, data);
 
+  return {
+    eventRule,
+    providerAdapter,
+    data: {
+      RepoName: repoDisplay.repo,
+      OwnerName: repoDisplay.owner,
+      EventTimeVerb: eventTime.verb,
+      EventTimeDate: eventTime.date,
+      EventTimeClock: eventTime.clock,
+      EventTimeAgo: eventTime.ago,
+      EventTone: eventTone,
+      BadgeLabel: eventRule.theme.badgeLabel,
+      ProviderLabel: providerAdapter.label,
+      ProviderSvg: providerSvg,
+      OctocatIcon: Load_Octocat_Icon(resourcesRoot),
+      CardContentHtml: bodyContentHtml
+    }
+  };
+}
+
+export function Generate_Card_Html(eventData = {}, options = {}) {
+  const { resourcesRoot = "" } = options;
+  const { repoName = "owner/repo" } = eventData;
+  const { eventRule, providerAdapter, data } = Build_Card_Template_Data(eventData, { resourcesRoot });
+
   const templatePath = Locate_Template_Path(resourcesRoot);
   if (templatePath) {
     try {
       const templateRaw = fs.readFileSync(templatePath, "utf-8");
       return templateRaw
         .replaceAll("{{Cow_Res_Path}}", Res_Base_Url)
-        .replaceAll("{{RepoName}}", Escape_Html(repoDisplay.repo))
-        .replaceAll("{{OwnerName}}", Escape_Html(repoDisplay.owner))
-        .replaceAll("{{EventTimeVerb}}", eventTime.verb)
-        .replaceAll("{{EventTimeDate}}", eventTime.date)
-        .replaceAll("{{EventTimeClock}}", eventTime.clock)
-        .replaceAll("{{EventTimeAgo}}", eventTime.ago)
-        .replaceAll("{{EventTone}}", eventTone)
-        .replaceAll("{{@ProviderSvg}}", providerSvg)
-        .replaceAll("{{@OctocatIcon}}", Load_Octocat_Icon(resourcesRoot))
-        .replaceAll("{{@CardContentHtml}}", bodyContentHtml);
+        .replaceAll("{{RepoName}}", Escape_Html(data.RepoName))
+        .replaceAll("{{OwnerName}}", Escape_Html(data.OwnerName))
+        .replaceAll("{{EventTimeVerb}}", data.EventTimeVerb)
+        .replaceAll("{{EventTimeDate}}", data.EventTimeDate)
+        .replaceAll("{{EventTimeClock}}", data.EventTimeClock)
+        .replaceAll("{{EventTimeAgo}}", data.EventTimeAgo)
+        .replaceAll("{{EventTone}}", data.EventTone)
+        .replaceAll("{{@ProviderSvg}}", data.ProviderSvg)
+        .replaceAll("{{@OctocatIcon}}", data.OctocatIcon)
+        .replaceAll("{{@CardContentHtml}}", data.CardContentHtml);
     } catch {
-      return Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml);
+      return Build_Fallback_Card_Html(eventRule, providerAdapter, data.ProviderSvg, repoName, data.CardContentHtml);
     }
   }
 
-  return Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml);
+  return Build_Fallback_Card_Html(eventRule, providerAdapter, data.ProviderSvg, repoName, data.CardContentHtml);
 }
 
 function Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoName, bodyContentHtml) {
@@ -1185,26 +1210,40 @@ function Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoN
 }
 
 export async function Render_Event_Card(eventData = {}, options = {}) {
-  const { Morpheus = null, Hades: HadesInjected = null, segment = null, resourcesRoot = "" } = options;
+  const { Morpheus = null, Hades: HadesInjected = null, segment = null, resourcesRoot = "", MiaoPluginMBT = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
-  const html = Generate_Card_Html(eventData, { resourcesRoot });
 
   if (!Morpheus?.shot) {
-
+    Hades?.W?.("画报渲染器未就绪，跳过推送卡片渲染");
     return null;
   }
 
+  const card = Build_Card_Template_Data(eventData, { resourcesRoot });
   try {
-    const img = await Morpheus.shot("Git-Notice", {
-      htmlContent: html,
+    let img = await Morpheus.shot("Git-Notice", {
+      tplName: "tools/git_notice.html",
+      data: card.data,
       width: 760,
       pageBoundingRect: { selector: "body" },
       Transparent_Background: true,
       logger: Hades
     });
-    if (img && segment?.image) {
-      return segment.image(img);
+    if (!img && resourcesRoot) {
+      const templatePath = Locate_Template_Path(resourcesRoot);
+      if (templatePath) {
+        img = await Morpheus.shot("Git-Notice", {
+          tplFile: templatePath,
+          data: card.data,
+          width: 760,
+          pageBoundingRect: { selector: "body" },
+          Transparent_Background: true,
+          logger: Hades
+        });
+      }
     }
+    if (!img) return null;
+    if (typeof MiaoPluginMBT?.ToImgSeg === "function") return MiaoPluginMBT.ToImgSeg(img);
+    if (Buffer.isBuffer(img) && typeof segment?.image === "function") return segment.image(`base64://${img.toString("base64")}`);
     return img || null;
   } catch (err) {
     Hades?.E?.("画报渲染失败:", err);
@@ -1217,7 +1256,7 @@ export async function Render_Help_Panel(options = {}) {
   const Hades = Resolve_Hades(options, HadesInjected);
 
   if (!Morpheus?.shot) {
-
+    Hades?.W?.("画报渲染器未就绪，跳过推送手册渲染");
     return null;
   }
 
@@ -1250,7 +1289,7 @@ function Format_Switch_Stamp() {
 }
 
 export function Build_Event_Switch_Data(options = {}) {
-  const { switches = {}, checkInterval = 5, version = "" } = options;
+  const { switches = {}, checkInterval = 5 } = options;
   const events = Event_Switch_Board.map((item) => ({ ...item, enabled: switches?.[item.kind] !== false }));
   const totalCount = events.length;
   const openCount = events.filter((item) => item.enabled).length;
@@ -1258,7 +1297,6 @@ export function Build_Event_Switch_Data(options = {}) {
   const summaryTone = !closedCount ? "all" : openCount ? "part" : "none";
   const summaryText = summaryTone === "all" ? "全部开启" : summaryTone === "none" ? "全部关闭" : `已关 ${closedCount} 类`;
   return {
-    version,
     stamp: Format_Switch_Stamp(),
     checkInterval,
     openCount,
@@ -1274,7 +1312,7 @@ export async function Render_Event_Switch_Panel(options = {}) {
   const Hades = Resolve_Hades(options, HadesInjected);
 
   if (!Morpheus?.shot) {
-
+    Hades?.W?.("画报渲染器未就绪，跳过事件开关图渲染");
     return null;
   }
 
@@ -1310,7 +1348,6 @@ export function Build_Target_Board_Data(options = {}) {
     targetBoard = {},
     checkInterval = 5,
     runtimeMap = null,
-    version = "",
     page = 1,
     pageSize = Board_Page_Size
   } = options;
@@ -1392,7 +1429,6 @@ export function Build_Target_Board_Data(options = {}) {
   const warnCount = allRepos.filter((item) => item.nobodyReceives || item.failCount > 0).length;
 
   return {
-    version,
     autoCheck,
     checkInterval,
     masterNotify,
@@ -1416,7 +1452,7 @@ export async function Render_Target_Board_Panel(options = {}) {
   const Hades = Resolve_Hades(options, HadesInjected);
 
   if (!Morpheus?.shot) {
-
+    Hades?.W?.("画报渲染器未就绪，跳过推送列表图渲染");
     return null;
   }
 

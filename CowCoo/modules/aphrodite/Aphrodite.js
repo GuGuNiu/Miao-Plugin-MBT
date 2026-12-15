@@ -134,7 +134,7 @@ export function Aphrodite(ctx = {}) {
     userAgent: ""
   };
   const cache = new Map();
-  const lock = Metis ? new Metis({ maxLocks: 32, defaultTimeout: 60000 }) : null;
+  const lock = typeof Metis === "function" ? new Metis("Aphrodite", Hades) : null;
 
   let active = false;
   let currentGen = Number(Moirai?.currentGen) || 0;
@@ -186,6 +186,22 @@ export function Aphrodite(ctx = {}) {
     if (typeof e?.reply === "function") {
       await e.reply(text);
     }
+  };
+
+  const Deliver_Image = async (e, img, fallbackText) => {
+    const logger = e?.logger || Hades;
+    if (!img) {
+      await Reply_Text(e, fallbackText);
+      return false;
+    }
+    if (typeof Pheme?.img === "function") {
+      return (await Pheme.img(e, img, fallbackText, logger)) !== false;
+    }
+    if (typeof MiaoPluginMBT?.ReplyImg === "function") {
+      return (await MiaoPluginMBT.ReplyImg(e, img, fallbackText, logger)) !== false;
+    }
+    await Reply_Text(e, fallbackText);
+    return false;
   };
 
   const Build_Gallery_View = async (gallery, { page = 1, pageSize = config.defaultPageSize, hydrate = true } = {}) => {
@@ -290,7 +306,7 @@ export function Aphrodite(ctx = {}) {
       return outcome;
     };
 
-    if (lock) return await lock.withLock(`aphrodite:${cacheKey}`, run, 60000);
+    if (typeof lock?.run === "function") return await lock.run(run, { id: `aphrodite:${cacheKey}`, ttl: 60000, wait: true });
     return await run();
   };
 
@@ -332,8 +348,9 @@ export function Aphrodite(ctx = {}) {
         await Reply_Text(e, `《${g.title}》共收录 ${g.images.length} 张预览图（${g.pageCount}/${g.totalPages} 页），但当前渲染通道未就绪，暂时发不出看板图。`);
         return true;
       }
+      const galleryTitle = String(outcome.result?.title || "这部图集");
       const img = await Render_Gallery(outcome.result, { page: 1, pageSize: config.defaultPageSize, hydrate: true, logger: e?.logger || Hades });
-      await e.reply(img);
+      await Deliver_Image(e, img, `《${galleryTitle}》的画册图没发出去，可以再发一次「我要看妹子」。`);
       return true;
     },
 
@@ -343,7 +360,7 @@ export function Aphrodite(ctx = {}) {
         return true;
       }
       const img = await Render_Help({ logger: e?.logger || Hades });
-      await e.reply(img);
+      await Deliver_Image(e, img, "图站帮助图没发出去，可以再发一次 #图站帮助。");
       return true;
     },
 
@@ -393,8 +410,9 @@ export function Aphrodite(ctx = {}) {
         await Reply_Text(e, `《${g.title}》共收录 ${g.images.length} 张预览图（${g.pageCount}/${g.totalPages} 页），但当前渲染通道未就绪，暂时发不出看板图。`);
         return true;
       }
+      const galleryTitle = String(outcome.result?.title || "这部图集");
       const img = await Render_Gallery(outcome.result, { page: parsed.page, pageSize: parsed.pageSize, hydrate: true, logger: e?.logger || Hades });
-      await e.reply(img);
+      await Deliver_Image(e, img, `《${galleryTitle}》的画册图没发出去，可以再发一次 #图站解析。`);
       return true;
     },
 

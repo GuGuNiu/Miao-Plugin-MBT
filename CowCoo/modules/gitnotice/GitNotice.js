@@ -6,6 +6,7 @@ import { NoticeRouter } from "./NoticeRouter.js";
 import { Render_Event_Card, Render_Help_Panel, Render_Event_Switch_Panel, Render_Target_Board_Panel, Split_Commit_Type } from "./NoticePresenter.js";
 import { CommandDispatcher, Command_Prefix, Command_Rule_Table, Standalone_Command_Word_List } from "./CommandDispatcher.js";
 import { GitNotice_Intent_Spec } from "./IntentSpec.js";
+import { Normalize_Url } from "./UrlNormalizer.js";
 import path from "node:path";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
@@ -43,6 +44,10 @@ const GitNotice_Natural_Domain_Reg = new RegExp(
 );
 const GitNotice_L3_Min_Confidence = 0.78;
 const GitNotice_L3_Cooldown_Ms = 5000;
+const Self_Update_Cooldown_Ms = 10 * 60 * 1000;
+const Self_Repo_Id_List = [1, 2, 3, 4];
+const Self_Repo_Key_Prefix = "self|";
+const Self_Update_Receipt_Key = "self_update|all";
 const GitNotice_Rule_List = [
   {
     reg: new RegExp(
@@ -116,7 +121,9 @@ export function GitNotice(ctx = {}) {
     AgentSource = null,
     PoseidonSpear = null,
     Proteus = null,
-    Cerberus = null
+    Cerberus = null,
+    Nomos = null,
+    TriggerSelfUpdate = null
   } = ctx;
 
   const Hades = Resolve_Hades(ctx);
@@ -153,7 +160,8 @@ export function GitNotice(ctx = {}) {
     gen: typeof Moirai?.currentGen === "number" ? Moirai.currentGen : 0,
     regId: "",
     coldStart: true,
-    controller: null
+    controller: null,
+    disposed: false
   };
 
   const router = NoticeRouter({
@@ -171,6 +179,7 @@ export function GitNotice(ctx = {}) {
         Morpheus,
         Hades,
         segment,
+        MiaoPluginMBT,
         resourcesRoot: resolvedOpsPath || process.cwd()
       }),
     Render_Help_Panel: () =>
@@ -186,8 +195,7 @@ export function GitNotice(ctx = {}) {
         Hades,
         width: 660,
         checkInterval: router.Interval_Minutes(),
-        switches: router.ListTargets().eventSwitches ?? {},
-        version: MiaoPluginMBT?.Version ? `v${MiaoPluginMBT.Version}` : ""
+        switches: router.ListTargets().eventSwitches ?? {}
       }),
     Render_Target_Board_Panel: (renderOptions = {}) =>
       Render_Target_Board_Panel({
@@ -196,7 +204,6 @@ export function GitNotice(ctx = {}) {
         targetBoard: router.ListTargets(),
         checkInterval: router.Interval_Minutes(),
         runtimeMap,
-        version: MiaoPluginMBT?.Version ? `v${MiaoPluginMBT.Version}` : "",
         ...renderOptions
       })
   };
@@ -242,14 +249,26 @@ export function GitNotice(ctx = {}) {
     }
   };
 
+  const Build_Event_Receipt_Key = (repoKey, eventType, refName, sha) =>
+    `${repoKey}|${eventType}|${refName || "none"}|${sha || "none"}`;
+
+  const Build_Sha_Receipt_Key = (repoKey, sha) => `${repoKey}|sha|${sha || "none"}`;
+
   const Claim_Event = async (repoKey, eventType, refName, sha) => {
-    const receiptKey = `${repoKey}|${eventType}|${refName || "none"}|${sha || "none"}`;
+    const receiptKey = Build_Event_Receipt_Key(repoKey, eventType, refName, sha);
     return store.Gn_Claim(receiptKey, { repoKey, eventKind: eventType, eventId: sha || refName || "none" });
   };
 
   const Claim_Sha_Event = async (repoKey, sha) => {
-    const receiptKey = `${repoKey}|sha|${sha || "none"}`;
+    const receiptKey = Build_Sha_Receipt_Key(repoKey, sha);
     return store.Gn_Claim(receiptKey, { repoKey, eventKind: "sha", eventId: sha || "none" });
+  };
+
+  const Unclaim_Receipts = async (keys = []) => {
+    if (typeof store?.Gn_Unclaim !== "function") return;
+    for (const key of Array.from(new Set(keys.filter(Boolean)))) {
+      await store.Gn_Unclaim(key).catch(() => {});
+    }
   };
 
   const Diagnose_Advice = (opName, err, contextInfo = "") => {
@@ -265,6 +284,14 @@ export function GitNotice(ctx = {}) {
     } catch {
       return "";
     }
+  };
+
+  const Report_To_DocHub = (opName, err, contextInfo = "") => {
+    try {
+      const failure = err instanceof Error ? err : new Error(String(err ?? ""));
+      const diagnosis = DocHub?._diagnose?.(opName, failure, contextInfo);
+      ErrDoc?.shouldReport?.(opName, diagnosis?.errCode, diagnosis?.fingerprint);
+    } catch {}
   };
 
   const Resolve_Next_Poll_Interval = (meta) => {
@@ -312,9 +339,10 @@ export function GitNotice(ctx = {}) {
 
   const Render_Event_Safe = async (repoKey, eventData) => {
     try {
-      return await presenter.Render_Event_Card(eventData);
+      const card = await presenter.Render_Event_Card(eventData);
+      if (card) return card;
     } catch (err) {
-
+      Hades?.W?.(`画报渲染失败: ${repoKey} ${err?.message ?? err}`);
     }
     const plainText = Build_Plain_Notice(eventData);
     if (!plainText) return null;
@@ -331,13 +359,26 @@ export function GitNotice(ctx = {}) {
             taskId: `gn:${repoKey}:${eventType}`,
             channel: "gitnotice",
             target: repoKey,
-            payload: { eventType, suppressOnRestart: true }
+            payload: { eventType, suppressOnRestart: true },
+            allowVolatile: true
           },
           deliverDirect
         );
-        return outboxRes?.result !== undefined ? outboxRes.result : outboxRes;
+        if (outboxRes?.ok === false && (outboxRes.reason === "outbox_unavailable" || outboxRes.reason === "store_unavailable")) {
+          Hades?.W?.(`发件箱未就绪，改用直接分发: ${repoKey} ${outboxRes.reason}`);
+          return await deliverDirect();
+        }
+        const inner = outboxRes?.result !== undefined ? outboxRes.result : outboxRes;
+        if (outboxRes?.ok === false || (inner?.ok === false && inner.reason !== "switch_off")) {
+          Hades?.W?.(`仓库推送分发未送达: ${repoKey} ${inner?.reason || outboxRes?.reason || outboxRes?.state || "failed"}`);
+        }
+        return inner;
       }
-      return await deliverDirect();
+      const directRes = await deliverDirect();
+      if (directRes?.ok === false && directRes.reason !== "switch_off") {
+        Hades?.W?.(`仓库推送分发未送达: ${repoKey} ${directRes.reason || "failed"}`);
+      }
+      return directRes;
     } catch (err) {
       Hades?.W?.(`仓库推送分发失败: ${repoKey} ${err?.message ?? err}`);
       return { ok: false, reason: "dispatch_failed" };
@@ -356,57 +397,79 @@ export function GitNotice(ctx = {}) {
   const Dispatch_Tag_Events = async (repoConfig, tagChanges = []) => {
     if (state.stopping || !isEventSwitchOn("release")) return;
     const claimedTags = [];
+    const claimedKeys = [];
     for (const item of tagChanges) {
       if (state.stopping) return;
       if (item?.tag && (await Claim_Event(repoConfig.key, "release", item.tag, item.sha))) {
-        await Claim_Sha_Event(repoConfig.key, item.sha);
+        claimedKeys.push(Build_Event_Receipt_Key(repoConfig.key, "release", item.tag, item.sha));
+        if (item?.sha && (await Claim_Sha_Event(repoConfig.key, item.sha))) {
+          claimedKeys.push(Build_Sha_Receipt_Key(repoConfig.key, item.sha));
+        }
         claimedTags.push(item);
       }
     }
     if (claimedTags.length === 0 || state.stopping) return;
 
-    const primary = claimedTags[0];
-    const detail = await Fetch_Release_Detail({
-      provider: repoConfig.provider,
-      repoName: repoConfig.repoName,
-      url: repoConfig.url,
-      tag: primary.tag,
-      sha: primary.sha,
-      Hermes,
-      DFC,
-      PoseidonSpear,
-      Proteus,
-      Morpheus,
-      Hades
-    });
-    if (state.stopping) return;
-    const eventData = await Attach_Ci_Badge(
-      {
+    try {
+      const primary = claimedTags[0];
+      const detail = await Fetch_Release_Detail({
         provider: repoConfig.provider,
         repoName: repoConfig.repoName,
         url: repoConfig.url,
-        eventType: "release",
-        data: detail
-      },
-      primary.tag
-    );
+        tag: primary.tag,
+        sha: primary.sha,
+        Hermes,
+        DFC,
+        PoseidonSpear,
+        Proteus,
+        Morpheus,
+        Hades
+      });
+      if (state.stopping) return;
+      const eventData = await Attach_Ci_Badge(
+        {
+          provider: repoConfig.provider,
+          repoName: repoConfig.repoName,
+          url: repoConfig.url,
+          eventType: "release",
+          data: detail
+        },
+        primary.tag
+      );
 
-    if (state.stopping) return;
-    const card = await Render_Event_Safe(repoConfig.key, eventData);
-    if (!card || state.stopping) return;
+      if (state.stopping) return;
+      const card = await Render_Event_Safe(repoConfig.key, eventData);
+      if (!card || state.stopping) {
+        if (!state.stopping) await Unclaim_Receipts(claimedKeys);
+        return;
+      }
 
-    const note = Build_Tag_Note(claimedTags.slice(1));
-    await Route_Event_Safe(repoConfig.key, "release", note ? [card, note] : card);
+      const note = Build_Tag_Note(claimedTags.slice(1));
+      const routeRes = await Route_Event_Safe(repoConfig.key, "release", note ? [card, note] : card);
+      if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
+        await Unclaim_Receipts(claimedKeys);
+      }
+    } catch (err) {
+      await Unclaim_Receipts(claimedKeys);
+      Hades?.W?.(`仓库推送标签事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
+    }
   };
 
   const Dispatch_Commit_Events = async (repoConfig, commitChanges = [], tagShaSet = new Set()) => {
     if (state.stopping || !isEventSwitchOn("commit")) return;
     const commitDetails = [];
+    const claimedKeys = [];
     for (const commitChange of commitChanges) {
       if (state.stopping) return;
       if (commitChange?.newSha && tagShaSet.has(commitChange.newSha)) continue;
+      const commitKey = Build_Event_Receipt_Key(repoConfig.key, "commit", "", commitChange?.newSha);
+      const shaKey = Build_Sha_Receipt_Key(repoConfig.key, commitChange?.newSha);
       if (!(await Claim_Event(repoConfig.key, "commit", "", commitChange?.newSha))) continue;
-      if (!(await Claim_Sha_Event(repoConfig.key, commitChange?.newSha))) continue;
+      if (!(await Claim_Sha_Event(repoConfig.key, commitChange?.newSha))) {
+        await Unclaim_Receipts([commitKey]);
+        continue;
+      }
+      claimedKeys.push(commitKey, shaKey);
       try {
         const detail = await Fetch_Commit_Detail({
           provider: repoConfig.provider,
@@ -436,6 +499,7 @@ export function GitNotice(ctx = {}) {
         if (state.stopping) return;
         commitDetails.push(eventData.data);
       } catch (err) {
+        await Unclaim_Receipts([commitKey, shaKey]);
         Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
@@ -444,7 +508,10 @@ export function GitNotice(ctx = {}) {
       const singleDetail = commitDetails[0];
       const singleCommitCount = Number(singleDetail?.commitCount) || (Array.isArray(singleDetail?.commits) ? singleDetail.commits.length : 0) || 1;
       const detail = commitDetails.length === 1 && singleCommitCount === 1 ? singleDetail : Build_Commit_Digest_Data(commitDetails);
-      if (!detail) return;
+      if (!detail) {
+        await Unclaim_Receipts(claimedKeys);
+        return;
+      }
       const card = await Render_Event_Safe(repoConfig.key, {
         provider: repoConfig.provider,
         repoName: repoConfig.repoName,
@@ -452,9 +519,16 @@ export function GitNotice(ctx = {}) {
         eventType: "commit",
         data: detail
       });
-      if (!card || state.stopping) return;
-      await Route_Event_Safe(repoConfig.key, "commit", card);
+      if (!card || state.stopping) {
+        if (!state.stopping) await Unclaim_Receipts(claimedKeys);
+        return;
+      }
+      const routeRes = await Route_Event_Safe(repoConfig.key, "commit", card);
+      if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
+        await Unclaim_Receipts(claimedKeys);
+      }
     } catch (err) {
+      await Unclaim_Receipts(claimedKeys);
       Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
     }
   };
@@ -587,7 +661,13 @@ export function GitNotice(ctx = {}) {
       if (state.stopping) return false;
       const card = await Render_Event_Safe(repoConfig.key, eventData);
       const note = Build_Bot_Digest_Note(entries);
-      await Route_Event_Safe(repoConfig.key, "pull_request", card ? (note ? [card, note] : card) : note.trim());
+      const payload = card ? (note ? [card, note] : card) : note.trim();
+      if (!payload) return false;
+      const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", payload);
+      if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
+        await Write_Bot_Queue(repoConfig.key, entries);
+        return false;
+      }
       await Write_Bot_Last_Sent_At(repoConfig.key, Date.now());
       await Write_Bot_Queue(repoConfig.key, []);
 
@@ -615,6 +695,7 @@ export function GitNotice(ctx = {}) {
     const botList = [];
     for (const pullChange of pullChanges) {
       if (state.stopping) return;
+      const prReceiptKey = Build_Event_Receipt_Key(repoConfig.key, "pull_request", pullChange?.prId, pullChange?.headSha);
       if (!(await Claim_Event(repoConfig.key, "pull_request", pullChange?.prId, pullChange?.headSha))) continue;
       try {
         const detail = await Fetch_Pull_Request_Detail({
@@ -637,17 +718,19 @@ export function GitNotice(ctx = {}) {
           if (isSuppressed_Bot_Sync(pullChange, detail)) {
             continue;
           }
-          botList.push({ pullChange, detail });
+          botList.push({ pullChange, detail, receiptKey: prReceiptKey });
           continue;
         }
-        humanList.push({ pullChange, detail });
+        humanList.push({ pullChange, detail, receiptKey: prReceiptKey });
       } catch (err) {
+        await Unclaim_Receipts([prReceiptKey]);
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
     if (state.stopping) return;
 
-    for (const { pullChange, detail } of humanList) {
+    let humanFailedCount = 0;
+    for (const { pullChange, detail, receiptKey } of humanList) {
       if (state.stopping) return;
       try {
         let enrichedDetail = detail;
@@ -689,9 +772,19 @@ export function GitNotice(ctx = {}) {
         );
         if (state.stopping) return;
         const card = await Render_Event_Safe(repoConfig.key, eventData);
-        if (!card) continue;
-        await Route_Event_Safe(repoConfig.key, "pull_request", card);
+        if (!card) {
+          humanFailedCount += 1;
+          await Unclaim_Receipts([receiptKey]);
+          continue;
+        }
+        const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", card);
+        if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
+          humanFailedCount += 1;
+          await Unclaim_Receipts([receiptKey]);
+        }
       } catch (err) {
+        humanFailedCount += 1;
+        await Unclaim_Receipts([receiptKey]);
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
@@ -699,7 +792,12 @@ export function GitNotice(ctx = {}) {
     if (state.stopping) return;
     const queued = await Read_Bot_Queue(repoConfig.key);
     const mergedBots = Merge_Bot_Entries(queued, botList);
-    if (mergedBots.length === 0) return;
+    if (mergedBots.length === 0) {
+      if (humanFailedCount > 0 && humanFailedCount === humanList.length) {
+        Hades?.W?.(`仓库推送常规合并请求全部发送失败: ${Repo_Label_Of(repoConfig)} (共 ${humanFailedCount} 条)`);
+      }
+      return;
+    }
 
     const lastSentAt = await Read_Bot_Last_Sent_At(repoConfig.key);
     const inCooldown = Bot_Digest_Cooldown_Ms > 0 && lastSentAt > 0 && Date.now() - lastSentAt < Bot_Digest_Cooldown_Ms;
@@ -759,14 +857,16 @@ export function GitNotice(ctx = {}) {
     });
   };
 
-  const Poll_Single_Repo = async (repoConfig = {}) => {
+  const Poll_Single_Repo = async (repoConfig = {}, options = {}) => {
     const { url = "", repoName = "", key = "" } = repoConfig;
-    if (!url || !key || state.stopping || state.controller?.signal.aborted) return undefined;
+    const { dispatch = true, intervalMs = 0, quiet = false, signal = null } = options;
+    const pollSignal = signal ?? state.controller?.signal;
+    if (!url || !key || state.stopping || pollSignal?.aborted) return undefined;
 
     return Run_Repo_Lock(
       key,
       async () => {
-        if (state.stopping || state.controller?.signal.aborted) return undefined;
+        if (state.stopping || pollSignal?.aborted) return undefined;
         let meta = runtimeMap.get(key);
         if (!meta) {
           const row = (await store.Gn_Runtime_Get(key)) || {};
@@ -784,6 +884,7 @@ export function GitNotice(ctx = {}) {
         if (meta.nextPollAt && Date.now() < meta.nextPollAt) return undefined;
 
         await Sleep_Ms(Math.floor(Math.random() * Poll_Jitter_Max_Ms));
+        if (state.stopping || pollSignal?.aborted) return undefined;
 
         const lastSnapshot = Parse_Snapshot(meta.etag);
         let currentRefs = null;
@@ -798,13 +899,13 @@ export function GitNotice(ctx = {}) {
             etag: lastSnapshot?.etag || "",
             lastModified: lastSnapshot?.lastModified || "",
             includePulls: repoConfig.pullWatch !== false,
-            signal: state.controller?.signal
+            signal: pollSignal
           });
         } catch (err) {
-          if (state.stopping || state.controller?.signal.aborted) return undefined;
+          if (state.stopping || pollSignal?.aborted) return undefined;
           meta.failCount = (Number(meta.failCount) || 0) + 1;
-          meta.nextPollAt = Date.now() + Resolve_Next_Poll_Interval(meta);
-          if (meta.failCount === 1 || meta.failCount % 10 === 0) {
+          meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
+          if (!quiet && (meta.failCount === 1 || meta.failCount % 10 === 0)) {
             Hades?.W?.(`仓库连通性检查没通过: ${repoName} (连续 ${meta.failCount} 次) ${err?.message ?? err}`);
           }
           await Persist_Meta(key, meta, lastSnapshot);
@@ -828,35 +929,100 @@ export function GitNotice(ctx = {}) {
               };
             }
           }
-          await Flush_Pending_Bot_Digest({ ...repoConfig, key });
-          meta.nextPollAt = Date.now() + Resolve_Next_Poll_Interval(meta);
+          if (dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
+          meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
           await Persist_Meta(key, meta, nextSnapshot);
           return undefined;
         }
 
         const changes = Diff_Snapshot(lastSnapshot, currentRefs);
         if (changes.isInitial || !changes.hasChanges) {
-          if (!changes.isInitial) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
-          meta.nextPollAt = Date.now() + Resolve_Next_Poll_Interval(meta);
+          if (!changes.isInitial && dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
+          meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
           await Persist_Meta(key, meta, Serialize_Snapshot(currentRefs));
           return undefined;
         }
 
         meta.lastChangeAt = Date.now();
-        meta.nextPollAt = Date.now() + Interval_Active_Ms;
+        meta.nextPollAt = Date.now() + (intervalMs || Interval_Active_Ms);
         await Persist_Meta(key, meta, Serialize_Snapshot(currentRefs));
 
-        try {
-          await Dispatch_Changes({ ...repoConfig, key }, changes);
-        } catch (err) {
-          const advice = Diagnose_Advice(`仓库推送事件分发 ${repoName}`, err, `仓库: ${repoName}`);
-          Hades?.E?.(`仓库推送事件分发失败: ${repoName}${advice ? `，可尝试 ${advice}` : ""}:`, err);
+        if (dispatch) {
+          try {
+            await Dispatch_Changes({ ...repoConfig, key }, changes);
+          } catch (err) {
+            Hades?.E?.(`仓库推送事件分发失败: ${repoName} ${err?.message ?? err}:`, err);
+          }
         }
 
-        return undefined;
+        return changes;
       },
       { instant: true }
     );
+  };
+
+  const Resolve_Self_Repos = () => {
+    const config = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
+    const branch = config.RepoBranch || DFC?.RepoBranch || "main";
+    const list = [];
+    for (const id of Self_Repo_Id_List) {
+      const rawUrl = Nomos?.getRepoUrl?.(id, config);
+      if (!rawUrl) continue;
+      const parsed = Normalize_Url(rawUrl, { yzPath: resolvedYzPath });
+      if (!parsed.ok) continue;
+      list.push({
+        id,
+        key: `${Self_Repo_Key_Prefix}${String(parsed.repoName || "").toLowerCase()}`,
+        url: parsed.url,
+        repoName: parsed.repoName,
+        provider: parsed.provider,
+        pullWatch: false,
+        branch
+      });
+    }
+    return list;
+  };
+
+  const isTargetBranchChange = (changes, branch) => {
+    if (!changes) return false;
+    const commitList = Array.isArray(changes.commits) ? changes.commits : [];
+    const tagList = Array.isArray(changes.tags) ? changes.tags : [];
+    return commitList.some((item) => item?.branch === branch) || tagList.length > 0;
+  };
+
+  const Trigger_Self_Update = async () => {
+    if (typeof TriggerSelfUpdate !== "function") return;
+    try {
+      const claimed = typeof store?.Gn_Claim === "function"
+        ? await store.Gn_Claim(Self_Update_Receipt_Key, {
+            repoKey: "self",
+            eventKind: "self_update",
+            eventId: String(Date.now()),
+            ttlMs: Self_Update_Cooldown_Ms
+          })
+        : true;
+      if (!claimed) return;
+      await TriggerSelfUpdate();
+    } catch (err) {
+      Report_To_DocHub("仓库推送唤起更新流程", err);
+    }
+  };
+
+  const Poll_Self_Repos = async (signal = null) => {
+    const repos = Resolve_Self_Repos();
+    if (repos.length === 0) return;
+    try {
+      const results = await Run_Concurrent_Pool(repos, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { dispatch: false, intervalMs: Interval_Active_Ms, quiet: true, signal }));
+      const hit = repos.some((repo, index) => {
+        const entry = results[index];
+        const changes = entry?.status === "fulfilled" ? entry.value : null;
+        if (entry?.status === "rejected") Report_To_DocHub(`仓库推送自仓库巡检 ${repo.repoName}`, entry.reason, `仓库: ${repo.repoName}`);
+        return isTargetBranchChange(changes, repo.branch);
+      });
+      if (hit) void Trigger_Self_Update().catch(() => {});
+    } catch (err) {
+      Report_To_DocHub("仓库推送自仓库巡检", err);
+    }
   };
 
   const Plan_Poll_Round = async (repos = []) => {
@@ -886,12 +1052,16 @@ export function GitNotice(ctx = {}) {
     const task = (async () => {
       try {
         const runPollBody = async (taskCtx = null) => {
-          if (taskCtx?.signal?.aborted || state.stopping) return;
+          const pollSignal = taskCtx?.signal ?? state.controller?.signal ?? null;
+          if (pollSignal?.aborted || state.stopping) return;
           const list = router.ListTargets();
           const repos = Array.isArray(list?.repos) ? list.repos.filter((repo) => repo?.key && repo?.url) : [];
           const pollList = await Plan_Poll_Round(repos);
-          if (pollList.length > 0 && !state.stopping && !taskCtx?.signal?.aborted) {
-            await Run_Concurrent_Pool(pollList, Concurrency_Limit, Poll_Single_Repo);
+          if (pollList.length > 0 && !state.stopping && !pollSignal?.aborted) {
+            await Run_Concurrent_Pool(pollList, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { signal: pollSignal }));
+          }
+          if (!state.stopping && !pollSignal?.aborted) {
+            await Poll_Self_Repos(pollSignal);
           }
         };
         const schedulePoll = Cerberus?.getInstance?.()?.schedule;
@@ -901,7 +1071,8 @@ export function GitNotice(ctx = {}) {
               channel: "periodic_bg",
               priority: "P3",
               orderingKey: "gitnotice:poll",
-              kind: "gitnotice_poll"
+              kind: "gitnotice_poll",
+              signal: state.controller?.signal
             },
             runPollBody
           );
@@ -1121,16 +1292,26 @@ export function GitNotice(ctx = {}) {
     return true;
   };
 
-  const dispose = async () => {
-    cachedAgent?.dispose?.();
-    cachedAgent = null;
-    l3CooldownMap.clear();
+  const dispose = () => {
+    if (!state.disposed) {
+      state.disposed = true;
+      cachedAgent?.dispose?.();
+      cachedAgent = null;
+      l3CooldownMap.clear();
+    }
     return stop();
   };
   const terminate = dispose;
 
   let cachedAgent = null;
+  let cachedAgentVersion = null;
   const l3CooldownMap = new Map();
+
+  const Current_Agent_Version = () => {
+    const snap = HotModule?.snapshot?.()?.agents;
+    if (!snap) return null;
+    return `${snap.gen ?? 0}:${snap.moiraiGen ?? 0}:${snap.reloadSeq ?? 0}:${snap.path ?? ""}`;
+  };
 
   const Resolve_Agent = async () => {
     if (typeof AgentSource === "function") {
@@ -1141,14 +1322,23 @@ export function GitNotice(ctx = {}) {
       }
     }
     if (!HotModule?.load) return null;
-    if (cachedAgent) return cachedAgent;
+    const version = Current_Agent_Version();
+    if (cachedAgent && version && version === cachedAgentVersion) return cachedAgent;
     try {
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
-      if (typeof factory !== "function") return null;
-      cachedAgent = factory({ Ananke, Hermes, Cerberus });
+      if (typeof factory !== "function") {
+        cachedAgent = null;
+        cachedAgentVersion = null;
+        return null;
+      }
+      cachedAgent?.dispose?.();
+      cachedAgent = factory({ Ananke, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
+      cachedAgentVersion = Current_Agent_Version() || version;
       return cachedAgent;
     } catch {
+      cachedAgent = null;
+      cachedAgentVersion = null;
       return null;
     }
   };
@@ -1218,13 +1408,17 @@ export function GitNotice(ctx = {}) {
         }
       } catch (err) {
         if (!explicitCommand) {
-
+          Hades?.W?.(`仓库推送自然语言路由异常: ${err?.message ?? err}`);
           return false;
         }
         if (DocHub?.report) {
-          await DocHub.report(e, "仓库推送指令", err, "", Hades).catch(() => {
+          try {
+            const reportRes = await DocHub.report(e, "仓库推送指令", err, "", Hades);
+            if (!reportRes?.ok) Hades?.E?.("仓库推送指令处理失败:", err);
+          } catch (reportErr) {
             Hades?.E?.("仓库推送指令处理失败:", err);
-          });
+            Hades?.W?.(`错误诊断汇报异常: ${reportErr?.message ?? reportErr}`);
+          }
         } else {
           Hades?.E?.("仓库推送指令处理失败:", err);
         }
@@ -1244,6 +1438,9 @@ export function GitNotice(ctx = {}) {
     Dispatch,
     Poll_All_Repos,
     Poll_Single_Repo,
+    Poll_Self_Repos,
+    Resolve_Self_Repos,
+    Trigger_Self_Update,
     Run_Concurrent_Pool,
     repoLock,
     configLock,

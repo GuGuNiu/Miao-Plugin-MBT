@@ -11,14 +11,16 @@ export const Iris_Max_Send_S = 600;
 export const Iris_Target_Ratio = 0.95;
 export const Iris_Audio_Bps = 96000;
 export const Iris_File_Prefix = "Iris-";
-const Iris_Ua_Pc = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+const Iris_Ua_Ttl_Ms = 5 * 60 * 1000;
 const Iris_Probe_Timeout_Ms = 20000;
 const Iris_Cut_Timeout_Ms = 120000;
 const Iris_Compress_Timeout_Ms = 600000;
 const Iris_Range_Pad_Bytes = 64 * 1024;
 const Iris_Tail_Probe_Max = 1024 * 1024;
 const Iris_Range_Concurrency_Cap = 8;
+const Iris_Range_Worker_Floor = 4;
 const Iris_Temp_Expire_Ms = 24 * 60 * 60 * 1000;
+const Iris_Temp_Sweep_Interval_Ms = 60 * 1000;
 const Iris_Output_File_Reg = /^Iris-[0-9a-f]{12}\.mp4$/;
 const Iris_Hw_Hevc_List = ["hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_videotoolbox"];
 const Iris_Hevc_Encoders = new Set(["libx265", ...Iris_Hw_Hevc_List]);
@@ -622,6 +624,9 @@ export function IrisMedia(ctx = {}) {
   let generation = 0;
   let encodeBusy = Promise.resolve();
   let encodeLastS = 0;
+  let lastSweepAt = 0;
+  let mediaUa = "";
+  let mediaUaAt = 0;
   let httpAgent = null;
   let httpsAgent = null;
   const activeControllers = new Set();
@@ -630,6 +635,20 @@ export function IrisMedia(ctx = {}) {
   const encoderCache = new Map();
   const sparseFn = typeof ctx.ensureSparse === "function" ? ctx.ensureSparse : Ensure_Sparse_Windows;
   const execFn = typeof ctx.runProcess === "function" ? ctx.runProcess : Run_Process;
+  const uaSource = typeof ctx.UA_Pool === "function" ? ctx.UA_Pool : null;
+
+  const Pick_Ua = async () => {
+    if (mediaUa && Date.now() - mediaUaAt < Iris_Ua_Ttl_Ms) return mediaUa;
+    if (!uaSource) return "";
+    try {
+      const picked = await uaSource("windows");
+      if (typeof picked === "string" && picked.trim()) {
+        mediaUa = picked.trim();
+        mediaUaAt = Date.now();
+      }
+    } catch {}
+    return mediaUa;
+  };
 
   const Get_Agent = (url) => {
     if (!url || !/^https?:/i.test(url)) return null;
@@ -662,10 +681,12 @@ export function IrisMedia(ctx = {}) {
   const Fetch_Stream = async (url, headers = {}, signal = null, timeoutMs = 23000) => {
     const client = hermesRef;
     if (!client?.request) throw Object.assign(new Error("网络模块还没准备好"), { code: "iris_media_network" });
+    const ua = await Pick_Ua();
     const opts = {
       method: "GET",
-      headers: { "User-Agent": Iris_Ua_Pc, ...headers },
+      headers: ua ? { "User-Agent": ua, ...headers } : { ...headers },
       streamRaw: true,
+      skipGate: true,
       retries: 1,
       idleTimeout: Math.min(timeoutMs, 120000),
       agent: Get_Agent(url)
@@ -784,7 +805,7 @@ export function IrisMedia(ctx = {}) {
         }
       }
       let nextIndex = 0;
-      const workerCount = Math.min(Iris_Range_Concurrency_Cap, snap.concurrency, chunks.length);
+      const workerCount = Math.min(Iris_Range_Concurrency_Cap, Math.max(Iris_Range_Worker_Floor, snap.concurrency), chunks.length);
       const localCtrl = new AbortController();
       const combined = signal ? AbortSignal.any([signal, localCtrl.signal]) : localCtrl.signal;
       const runWorker = async () => {
@@ -827,7 +848,8 @@ export function IrisMedia(ctx = {}) {
     };
 
     try {
-      const tailLen = Math.min(Iris_Tail_Probe_Max, traffic.chunkBytes, Math.max(0, total - headBuf.length));
+      const tailTarget = Math.min(Iris_Tail_Probe_Max, traffic.chunkBytes * Iris_Range_Worker_Floor);
+      const tailLen = Math.min(tailTarget, Math.max(0, total - headBuf.length));
       if (tailLen > 0) {
         const okTail = await Pull_Ranges([[total - tailLen, total - 1]]);
         if (!okTail) {
@@ -949,7 +971,11 @@ export function IrisMedia(ctx = {}) {
   const Produce = async ({ bin, ffprobe, url, workDir, fallbackS = 0, signal = null, deadlineMs = Iris_Compress_Timeout_Ms, removeFn = null }) => {
     const startGen = generation;
     if (disposed || signal?.aborted) throw Object.assign(new Error("处理已取消"), { code: "iris_media_aborted" });
-    await Sweep_Expired_Temp_Dirs(workDir).catch(() => {});
+    const sweepNow = Date.now();
+    if (sweepNow - lastSweepAt >= Iris_Temp_Sweep_Interval_Ms) {
+      lastSweepAt = sweepNow;
+      await Sweep_Expired_Temp_Dirs(workDir).catch(() => {});
+    }
     const taskDir = path.join(workDir, `${Iris_File_Prefix}${randomBytes(6).toString("hex")}`);
     await fsPromises.mkdir(taskDir, { recursive: true });
     activeWorkDirs.add(taskDir);
@@ -1151,20 +1177,26 @@ export function IrisMedia(ctx = {}) {
       if (!resolvedS) {
         const chunks = [];
         let got = 0;
+        let headBuf = Buffer.alloc(0);
+        let foundMoov = null;
         for await (const chunk of headRes.stream) {
           const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
           chunks.push(buf);
           got += buf.length;
-          if (got >= 131072) {
+          headBuf = Buffer.concat(chunks, got);
+          const topBoxes = Parse_Container_Children(headBuf, 0, headBuf.length);
+          foundMoov = topBoxes.find((box) => box.type === "moov") ?? null;
+          if (foundMoov || got >= 131072) {
             headRes.stream.destroy?.();
             break;
           }
         }
-        const headBuf = Buffer.concat(chunks);
-        const topBoxes = Parse_Container_Children(headBuf, 0, headBuf.length);
-        const moovBox = topBoxes.find((box) => box.type === "moov");
-        if (moovBox) {
-          const parsedMoov = Parse_Moov_Buffer(headBuf.subarray(moovBox.start, moovBox.end), moovBox.start, totalBytes || headBuf.length);
+        if (!foundMoov) {
+          const topBoxes = Parse_Container_Children(headBuf, 0, headBuf.length);
+          foundMoov = topBoxes.find((box) => box.type === "moov") ?? null;
+        }
+        if (foundMoov) {
+          const parsedMoov = Parse_Moov_Buffer(headBuf.subarray(foundMoov.start, foundMoov.end), foundMoov.start, totalBytes || headBuf.length);
           if (parsedMoov.durationS > 0) resolvedS = parsedMoov.durationS;
         }
       } else {

@@ -176,8 +176,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-wrap: wrap;
-            gap: 6px;
+            flex-wrap: nowrap;
+            gap: 5px;
             margin-top: 14px;
             position: relative;
             z-index: 2;
@@ -187,12 +187,13 @@
             height: 20px;
             display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 3.5px 9px;
+            gap: 4px;
+            padding: 3px 7px;
             font-family: 'Orbitron', sans-serif;
-            font-size: 9px;
+            font-size: 8.5px;
             font-weight: 700;
-            letter-spacing: 1.4px;
+            letter-spacing: 0.7px;
+            white-space: nowrap;
             color: #ffffff;
             background: linear-gradient(90deg, #7c3aed 0%, #a78bfa 100%);
             border: 1.5px solid #5b21b6;
@@ -588,75 +589,182 @@
         }
 
         .analysis-capsules {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 7px;
-            margin-top: 13px;
-            padding-top: 13px;
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 14px;
             border-top: 1.5px dashed #e6e2f5;
             position: relative;
             z-index: 2;
         }
 
         .capsule {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 3px 5px 3px 10px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #6d28d9;
-            background: #f8f5ff;
-            border: 1.5px solid #ddd6fe;
-            border-radius: 999px;
-            box-shadow: 0 2px 0 #ece7fb;
+            position: relative;
+            overflow: hidden;
+            grid-column: span 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px 11px;
+            color: #ffffff;
+            background: linear-gradient(135deg, #6366f1 0%, #818cf8 60%, #a5b4fc 100%);
+            border: none;
+            border-radius: 14px;
+            box-shadow: 0 6px 14px -4px rgba(99, 102, 241, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
         }
 
-        .capsule.has-avatar {
-            padding-left: 3px;
-            gap: 5px;
+        .capsule.is-wide {
+            grid-column: span 3;
+            gap: 11px;
+            padding: 12px 15px 11px;
+        }
+
+        .capsule.capsule-gs {
+            background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 58%, #93c5fd 100%);
+            box-shadow: 0 6px 14px -4px rgba(59, 130, 246, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .capsule.capsule-sr {
+            background: linear-gradient(135deg, #7c4dff 0%, #9b72ff 58%, #b89aff 100%);
+            box-shadow: 0 6px 14px -4px rgba(124, 77, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .capsule.capsule-zzz {
+            background: linear-gradient(135deg, #f97316 0%, #fb923c 58%, #fdba74 100%);
+            box-shadow: 0 6px 14px -4px rgba(249, 115, 22, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .capsule.capsule-waves {
+            background: linear-gradient(135deg, #4b5563 0%, #6b7280 58%, #9ca3af 100%);
+            box-shadow: 0 6px 14px -4px rgba(75, 85, 99, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+        }
+
+        .capsule.capsule-unknown {
+            background: linear-gradient(135deg, #6366f1 0%, #818cf8 58%, #a5b4fc 100%);
+            box-shadow: 0 6px 14px -4px rgba(99, 102, 241, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .capsule-watermark {
+            position: absolute;
+            right: -6px;
+            top: -8px;
+            width: 82px;
+            height: 82px;
+            opacity: 0.13;
+            pointer-events: none;
+            filter: grayscale(1) contrast(1.4);
+            mix-blend-mode: multiply;
+        }
+
+        .capsule.is-wide .capsule-watermark {
+            width: 88px;
+            height: 88px;
+            right: 4px;
+            top: -10px;
+        }
+
+        .capsule-top {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .capsule-head-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
         }
 
         .game-avatar {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
             overflow: hidden;
             flex-shrink: 0;
             background: #ffffff;
-            border: 1.2px solid #ffffff;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
             display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
         }
 
+        .capsule.is-wide .game-avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+        }
+
+        .game-avatar.is-unknown {
+            background: rgba(255, 255, 255, 0.26);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+            box-shadow: none;
+        }
+
+        .game-avatar img,
         .game-avatar svg {
             width: 100%;
             height: 100%;
+            object-fit: cover;
             display: block;
         }
 
-        .capsule.is-zero .game-avatar {
-            opacity: 0.55;
+        .capsule.is-zero {
+            opacity: 0.92;
         }
 
-        .avatar-sprite {
-            position: absolute;
-            width: 0;
-            height: 0;
-            overflow: hidden;
+        .capsule-label {
+            position: relative;
+            z-index: 2;
+            font-size: 14px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+
+        .capsule.is-wide .capsule-label {
+            font-size: 16px;
         }
 
         .capsule-count {
+            position: relative;
+            z-index: 2;
             font-family: 'Orbitron', sans-serif;
-            font-size: 10.5px;
+            font-size: 20px;
             font-weight: 800;
-            color: #6d28d9;
-            background: #ede9fe;
-            border: 1.2px solid #ddd6fe;
+            color: #ffffff;
+            line-height: 1;
+        }
+
+        .capsule.is-wide .capsule-count {
+            font-size: 23px;
+        }
+
+        .capsule-progress-track {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 5.5px;
             border-radius: 999px;
-            padding: 1px 6px;
-            min-width: 22px;
-            text-align: center;
+            background: rgba(255, 255, 255, 0.28);
+            overflow: hidden;
+        }
+
+        .capsule-progress-fill {
+            height: 100%;
+            min-width: 7px;
+            border-radius: 999px;
+            background: #ffffff;
         }
 
         .capsule.is-zero {
@@ -675,56 +783,6 @@
 </head>
 
 <body style="{{ RenderMatrix }}">
-    <svg class="avatar-sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-        <symbol id="avatar-gs" viewBox="0 0 48 48">
-            <circle cx="24" cy="25" r="19" fill="#dbeafe" />
-            <circle cx="24" cy="25" r="16" fill="#1e3a8a" opacity="0.12" />
-            <path d="M10 13L11 15.5L13.5 16.5L11 17.5L10 20L9 17.5L6.5 16.5L9 15.5L10 13Z" fill="#fbbf24" />
-            <circle cx="40" cy="18" r="1.5" fill="#60a5fa" />
-            <g transform="rotate(-12 24 9)">
-                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#b45309" stroke-width="2.6" />
-                <ellipse cx="24" cy="9.5" rx="9.5" ry="2.6" fill="none" stroke="#fde047" stroke-width="1.4" />
-                <path d="M17 8.5L15.5 4.5L19.5 7.5L24 3L28.5 7.5L32.5 4.5L31 8.5" fill="#facc15" stroke="#b45309" stroke-width="1.4" stroke-linejoin="round" />
-            </g>
-            <path d="M22 13C31 13 37 18 37 25.5C37 29.5 39.5 31.5 41 31C39.5 34.5 35.5 35.5 32.5 34.5C34 36.5 36 37.5 37.5 37.5C33.5 39.5 28 38.5 25 35.5" fill="#e2e8f0" stroke="#1e293b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M17.5 19.5C16.5 22 16.5 24 14 26.2C13.2 26.9 13.5 27.8 14.6 28.2C14.8 29.5 15.8 30.8 16.5 31.2C16.2 32.8 17.8 34.2 20.5 34.2H26.5V22H17.5V19.5Z" fill="#fff1e6" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <ellipse cx="19.5" cy="29.8" rx="2.2" ry="1.3" fill="#fda4af" opacity="0.75" />
-            <path d="M15.2 30.2C16.5 30.5 17.3 30 17.6 29.3" stroke="#e11d48" stroke-width="1.4" stroke-linecap="round" />
-            <ellipse cx="19.2" cy="25.8" rx="1.6" ry="2.5" transform="rotate(-6 19.2 25.8)" fill="#1e3a8a" />
-            <circle cx="18.7" cy="24.8" r="0.8" fill="#ffffff" />
-            <circle cx="19.6" cy="26.8" r="0.5" fill="#fde047" />
-            <path d="M17 22.8C18.3 22 20.2 22.2 21.3 23.2" stroke="#1e293b" stroke-width="1.6" stroke-linecap="round" />
-            <path d="M15 22.5C14 17 18.5 13 25.5 13C32.5 13 36.5 17.5 36.5 24C36.5 28 38.5 30 40 30C37 32.5 33 32.5 30.5 30.5C30.5 33.5 28 36 24.5 36.5C24.5 33 23.5 29.5 22 27.5C21.2 24.5 19.5 21.5 17.5 20.5C16.5 21.5 15.8 22.2 15 22.5Z" fill="#ffffff" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <path d="M24 15.5C28.5 16 32 19 32.5 24.5" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" />
-            <path d="M18 18.5L22.5 16L24.5 19.5L20 22L18 18.5Z" fill="#1e293b" stroke="#f43f5e" stroke-width="1.3" stroke-linejoin="round" />
-            <circle cx="21.2" cy="19" r="1" fill="#fde047" />
-            <path d="M16 41C16.5 36.5 19.5 34.5 24.5 34.5C29.5 34.5 32.5 36.5 33 41H16Z" fill="#1e3a8a" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
-            <path d="M24.5 36.5L26 38.5L24.5 40.5L23 38.5L24.5 36.5Z" fill="#facc15" stroke="#78350f" stroke-width="1" />
-        </symbol>
-        <symbol id="avatar-sr" viewBox="0 0 48 48">
-            <circle cx="24" cy="25" r="19" fill="#e2e8f0" />
-            <path d="M15 16C9 17 6 24 7 33C7.5 37 11 38 13 35C14.5 32 14.5 25 16 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <path d="M33 16C39 17 42 24 41 33C40.5 37 37 38 35 35C33.5 32 33.5 25 32 20" fill="#334155" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <circle cx="9.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-            <circle cx="38.5" cy="34.5" r="2.5" fill="#fef3c7" stroke="#0f172a" stroke-width="1.5" />
-            <ellipse cx="24" cy="27" rx="12" ry="10.5" fill="#334155" stroke="#0f172a" stroke-width="2" />
-            <path d="M14.5 27.5C14.5 23 18.5 21 24 21C29.5 21 33.5 23 33.5 27.5C33.5 32.5 29.5 36.5 24 36.5C18.5 36.5 14.5 32.5 14.5 27.5Z" fill="#fffbeb" />
-            <path d="M15 17L16.5 8.5C16.8 7 18.2 6 20 6H28C29.8 6 31.2 7 31.5 8.5L33 17H15Z" fill="#1e293b" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
-            <path d="M13.5 17H34.5" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" />
-            <circle cx="24" cy="11.5" r="2.3" fill="#fde047" stroke="#b45309" stroke-width="1.2" />
-            <ellipse cx="19" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-            <ellipse cx="29" cy="27.5" rx="2.1" ry="2.6" fill="#0f172a" />
-            <circle cx="18.4" cy="26.5" r="0.9" fill="#ffffff" />
-            <circle cx="28.4" cy="26.5" r="0.9" fill="#ffffff" />
-            <circle cx="19.5" cy="28.6" r="0.7" fill="#fbbf24" />
-            <circle cx="29.5" cy="28.6" r="0.7" fill="#fbbf24" />
-            <ellipse cx="16.2" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-            <ellipse cx="31.8" cy="30.2" rx="1.8" ry="1" fill="#fda4af" opacity="0.8" />
-            <path d="M22 30.5C22.8 31.5 24 31.5 24 30.2C24 31.5 25.2 31.5 26 30.5" stroke="#0f172a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M19 37.5L24 39.5L29 37.5L27.5 41.5L24 40L20.5 41.5L19 37.5Z" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round" />
-            <circle cx="24" cy="39.5" r="1.5" fill="#fde047" />
-        </symbol>
-    </svg>
     <div class="main-wrapper">
     <div class="container">
         <header class="header">
@@ -868,11 +926,40 @@
                         </div>
                     </div>
                     {{ if analysisCapsules && analysisCapsules.length }}
+                    {{ set totalCapCount = analysisCapsules.reduce((s, c) => s + (c.count || 0), 0) }}
                     <div class="analysis-capsules">
                         {{ each analysisCapsules }}
-                        <div class="capsule{{ if $value.count === 0 }} is-zero{{ /if }}{{ if $value.label === '原神' || $value.label === '星铁' }} has-avatar{{ /if }}">
-                            {{ if $value.label === '原神' }}<span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-gs" /></svg></span>{{ else if $value.label === '星铁' }}<span class="game-avatar"><svg viewBox="0 0 48 48"><use href="#avatar-sr" /></svg></span>{{ /if }}
-                            <span>{{ $value.label }}</span><span class="capsule-count">{{ $value.count }}</span>
+                        {{ set isGs = $value.label === '原神' }}
+                        {{ set isSr = $value.label === '星铁' || $value.label === '星穹铁道' }}
+                        {{ set isZzz = $value.label === '绝区零' }}
+                        {{ set isWaves = $value.label === '鸣潮' }}
+                        {{ set capTheme = isGs ? 'capsule-gs is-wide' : (isSr ? 'capsule-sr is-wide' : (isZzz ? 'capsule-zzz' : (isWaves ? 'capsule-waves' : 'capsule-unknown'))) }}
+                        {{ set capPct = totalCapCount > 0 ? (($value.count || 0) * 100 / totalCapCount).toFixed(1) : 0 }}
+                        {{ set capImg = isGs ? 'gs_paimon.png' : (isSr ? 'sr_pompom.png' : (isZzz ? 'zzz_bangboo.png' : (isWaves ? 'waves_yangyang.png' : ''))) }}
+                        <div class="capsule {{ capTheme }}{{ if $value.count === 0 }} is-zero{{ /if }}">
+                            {{ if capImg }}<img class="capsule-watermark" src="{{ Cow_Res_Path }}picture/game_logos/{{ capImg }}" alt="">{{ /if }}
+                            {{ if isGs || isSr }}
+                            <div class="capsule-top">
+                                <div class="capsule-head-left">
+                                    <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/{{ capImg }}" alt="{{ $value.label }}"></span>
+                                    <span class="capsule-label">{{ $value.label }}</span>
+                                </div>
+                                <span class="capsule-count">{{ $value.count }}</span>
+                            </div>
+                            {{ else }}
+                            <div class="capsule-top">
+                                {{ if capImg }}
+                                <span class="game-avatar"><img src="{{ Cow_Res_Path }}picture/game_logos/{{ capImg }}" alt="{{ $value.label }}"></span>
+                                {{ else }}
+                                <span class="game-avatar is-unknown">?</span>
+                                {{ /if }}
+                                <span class="capsule-count">{{ $value.count }}</span>
+                            </div>
+                            <span class="capsule-label">{{ $value.label }}</span>
+                            {{ /if }}
+                            <div class="capsule-progress-track">
+                                <div class="capsule-progress-fill" style="width: {{ capPct }}%;"></div>
+                            </div>
                         </div>
                         {{ /each }}
                     </div>

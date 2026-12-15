@@ -84,9 +84,6 @@
       );
       border: 2.5px solid #c5d5ef;
       box-shadow:
-        0 14px 32px -8px rgba(59, 130, 246, 0.12),
-        0 0 22px rgba(59, 130, 246, 0.1),
-        0 0 46px rgba(59, 130, 246, 0.05),
         0 8px 0 #dbe4f3,
         inset 0 1px 0 #ffffff;
       overflow: hidden;
@@ -106,15 +103,27 @@
 
     
     .header {
-      padding: 32px 42px 28px;
-      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 55%, #fdf4ff 100%);
-      border-bottom: 2px dashed #dbe4f3;
+      padding: 32px 42px 34px;
+      background: linear-gradient(180deg, #eaf2ff 0%, #f3f7ff 58%, rgba(252, 253, 255, 0) 100%);
       display: flex;
       justify-content: space-between;
       align-items: center;
       position: relative;
       overflow: hidden;
       z-index: 5;
+    }
+
+    .header::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 22px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 660 22' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C 110 2, 220 18, 330 10 C 440 2, 550 18, 660 10 L 660 22 L 0 22 Z' fill='%23fcfdff' opacity='0.65'/%3E%3Cpath d='M0 14 C 130 20, 260 6, 390 14 C 500 20, 580 8, 660 14 L 660 22 L 0 22 Z' fill='%23fcfdff'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      pointer-events: none;
+      z-index: 2;
     }
 
     .header-bg-scene {
@@ -534,9 +543,22 @@
     }
 
     .game-stats-table td {
-      padding: 5px 4px;
+      padding: 5px 3px;
       vertical-align: middle;
       text-align: center !important;
+      white-space: nowrap;
+    }
+
+    .local-scan-table .game-name {
+      width: 22%;
+    }
+
+    .local-scan-table .stat-value {
+      width: 23%;
+    }
+
+    .local-scan-table .game-size {
+      width: 32%;
     }
 
     .game-stats-table .game-name {
@@ -899,110 +921,641 @@
     }
 
     
-    .resource-summary-row {
-      display: flex;
-      gap: 16px;
-      margin-bottom: 20px;
+    .submod-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
     }
 
-    
-    .resource-stat-card {
-      flex: 1;
-      border-radius: 20px;
-      padding: 18px 20px 14px;
+    .submod-card {
+      border-radius: 16px;
+      padding: 10px 11px;
+      border: 2px solid #dce6f5;
+      background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #dbe4f3;
       display: flex;
       flex-direction: column;
+      gap: 7px;
+    }
+
+    .submod-card.is-ready {
+      border-color: #a7f3d0;
+      background: linear-gradient(180deg, #ffffff 0%, #f0fdf9 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #bbf7d0;
+    }
+
+    .submod-card.is-standby {
+      border-color: #bfdbfe;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #cbe0fa;
+    }
+
+    .submod-card.is-warn {
+      border-color: #fde68a;
+      background: linear-gradient(180deg, #ffffff 0%, #fef9e7 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #faeab4;
+    }
+
+    .submod-card.is-err {
+      border-color: #fecdd3;
+      background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #ffe4e6;
+    }
+
+    .submod-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 6px;
+    }
+
+    .submod-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .submod-mini-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1.5px solid #dbe4f3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .submod-mini-icon svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .submod-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .submod-code {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.4px;
+    }
+
+    .state-badge {
+      padding: 3px 7px 2px;
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+      flex-shrink: 0;
+      border: 1.5px solid;
+    }
+
+    .state-badge.is-ready { background: #ecfdf5; border-color: #6ee7b7; color: #059669; }
+    .state-badge.is-standby { background: #eff6ff; border-color: #93c5fd; color: #2563eb; }
+    .state-badge.is-warn { background: #fef9e7; border-color: #f3c862; color: #b45309; }
+    .state-badge.is-err { background: #fff1f2; border-color: #fda4af; color: #e11d48; }
+
+    .submod-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-secondary);
+      padding-top: 5px;
+      border-top: 1px dashed #e2e8f5;
+    }
+
+    .submod-hint {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-weight: 700;
+      font-size: 10.5px;
+      color: #475569;
+    }
+
+    .render-engine-unified {
       position: relative;
+      border-radius: 20px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: stretch;
+      gap: 18px;
+    }
+
+    .render-engine-unified::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(244, 248, 255, 0.72) 0%, rgba(226, 238, 255, 0.85) 55%, rgba(239, 246, 255, 0.7) 100%);
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, black 18px, black calc(100% - 18px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, black 18px, black calc(100% - 18px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      mask-composite: intersect;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .engine-pane {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .engine-v-divider {
+      position: relative;
+      z-index: 1;
+      width: 1.5px;
+      margin: 4px 0;
+      background: linear-gradient(180deg, transparent 0%, #bfdbfe 22%, #60a5fa 50%, #bfdbfe 78%, transparent 100%);
+      flex-shrink: 0;
+    }
+
+    .engine-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .engine-card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .engine-card-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid #dbe4f3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .engine-card-icon svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .engine-card-name {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .engine-card-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .engine-metric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding-top: 6px;
+      border-top: 1px dashed #e2e8f5;
+    }
+
+    .engine-metric-val {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .net-unified-card {
+      position: relative;
+      border-radius: 20px;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      padding: 20px 18px 16px;
+      margin-top: 6px;
+    }
+
+    .net-unified-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(244, 248, 255, 0.72) 0%, rgba(226, 238, 255, 0.85) 55%, rgba(239, 246, 255, 0.7) 100%);
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, black 18px, black calc(100% - 18px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, black 18px, black calc(100% - 18px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      mask-composite: intersect;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .net-straddle-left,
+    .net-straddle-center,
+    .net-straddle-right {
+      position: absolute;
+      top: 4px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      background: #ffffff;
+      border: 1.5px solid #bfdbfe;
+      box-shadow: 0 2px 0 #dbeafe;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+
+    .net-straddle-left { left: 18px; }
+    .net-straddle-center { left: 50%; transform: translateX(-50%); color: #059669; border-color: #6ee7b7; box-shadow: 0 2px 0 #a7f3d0; }
+    .net-straddle-right { right: 18px; }
+
+    .net-straddle-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+    }
+
+    .net-unified-card.has-proxy .net-straddle-right .net-straddle-dot {
+      background: #3b82f6;
+    }
+
+    .net-flow-stage {
+      position: relative;
+      z-index: 1;
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .net-node {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      text-align: center;
+    }
+
+    .net-node-visual {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .net-node-halo {
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(147, 197, 253, 0.35) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .net-unified-card.has-proxy .net-node.is-exit .net-node-halo {
+      background: radial-gradient(circle, rgba(147, 197, 253, 0.35) 0%, transparent 70%);
+    }
+
+    .net-node-tile {
+      position: relative;
+      z-index: 1;
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: #ffffff;
+      border: 2px solid #bfdbfe;
+      box-shadow: 0 3px 0 #dbeafe, inset 0 2px 0 #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .net-unified-card.has-proxy .net-node.is-exit .net-node-tile {
+      border-color: #bfdbfe;
+      box-shadow: 0 3px 0 #dbeafe, inset 0 2px 0 #ffffff;
+    }
+
+    .net-node-tile svg {
+      width: 36px;
+      height: 36px;
+    }
+
+    .net-node-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .net-node-country {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 99px;
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1d4ed8;
+    }
+
+    .net-unified-card.has-proxy .net-node.is-exit .net-node-country {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1d4ed8;
+    }
+
+    .net-node-pills {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .net-ip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1.5px solid #e2e8f5;
+      border-radius: 9px;
+      padding: 4px 8px;
+    }
+
+    .net-ip-tag {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 9px;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 5px;
+      padding: 1.5px 5px;
+      flex-shrink: 0;
+    }
+
+    .net-unified-card.has-proxy .net-node.is-exit .net-ip-tag {
+      color: #1d4ed8;
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .net-ip-val {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .net-bridge {
+      width: 132px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .net-endpoint-tag {
+      font-family: 'Rajdhani', 'Consolas', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 7px 1px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .net-relay-pill {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1.5px solid #93c5fd;
+      background: #ffffff;
+      box-shadow: 0 2px 0 #dbeafe;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .net-relay-pill .nrp-key {
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+      color: #ffffff;
+      padding: 4px 8px 3px 7px;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+    }
+
+    .net-relay-pill .nrp-val {
+      padding: 4px 7px 3px 4px;
+      color: #1e40af;
+      white-space: nowrap;
+    }
+
+    .net-unified-card.has-proxy .net-relay-pill {
+      border-color: #93c5fd;
+      box-shadow: 0 2px 0 #dbeafe;
+    }
+
+    .net-unified-card.has-proxy .net-relay-pill .nrp-key {
+      background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    }
+
+    .net-unified-card.has-proxy .net-relay-pill .nrp-val {
+      color: #1e40af;
+    }
+
+    .net-bridge-track {
+      width: 100%;
+      height: 18px;
+      display: flex;
+      align-items: center;
+    }
+
+    .net-bridge-track svg {
+      width: 100%;
+      height: 18px;
+    }
+
+    .storage-unified-shell {
+      border-radius: 22px 22px 26px 26px;
+      border: none;
+      background: transparent;
+      box-shadow: none;
       overflow: hidden;
     }
 
-    .resource-stat-card.disk-card {
-      background: linear-gradient(180deg, #fff5f5 0%, #fffbfb 100%);
-      border: 2px solid #fecdd3;
-      box-shadow: 0 4px 0 #ffe4e6;
-    }
-
-    .resource-stat-card.bot-card {
-      background: linear-gradient(180deg, #faf5ff 0%, #fdfbff 100%);
-      border: 2px solid #e9d5ff;
-      box-shadow: 0 4px 0 #f3e8ff;
-    }
-
-    
-    .resource-stat-header {
+    .disk-array-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      position: relative;
-      z-index: 2;
+      gap: 14px;
+      padding: 12px 16px 12px;
+      background: transparent;
     }
 
-    .resource-stat-label {
-      font-size: 13px;
+    .disk-array-icon-box {
+      width: 54px;
+      height: 54px;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+      border: 2px solid #bfdbfe;
+      box-shadow: 0 3px 0 #dbeafe, inset 0 2px 0 #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .disk-array-icon-box svg {
+      width: 42px;
+      height: 42px;
+    }
+
+    .disk-array-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .disk-metric-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .disk-array-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .disk-array-title {
+      font-size: 12.5px;
       font-weight: 900;
-      color: #334155;
-      letter-spacing: 0.3px;
+      color: var(--text-primary);
     }
 
-    
-    .resource-stat-percent {
-      font-family: 'Orbitron', sans-serif;
+    .disk-array-title.is-yz {
       font-size: 11.5px;
       font-weight: 800;
-      background: #ffffff;
-      padding: 2.5px 10px;
+      color: #5b21b6;
+    }
+
+    .disk-array-nums {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .disk-array-nums strong {
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .disk-pct-pill {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      padding: 2px 8px;
       border-radius: 99px;
       line-height: 1.1;
     }
 
-    .disk-card .resource-stat-percent {
-      color: #ef4444;
-      border: 1.5px solid #f87171;
+    .disk-pct-pill.is-yz {
+      color: #6d28d9;
+      background: #faf5ff;
+      border-color: #c4b5fd;
     }
 
-    .bot-card .resource-stat-percent {
-      color: #8b5cf6;
-      border: 1.5px solid #a78bfa;
-    }
-
-    .resource-stat-value {
-      font-size: 15px;
-      font-weight: 700;
-      font-family: 'Rajdhani', sans-serif;
-      color: #64748b;
-      position: relative;
-      z-index: 2;
-    }
-
-    .resource-line-chart {
+    .disk-bar-track {
       width: 100%;
-      height: 54px;
-      margin-top: 2px;
-      position: relative;
-      z-index: 2;
+      height: 8px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
     }
 
-    .resource-line-chart svg {
-      width: 100%;
+    .disk-bar-fill {
       height: 100%;
-      overflow: visible;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #60a5fa 0%, #3b82f6 65%, #2563eb 100%);
     }
 
-    
-    .repo-table-wrapper {
-      background: #f8faff;
-      border: 2px solid #e2e8f5;
-      border-radius: 18px;
-      padding: 6px 12px;
-      box-shadow: 0 4px 0 #e6edf8;
-      margin-bottom: 20px;
+    .disk-bar-fill.is-yz {
+      background: linear-gradient(90deg, #c084fc 0%, #8b5cf6 65%, #7c3aed 100%);
+    }
+
+    .storage-fade-divider {
+      height: 1.5px;
+      margin: 0 18px;
+      background: linear-gradient(90deg, transparent 0%, #bfdbfe 20%, #60a5fa 50%, #bfdbfe 80%, transparent 100%);
+    }
+
+    .repo-table-zone {
+      padding: 6px 14px 8px;
+      background: transparent;
     }
 
     .repo-table {
       width: 100%;
       display: grid;
-      grid-template-columns: 56px 76px 76px 76px 76px 1fr;
+      grid-template-columns: 44px 1fr 68px 82px 72px;
     }
 
     .repo-table-header,
@@ -1033,10 +1586,11 @@
 
     .repo-table-row > .col-name .icon {
       position: relative;
-      width: 20px;
-      height: 20px;
-      color: #3b82f6;
+      width: 24px;
+      height: 24px;
       display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .repo-table-row > .col-name .icon svg {
@@ -1048,12 +1602,13 @@
       position: absolute;
       bottom: -3px;
       right: -5px;
-      width: 12px;
-      height: 12px;
+      width: 13px;
+      height: 13px;
       background: #2563eb;
       color: #ffffff;
+      border: 1.5px solid #ffffff;
       border-radius: 50%;
-      font-size: 8px;
+      font-size: 7.5px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -1095,6 +1650,28 @@
       display: block;
       text-align: center;
       line-height: 16px;
+    }
+
+    .repo-table-row > .col-size-combo {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      gap: 3px;
+    }
+
+    .repo-table-row > .col-size-combo strong {
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .repo-table-row > .col-updated {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     
@@ -1152,38 +1729,57 @@
     .chart-value {
       position: relative;
       z-index: 2;
-      font-size: 12.5px;
+      font-size: 11px;
+      font-weight: 800;
+      font-family: 'Noto Sans SC', sans-serif;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .chart-value img {
+      width: 42px;
+      height: 42px;
+      object-fit: contain;
+      display: block;
+      border-radius: 50%;
+    }
+
+    .chart-value svg {
+      width: 34px;
+      height: 34px;
+      display: block;
+    }
+
+    .chart-label {
+      font-size: 12px;
       font-weight: 800;
       font-family: 'Orbitron', sans-serif;
       color: var(--text-primary);
     }
 
-    .chart-label {
-      font-size: 11.5px;
-      font-weight: 800;
-      color: var(--text-secondary);
-    }
-
-    .donut-chart-item:nth-child(1) { --chart-color: #38bdf8; }
-    .donut-chart-item:nth-child(2) { --chart-color: #6366f1; }
-    .donut-chart-item:nth-child(3) { --chart-color: #f472b6; }
-    .donut-chart-item:nth-child(4) { --chart-color: #fbbf24; }
+    .donut-chart-item:nth-child(1) { --chart-color: #3b82f6; }
+    .donut-chart-item:nth-child(2) { --chart-color: #64748b; }
+    .donut-chart-item:nth-child(3) { --chart-color: #f59e0b; }
+    .donut-chart-item:nth-child(4) { --chart-color: #ec4899; }
 
     
     
     
     .aquarium-tank {
       position: relative;
-      margin-top: 14px;
-      border-radius: 22px 22px 26px 26px;
-      background: linear-gradient(180deg, rgba(248, 250, 255, 0.35) 0%, rgba(224, 242, 254, 0.45) 40%, rgba(186, 230, 253, 0.6) 100%);
-      border: 2px solid rgba(147, 197, 253, 0.7);
-      box-shadow:
-        0 6px 0 #cfe4fc,
-        inset 0 -10px 18px rgba(2, 132, 199, 0.14),
-        inset 4px 0 10px rgba(255, 255, 255, 0.9),
-        inset -4px 0 10px rgba(255, 255, 255, 0.9);
+      background: linear-gradient(180deg, rgba(248, 250, 255, 0.15) 0%, rgba(224, 242, 254, 0.45) 40%, rgba(186, 230, 253, 0.62) 100%);
+      box-shadow: none;
       overflow: hidden;
+      -webkit-mask-image:
+        linear-gradient(to right, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image:
+        linear-gradient(to right, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%),
+        linear-gradient(to bottom, transparent 0%, black 14px, black calc(100% - 14px), transparent 100%);
+      mask-composite: intersect;
     }
 
     
@@ -1694,6 +2290,236 @@
       </div>
 
       
+      {{ if network }}
+      <div class="section-block">
+        <div class="category-title">
+          <div class="category-scene-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="9" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+              <ellipse cx="12" cy="12" rx="4" ry="9" stroke="#3b82f6" stroke-width="1.5" />
+              <line x1="3.5" y1="9.5" x2="20.5" y2="9.5" stroke="#3b82f6" stroke-width="1.4" />
+              <line x1="3.5" y1="14.5" x2="20.5" y2="14.5" stroke="#3b82f6" stroke-width="1.4" />
+            </svg>
+          </div>
+          <span class="section-badge-title">网络环境</span>
+          <div class="category-line"></div>
+        </div>
+
+        <div class="net-unified-card {{ network.proxyDetected ? 'has-proxy' : '' }}">
+          <span class="net-straddle-left"><span class="net-straddle-dot"></span>设备网络</span>
+          <span class="net-straddle-center">{{ network.proxyDetected ? '已识别到代理网络' : '直连网络' }}</span>
+          <span class="net-straddle-right"><span class="net-straddle-dot"></span>{{ network.proxyDetected ? '代理隧道' : '直连模式' }}</span>
+
+          <div class="net-flow-stage">
+            <div class="net-node">
+              <div class="net-node-visual">
+                <div class="net-node-halo"></div>
+                <div class="net-node-tile">
+                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="24" cy="24" r="17" fill="#dbeafe" opacity="0.6" />
+                    <rect x="10" y="13" width="28" height="19" rx="4.5" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" />
+                    <rect x="13.5" y="16.5" width="21" height="12" rx="2" fill="#eff6ff" />
+                    <path d="M17 22.5H25M17 25.5H22" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" />
+                    <circle cx="30" cy="22.5" r="2" fill="#10b981" />
+                    <path d="M18 35H30M24 32V35" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" />
+                  </svg>
+                </div>
+              </div>
+              <div class="net-node-title">本机出口</div>
+              <div class="net-node-country">{{ network.direct.country || '未知' }}</div>
+              <div class="net-node-pills">
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">IPv4</span>
+                  <span class="net-ip-val">{{ network.direct.ipv4Masked || '未获取' }}</span>
+                </div>
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">IPv6</span>
+                  <span class="net-ip-val">{{ network.direct.ipv6Masked || '未分配' }}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="net-bridge">
+              <div class="net-relay-pill">
+                <span class="nrp-key">{{ network.proxyDetected ? '代理' : '链路' }}</span>
+                <span class="nrp-val">{{ network.proxyDetected ? (network.proxySoftware || '已识别') : '直连' }}</span>
+              </div>
+              <div class="net-bridge-track">
+                <svg viewBox="0 0 132 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="6" cy="9" r="3.5" fill="#3b82f6" />
+                  <path d="M12 9H118" stroke="#93c5fd" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" />
+                  <path d="M114 4.5L122 9L114 13.5" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              {{ if network.proxyDetected && network.proxyEndpoint }}
+              <div class="net-endpoint-tag">{{ network.proxyEndpoint }}</div>
+              {{ /if }}
+            </div>
+
+            <div class="net-node is-exit">
+              <div class="net-node-visual">
+                <div class="net-node-halo"></div>
+                <div class="net-node-tile">
+                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="24" cy="24" r="17" fill="#dbeafe" opacity="0.65" />
+                    <circle cx="24" cy="24" r="12" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" />
+                    <ellipse cx="24" cy="24" rx="5.5" ry="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8" />
+                    <line x1="12.5" y1="20" x2="35.5" y2="20" stroke="#3b82f6" stroke-width="1.6" />
+                    <line x1="12.5" y1="28" x2="35.5" y2="28" stroke="#3b82f6" stroke-width="1.6" />
+                  </svg>
+                </div>
+              </div>
+              <div class="net-node-title">{{ network.proxyDetected ? '代理出口' : '出口节点' }}</div>
+              <div class="net-node-country">{{ network.proxyDetected ? (network.proxy.country || '未知') : (network.direct.country || '直连') }}</div>
+              <div class="net-node-pills">
+                {{ if network.proxyDetected }}
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">IPv4</span>
+                  <span class="net-ip-val">{{ network.proxy.ipv4Masked || network.proxy.ipMasked || '未获取' }}</span>
+                </div>
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">IPv6</span>
+                  <span class="net-ip-val">{{ network.proxy.ipv6Masked || '未分配' }}</span>
+                </div>
+                {{ else }}
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">软件</span>
+                  <span class="net-ip-val">未检测到代理</span>
+                </div>
+                <div class="net-ip-row">
+                  <span class="net-ip-tag">路径</span>
+                  <span class="net-ip-val">本机直接访问</span>
+                </div>
+                {{ /if }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {{ /if }}
+
+      <div class="section-block">
+        <div class="category-title">
+          <div class="category-scene-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="3" width="8" height="8" rx="2.5" fill="#d1fae5" stroke="#059669" stroke-width="1.8" />
+              <rect x="13" y="3" width="8" height="8" rx="2.5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+              <rect x="3" y="13" width="8" height="8" rx="2.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+              <rect x="13" y="13" width="8" height="8" rx="2.5" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8" />
+            </svg>
+          </div>
+          <span class="section-badge-title">子模块中心</span>
+          <div class="category-line"></div>
+        </div>
+
+        <div class="submod-grid">
+          {{ each submodules mod }}
+          <div class="submod-card {{ mod.stateClass }}">
+            <div class="submod-top">
+              <div class="submod-name-wrap">
+                <div class="submod-mini-icon">
+                  {{ if mod.iconKey === 'panel' }}
+                  <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="4" fill="#d1fae5" stroke="currentColor" stroke-width="1.8" style="color:#059669"/><path d="M7 14l3-3 3 3 4-4" stroke="#059669" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  {{ else if mod.iconKey === 'gitnotice' }}
+                  <svg viewBox="0 0 24 24" fill="none"><circle cx="7" cy="7" r="3" fill="#bbf7d0" stroke="#059669" stroke-width="1.8"/><circle cx="17" cy="17" r="3" fill="#bbf7d0" stroke="#059669" stroke-width="1.8"/><path d="M7 10v7h7" stroke="#059669" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  {{ else if mod.iconKey === 'aphrodite' }}
+                  <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/><circle cx="10" cy="10" r="2" fill="#facc15"/><path d="M6 17l5-5 4 4 3-3" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  {{ else if mod.iconKey === 'auster' }}
+                  <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="5" fill="#fde047" stroke="#d97706" stroke-width="1.8"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/></svg>
+                  {{ else if mod.iconKey === 'tyche' }}
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M4 17l5-5 4 3 7-8" stroke="#e11d48" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="4" width="18" height="16" rx="3" stroke="#fda4af" stroke-width="1.5"/></svg>
+                  {{ else }}
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" fill="#d1fae5" stroke="#059669" stroke-width="1.8"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" stroke="#059669" stroke-width="1.5"/></svg>
+                  {{ /if }}
+                </div>
+                <div>
+                  <div class="submod-title">{{ mod.title }}</div>
+                  <div class="submod-code">{{ mod.code }}</div>
+                </div>
+              </div>
+              <span class="state-badge {{ mod.stateClass }}">{{ mod.stateText }}</span>
+            </div>
+            <div class="submod-meta">
+              <span class="submod-hmr">HMR: {{ mod.hmrGen ?? 0 }}</span>
+              <span class="submod-hint">{{ mod.hintText }}</span>
+            </div>
+          </div>
+          {{ /each }}
+        </div>
+      </div>
+
+      
+      <div class="section-block">
+        <div class="category-title">
+          <div class="category-scene-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="3" y="5" width="18" height="14" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+              <circle cx="12" cy="12" r="3.5" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8" />
+              <circle cx="17.5" cy="8.5" r="1" fill="#2563eb" />
+            </svg>
+          </div>
+          <span class="section-badge-title">渲染引擎状态</span>
+          <div class="category-line"></div>
+          <div class="header-meta-pill days-pill">当前使用: {{ renderEngine.activeBackendLabel || 'Shotium' }}</div>
+        </div>
+
+        <div class="render-engine-unified">
+          <div class="engine-pane">
+            <div class="engine-card-head">
+              <div class="engine-card-title-wrap">
+                <div class="engine-card-icon">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M13 3L5 14H12L11 21L19 10H12L13 3Z" fill="#d1fae5" stroke="#059669" stroke-width="1.8" stroke-linejoin="round" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="engine-card-name">Shotium</div>
+                  <div class="engine-card-sub">快速截图</div>
+                </div>
+              </div>
+              <span class="state-badge {{ renderEngine.shotium.stateClass }}">{{ renderEngine.shotium.stateText }}</span>
+            </div>
+            <div class="engine-metric-row">
+              <span>内存清理周期</span>
+              <span class="engine-metric-val">{{ renderEngine.shotium.sinceRelease }} / {{ renderEngine.shotium.releaseEvery }} 次</span>
+            </div>
+            <div class="engine-metric-row">
+              <span>已清理 / 正在画</span>
+              <span class="engine-metric-val">{{ renderEngine.shotium.releaseCount }} 次 · 进行中 {{ renderEngine.shotium.activeShots }}</span>
+            </div>
+          </div>
+
+          <div class="engine-v-divider"></div>
+
+          <div class="engine-pane">
+            <div class="engine-card-head">
+              <div class="engine-card-title-wrap">
+                <div class="engine-card-icon">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+                    <circle cx="12" cy="12" r="3.2" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="engine-card-name">Puppeteer</div>
+                  <div class="engine-card-sub">浏览器备用</div>
+                </div>
+              </div>
+              <span class="state-badge {{ renderEngine.puppeteer.stateClass }}">{{ renderEngine.puppeteer.stateText }}</span>
+            </div>
+            <div class="engine-metric-row">
+              <span>截图次数 / 重启上限</span>
+              <span class="engine-metric-val">{{ renderEngine.puppeteer.shotCount }} / {{ renderEngine.puppeteer.threshold }} 次</span>
+            </div>
+            <div class="engine-metric-row">
+              <span>重启轮次 / 打开页面</span>
+              <span class="engine-metric-val">第 {{ renderEngine.puppeteer.generation }} 轮 · 页面 {{ renderEngine.puppeteer.activePages }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      
       <div class="section-block" style="margin-bottom: 18px;">
         <div class="category-title">
           <div class="category-scene-icon">
@@ -1708,212 +2534,156 @@
         </div>
 
         
-        <div class="resource-summary-row">
-          <div class="resource-stat-card disk-card">
-            <div class="resource-stat-header">
-              <div class="resource-stat-label">硬盘资源已用</div>
-              <span class="resource-stat-percent">{{ diskChartData.usedPercentage }}%</span>
-            </div>
-            <div class="resource-stat-value">{{ diskChartData.usedSizeFormatted }} / {{ diskChartData.sizeFormatted }}</div>
-            <div class="resource-line-chart">
-              <svg viewBox="0 0 200 60" preserveAspectRatio="none">
-                <defs>
-                  <radialGradient id="diskVapor" cx="50%" cy="45%" r="62%">
-                    <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.1" />
-                    <stop offset="100%" stop-color="#f43f5e" stop-opacity="0" />
-                  </radialGradient>
-                </defs>
-                <ellipse cx="100" cy="47" rx="108" ry="19" fill="url(#diskVapor)" />
-                <path d="M0 18 Q10 8 20 18 T40 18 T60 18 T80 18 T100 18 T120 18 T140 18 T160 18 T180 18 T200 18" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="round" />
-                <path d="M0 27 Q10 17 20 27 T40 27 T60 27 T80 27 T100 27 T120 27 T140 27 T160 27 T180 27 T200 27" fill="none" stroke="#f43f5e" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
-                <path d="M0 36 Q10 26 20 36 T40 36 T60 36 T80 36 T100 36 T120 36 T140 36 T160 36 T180 36 T200 36" fill="none" stroke="#f43f5e" stroke-width="1.1" opacity="0.3" stroke-linecap="round" />
-                <g fill="#f43f5e">
-                  <circle cx="8" cy="44" r="1.6" opacity="0.5" />
-                  <circle cx="22" cy="42" r="1.2" opacity="0.55" />
-                  <circle cx="36" cy="45" r="1.9" opacity="0.46" />
-                  <circle cx="50" cy="43" r="1.1" opacity="0.52" />
-                  <circle cx="64" cy="46" r="1.6" opacity="0.42" />
-                  <circle cx="78" cy="44" r="1.3" opacity="0.48" />
-                  <circle cx="92" cy="46" r="2" opacity="0.4" />
-                  <circle cx="106" cy="43" r="1.2" opacity="0.5" />
-                  <circle cx="120" cy="45" r="1.5" opacity="0.38" />
-                  <circle cx="134" cy="44" r="1.1" opacity="0.44" />
-                  <circle cx="148" cy="46" r="1.8" opacity="0.36" />
-                  <circle cx="162" cy="43" r="1.2" opacity="0.42" />
-                  <circle cx="176" cy="45" r="1.4" opacity="0.34" />
-                  <circle cx="190" cy="44" r="1" opacity="0.38" />
-                  <circle cx="14" cy="50" r="1.4" opacity="0.32" />
-                  <circle cx="28" cy="48" r="1.1" opacity="0.36" />
-                  <circle cx="44" cy="51" r="1.6" opacity="0.28" />
-                  <circle cx="58" cy="49" r="1.2" opacity="0.32" />
-                  <circle cx="72" cy="52" r="1.4" opacity="0.24" />
-                  <circle cx="86" cy="50" r="1" opacity="0.28" />
-                  <circle cx="100" cy="52" r="1.5" opacity="0.22" />
-                  <circle cx="114" cy="49" r="1.1" opacity="0.26" />
-                  <circle cx="128" cy="52" r="1.3" opacity="0.2" />
-                  <circle cx="142" cy="50" r="1" opacity="0.24" />
-                  <circle cx="156" cy="52" r="1.4" opacity="0.18" />
-                  <circle cx="170" cy="50" r="1" opacity="0.2" />
-                  <circle cx="184" cy="52" r="1.2" opacity="0.16" />
-                  <circle cx="198" cy="49" r="0.9" opacity="0.22" />
-                  <circle cx="20" cy="55" r="1.1" opacity="0.16" />
-                  <circle cx="48" cy="57" r="1.3" opacity="0.12" />
-                  <circle cx="76" cy="56" r="1" opacity="0.13" />
-                  <circle cx="104" cy="58" r="1.1" opacity="0.09" />
-                  <circle cx="132" cy="57" r="0.9" opacity="0.1" />
-                  <circle cx="160" cy="58" r="1" opacity="0.08" />
-                  <circle cx="186" cy="57" r="0.9" opacity="0.08" />
-                  <circle cx="6" cy="57" r="0.8" opacity="0.1" />
-                </g>
+        <div class="storage-unified-shell">
+          <div class="disk-array-header">
+            <div class="disk-array-icon-box">
+              <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="24" cy="24" r="19" fill="#dbeafe" opacity="0.55" />
+                <path d="M39 10L40.2 13L43 14L40.2 15L39 18L37.8 15L35 14L37.8 13Z" fill="#60a5fa" />
+                <rect x="8" y="9" width="32" height="9.5" rx="3.2" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" />
+                <rect x="8" y="20" width="32" height="9.5" rx="3.2" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2" />
+                <rect x="8" y="31" width="32" height="9.5" rx="3.2" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2" />
+                <line x1="12.5" y1="13.8" x2="23" y2="13.8" stroke="#93c5fd" stroke-width="2" stroke-linecap="round" />
+                <line x1="12.5" y1="24.8" x2="23" y2="24.8" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" />
+                <line x1="12.5" y1="35.8" x2="23" y2="35.8" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" />
+                <circle cx="34.5" cy="13.8" r="1.8" fill="#10b981" />
+                <circle cx="30" cy="13.8" r="1.5" fill="#93c5fd" />
+                <circle cx="34.5" cy="24.8" r="1.8" fill="#10b981" />
+                <circle cx="30" cy="24.8" r="1.5" fill="#93c5fd" />
+                <circle cx="34.5" cy="35.8" r="1.8" fill="#f59e0b" />
+                <circle cx="30" cy="35.8" r="1.5" fill="#93c5fd" />
               </svg>
             </div>
-          </div>
-
-          <div class="resource-stat-card bot-card">
-            <div class="resource-stat-header">
-              <div class="resource-stat-label">图库体积</div>
-              <span class="resource-stat-percent">{{ Footprint.HostPlugin.percentage || 0 }}%</span>
-            </div>
-            <div class="resource-stat-value">{{ Footprint.HostPlugin.sizeFormatted }} (Bot)</div>
-            <div class="resource-line-chart">
-              <svg viewBox="0 0 200 60" preserveAspectRatio="none">
-                <defs>
-                  <radialGradient id="botVapor" cx="50%" cy="45%" r="62%">
-                    <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.1" />
-                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
-                  </radialGradient>
-                </defs>
-                <ellipse cx="100" cy="47" rx="108" ry="19" fill="url(#botVapor)" />
-                <path d="M0 18 Q10 8 20 18 T40 18 T60 18 T80 18 T100 18 T120 18 T140 18 T160 18 T180 18 T200 18" fill="none" stroke="#8b5cf6" stroke-width="2.2" stroke-linecap="round" />
-                <path d="M0 27 Q10 17 20 27 T40 27 T60 27 T80 27 T100 27 T120 27 T140 27 T160 27 T180 27 T200 27" fill="none" stroke="#8b5cf6" stroke-width="1.5" opacity="0.55" stroke-linecap="round" />
-                <path d="M0 36 Q10 26 20 36 T40 36 T60 36 T80 36 T100 36 T120 36 T140 36 T160 36 T180 36 T200 36" fill="none" stroke="#8b5cf6" stroke-width="1.1" opacity="0.3" stroke-linecap="round" />
-                <g fill="#8b5cf6">
-                  <circle cx="8" cy="44" r="1.6" opacity="0.5" />
-                  <circle cx="22" cy="42" r="1.2" opacity="0.55" />
-                  <circle cx="36" cy="45" r="1.9" opacity="0.46" />
-                  <circle cx="50" cy="43" r="1.1" opacity="0.52" />
-                  <circle cx="64" cy="46" r="1.6" opacity="0.42" />
-                  <circle cx="78" cy="44" r="1.3" opacity="0.48" />
-                  <circle cx="92" cy="46" r="2" opacity="0.4" />
-                  <circle cx="106" cy="43" r="1.2" opacity="0.5" />
-                  <circle cx="120" cy="45" r="1.5" opacity="0.38" />
-                  <circle cx="134" cy="44" r="1.1" opacity="0.44" />
-                  <circle cx="148" cy="46" r="1.8" opacity="0.36" />
-                  <circle cx="162" cy="43" r="1.2" opacity="0.42" />
-                  <circle cx="176" cy="45" r="1.4" opacity="0.34" />
-                  <circle cx="190" cy="44" r="1" opacity="0.38" />
-                  <circle cx="14" cy="50" r="1.4" opacity="0.32" />
-                  <circle cx="28" cy="48" r="1.1" opacity="0.36" />
-                  <circle cx="44" cy="51" r="1.6" opacity="0.28" />
-                  <circle cx="58" cy="49" r="1.2" opacity="0.32" />
-                  <circle cx="72" cy="52" r="1.4" opacity="0.24" />
-                  <circle cx="86" cy="50" r="1" opacity="0.28" />
-                  <circle cx="100" cy="52" r="1.5" opacity="0.22" />
-                  <circle cx="114" cy="49" r="1.1" opacity="0.26" />
-                  <circle cx="128" cy="52" r="1.3" opacity="0.2" />
-                  <circle cx="142" cy="50" r="1" opacity="0.24" />
-                  <circle cx="156" cy="52" r="1.4" opacity="0.18" />
-                  <circle cx="170" cy="50" r="1" opacity="0.2" />
-                  <circle cx="184" cy="52" r="1.2" opacity="0.16" />
-                  <circle cx="198" cy="49" r="0.9" opacity="0.22" />
-                  <circle cx="20" cy="55" r="1.1" opacity="0.16" />
-                  <circle cx="48" cy="57" r="1.3" opacity="0.12" />
-                  <circle cx="76" cy="56" r="1" opacity="0.13" />
-                  <circle cx="104" cy="58" r="1.1" opacity="0.09" />
-                  <circle cx="132" cy="57" r="0.9" opacity="0.1" />
-                  <circle cx="160" cy="58" r="1" opacity="0.08" />
-                  <circle cx="186" cy="57" r="0.9" opacity="0.08" />
-                  <circle cx="6" cy="57" r="0.8" opacity="0.1" />
-                </g>
-              </svg>
+            <div class="disk-array-info">
+              <div class="disk-metric-row">
+                <div class="disk-array-top">
+                  <span class="disk-array-title">所在硬盘资源</span>
+                  <span class="disk-array-nums">
+                    <span><strong>{{ diskChartData.usedSizeFormatted }}</strong> / {{ diskChartData.sizeFormatted }}</span>
+                    <span class="disk-pct-pill">{{ diskChartData.usedPercentage }}%</span>
+                  </span>
+                </div>
+                <div class="disk-bar-track">
+                  <div class="disk-bar-fill" style="width: {{ diskChartData.usedPercentage || 0 }}%;"></div>
+                </div>
+              </div>
+              <div class="disk-metric-row">
+                <div class="disk-array-top">
+                  <span class="disk-array-title is-yz">Yunzai 占用硬盘</span>
+                  <span class="disk-array-nums">
+                    <span><strong>{{ robotChartData.sizeFormatted }}</strong> / {{ diskChartData.usedSizeFormatted }}</span>
+                    <span class="disk-pct-pill is-yz">{{ robotChartData.diskPercentage || '0.00' }}%</span>
+                  </span>
+                </div>
+                <div class="disk-bar-track">
+                  <div class="disk-bar-fill is-yz" style="width: {{ robotChartData.diskBarWidth || '0' }}%;"></div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        
-        <div class="repo-table-wrapper">
-          <div class="repo-table">
-            <div class="repo-table-header">
-              <span>仓库</span>
-              <span>文件</span>
-              <span>Git</span>
-              <span>占用</span>
-              <span>来源</span>
-              <span>SHA</span>
-            </div>
-            {{ if stats.repos['1'] && stats.repos['1'].exists }}
-            <div class="repo-table-row">
-              <span class="col-name">
-                <span class="icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 19H8V21H6V19M12 3L2 8V21H4V13H20V21H22V8L12 3M8 11H4V9H8V11M14 11H10V9H14V11M20 11H16V9H20V11M6 15H8V17H6V15M10 15H12V17H10V15M10 19H12V21H10V19M14 19H16V21H14V19Z"/>
-                  </svg>
-                  <span class="icon-badge">1</span>
+          <div class="storage-fade-divider"></div>
+
+          <div class="repo-table-zone">
+            <div class="repo-table">
+              <div class="repo-table-header">
+                <span>仓库</span>
+                <span>文件 / Git / 占用</span>
+                <span>来源</span>
+                <span>SHA</span>
+                <span>更新</span>
+              </div>
+              {{ if stats.repos['1'] && stats.repos['1'].exists }}
+              <div class="repo-table-row">
+                <span class="col-name">
+                  <span class="icon">
+                    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 11.5L14 5L24 11.5V22.5C24 23.3 23.3 24 22.5 24H5.5C4.7 24 4 23.3 4 22.5V11.5Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M3 11.5L14 4.5L25 11.5" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M7.5 11.5L14 7.2L20.5 11.5H7.5Z" fill="#dbeafe" />
+                      <rect x="9" y="14.5" width="10" height="9.5" rx="1.8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+                      <line x1="9" y1="18" x2="19" y2="18" stroke="#93c5fd" stroke-width="1.5" />
+                      <line x1="9" y1="21" x2="19" y2="21" stroke="#93c5fd" stroke-width="1.5" />
+                    </svg>
+                    <span class="icon-badge">1</span>
+                  </span>
                 </span>
-              </span>
-              <span class="col-files">{{ stats.repos['1'].filesSizeFormatted || 'N/A' }}</span>
-              <span class="col-git">{{ stats.repos['1'].gitSizeFormatted || 'N/A' }}</span>
-              <span class="col-occupancy">{{ stats.repos['1'].sizeFormatted || 'N/A' }}</span>
-              <span class="col-source">{{ stats.repos['1'].nodeName || '未知' }}</span>
-              <span class="col-sha">#{{ stats.repos['1'].sha }}</span>
-            </div>
-            {{ /if }}
-            {{ if stats.repos['2'] && stats.repos['2'].exists }}
-            <div class="repo-table-row">
-              <span class="col-name">
-                <span class="icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 19H8V21H6V19M12 3L2 8V21H4V13H20V21H22V8L12 3M8 11H4V9H8V11M14 11H10V9H14V11M20 11H16V9H20V11M6 15H8V17H6V15M10 15H12V17H10V15M10 19H12V21H10V19M14 19H16V21H14V19Z"/>
-                  </svg>
-                  <span class="icon-badge">2</span>
+                <span class="col-size-combo">{{ stats.repos['1'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['1'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['1'].sizeFormatted || 'N/A' }}</strong></span>
+                <span class="col-source">{{ stats.repos['1'].nodeName || '未知' }}</span>
+                <span class="col-sha">#{{ (stats.repos['1'].sha || '').slice(0, 8) }}</span>
+                <span class="col-updated">{{ stats.repos['1'].lastUpdated || '--' }}</span>
+              </div>
+              {{ /if }}
+              {{ if stats.repos['2'] && stats.repos['2'].exists }}
+              <div class="repo-table-row">
+                <span class="col-name">
+                  <span class="icon">
+                    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 11.5L14 5L24 11.5V22.5C24 23.3 23.3 24 22.5 24H5.5C4.7 24 4 23.3 4 22.5V11.5Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M3 11.5L14 4.5L25 11.5" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M7.5 11.5L14 7.2L20.5 11.5H7.5Z" fill="#dbeafe" />
+                      <rect x="9" y="14.5" width="10" height="9.5" rx="1.8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+                      <line x1="9" y1="18" x2="19" y2="18" stroke="#93c5fd" stroke-width="1.5" />
+                      <line x1="9" y1="21" x2="19" y2="21" stroke="#93c5fd" stroke-width="1.5" />
+                    </svg>
+                    <span class="icon-badge">2</span>
+                  </span>
                 </span>
-              </span>
-              <span class="col-files">{{ stats.repos['2'].filesSizeFormatted || 'N/A' }}</span>
-              <span class="col-git">{{ stats.repos['2'].gitSizeFormatted || 'N/A' }}</span>
-              <span class="col-occupancy">{{ stats.repos['2'].sizeFormatted || 'N/A' }}</span>
-              <span class="col-source">{{ stats.repos['2'].nodeName || '未知' }}</span>
-              <span class="col-sha">#{{ stats.repos['2'].sha }}</span>
-            </div>
-            {{ /if }}
-            {{ if stats.repos['3'] && stats.repos['3'].exists }}
-            <div class="repo-table-row">
-              <span class="col-name">
-                <span class="icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 19H8V21H6V19M12 3L2 8V21H4V13H20V21H22V8L12 3M8 11H4V9H8V11M14 11H10V9H14V11M20 11H16V9H20V11M6 15H8V17H6V15M10 15H12V17H10V15M10 19H12V21H10V19M14 19H16V21H14V19Z"/>
-                  </svg>
-                  <span class="icon-badge">3</span>
+                <span class="col-size-combo">{{ stats.repos['2'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['2'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['2'].sizeFormatted || 'N/A' }}</strong></span>
+                <span class="col-source">{{ stats.repos['2'].nodeName || '未知' }}</span>
+                <span class="col-sha">#{{ (stats.repos['2'].sha || '').slice(0, 8) }}</span>
+                <span class="col-updated">{{ stats.repos['2'].lastUpdated || '--' }}</span>
+              </div>
+              {{ /if }}
+              {{ if stats.repos['3'] && stats.repos['3'].exists }}
+              <div class="repo-table-row">
+                <span class="col-name">
+                  <span class="icon">
+                    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 11.5L14 5L24 11.5V22.5C24 23.3 23.3 24 22.5 24H5.5C4.7 24 4 23.3 4 22.5V11.5Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M3 11.5L14 4.5L25 11.5" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M7.5 11.5L14 7.2L20.5 11.5H7.5Z" fill="#dbeafe" />
+                      <rect x="9" y="14.5" width="10" height="9.5" rx="1.8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+                      <line x1="9" y1="18" x2="19" y2="18" stroke="#93c5fd" stroke-width="1.5" />
+                      <line x1="9" y1="21" x2="19" y2="21" stroke="#93c5fd" stroke-width="1.5" />
+                    </svg>
+                    <span class="icon-badge">3</span>
+                  </span>
                 </span>
-              </span>
-              <span class="col-files">{{ stats.repos['3'].filesSizeFormatted || 'N/A' }}</span>
-              <span class="col-git">{{ stats.repos['3'].gitSizeFormatted || 'N/A' }}</span>
-              <span class="col-occupancy">{{ stats.repos['3'].sizeFormatted || 'N/A' }}</span>
-              <span class="col-source">{{ stats.repos['3'].nodeName || '未知' }}</span>
-              <span class="col-sha">#{{ stats.repos['3'].sha }}</span>
-            </div>
-            {{ /if }}
-            {{ if stats.repos['4'] && stats.repos['4'].exists }}
-            <div class="repo-table-row">
-              <span class="col-name">
-                <span class="icon">
-                  <svg viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 19H8V21H6V19M12 3L2 8V21H4V13H20V21H22V8L12 3M8 11H4V9H8V11M14 11H10V9H14V11M20 11H16V9H20V11M6 15H8V17H6V15M10 15H12V17H10V15M10 19H12V21H10V19M14 19H16V21H14V19Z"/>
-                  </svg>
-                  <span class="icon-badge">4</span>
+                <span class="col-size-combo">{{ stats.repos['3'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['3'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['3'].sizeFormatted || 'N/A' }}</strong></span>
+                <span class="col-source">{{ stats.repos['3'].nodeName || '未知' }}</span>
+                <span class="col-sha">#{{ (stats.repos['3'].sha || '').slice(0, 8) }}</span>
+                <span class="col-updated">{{ stats.repos['3'].lastUpdated || '--' }}</span>
+              </div>
+              {{ /if }}
+              {{ if stats.repos['4'] && stats.repos['4'].exists }}
+              <div class="repo-table-row">
+                <span class="col-name">
+                  <span class="icon">
+                    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M4 11.5L14 5L24 11.5V22.5C24 23.3 23.3 24 22.5 24H5.5C4.7 24 4 23.3 4 22.5V11.5Z" fill="#ffffff" stroke="#1e3a8a" stroke-width="2" stroke-linejoin="round" />
+                      <path d="M3 11.5L14 4.5L25 11.5" stroke="#1e3a8a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M7.5 11.5L14 7.2L20.5 11.5H7.5Z" fill="#dbeafe" />
+                      <rect x="9" y="14.5" width="10" height="9.5" rx="1.8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+                      <line x1="9" y1="18" x2="19" y2="18" stroke="#93c5fd" stroke-width="1.5" />
+                      <line x1="9" y1="21" x2="19" y2="21" stroke="#93c5fd" stroke-width="1.5" />
+                    </svg>
+                    <span class="icon-badge">4</span>
+                  </span>
                 </span>
-              </span>
-              <span class="col-files">{{ stats.repos['4'].filesSizeFormatted || 'N/A' }}</span>
-              <span class="col-git">{{ stats.repos['4'].gitSizeFormatted || 'N/A' }}</span>
-              <span class="col-occupancy">{{ stats.repos['4'].sizeFormatted || 'N/A' }}</span>
-              <span class="col-source">{{ stats.repos['4'].nodeName || '未知' }}</span>
-              <span class="col-sha">#{{ stats.repos['4'].sha }}</span>
+                <span class="col-size-combo">{{ stats.repos['4'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['4'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['4'].sizeFormatted || 'N/A' }}</strong></span>
+                <span class="col-source">{{ stats.repos['4'].nodeName || '未知' }}</span>
+                <span class="col-sha">#{{ (stats.repos['4'].sha || '').slice(0, 8) }}</span>
+                <span class="col-updated">{{ stats.repos['4'].lastUpdated || '--' }}</span>
+              </div>
+              {{ /if }}
             </div>
-            {{ /if }}
           </div>
-        </div>
 
-        
-        <div class="aquarium-tank last-card">
+          <div class="storage-fade-divider"></div>
+
+          
+          <div class="aquarium-tank last-card">
           
           <div class="aquarium-glass-overlay">
             <svg viewBox="0 0 600 260" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1950,27 +2720,35 @@
           <div class="aquarium-donut-zone">
             <div class="donut-chart-item">
               <div class="donut-chart" style="--progress: {{ Footprint.gs.percentage || 0 }}%;">
-                <span class="chart-value">{{ Footprint.gs.percentage || 0 }}%</span>
+                <span class="chart-value">
+                  <img src="{{Cow_Res_Path}}picture/game_logos/gs_paimon.png" alt="原神">
+                </span>
               </div>
-              <span class="chart-label">原神</span>
+              <span class="chart-label">{{ Footprint.gs.percentage || 0 }}%</span>
             </div>
             <div class="donut-chart-item">
               <div class="donut-chart" style="--progress: {{ Footprint.sr.percentage || 0 }}%;">
-                <span class="chart-value">{{ Footprint.sr.percentage || 0 }}%</span>
+                <span class="chart-value">
+                  <img src="{{Cow_Res_Path}}picture/game_logos/sr_pompom.png" alt="星铁">
+                </span>
               </div>
-              <span class="chart-label">星铁</span>
+              <span class="chart-label">{{ Footprint.sr.percentage || 0 }}%</span>
             </div>
             <div class="donut-chart-item">
               <div class="donut-chart" style="--progress: {{ Footprint.zzz.percentage || 0 }}%;">
-                <span class="chart-value">{{ Footprint.zzz.percentage || 0 }}%</span>
+                <span class="chart-value">
+                  <img src="{{Cow_Res_Path}}picture/game_logos/zzz_bangboo.png" alt="绝区零">
+                </span>
               </div>
-              <span class="chart-label">绝区零</span>
+              <span class="chart-label">{{ Footprint.zzz.percentage || 0 }}%</span>
             </div>
             <div class="donut-chart-item">
               <div class="donut-chart" style="--progress: {{ Footprint.waves.percentage || 0 }}%;">
-                <span class="chart-value">{{ Footprint.waves.percentage || 0 }}%</span>
+                <span class="chart-value">
+                  <img src="{{Cow_Res_Path}}picture/game_logos/waves_yangyang.png" alt="鸣潮">
+                </span>
               </div>
-              <span class="chart-label">鸣潮</span>
+              <span class="chart-label">{{ Footprint.waves.percentage || 0 }}%</span>
             </div>
           </div>
 
@@ -1989,6 +2767,7 @@
               <h3>图库/机器人占用: <span>{{ Footprint.HostPlugin.sizeFormatted }} / {{ robotChartData.sizeFormatted }}</span></h3>
             </div>
           </div>
+          </div>
         </div>
       </div>
 
@@ -2005,8 +2784,10 @@
   </div>
   <script>
     window.addEventListener('load', function() {
-      requestAnimationFrame(function() {
-        console.log('CowCoo:Morpheus-Ready');
+      Promise.resolve(document.fonts && document.fonts.ready).then(function() {
+        requestAnimationFrame(function() {
+          console.log('CowCoo:Morpheus-Ready');
+        });
       });
     });
   </script>
