@@ -13,7 +13,7 @@ export function Build_Weather_Cache_Key(parts = {}) {
   } else {
     locKey = locKey.toLowerCase().replace(/\s+/g, " ");
   }
-  return `auster:v2:${kind}:${locKey}:${units}:${lang}:${fields}`;
+  return `auster:v3:${kind}:${locKey}:${units}:${lang}:${fields}`;
 }
 
 export function Build_Geo_Cache_Key(query = "") {
@@ -144,7 +144,11 @@ export function Create_Cache(ctx = {}) {
     if (!key || !value) return false;
     const encoded = JSON.stringify(value);
     const maxBytes = Number(cfg?.Weather_Cache_Payload_Max_Bytes) || 131072;
-    if (Buffer.byteLength(encoded, "utf8") > maxBytes) return false;
+    const byteSize = Buffer.byteLength(encoded, "utf8");
+    if (byteSize > maxBytes) {
+      Hades?.D?.(`天气缓存未落库: ${key} 超出上限 ${byteSize}/${maxBytes}`);
+      return false;
+    }
     Mem_Set(key, value, ttlS, cfg?.Weather_Cache_Max_Entries, meta);
     if (!Use_Db(cfg)) return true;
     const now = nowFn();
@@ -159,7 +163,8 @@ export function Create_Cache(ctx = {}) {
         observed_at: String(meta.observedAt ?? value.sourceTime ?? value.localTime ?? "")
       });
       return true;
-    } catch {
+    } catch (err) {
+      Hades?.D?.(`天气缓存写入失败: ${key} ${err?.message ?? err}`);
       return false;
     }
   };

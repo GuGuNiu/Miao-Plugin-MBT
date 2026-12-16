@@ -223,6 +223,17 @@ export function Build_Weather_Day(fields = {}) {
   return { date, tempHighC, tempLowC, conditionDay, conditionNight, precipitationProbability, precipitationMm, windSpeedMps, windDir, windDirNote };
 }
 
+export function Estimate_Feels_Like(tempC, humidity = null, windSpeedMps = null) {
+  const t = Num_Or_Null(tempC);
+  if (t === null) return null;
+  const rh = Num_Or_Null(humidity);
+  const ws = Num_Or_Null(windSpeedMps);
+  const vapour = rh !== null ? (Math.max(0, Math.min(100, rh)) / 100) * 6.105 * Math.exp((17.27 * t) / (237.7 + t)) : 0;
+  const wind = ws !== null && ws > 0 ? ws : 0;
+  const apparent = t + 0.33 * vapour - 0.7 * wind - 4;
+  return Number.isFinite(apparent) ? Round_1(apparent) : null;
+}
+
 export function Build_Weather_Payload(fields = {}) {
   const precip = fields.precipitation || {};
   const amount = Num_Or_Null(precip.amountMm);
@@ -238,6 +249,8 @@ export function Build_Weather_Payload(fields = {}) {
       lat: Num_Or_Null(fields.location?.lat),
       lon: Num_Or_Null(fields.location?.lon),
       timezone: fields.location?.timezone ? String(fields.location.timezone) : null,
+      country: fields.location?.country ? String(fields.location.country) : "",
+      admin1: fields.location?.admin1 ? String(fields.location.admin1) : "",
       source: String(fields.location?.source ?? "")
     },
     localTime: fields.localTime ? String(fields.localTime) : null,
@@ -246,11 +259,16 @@ export function Build_Weather_Payload(fields = {}) {
     source: String(fields.source ?? ""),
     tempC: Round_1(fields.tempC),
     feelsLikeC: Round_1(fields.feelsLikeC),
+    feelsLikeEstimated: Boolean(fields.feelsLikeEstimated),
     humidity: hum !== null ? Math.max(0, Math.min(100, Math.round(hum))) : null,
     windSpeedMps: Round_1(fields.windSpeedMps),
     windDir: Num_Or_Null(fields.windDir),
     windDirNote: fields.windDirNote ? String(fields.windDirNote) : null,
     condition: fields.condition ? String(fields.condition) : null,
+    uvIndex: Round_1(fields.uvIndex),
+    pm25: Round_1(fields.pm25),
+    pm10: Round_1(fields.pm10),
+    aqi: Num_Or_Null(fields.aqi),
     precipitation: {
       state,
       intervalMin: interval,
@@ -313,6 +331,7 @@ export function Normalize_OpenMeteo(data, queryMeta = {}) {
     windDir: dirInfo.dir,
     windDirNote: dirInfo.note,
     condition: Map_Wmo_Code(cur.weather_code),
+    uvIndex: cur.uv_index,
     precipitation: {
       state: amountMm === null ? "unknown" : amountMm > 0 ? "rain" : "none",
       intervalMin,
@@ -409,6 +428,7 @@ export function Normalize_Wttr(data, queryMeta = {}) {
     windDir: dirInfo.dir,
     windDirNote: dirInfo.note,
     condition,
+    uvIndex: cur.uvIndex,
     precipitation: {
       state: precip === null ? "unknown" : precip > 0 ? "rain" : "none",
       intervalMin: null,
@@ -520,6 +540,7 @@ export default {
   Temp_To_C,
   Wind_To_Mps,
   Magnus_Humidity,
+  Estimate_Feels_Like,
   Parse_Wind_Direction,
   Build_Weather_Payload,
   Build_Weather_Day,

@@ -26,7 +26,6 @@ const Version_Label = "v5.0";
 const Alias_Pattern = /^#(?:股票大盘|华尔街之狼|大盘|港股|美股|dp(?![a-zA-Z]))\s*/i;
 const L3_Min_Confidence = 0.78;
 const Purge_Check_Interval_Ms = 30 * 60 * 1000;
-const Purge_Hour_Local = 9;
 const Disclaimer_Text = "数据仅供参考，不构成投资建议";
 const Chart_Size_Default = 1048;
 const Watch_Size_Default = 920;
@@ -187,7 +186,7 @@ export function Tyche(ctx = {}) {
   });
 
   const universe = new Universe({ Market: market });
-  const cache = new Cache({ Redis: globalThis.redis ?? null, Deck: deck, Hades, ttlS: Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)) });
+  const cache = new Cache({ ttlS: Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)) });
   const watch = new Watch({
     Store: store,
     Atlas: atlas,
@@ -361,6 +360,13 @@ export function Tyche(ctx = {}) {
     return { ok: false, quoteList: [], source: "fail", cacheKey };
   };
 
+  const Layout_Fingerprint = (marketId, indexCode = "") => {
+    const width = Math.max(640, As_Number(Read_Config("Stock_Render_Width", Chart_Size_Default), Chart_Size_Default));
+    const convention = market.conventionOf(marketId, Read_Config("Stock_Color_Convention", "auto"));
+    const clampPct = market.clampOf(marketId, marketId === "us" ? Read_Config("Stock_Us_Clamp_Pct", 5) : marketId === "hk" ? Read_Config("Stock_Hk_Clamp_Pct", 20) : Read_Config("Stock_Clamp_Pct", 10));
+    return [Version_Label, width, convention, clampPct, Config_Bool("Stock_Show_Stopped", false), Config_Bool("Stock_Show_Unclassified", false), indexCode].join("|");
+  };
+
   const Load_Sector_News = async (marketId, sectorList, cacheRef) => {
     const nameList = (sectorList ?? [])
       .map((sector) => String(sector?.name ?? "").trim())
@@ -435,7 +441,7 @@ export function Tyche(ctx = {}) {
     viewProps.width = width;
     viewProps.currentRenderWidth = width;
     viewProps.sectorText = Sector_Text_Of(atlas.Record_Of(marketId)?.source);
-    const layoutKey = cache.Layout_Key(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate);
+    const layoutKey = cache.Layout_Key(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate, Layout_Fingerprint(marketId, indexCode));
     if (currentGen === (Moirai?.currentGen ?? currentGen)) {
       await cache.Write(layoutKey, viewProps, Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)));
       await deck.Layout_Put(layoutKey, {
@@ -453,7 +459,9 @@ export function Tyche(ctx = {}) {
 
   const Load_Layout_Fallback = async (marketId, boardId, universeId, sizeBy, topN, tradingDate) => {
     if (!Config_Bool("Stock_Session_Fallback", true)) return null;
-    const layoutKey = cache.Layout_Key(marketId, boardId, universeId, sizeBy, topN, tradingDate);
+    const profile = market.profileOf(marketId);
+    const indexCode = marketId === "cn" ? As_String(Read_Config("Stock_Index_Code", profile.indexCode), profile.indexCode) : profile.indexCode;
+    const layoutKey = cache.Layout_Key(marketId, boardId, universeId, sizeBy, topN, tradingDate, Layout_Fingerprint(marketId, indexCode));
     const raw = await deck.Layout_Get(layoutKey);
     if (!raw) return null;
     try {
@@ -540,13 +548,19 @@ export function Tyche(ctx = {}) {
     return resultList;
   };
 
+  const Watch_Quote_Key = (marketId, code) => {
+    const market = String(marketId || "cn").toLowerCase();
+    const probe = market === "us" ? Prefix_Code_Us(code) : market === "hk" ? Prefix_Code_Hk(code) : Prefix_Code(code);
+    return market + ":" + (probe || String(code ?? "").trim().toUpperCase());
+  };
+
   const Build_Watch_View = (rowList, quoteList, trendList, limit, avatarUrl) => {
     const marketMeta = {
       cn: { label: "A股", mark: "A", currency: "CNY", boardClass: "cn-sh" },
       hk: { label: "港股", mark: "HK", currency: "HKD", boardClass: "hk-main" },
       us: { label: "美股", mark: "US", currency: "USD", boardClass: "us-main" }
     };
-    const quoteMap = new Map(quoteList.map((quote) => [String(quote.market) + ":" + String(quote.code).toUpperCase(), quote]));
+    const quoteMap = new Map(quoteList.map((quote) => [Watch_Quote_Key(quote.market, quote.code), quote]));
     const visibleList = rowList.slice(0, limit);
     let upCount = 0;
     let downCount = 0;
@@ -557,7 +571,7 @@ export function Tyche(ctx = {}) {
       const marketId = String(row.market || "cn");
       const meta = marketMeta[marketId] ?? marketMeta.cn;
       const board = Watch_Board_Of(marketId, row.code);
-      const quote = quoteMap.get(marketId + ":" + String(row.code).toUpperCase());
+      const quote = quoteMap.get(Watch_Quote_Key(marketId, row.code));
       const price = Number(quote?.price);
       const available = Number.isFinite(price) && price > 0;
       const digits = available && price < 1 ? 3 : 2;
@@ -646,6 +660,70 @@ export function Tyche(ctx = {}) {
     };
   };
 
+  const Watch_Fresh_Ms = () => Math.max(30000, As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000));
+
+  const Watch_Db_Code = (marketId, code) => {
+    if (marketId === "us") return Prefix_Code_Us(code).replace(/^us/i, "").toUpperCase();
+    if (marketId === "hk") return Prefix_Code_Hk(code);
+    return Prefix_Code(code).replace(/^(sh|sz|bj)/i, "");
+  };
+
+  const Load_Watch_Quotes = async (marketId, codeList, sessionInfo) => {
+    const tradingDate = String(sessionInfo?.tradingDate ?? "");
+    const isLive = sessionInfo?.phase === "live";
+    const freshMs = Watch_Fresh_Ms();
+    const freshMap = new Map();
+    const dbRowList = await deck.Read_Quotes(marketId, codeList.map((code) => Watch_Db_Code(marketId, code))).catch(() => []);
+    for (const row of dbRowList.map(Map_Db_Row)) {
+      if (String(row.sessionDate ?? "") !== tradingDate || !tradingDate) continue;
+      if (isLive && Date.now() - (Number(row.ts) || 0) > freshMs) continue;
+      freshMap.set(Watch_Quote_Key(marketId, row.code), row);
+    }
+    const missList = codeList.filter((code) => !freshMap.has(Watch_Quote_Key(marketId, code)));
+    if (missList.length === 0) return { quoteList: [...freshMap.values()], dbHit: codeList.length, fetched: 0 };
+    const fetched = await Run_Exclusive("Tyche:Watch:Quote:" + marketId, async () => {
+      let result = await feed.Fetch_Quotes(marketId, missList);
+      if (!result.ok && marketId === "cn") result = await feed.Fetch_Sina_Quotes(marketId, missList);
+      if (!result.ok || result.quoteList.length === 0) {
+        Hades?.D?.(`自选行情回源失败 ${marketId}: ${result.errorCategory || result.errorCode || "empty"}`);
+        return [];
+      }
+      if (tradingDate && currentGen === (Moirai?.currentGen ?? currentGen)) {
+        await deck.Upsert_Quotes(marketId, result.quoteList, tradingDate);
+        await deck.Upsert_Quotes_Daily(marketId, result.quoteList, tradingDate);
+      }
+      return result.quoteList;
+    }).catch((err) => {
+      Hades?.D?.(`自选行情回源异常 ${marketId}: ${err?.message ?? err}`);
+      return [];
+    });
+    return { quoteList: [...freshMap.values(), ...fetched], dbHit: codeList.length - missList.length, fetched: fetched.length };
+  };
+
+  const Load_Watch_Kline = async (row, isLive) => {
+    const scale = 240;
+    const cached = await deck.Kline_Get(row.market, row.code, scale).catch(() => null);
+    if (cached?.barList?.length) return { barList: cached.barList, hit: true };
+    const barList = await Run_Exclusive("Tyche:Watch:Kline:" + row.market + ":" + row.code, async () => {
+      const again = await deck.Kline_Get(row.market, row.code, scale).catch(() => null);
+      if (again?.barList?.length) return again.barList;
+      let result = null;
+      try {
+        result = await feed.Fetch_KLine(row.market, row.code, { scale, count: 30 });
+      } catch (err) {
+        Hades?.D?.(`自选K线回源失败 ${row.code}: ${err?.message ?? err}`);
+        return [];
+      }
+      const fetchedList = result?.barList ?? [];
+      if (fetchedList.length === 0) return [];
+      const now = Date.now();
+      const ttlMs = isLive ? Math.min(Watch_Fresh_Ms(), 300000) : 12 * 3600 * 1000;
+      await deck.Kline_Put(row.market, row.code, scale, fetchedList, now, now + ttlMs).catch(() => false);
+      return fetchedList;
+    }).catch(() => []);
+    return { barList, hit: false };
+  };
+
   const Render_Watch = async (rowList, options = {}) => {
     if (typeof Morpheus?.shot !== "function") return { ok: false, reason: "no_morpheus" };
     const limit = Math.max(1, watch.cap);
@@ -655,32 +733,24 @@ export function Tyche(ctx = {}) {
       if (!groupMap.has(row.market)) groupMap.set(row.market, []);
       groupMap.get(row.market).push(row.code);
     }
-    const quotePromise = Promise.all(
-      [...groupMap.entries()].map(async ([marketId, codeList]) => {
-        try {
-          let result = await feed.Fetch_Quotes(marketId, codeList);
-          if (!result.ok && marketId === "cn") result = await feed.Fetch_Sina_Quotes(marketId, codeList);
-          return result.quoteList ?? [];
-        } catch {
-          return [];
-        }
-      })
+    const sessionMap = new Map(
+      await Promise.all(
+        [...groupMap.keys()].map(async (marketId) => [marketId, await sessionEngine.Resolve(marketId, market.profileOf(marketId)).catch(() => null)])
+      )
     );
-    const trendPromise = Run_Pool(visibleList, Watch_Kline_Concurrency, async (row) => {
-      try {
-        const result = await feed.Fetch_KLine(row.market, row.code, { scale: 240, count: 30 });
-        return result?.barList ?? [];
-      } catch {
-        return [];
-      }
-    });
+    const quotePromise = Promise.all([...groupMap.entries()].map(([marketId, codeList]) => Load_Watch_Quotes(marketId, codeList, sessionMap.get(marketId))));
+    const trendPromise = Run_Pool(visibleList, Watch_Kline_Concurrency, (row) => Load_Watch_Kline(row, sessionMap.get(row.market)?.phase === "live"));
     const userId = String(options.userId ?? "");
     const fallbackAvatar = /^\d{5,11}$/.test(userId) ? Avatar_Base_Url + userId + "&s=160" : "";
     const avatarPromise = fallbackAvatar
       ? Hydrate_Avatar_Image(fallbackAvatar, { Hermes, Hades }).then((image) => image?.base64 ?? fallbackAvatar).catch(() => fallbackAvatar)
       : Promise.resolve("");
     const [quoteResultList, trendList, avatarUrl] = await Promise.all([quotePromise, trendPromise, avatarPromise]);
-    const viewProps = Build_Watch_View(rowList, quoteResultList.flat(), trendList, limit, avatarUrl);
+    const viewProps = Build_Watch_View(rowList, quoteResultList.flatMap((item) => item.quoteList), trendList.map((item) => item.barList), limit, avatarUrl);
+    Hades?.W?.(
+      `自选缓存: 报价 库内 ${quoteResultList.reduce((sum, item) => sum + item.dbHit, 0)} / 回源 ${quoteResultList.reduce((sum, item) => sum + item.fetched, 0)}，` +
+        `K线 库内 ${trendList.filter((item) => item.hit).length} / 回源 ${trendList.filter((item) => !item.hit).length}`
+    );
     try {
       const buffer = await Morpheus.shot("Stock-Watch", {
         tplName: "tools/stock_watch.html",
@@ -1416,9 +1486,7 @@ export function Tyche(ctx = {}) {
 
   const Purge_Once = async (now = new Date()) => {
     const dayText = now.toISOString().slice(0, 10);
-    const hourLocal = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Shanghai", hourCycle: "h23", hour: "2-digit" }).format(now)) || 0;
     if (dayText === lastPurgeDay) return false;
-    if (hourLocal !== Purge_Hour_Local) return false;
     lastPurgeDay = dayText;
     const runPurge = async () => {
       const result = await deck.Purge({

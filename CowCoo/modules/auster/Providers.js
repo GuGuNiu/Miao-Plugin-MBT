@@ -18,6 +18,7 @@ const Bing_Cn_Url = Unseal_Text(["MpU8d48RVTsGu", "JO2frfphxhG7I", "jhcKZDBT-kLw
 const Bing_Www_Url = Unseal_Text(["NJN9nHXPKqbv-", "R4sCz2jaJ_l8P", "qwUEeAXpYMjDg"]);
 const OpenMeteo_Url = Unseal_Text(["NpH9on3oBrXbDtaS_P", "cuRBHVIYDVkiFp8K7D", "I7x10aDlsHn6DcY9Dw"]);
 const OpenMeteo_Geo_Url = Unseal_Text(["OJ_jN6kg87O4UzXKzNtL9r", "XdUeWj1fuEzLbaI5Wl-Cv9", "dG1K51ZCiM9bMz-dvj7U"]);
+const OpenMeteo_Air_Url = Unseal_Text(["W_zE75tTcj_sWNhdH8h-1YfD8", "K2RtiAbZV3VbvuOY5FZY-IexG", "BZH-5c6jKsYTZxLXZTPNHlYQ"]);
 const Wttr_In_Url = Unseal_Text(["Op22Ep6M", "-I1fymgn", "USJuWna1"]);
 const Wttr_Is_Url = Unseal_Text(["PJvD6xPr", "0D8gm8rM", "zDmMtM-U"]);
 const Noaa_Metar_Url = Unseal_Text(["PpmF9pQzYwUKMPQ3sNld", "4DfIR6I0_BBqHxhsBpyz", "ZObdzB7aEHxIg4NhLwM"]);
@@ -303,9 +304,36 @@ export function Extract_Baidu_Weather_Html(html = "", queryMeta = {}) {
 }
 
 export function Build_OpenMeteo_Url(lat, lon, fields = "basic") {
-  const vars = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m";
+  const vars = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index";
   const daily = fields === "forecast" ? "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant&forecast_days=15" : "";
   return `${OpenMeteo_Url}?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=${vars}${daily}&wind_speed_unit=ms&timezone=auto`;
+}
+
+export function Build_Air_Quality_Url(lat, lon) {
+  const vars = "pm2_5,pm10,uv_index,us_aqi";
+  return `${OpenMeteo_Air_Url}?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=${vars}&timezone=auto`;
+}
+
+export async function Fetch_Air_Quality(transport, lat, lon, cfg = {}, signal = null, remainingMs = null) {
+  const latNum = Number(lat);
+  const lonNum = Number(lon);
+  if (!Number.isFinite(latNum) || !Number.isFinite(lonNum) || latNum < -90 || latNum > 90 || lonNum < -180 || lonNum > 180) return null;
+  if (typeof transport?.Fetch_Json !== "function") return null;
+  const budget = Number.isFinite(Number(remainingMs)) ? Math.max(1, Number(remainingMs)) : Number(cfg.Weather_Request_Timeout_Ms) || 8000;
+  const timeoutMs = Math.min(Number(cfg.Weather_Request_Timeout_Ms) || 8000, budget);
+  try {
+    const res = await transport.Fetch_Json(Build_Air_Quality_Url(latNum, lonNum), { timeoutMs, maxBodyBytes: 256 * 1024, signal });
+    if (!res?.ok || !res.data?.current) return null;
+    const cur = res.data.current;
+    const pm25 = Number.isFinite(Number(cur.pm2_5)) && cur.pm2_5 !== null ? Number(cur.pm2_5) : null;
+    const pm10 = Number.isFinite(Number(cur.pm10)) && cur.pm10 !== null ? Number(cur.pm10) : null;
+    const uvIndex = Number.isFinite(Number(cur.uv_index)) && cur.uv_index !== null ? Number(cur.uv_index) : null;
+    const aqi = Number.isFinite(Number(cur.us_aqi)) && cur.us_aqi !== null ? Number(cur.us_aqi) : null;
+    if (pm25 === null && pm10 === null && uvIndex === null && aqi === null) return null;
+    return { pm25, pm10, uvIndex, aqi };
+  } catch {
+    return null;
+  }
 }
 
 export function Deduplicate_Geo_Candidates(results = []) {
@@ -655,6 +683,7 @@ export function Create_Providers(ctx = {}) {
   };
 
   const Query_OpenMeteo = async (queryMeta, cfg, signal, remainingMs) => {
+    const deadlineAt = Date.now() + Math.max(0, Number(remainingMs) || 0);
     let lat = queryMeta.lat;
     let lon = queryMeta.lon;
     let label = queryMeta.label || "";
@@ -687,6 +716,13 @@ export function Create_Providers(ctx = {}) {
       fields: queryMeta.fields
     });
     if (!normalized) return { ok: false, miss: true };
+    const air = await Fetch_Air_Quality(transport, lat, lon, cfg, signal, deadlineAt - Date.now());
+    if (air) {
+      normalized.uvIndex = air.uvIndex ?? normalized.uvIndex;
+      normalized.pm25 = air.pm25 ?? normalized.pm25;
+      normalized.pm10 = air.pm10 ?? normalized.pm10;
+      normalized.aqi = air.aqi ?? normalized.aqi;
+    }
     return { ok: true, data: normalized };
   };
 
@@ -793,6 +829,7 @@ export function Create_Providers(ctx = {}) {
 
   return {
     ...pageProviders,
+    airQuality: (lat, lon, cfg, signal, remainingMs) => Fetch_Air_Quality(transport, lat, lon, cfg, signal, remainingMs),
     browser: Query_Browser,
     baidu: Query_Baidu,
     bing: Query_Bing,
@@ -810,6 +847,8 @@ export default {
   Extract_Baidu_Weather_Html,
   Extract_Bing_Weather_Html,
   Build_OpenMeteo_Url,
+  Build_Air_Quality_Url,
+  Fetch_Air_Quality,
   Deduplicate_Geo_Candidates,
   Create_Providers,
   Urls: Object.freeze({
@@ -818,6 +857,7 @@ export default {
     Bing_Www_Url,
     OpenMeteo_Url,
     OpenMeteo_Geo_Url,
+    OpenMeteo_Air_Url,
     Wttr_In_Url,
     Wttr_Is_Url,
     Noaa_Metar_Url,

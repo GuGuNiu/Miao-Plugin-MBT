@@ -1,4 +1,5 @@
 import path from "node:path";
+import fsSync from "node:fs";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 const Check_Pfl = (item, level) => {
@@ -11,38 +12,119 @@ export function Filter(ctx = {}) {
   const { MiaoPluginMBT, Nomos, Ananke, Pheme, Morpheus, DFC, MBTPagination, Version, MetisError, common, toPosix, toFileUrl } = ctx;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
   const tianshuOf = () => (typeof ctx.getTianshu === "function" ? ctx.getTianshu() : null) ?? null;
+  const store = ctx.CowStore ?? null;
 
   let banGidMap = new Map();
   let activeBans = new Set();
   let userKilled = new Set();
   let secTags = [];
   let remoteBanCount = 0;
+  let banRevision = 0;
+
+  const Store_Ready = () => {
+    if (!store || store.Backend !== "sql") return false;
+    if (typeof store.Domain_State === "function") {
+      const info = store.Domain_State("filter");
+      if (info.degraded || info.writable === false) return false;
+    }
+    return typeof store.Fl_Ban_ReplaceAll === "function" && typeof store.Fl_Ban_List === "function";
+  };
+
+  const Remove_Ban_File = () => {
+    const filePath = MiaoPluginMBT?.Paths?.BanListPath;
+    if (!filePath || !fsSync.existsSync(filePath)) return false;
+    try {
+      fsSync.rmSync(filePath, { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const Load_Ban_Map_From_Rows = (rowList = []) => {
+    banGidMap.clear();
+    for (const row of Array.isArray(rowList) ? rowList : []) {
+      const gid = String(row?.gid ?? "").trim();
+      if (!gid) continue;
+      banGidMap.set(gid, { timestamp: row.created_at ?? row.timestamp });
+    }
+  };
 
   const Persist_Bans = async (logger) => {
     const payload = [...banGidMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([gid, { timestamp }]) => ({ gid, timestamp }));
+    if (Store_Ready()) {
+      let ok = false;
+      try {
+        ok = await store.Fl_Ban_ReplaceAll(payload);
+      } catch {
+        ok = false;
+      }
+      if (!ok) throw new MetisError(`封禁名单写不进数据库：${MiaoPluginMBT.Paths.BanListPath}`, "E_Ban_Write_Failed");
+      return;
+    }
     if (!(await Ananke.UpBanList(MiaoPluginMBT.Paths.BanListPath, payload, logger))) {
       throw new MetisError(`封禁名单写不进磁盘：${MiaoPluginMBT.Paths.BanListPath}`, "E_Ban_Write_Failed");
     }
   };
 
   const init = async (logger) => {
-    Resolve_Hades(ctx, logger);
+    const Hades = Resolve_Hades(ctx, logger);
     try {
-      const [banList, tagData] = await Promise.all([
-        Ananke.HydrateJson(MiaoPluginMBT.Paths.BanListPath, []),
-        Ananke.HydrateJson(MiaoPluginMBT.Paths.SecTagsPath, {})
-      ]);
-      banGidMap.clear();
-      (Array.isArray(banList) ? banList : []).forEach((item) => {
-        const gid = String(item?.gid ?? "").trim();
-        if (!gid) return;
-        banGidMap.set(gid, { timestamp: item.timestamp });
-      });
+      const tagData = await Ananke.HydrateJson(MiaoPluginMBT.Paths.SecTagsPath, {});
       secTags = Object.values(tagData ?? {}).filter(Array.isArray).flat();
     } catch {
-      banGidMap.clear();
       secTags = [];
     }
+    if (Store_Ready()) {
+      try {
+        const migrated = await store.Meta_Get("filter", "banlist_migrated");
+        if (migrated === "1") {
+          Remove_Ban_File();
+          Load_Ban_Map_From_Rows(await store.Fl_Ban_List());
+          banRevision += 1;
+          return;
+        }
+        let parsed = [];
+        let readOk = true;
+        try {
+          parsed = await Ananke.HydrateJson(MiaoPluginMBT.Paths.BanListPath, []);
+        } catch {
+          readOk = false;
+        }
+        if (!readOk || !Array.isArray(parsed)) {
+          Hades?.W?.("封禁名单旧文件读不出来，本次不迁移，先按原样使用");
+          banGidMap.clear();
+          banRevision += 1;
+          return;
+        }
+        const result = await store.Fl_Ban_Import(parsed);
+        if (!result?.ok) {
+          Hades?.W?.("封禁名单迁移入库失败，下次启动重试");
+          Load_Ban_Map_From_Rows(parsed);
+          banRevision += 1;
+          return;
+        }
+        Remove_Ban_File();
+        Load_Ban_Map_From_Rows(await store.Fl_Ban_List());
+        banRevision += 1;
+        return;
+      } catch (err) {
+        Hades?.W?.("封禁名单入库迁移异常: " + (err?.message ?? err));
+        try {
+          Load_Ban_Map_From_Rows(await Ananke.HydrateJson(MiaoPluginMBT.Paths.BanListPath, []));
+        } catch {
+          banGidMap.clear();
+        }
+        banRevision += 1;
+        return;
+      }
+    }
+    try {
+      Load_Ban_Map_From_Rows(await Ananke.HydrateJson(MiaoPluginMBT.Paths.BanListPath, []));
+    } catch {
+      banGidMap.clear();
+    }
+    banRevision += 1;
   };
 
   const Compute = (imageData, config) => {
@@ -115,6 +197,7 @@ export function Filter(ctx = {}) {
     banGidMap.set(key, { timestamp: new Date().toISOString() });
     try {
       await Persist_Bans(Hades);
+      banRevision += 1;
       void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
       return true;
     } catch {
@@ -131,6 +214,7 @@ export function Filter(ctx = {}) {
     banGidMap.delete(key);
     try {
       await Persist_Bans(Hades);
+      banRevision += 1;
       void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
       return true;
     } catch {
@@ -158,6 +242,7 @@ export function Filter(ctx = {}) {
       }
       if (added > 0) {
         await Persist_Bans(Resolve_Hades(ctx, logger));
+        banRevision += 1;
         void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
       }
     } catch {
@@ -174,6 +259,7 @@ export function Filter(ctx = {}) {
     userKilled.clear();
     secTags = [];
     remoteBanCount = 0;
+    banRevision += 1;
     void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
   };
 
@@ -473,6 +559,9 @@ export function Filter(ctx = {}) {
     },
     get secTagsCache() {
       return [...secTags];
+    },
+    get banRevision() {
+      return banRevision;
     },
     get remoteBanCount() {
       return remoteBanCount;

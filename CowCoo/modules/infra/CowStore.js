@@ -3,9 +3,9 @@ import path from "node:path";
 
 const Store_Symbol = Symbol.for("Yz.CowCoo.MBT.CowStore.v2");
 const File_Name = "CowCoo.db";
-const Schema_List = ["gitnotice", "stock", "cerberus", "weather"];
-const Meta_Table = { main: "core_meta", gitnotice: "gn_meta", stock: "tyche_meta", cerberus: "cb_meta", weather: "auster_meta" };
-const Version_Target = { main: 1, gitnotice: 1, stock: 3, cerberus: 1, weather: 2 };
+const Schema_List = ["gitnotice", "stock", "cerberus", "weather", "filter"];
+const Meta_Table = { main: "core_meta", gitnotice: "gn_meta", stock: "tyche_meta", cerberus: "cb_meta", weather: "auster_meta", filter: "fl_meta" };
+const Version_Target = { main: 1, gitnotice: 1, stock: 3, cerberus: 1, weather: 2, filter: 1 };
 const Au_Cache_Target_Map = {
   geo: { table: "auster_geo_cache", columns: ["cache_key", "payload", "fetched_at", "expires_at"] },
   weather: { table: "auster_weather_cache", columns: ["cache_key", "payload", "source", "source_kind", "observed_at", "fetched_at", "expires_at"] }
@@ -94,10 +94,16 @@ const Ddl_List = {
       "INSERT INTO weather.auster_weather_cache(cache_key,payload,source,source_kind,observed_at,fetched_at,expires_at) SELECT cache_key,payload,source,source_kind,observed_at,fetched_at,expires_at FROM weather.auster_cache WHERE cache_key NOT LIKE 'auster:geo:%'",
       "DROP TABLE weather.auster_cache"
     ]
+  },
+  filter: {
+    1: [
+      "CREATE TABLE IF NOT EXISTS filter.fl_banlist(gid TEXT PRIMARY KEY,created_at TEXT NOT NULL DEFAULT '')",
+      "CREATE TABLE IF NOT EXISTS filter.fl_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL DEFAULT '')"
+    ]
   }
 };
 
-const Bare_Sql = (sql = "") => String(sql).replace(/\b(?:main|gitnotice|stock|cerberus|weather)\./g, "");
+const Bare_Sql = (sql = "") => String(sql).replace(/\b(?:main|gitnotice|stock|cerberus|weather|filter)\./g, "");
 
 const Conn_View = (conn, hooks = null) => ({
   exec: (sql) => conn.exec(Bare_Sql(sql)),
@@ -130,7 +136,9 @@ const Empty_File_Store = () => ({
   auster_weather_cache: {},
   auster_provider_state: {},
   auster_cache_claim: {},
-  auster_meta: {}
+  auster_meta: {},
+  fl_banlist: [],
+  fl_meta: {}
 });
 
 const Repo_Row_Keys = ["repo_key", "url", "repo_name", "provider", "alias", "pull_watch", "notify_master", "master_events", "created_at", "updated_at"];
@@ -1341,6 +1349,66 @@ export function CowStore(options = {}) {
     });
   };
 
+  const Fl_Ban_Normalize = (rowList = []) => {
+    const out = [];
+    for (const row of Array.isArray(rowList) ? rowList : []) {
+      const gid = String(row?.gid ?? "").trim();
+      if (!gid) continue;
+      out.push({ gid, created_at: String(row?.created_at ?? row?.timestamp ?? "") });
+    }
+    return out;
+  };
+
+  const Fl_Ban_List = async () => {
+    if (state.backend === "degraded") return [];
+    if (state.backend === "sql") return Sql_All(state.db, "SELECT gid,created_at FROM filter.fl_banlist ORDER BY gid");
+    return File_Tx(() => state.file.fl_banlist.map((row) => ({ ...row })));
+  };
+
+  const Fl_Ban_ReplaceAll = async (rowList = []) => {
+    if (!Is_Domain_Writable("filter")) return false;
+    const rows = Fl_Ban_Normalize(rowList);
+    if (state.backend === "sql") {
+      return Tx((conn) => {
+        Sql_Run(conn, "DELETE FROM filter.fl_banlist");
+        const statement = conn.prepare("INSERT INTO filter.fl_banlist(gid,created_at) VALUES(?,?) ON CONFLICT(gid) DO UPDATE SET created_at=excluded.created_at");
+        for (const row of rows) statement.run(row.gid, row.created_at);
+        return true;
+      });
+    }
+    return File_Tx(() => {
+      state.file.fl_banlist = rows;
+      return true;
+    });
+  };
+
+  const Fl_Ban_Import = async (rowList = []) => {
+    if (!Is_Domain_Writable("filter")) return { ok: false, count: 0 };
+    const rows = Fl_Ban_Normalize(rowList);
+    if (state.backend === "sql") {
+      let count = 0;
+      const ok = await Tx((conn) => {
+        const statement = conn.prepare("INSERT OR IGNORE INTO filter.fl_banlist(gid,created_at) VALUES(?,?)");
+        for (const row of rows) count += Number(statement.run(row.gid, row.created_at).changes) || 0;
+        Sql_Run(conn, "INSERT INTO filter.fl_meta(key,value) VALUES('banlist_migrated','1') ON CONFLICT(key) DO UPDATE SET value=excluded.value");
+        return true;
+      });
+      return { ok: Boolean(ok), count };
+    }
+    return File_Tx(() => {
+      const known = new Set(state.file.fl_banlist.map((row) => row.gid));
+      let count = 0;
+      for (const row of rows) {
+        if (known.has(row.gid)) continue;
+        known.add(row.gid);
+        state.file.fl_banlist.push(row);
+        count += 1;
+      }
+      state.file.fl_meta.banlist_migrated = "1";
+      return { ok: true, count };
+    });
+  };
+
   const Import_Legacy_File = async (fileName = "", domain = "main") => {
     if (!Is_Domain_Writable(domain)) return { ok: true, skipped: true, reason: "domain_degraded" };
     const sourcePath = fileName ? path.join(state.dir, fileName) : "";
@@ -1459,6 +1527,9 @@ export function CowStore(options = {}) {
     Au_Provider_List,
     Au_Claim_Try,
     Au_Claim_Release,
+    Fl_Ban_List,
+    Fl_Ban_ReplaceAll,
+    Fl_Ban_Import,
     Import_Legacy,
     Retire_File
   };

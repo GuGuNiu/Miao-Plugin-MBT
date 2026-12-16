@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 const Canvas_Width = 640;
-const Canvas_Height = 960;
+const Canvas_Height = 1020;
 const Horizon_Y = 856;
 const Celestial_Horizon_Y = 292;
 const Celestial_Rise_Px = 2.5;

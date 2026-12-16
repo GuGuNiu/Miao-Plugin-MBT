@@ -906,6 +906,7 @@ async function FilterModule() {
   if (slots.FilterMod) return slots.FilterMod;
   try {
     const fn = getFactory(await HotModule.load("filter"), "Filter");
+    const sharedStore = await CowStoreModule().catch(() => null);
     slots.FilterMod = fn
       ? fn({
           MiaoPluginMBT,
@@ -922,7 +923,8 @@ async function FilterModule() {
           toFileUrl,
           ...Log_Bundle(),
           getDocHub: () => slots.DocHub,
-          getTianshu: () => slots.Tianshu
+          getTianshu: () => slots.Tianshu,
+          CowStore: sharedStore
         })
       : null;
   } catch (err) {

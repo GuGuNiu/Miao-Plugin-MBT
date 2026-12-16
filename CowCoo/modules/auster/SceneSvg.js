@@ -221,11 +221,15 @@ const Base_Rect = (ctx, tone) => {
 
 const Sky_Layer = (ctx, tone) => {
   const { width, horizon } = ctx;
+  const isDay = tone.luma === "light";
+  const skyTop = isDay ? Mix_Hex(tone.sky[0], "#1743a8", 0.62) : tone.sky[0];
+  const skyLow = isDay ? Mix_Hex(tone.sky[2], "#ffffff", 0.42) : tone.sky[2];
+  const fogMix = isDay ? tone.skyFog * 0.55 : tone.skyFog;
   const samples = Sky_Sample_Ratio.map((ratio) => {
     const y = ratio * horizon;
     const offset = Math.pow(clamp01(y / horizon), Sky_Curve_Power);
-    const raw = offset < 0.5 ? Mix_Hex(tone.sky[0], tone.sky[1], offset / 0.5) : Mix_Hex(tone.sky[1], tone.sky[2], (offset - 0.5) / 0.5);
-    return { offset, color: Mix_Hex(raw, tone.veilColor, tone.skyFog) };
+    const raw = offset < 0.5 ? Mix_Hex(skyTop, tone.sky[1], offset / 0.5) : Mix_Hex(tone.sky[1], skyLow, (offset - 0.5) / 0.5);
+    return { offset, color: Mix_Hex(raw, tone.veilColor, fogMix) };
   });
   const stops = samples.map((sample, index) => {
     const before = samples[Math.max(0, index - 1)].color;
@@ -242,9 +246,9 @@ const Sky_Layer = (ctx, tone) => {
   const domeX = tone.sun.opacity > 0.04 ? tone.sun.x : tone.moon.opacity > 0.04 ? tone.moon.x : width * 0.72;
   const domeY = tone.sun.opacity > 0.04 ? clampRange(tone.sun.y + 36, 96, horizon * 0.72) : horizon * 0.36;
   const blobs = [
-    { x: domeX, y: domeY, rx: 320, ry: 210, fill: light, alpha: 0.14 },
-    { x: width * 0.24, y: horizon * 0.56, rx: 320, ry: 165, fill: light, alpha: 0.07 },
-    { x: width * 0.5, y: horizon * 0.08, rx: 330, ry: 120, fill: dark, alpha: 0.06 }
+    { x: domeX, y: domeY, rx: 320, ry: 210, fill: light, alpha: isDay ? 0.22 : 0.14 },
+    { x: width * 0.24, y: horizon * 0.56, rx: 320, ry: 165, fill: light, alpha: isDay ? 0.1 : 0.07 },
+    { x: width * 0.5, y: horizon * 0.08, rx: 330, ry: 120, fill: dark, alpha: isDay ? 0.12 : 0.06 }
   ];
   return `<rect x="0" y="0" width="${width}" height="${horizon}" fill="url(#${id})"/>${blobs.map((blob) => `<ellipse cx="${formatNum(blob.x)}" cy="${formatNum(blob.y)}" rx="${blob.rx}" ry="${blob.ry}" fill="url(#${blob.fill})" opacity="${blob.alpha}"/>`).join("")}`;
 };
@@ -514,6 +518,61 @@ const Cloud_Layer = (ctx, tone) => {
   return parts.join("");
 };
 
+const Day_Light_Layer = (ctx, tone) => {
+  if (tone.luma !== "light") return "";
+  const { width, horizon } = ctx;
+  const sun = tone.sun;
+  const glowColor = Mix_Hex(tone.lightColor, "#ffffff", 0.4);
+  const parts = [];
+  if (sun.opacity > 0.04) {
+    const strength = clamp01(0.5 + sun.opacity);
+    const bloomId = Def_Put(
+      ctx,
+      "sc-db",
+      `<radialGradient id="sc-db"><stop offset="0" stop-color="${glowColor}" stop-opacity="${formatAlpha(0.82 * strength)}"/><stop offset=".32" stop-color="${glowColor}" stop-opacity="${formatAlpha(0.36 * strength)}"/><stop offset="1" stop-color="${glowColor}" stop-opacity="0"/></radialGradient>`
+    );
+    parts.push(`<circle cx="${formatNum(sun.x)}" cy="${formatNum(sun.y)}" r="${formatNum(sun.radius * 9)}" fill="url(#${bloomId})"/>`);
+    const shaftId = Def_Put(
+      ctx,
+      "sc-ds",
+      `<linearGradient id="sc-ds" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${glowColor}" stop-opacity=".46"/><stop offset=".6" stop-color="${glowColor}" stop-opacity=".16"/><stop offset="1" stop-color="${glowColor}" stop-opacity="0"/></linearGradient>`
+    );
+    const dir = sun.x > width * 0.5 ? 1 : -1;
+    const shafts = [
+      { dx: -20, dx2: -170, w: 46, len: 380, op: 0.6 },
+      { dx: 4, dx2: -70, w: 58, len: 430, op: 0.72 },
+      { dx: 26, dx2: 40, w: 40, len: 340, op: 0.5 }
+    ];
+    const shapes = shafts.map((shaft) => {
+      const x0 = sun.x + shaft.dx * dir;
+      const y0 = sun.y + 10;
+      const x1 = clampRange(sun.x + shaft.dx2 * dir, 8, width - 8);
+      const y1 = Math.min(horizon - 10, y0 + shaft.len);
+      return `<polygon points="${formatNum(x0 - 8)},${formatNum(y0)} ${formatNum(x0 + 8)},${formatNum(y0)} ${formatNum(x1 + shaft.w)},${formatNum(y1)} ${formatNum(x1 - shaft.w)},${formatNum(y1)}" opacity="${formatAlpha(shaft.op * clamp01(0.55 + tone.sunRay * 0.6))}"/>`;
+    });
+    parts.push(`<g fill="url(#${shaftId})">${shapes.join("")}</g>`);
+  }
+  const hazeColor = Mix_Hex(tone.sky[2], "#ffffff", 0.6);
+  const hazeId = Def_Put(
+    ctx,
+    "sc-dh",
+    `<linearGradient id="sc-dh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hazeColor}" stop-opacity="0"/><stop offset="1" stop-color="${hazeColor}" stop-opacity=".62"/></linearGradient>`
+  );
+  parts.push(`<rect x="0" y="${formatNum(horizon - 240)}" width="${width}" height="240" fill="url(#${hazeId})"/>`);
+  return parts.join("");
+};
+
+const Vignette_Layer = (ctx, tone) => {
+  if (tone.luma !== "light") return "";
+  const { width, height } = ctx;
+  const id = Def_Put(
+    ctx,
+    "sc-vg",
+    `<radialGradient id="sc-vg" cx="${formatNum(width / 2)}" cy="${formatNum(height * 0.42)}" r="${formatNum(Math.max(width, height) * 0.74)}" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#0b1220" stop-opacity="0"/><stop offset="1" stop-color="#0b1220" stop-opacity=".36"/></radialGradient>`
+  );
+  return `<rect x="0" y="0" width="${width}" height="${height}" fill="url(#${id})"/>`;
+};
+
 const Ridge_Set = (ctx) => {
   const { rng, width, horizon, detail } = ctx;
   return Ridge_Spec_List.map((spec) => {
@@ -600,6 +659,75 @@ const Terrain_Layer = (ctx, tone, ridges) => {
   if (trees.length > 0) parts.push(`<path d="${trees.join("")}" fill="${tone.nearColor}"/>`);
   if (tone.snowCover > 0.12) {
     parts.push(`<path d="${Snow_Cap_Path(near.points, 5)}" fill="${tone.snowColor}" opacity="${formatAlpha(0.9 * tone.snowCover)}"/>`);
+  }
+  return parts.join("");
+};
+
+const Tree_Shape = (x, baseY, height, halfWidth, kind) => {
+  if (kind === "round") {
+    const r = halfWidth;
+    return `M${formatNum(x - r)} ${formatNum(baseY)}a${formatNum(r)} ${formatNum(r * 1.2)} 0 0 1 ${formatNum(r * 2)} 0Z`;
+  }
+  const w = halfWidth;
+  const h = height;
+  const midY = baseY - h * 0.42;
+  return `M${formatNum(x - w)} ${formatNum(baseY)}L${formatNum(x)} ${formatNum(baseY - h * 0.72)}L${formatNum(x + w)} ${formatNum(baseY)}ZM${formatNum(x - w * 0.72)} ${formatNum(midY)}L${formatNum(x)} ${formatNum(baseY - h)}L${formatNum(x + w * 0.72)} ${formatNum(midY)}Z`;
+};
+
+const Meadow_Points = (ctx, baseY, amplitude, waves, phase) => {
+  const { width } = ctx;
+  const points = [];
+  for (let x = -12; x <= width + 12; x += 24) {
+    points.push({ x, y: baseY + amplitude * Math.sin((x / width) * Math.PI * waves + phase) });
+  }
+  return points;
+};
+
+const Terrain_Detail_Layer = (ctx, tone) => {
+  const { rng, width, height, horizon, detail } = ctx;
+  if (detail === 0) return "";
+  const parts = [];
+  const band = height - horizon;
+  const snowMix = clamp01(0.4 * tone.snowCover);
+  const isDay = tone.luma === "light";
+  const farTreeColor = Mix_Hex(Mix_Hex(tone.farColor, isDay ? "#1b2b4b" : tone.veilColor, isDay ? 0.3 : 0.22), tone.snowColor, snowMix);
+  const nearTreeColor = Mix_Hex(Mix_Hex(tone.nearColor, "#0b1220", isDay ? 0.4 : 0.2), tone.snowColor, snowMix);
+  const treeStep = detail === 2 ? 17 : 29;
+  const farTrees = [];
+  const nearTrees = [];
+  for (let x = -6 + rng() * 10; x < width + 6; x += treeStep * (0.62 + 0.7 * rng())) {
+    const kind = rng() > 0.42 ? "conifer" : "round";
+    const farHeight = 11 + rng() * 8;
+    farTrees.push(Tree_Shape(x + 4, horizon + 6 + rng() * 3, farHeight, farHeight * (kind === "round" ? 0.42 : 0.3), kind));
+  }
+  for (let x = 2 + rng() * 12; x < width + 6; x += treeStep * (0.72 + 0.66 * rng())) {
+    const kind = rng() > 0.5 ? "conifer" : "round";
+    const treeHeight = 16 + rng() * 12;
+    nearTrees.push(Tree_Shape(x, horizon + 12 + rng() * 5, treeHeight, treeHeight * (kind === "round" ? 0.44 : 0.32), kind));
+  }
+  parts.push(`<path d="${farTrees.join("")}" fill="${farTreeColor}" opacity=".88"/>`);
+  parts.push(`<path d="${nearTrees.join("")}" fill="${nearTreeColor}"/>`);
+  const meadows = [
+    { y: horizon + 34, amp: 4, waves: 2.4, fill: Mix_Hex(tone.groundTop, tone.midColor, 0.55), alpha: 0.94 },
+    { y: horizon + 58, amp: 5, waves: 3.1, fill: Mix_Hex(tone.groundMid, tone.midColor, 0.7), alpha: 0.95 },
+    { y: horizon + 82, amp: 6, waves: 2.2, fill: Mix_Hex(tone.groundLow, tone.nearColor, 0.65), alpha: 0.96 }
+  ];
+  meadows.forEach((meadow) => {
+    const points = Meadow_Points(ctx, meadow.y, meadow.amp, meadow.waves, rng() * Math.PI * 2);
+    parts.push(`<path d="${Ridge_Path(points, height)}" fill="${meadow.fill}" opacity="${formatAlpha(meadow.alpha)}"/>`);
+    if (tone.light > 0.3 && tone.snowCover < 0.12) {
+      parts.push(`<path d="${Ridge_Crest_Line(points)}" fill="none" stroke="${Mix_Hex(tone.lightColor, "#ffffff", 0.45)}" stroke-width="1" opacity="${formatAlpha(0.16 * tone.light)}"/>`);
+    }
+  });
+  const tuftStep = detail === 2 ? 12 : 22;
+  const tufts = [];
+  for (let x = 4 + rng() * 10; x < width - 2; x += tuftStep * (0.6 + 0.8 * rng())) {
+    const y = horizon + 30 + rng() * (band - 44);
+    const blade = 5 + rng() * 4;
+    tufts.push(`M${formatNum(x - 2)} ${formatNum(y)}l-1.4 ${formatNum(-blade * 0.8)}M${formatNum(x)} ${formatNum(y)}v${formatNum(-blade)}M${formatNum(x + 2)} ${formatNum(y)}l1.4 ${formatNum(-blade * 0.8)}`);
+  }
+  if (tufts.length > 0) {
+    parts.push(`<path d="${tufts.join("")}" fill="none" stroke="${Mix_Hex(tone.midColor, "#0b1220", isDay ? 0.5 : 0.3)}" stroke-width="1.2" stroke-linecap="round" opacity="${formatAlpha(isDay ? 0.85 : 0.62)}"/>`);
   }
   return parts.join("");
 };
@@ -899,12 +1027,15 @@ const Compose_Scene = (params, layout, fxSvg, detail) => {
     Moon_Layer(ctx, tone),
     Storm_Curtain_Layer(ctx, tone),
     Cloud_Layer(ctx, tone),
+    Day_Light_Layer(ctx, tone),
     Terrain_Layer(ctx, tone, ridges),
     Ground_Layer(ctx, tone),
+    Terrain_Detail_Layer(ctx, tone),
     fxSvg,
     Shadow_Layer(ctx, tone, ridges),
     Lamp_Layer(ctx, tone),
     Fog_Layer(ctx, tone),
+    Vignette_Layer(ctx, tone),
     Mask_Layer(ctx, tone)
   ];
   return `<svg class="wx-scene" viewBox="0 0 ${Canvas.width} ${Canvas.height}" width="${Canvas.width}" height="${Canvas.height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${[...ctx.defs.values()].join("")}</defs>${parts.join("")}</svg>`;
@@ -916,9 +1047,12 @@ export function Scene_Zone_Lumas(params, options = {}) {
   const headBg = Mix_Hex(Mix_Hex(tone.sky[0], tone.sky[1], 0.08), tone.veilColor, tone.skyFog * 0.85);
   const rawGround = Mix_Hex(Mix_Hex(tone.groundMid, tone.snowColor, clamp01(0.65 * tone.snowCover + 0.35 * tone.frostGlaze)), tone.groundLow, 0.35);
   const footBg = Mix_Hex(rawGround, tone.veilColor, clamp01(tone.veilAlpha + tone.bandAlpha * 0.55));
+  const metricZone = layout.Card_Zones.find((zone) => zone.name === "metric-strip");
+  const metricBackdrop = metricZone ? Zone_Backdrop_Luminance(metricZone, tone) : Luminance_Of(headBg);
   return {
     headLuma: tone.luma === "dark" || Luminance_Of(headBg) < 0.24 ? "dark" : "light",
     heroLuma: tone.luma,
+    metricLuma: metricBackdrop < 0.42 ? "dark" : "light",
     axisLuma: tone.luma,
     footLuma: Luminance_Of(footBg) < 0.32 ? "dark" : "light"
   };

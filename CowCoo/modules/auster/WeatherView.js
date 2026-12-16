@@ -1,8 +1,8 @@
 import { Scene } from "./Scene.js";
-import { Normalize_City, Strip_Suffix } from "./GeoLexicon.js";
+import { Format_Admin1_Label, Normalize_City, Strip_Suffix } from "./GeoLexicon.js";
 
 export const Weather_Image_Width = 540;
-export const Weather_Image_Height = 960;
+export const Weather_Image_Height = 1020;
 
 const Unknown = "--";
 const Trend_Day_Limit = 5;
@@ -74,6 +74,25 @@ const Weekday_Of = (date) => {
   return ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][day] || Unknown;
 };
 
+const Uv_Level_Colors = Object.freeze(["#10b981", "#eab308", "#f97316", "#ef4444", "#a855f7"]);
+const Uv_Level_Texts = Object.freeze(["弱", "中等", "强", "很强", "极强"]);
+const Pm_Breaks = Object.freeze([35, 75, 115, 150, 250]);
+const Pm_Colors = Object.freeze(["#10b981", "#eab308", "#f97316", "#ef4444", "#a855f7", "#991b1b"]);
+const Pm_Level_Texts = Object.freeze(["优", "良", "轻度污染", "中度污染", "重度污染", "严重污染"]);
+
+const Uv_Level_Of = (uv) => (uv < 3 ? 0 : uv < 6 ? 1 : uv < 8 ? 2 : uv < 11 ? 3 : 4);
+
+const Pm_Level_Of = (value) => {
+  const index = Pm_Breaks.findIndex((limit) => value <= limit);
+  return index === -1 ? Pm_Breaks.length : index;
+};
+
+const Build_Pm_Segments = (level) => Pm_Colors.map((color, index) => ({
+  x: index * 30,
+  color,
+  opacity: level < 0 ? 0.22 : index === level ? 1 : 0.32
+}));
+
 const Location_View = (location = {}) => {
   const label = String(location.label || location.query || "当前地区").trim();
   const parts = label.split(/\s*[·•]\s*|\s+[-–—]\s+|\s*,\s*|\s*，\s*/).map((part) => part.trim()).filter(Boolean);
@@ -81,7 +100,15 @@ const Location_View = (location = {}) => {
   const cityIndex = query ? parts.findIndex((part) => Normalize_City(part) === query) : -1;
   const resolvedCityIndex = cityIndex >= 0 ? cityIndex : parts.length - 1;
   const city = Strip_Suffix(parts[resolvedCityIndex]) || "当前地区";
-  const regionText = parts.length > 1 ? parts.filter((part, index) => index !== resolvedCityIndex).join(" · ") : "全球天气";
+  let regionParts = parts.length > 1
+    ? parts.filter((part, index) => index !== resolvedCityIndex).map((part) => Format_Admin1_Label(part))
+    : [];
+  const cityKey = Normalize_City(city);
+  if (cityKey) regionParts = regionParts.filter((part) => Normalize_City(part) !== cityKey);
+  if (regionParts.length === 0) {
+    regionParts = [location.country, location.admin1].filter(Boolean).map((part) => Format_Admin1_Label(part));
+  }
+  const regionText = regionParts.length ? regionParts.join(" ") : "地区暂缺";
   const lat = Finite(location.lat ?? location.latitude);
   const lon = Finite(location.lon ?? location.longitude);
   const coordsText = lat === null || lon === null
@@ -98,9 +125,12 @@ const Wind_Direction = (data) => {
   return `${names[Math.round((((direction % 360) + 360) % 360) / 45) % 8]}风 ${Math.round(direction)}°`;
 };
 
-const Today_Range = (day) => {
-  if (!day) return "最高 / 最低暂缺";
-  return `${Number_Text(day.tempHighC, 0)}° / ${Number_Text(day.tempLowC, 0)}°`;
+const Today_Range_Text = (day) => {
+  if (!day) return "";
+  const low = Number_Text(day.tempLowC, 0);
+  const high = Number_Text(day.tempHighC, 0);
+  if (low === Unknown || high === Unknown) return "";
+  return `${low} ~ ${high}°C`;
 };
 
 const Pad_2 = (value) => String(value).padStart(2, "0");
@@ -109,6 +139,13 @@ const Format_Host_Date = (date) => `${date.getFullYear()}-${Pad_2(date.getMonth(
 
 const Format_Host_Clock = (date) => `${Pad_2(date.getHours())}:${Pad_2(date.getMinutes())}`;
 
+const Precip_Bar_Count = 5;
+
+const Precip_Bars = (probability) => {
+  const level = probability === null ? 0 : Math.max(0, Math.min(Precip_Bar_Count, Math.ceil(probability / (100 / Precip_Bar_Count))));
+  return Array.from({ length: Precip_Bar_Count }, (_, index) => index < level);
+};
+
 const Build_Trend_Days = (rawDays, anchorDate) => {
   const byDate = new Map();
   for (const day of Array.isArray(rawDays) ? rawDays : []) {
@@ -116,11 +153,13 @@ const Build_Trend_Days = (rawDays, anchorDate) => {
     const tMax = Finite(day?.tempHighC);
     const tMin = Finite(day?.tempLowC);
     if (!date || tMax === null || tMin === null || byDate.has(date)) continue;
+    const precipProb = Clamp_Percent(day.precipitationProbability);
     byDate.set(date, {
       date,
       tMax,
       tMin,
-      precipProb: Clamp_Percent(day.precipitationProbability),
+      precipProb,
+      precipBars: Precip_Bars(precipProb),
       isToday: Boolean(anchorDate && date === anchorDate),
       weekday: anchorDate && date === anchorDate ? "今天" : Weekday_Of(date),
       dateText: date.slice(5).replace("-", "/"),
@@ -134,6 +173,31 @@ const Build_Trend_Days = (rawDays, anchorDate) => {
   return chosen;
 };
 
+const City_Clock = (now, timezone) => {
+  if (!timezone) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(new Date(now));
+    const value = (type) => parts.find((part) => part.type === type)?.value ?? "";
+    const year = value("year");
+    const month = value("month");
+    const day = value("day");
+    const hour = value("hour");
+    const minute = value("minute");
+    if (!year || !month || !day || !hour || !minute) return null;
+    return { date: `${year}-${month}-${day}`, clock: `${hour === "24" ? "00" : hour}:${minute}` };
+  } catch {
+    return null;
+  }
+};
+
 export function Build_Weather_View(data, options = {}) {
   if (!data || typeof data !== "object") throw new TypeError("weather data is required");
   const scene = Scene().render(data);
@@ -142,6 +206,7 @@ export function Build_Weather_View(data, options = {}) {
   const local = { date: localParts.date || sourceParts.date, clock: localParts.clock || sourceParts.clock };
   const { now = Date.now() } = options;
   const renderDate = new Date(now);
+  const cityClock = City_Clock(now, data.location?.timezone);
   const anchorDate = local.date || Format_Host_Date(renderDate);
   const trend = Build_Trend_Days(data.days, anchorDate);
   const temperatures = trend.flatMap((day) => [day.tMax, day.tMin]);
@@ -151,6 +216,9 @@ export function Build_Weather_View(data, options = {}) {
   const feels = Finite(data.feelsLikeC);
   const humidity = Finite(data.humidity);
   const windSpeed = Finite(data.windSpeedMps);
+  const uvIndex = Finite(data.uvIndex);
+  const pm25 = Finite(data.pm25);
+  const pm10 = Finite(data.pm10);
   const precipitation = data.precipitation || {};
   const amount = Finite(precipitation.amountMm);
   const probability = Clamp_Percent(precipitation.probability);
@@ -158,7 +226,24 @@ export function Build_Weather_View(data, options = {}) {
   const sourceKey = String(data.source || "").toLowerCase();
   const feelsNote = currentTemp === null || feels === null
     ? "暂无体感数据"
+    : data.feelsLikeEstimated ? "按温湿风估算"
     : Math.abs(feels - currentTemp) < 1 ? "与实测温度相近" : feels > currentTemp ? `比实测高 ${Number_Text(feels - currentTemp)}°` : `比实测低 ${Number_Text(currentTemp - feels)}°`;
+  const uvText = uvIndex === null ? Unknown : Number_Text(uvIndex, 1);
+  const uvNote = uvIndex === null
+    ? "暂无紫外线数据"
+    : uvIndex < 3 ? "紫外线较弱" : uvIndex < 6 ? "紫外线中等" : uvIndex < 8 ? "紫外线较强" : uvIndex < 11 ? "紫外线很强" : "紫外线极强";
+  const uvLevel = uvIndex === null ? -1 : Uv_Level_Of(uvIndex);
+  const uvColor = uvLevel < 0 ? "#94a3b8" : Uv_Level_Colors[uvLevel];
+  const uvLevelText = uvLevel < 0 ? "" : Uv_Level_Texts[uvLevel];
+  const pmValue = pm25 !== null ? pm25 : pm10;
+  const pmLabel = pm25 !== null ? "PM2.5" : pm10 !== null ? "PM10" : "PM2.5";
+  const pmText = pmValue === null ? Unknown : `${Number_Text(pmValue, 1)} μg/m³`;
+  const pmNote = pmValue === null
+    ? "暂无空气质量数据"
+    : pm25 !== null && pm10 !== null ? `PM10 ${Number_Text(pm10, 1)} μg/m³` : pmLabel;
+  const pmLevel = pmValue === null ? -1 : Pm_Level_Of(pmValue);
+  const pmLevelText = pmLevel < 0 ? "" : Pm_Level_Texts[pmLevel];
+  const pmSegments = Build_Pm_Segments(pmLevel);
   const hasLocalClock = Boolean(local.date && local.clock);
 
   return {
@@ -169,21 +254,31 @@ export function Build_Weather_View(data, options = {}) {
     luma: scene.luma,
     headLuma: scene.headLuma || scene.luma,
     heroLuma: scene.heroLuma || scene.luma,
+    metricLuma: scene.metricLuma || scene.luma,
     axisLuma: scene.axisLuma || scene.luma,
     footLuma: scene.footLuma || scene.luma,
     sceneSvg: scene.svg,
     fxSvg: scene.fxSvg,
     sourceName: Source_Names[sourceKey] || String(data.source || "综合气象数据"),
     telemetryVerb: hasLocalClock ? "实况" : "更新",
-    updateDate: (hasLocalClock ? local.date : local.date || Format_Host_Date(renderDate)).replaceAll("-", "."),
-    updateClock: hasLocalClock ? local.clock : Format_Host_Clock(renderDate),
+    updateDate: (cityClock?.date || (hasLocalClock ? local.date : local.date || Format_Host_Date(renderDate))).replaceAll("-", "."),
+    updateClock: cityClock?.clock || (hasLocalClock ? local.clock : Format_Host_Clock(renderDate)),
     dataDate: local.date ? local.date.replaceAll("-", ".") : "",
     dataClock: local.clock || "",
     tempText: currentTemp === null ? Unknown : Number_Text(currentTemp),
     condition: String(data.condition || "天气状况暂缺"),
-    todayRange: Today_Range(today),
+    todayRangeText: Today_Range_Text(today),
     feelsText: feels === null ? Unknown : `${Number_Text(feels)}°C`,
     feelsNote,
+    uvText,
+    uvNote,
+    uvColor,
+    uvLevelText,
+    pmLabel,
+    pmText,
+    pmNote,
+    pmLevelText,
+    pmSegments,
     humidityText: humidity === null ? Unknown : `${Math.round(humidity)}%`,
     humidityNote: humidity === null ? "暂无湿度数据" : humidity < 30 ? "空气偏干" : humidity > 80 ? "空气潮湿" : "湿度较舒适",
     windText: windSpeed === null ? Unknown : `${Number_Text(windSpeed)} m/s`,

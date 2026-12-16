@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Unseal_Text } from "../infra/Calypso.js";
 import { Extract_Tag_Blocks, Find_Element_By_Class, Find_Tag_Openings, Has_Class, Strip_Tags } from "../aphrodite/Dom.js";
 import { Build_Weather_Payload, Parse_Wind_Direction, Wind_To_Mps } from "./Normalize.js";
-import { Build_OpenMeteo_Url } from "./Providers.js";
+import { Build_Air_Quality_Url, Build_OpenMeteo_Url } from "./Providers.js";
 
 const QWeather_Weather_Prefix = Unseal_Text(["Se42oIQa3kyML3ZBf", "2ks1TqMFoJuuxSjJu", "8naj4zzmW7VPXw7w"]);
 const QWeather_Search_Prefix = Unseal_Text(["Se7aFznQgOfxXoj9d9A", "5rpuLzSgaj4EF6teRK2", "TR429MSXMh3nnhrbg"]);
@@ -91,14 +91,16 @@ function Location_Matches(queryMeta, label, extra = "") {
 function Location_Fields(queryMeta, label, source) {
   const candidate = queryMeta.geoCandidate ?? {};
   const useCandidate = queryMeta.kind === "place" || Boolean(queryMeta.place);
-  const lat = Finite_Number(useCandidate ? candidate.lat : queryMeta.lat ?? candidate.lat);
-  const lon = Finite_Number(useCandidate ? candidate.lon : queryMeta.lon ?? candidate.lon);
+  const lat = Finite_Number((useCandidate ? candidate.lat : queryMeta.lat ?? candidate.lat) ?? queryMeta.lat);
+  const lon = Finite_Number((useCandidate ? candidate.lon : queryMeta.lon ?? candidate.lon) ?? queryMeta.lon);
   return {
     query: First_Text(queryMeta.query, queryMeta.place),
     label: First_Text(queryMeta.label, label, queryMeta.place, queryMeta.query),
     lat,
     lon,
     timezone: First_Text(queryMeta.timezone, candidate.timezone) || null,
+    country: Text_Value(candidate.country),
+    admin1: Text_Value(candidate.admin1),
     source: First_Text(queryMeta.geoSource, source)
   };
 }
@@ -328,18 +330,31 @@ async function Fetch_Enrichment(transport, queryMeta, cfg, budget, signal) {
   if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   const remainingMs = budget.Remaining();
   if (remainingMs <= 0) return null;
-  try {
-    const res = await transport.Fetch_Json(Build_OpenMeteo_Url(lat, lon, "basic"), { timeoutMs: Math.min(cfg.Weather_Request_Timeout_Ms ?? remainingMs, Math.max(1, Math.floor(remainingMs))), maxBodyBytes: 512 * 1024, signal });
-    if (!res?.ok || !res.data?.current) return null;
-    return res.data;
-  } catch {
-    return null;
-  }
+  const requestOptions = () => ({ timeoutMs: Math.min(cfg.Weather_Request_Timeout_Ms ?? budget.Remaining(), Math.max(1, Math.floor(budget.Remaining()))), maxBodyBytes: 512 * 1024, signal });
+  const [weatherRes, airRes] = await Promise.all([
+    transport.Fetch_Json(Build_OpenMeteo_Url(lat, lon, "basic"), requestOptions()).catch(() => null),
+    transport.Fetch_Json(Build_Air_Quality_Url(lat, lon), { ...requestOptions(), maxBodyBytes: 256 * 1024 }).catch(() => null)
+  ]);
+  const weather = weatherRes?.ok && weatherRes.data?.current ? weatherRes.data : null;
+  const airCurrent = airRes?.ok ? airRes.data?.current : null;
+  if (!weather && !airCurrent) return null;
+  return {
+    current: weather?.current ?? {},
+    air: airCurrent
+      ? {
+          pm25: Finite_Number(airCurrent.pm2_5),
+          pm10: Finite_Number(airCurrent.pm10),
+          uvIndex: Finite_Number(airCurrent.uv_index),
+          aqi: Finite_Number(airCurrent.us_aqi)
+        }
+      : null
+  };
 }
 
 function Merge_Enrichment(payload, enrichment) {
   if (!payload || !enrichment) return payload;
   const current = enrichment.current ?? {};
+  const air = enrichment.air ?? null;
   const amount = Finite_Number(current.precipitation) ?? Finite_Number(current.rain);
   const base = payload.precipitation ?? {};
   const next = {
@@ -347,7 +362,11 @@ function Merge_Enrichment(payload, enrichment) {
     feelsLikeC: payload.feelsLikeC ?? Finite_Number(current.apparent_temperature),
     windSpeedMps: payload.windSpeedMps ?? Finite_Number(current.wind_speed_10m),
     windDir: payload.windDir ?? Parse_Wind_Direction(current.wind_direction_10m).dir,
-    windDirNote: payload.windDirNote ?? Parse_Wind_Direction(current.wind_direction_10m).note
+    windDirNote: payload.windDirNote ?? Parse_Wind_Direction(current.wind_direction_10m).note,
+    uvIndex: payload.uvIndex ?? Finite_Number(current.uv_index) ?? air?.uvIndex ?? null,
+    pm25: payload.pm25 ?? air?.pm25 ?? null,
+    pm10: payload.pm10 ?? air?.pm10 ?? null,
+    aqi: payload.aqi ?? air?.aqi ?? null
   };
   if (base.amountMm === null || base.amountMm === undefined) {
     next.precipitation = { ...base, amountMm: amount, state: amount === null ? "unknown" : amount > 0 ? "rain" : "none" };
@@ -450,7 +469,10 @@ function Weaoo_Current(html) {
     conditionDay: proseMatch?.[1] ?? condition,
     conditionNight: proseMatch?.[2] ?? null,
     humidity: humidityMatch ? Number(humidityMatch[1]) : null,
-    sourceTime: updateMatch?.[1] ?? null
+    sourceTime: updateMatch?.[1] ?? null,
+    uvIndex: null,
+    pm25: null,
+    aqi: null
   };
 }
 
@@ -513,6 +535,9 @@ export function Extract_Weaoo_Weather(html = "", queryMeta = {}) {
     windDir: null,
     windDirNote: null,
     condition: current.condition,
+    uvIndex: current.uvIndex,
+    pm25: current.pm25,
+    aqi: current.aqi,
     precipitation: { amountMm: null, state: "unknown", intervalMin: null, intensityMmH: null, probability: null },
     days,
     attribution: ["Weather data via Weaoo"]
@@ -580,6 +605,8 @@ export function Extract_Weathercn_Weather(html = "", queryMeta = {}) {
   const windFields = Wind_Fields(observation.WD);
   const precipitationMm = Number_From_Text(observation.rain24h ?? observation.rain);
   const sourceTime = Weathercn_Source_Time(text, observation, queryMeta);
+  const aqi = Finite_Number(observation.aqi);
+  const pm25 = Finite_Number(observation.aqi_pm25 ?? observation.aqi_pm2_5);
   return Build_Weather_Payload({
     location: Location_Fields(queryMeta, pageLabel, "weathercn"),
     localTime: sourceTime,
@@ -593,6 +620,8 @@ export function Extract_Weathercn_Weather(html = "", queryMeta = {}) {
     windDir: windFields.windDir,
     windDirNote: windFields.windDirNote,
     condition: Text_Value(observation.weather) || null,
+    aqi,
+    pm25,
     precipitation: {
       amountMm: precipitationMm,
       state: precipitationMm === null ? "unknown" : precipitationMm > 0 ? "rain" : "none",

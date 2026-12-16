@@ -1,6 +1,7 @@
 import { Build_Geo_Cache_Key, Build_Weather_Cache_Key } from "./Cache.js";
 import { Weather_Default_Providers } from "./Config.js";
-import { Cn_Domain_Code_Set, Match_Blocked_Region, Parse_Place_Query, Resolve_Query_Region, isCountryMatch, isLabelMatch, isValidGeoFeature } from "./GeoLexicon.js";
+import { Cn_Domain_Code_Set, Format_Admin1_Label, Match_Blocked_Region, Parse_Place_Query, Resolve_Query_Region, isCountryMatch, isLabelMatch, isValidGeoFeature } from "./GeoLexicon.js";
+import { Estimate_Feels_Like } from "./Normalize.js";
 import { Resolve_Weather_Plan, Weather_Source_Catalog } from "./Rules.js";
 
 const Fail_Threshold = 3;
@@ -121,8 +122,36 @@ function isGeoCacheUsable(geoOutcome, classified) {
   return true;
 }
 
+function Finite_Coord(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function Has_Place_Coords(data, classified) {
+  if (classified?.kind !== "place") return true;
+  const location = data?.location || {};
+  return Finite_Coord(location.lat) !== null && Finite_Coord(location.lon) !== null;
+}
+
+function Format_Place_Label(candidate = {}) {
+  const country = String(candidate.country ?? "").trim();
+  const admin1 = Format_Admin1_Label(candidate.admin1, candidate.countryCode ?? candidate.country_code);
+  const name = String(candidate.name ?? "").trim();
+  return [country, admin1, name].filter(Boolean).join(" · ");
+}
+
+function Fill_Feels_Like(data) {
+  if (!data || typeof data !== "object") return data;
+  if (Finite_Coord(data.feelsLikeC) !== null) return data;
+  const estimated = Estimate_Feels_Like(data.tempC, data.humidity, data.windSpeedMps);
+  if (estimated === null) return data;
+  return { ...data, feelsLikeC: estimated, feelsLikeEstimated: true };
+}
+
 function isWeatherCacheUsable(payload, fields, classified) {
   if (Weather_Data_Failure(payload, fields)) return false;
+  if (!Has_Place_Coords(payload, classified)) return false;
   if (classified?.countryCode || classified?.qualifier) {
     const label = String(payload?.location?.label ?? "").trim();
     if (!label) return true;
@@ -246,6 +275,37 @@ export function Create_Pool(ctx = {}) {
       slot.next_retry_at = ts + Math.min(Max_Cooldown_Ms, clamped + jitter);
     }
     await Save_State(slot, cfg);
+  };
+
+  const Backfill_Place_Coords = async (data, classified, runtimeCfg, signal, deadlineAt) => {
+    if (!data || classified?.kind !== "place") return data;
+    if (typeof providers.geocode !== "function") return data;
+    if (now() >= deadlineAt || signal?.aborted) return data;
+    const geoKey = Build_Geo_Cache_Key(classified.query || classified.place);
+    const rawCachedGeo = await cache.Get(geoKey, runtimeCfg);
+    const cachedGeo = isGeoCacheUsable(rawCachedGeo, classified) ? rawCachedGeo : null;
+    let geoOutcome = cachedGeo;
+    if (!geoOutcome) {
+      geoOutcome = await providers.geocode(Build_Geocode_Input(classified), runtimeCfg, signal, deadlineAt - now()).catch(() => null);
+      if (geoOutcome?.resolved && isGeoCacheUsable(geoOutcome, classified)) {
+        await cache.Set(geoKey, geoOutcome, runtimeCfg.Weather_Geocode_TTL_S, runtimeCfg, { source: "openmeteo-geo", sourceKind: "geo" });
+      }
+    }
+    const candidate = geoOutcome?.resolved && isGeoCacheUsable(geoOutcome, classified) ? geoOutcome.candidate : null;
+    if (!candidate) return data;
+    const location = data.location || {};
+    return {
+      ...data,
+      location: {
+        ...location,
+        lat: Finite_Coord(location.lat) ?? Finite_Coord(candidate.lat),
+        lon: Finite_Coord(location.lon) ?? Finite_Coord(candidate.lon),
+        timezone: location.timezone || candidate.timezone || null,
+        country: location.country || String(candidate.country ?? ""),
+        admin1: location.admin1 || String(candidate.admin1 ?? ""),
+        label: Format_Place_Label(candidate) || location.label
+      }
+    };
   };
 
   const Query = async (rawLocation, cfg, runtime = {}) => {
@@ -422,7 +482,7 @@ export function Create_Pool(ctx = {}) {
                 continue;
               }
               queryMeta.geoCandidate = geoResult.candidate;
-              queryMeta.label = [geoResult.candidate.country, geoResult.candidate.admin1, geoResult.candidate.name].filter(Boolean).join(" · ");
+              queryMeta.label = Format_Place_Label(geoResult.candidate);
               queryMeta.timezone = geoResult.candidate.timezone || null;
               if (Replan_With_Candidate(geoResult.candidate)) {
                 trace.push({ ...step, status: "skipped", reason: "region_replan", elapsedMs: now() - startedAt });
@@ -437,6 +497,7 @@ export function Create_Pool(ctx = {}) {
               if (candidate) {
                 if (!cachedGeo) await cache.Set(geoKey, geoOutcome, runtimeCfg.Weather_Geocode_TTL_S, runtimeCfg, { source: "openmeteo-geo", sourceKind: "geo" });
                 queryMeta.geoCandidate = candidate;
+                queryMeta.label = Format_Place_Label(candidate);
                 queryMeta.timezone = candidate.timezone || null;
                 if (Replan_With_Candidate(candidate)) {
                   trace.push({ ...step, status: "skipped", reason: "region_replan", elapsedMs: now() - startedAt });
@@ -467,6 +528,11 @@ export function Create_Pool(ctx = {}) {
             const qualifierMismatch = isOffTarget(outcome, classified);
             if (outcome?.ok && !dataFailure && !geoMismatch && !qualifierMismatch) {
               await Mark_Success(step.source, runtimeCfg);
+              let finalData = outcome.data;
+              if (!Has_Place_Coords(finalData, classified)) {
+                finalData = await Backfill_Place_Coords(finalData, classified, runtimeCfg, querySignal, deadlineAt);
+              }
+              finalData = Fill_Feels_Like(finalData);
               if (step.source === "metno" && !outcome.notModified && typeof cache.Set_Snapshot === "function") {
                 await cache.Set_Snapshot({
                   provider: step.source,
@@ -475,15 +541,17 @@ export function Create_Pool(ctx = {}) {
                   lang: runtimeCfg.Weather_Lang || "zh",
                   fields
                 }, {
-                  data: outcome.data,
+                  data: finalData,
                   etag: Header_Value(outcome.headers, "etag"),
                   lastModified: Header_Value(outcome.headers, "last-modified"),
                   storedAt: now()
                 }, runtimeCfg.Weather_Snapshot_TTL_S, runtimeCfg);
               }
-              await cache.Set(cacheKey, outcome.data, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+              if (Has_Place_Coords(finalData, classified)) {
+                await cache.Set(cacheKey, finalData, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+              }
               trace.push({ ...step, reason: outcome.notModified ? "not_modified" : step.reason, status: "success", elapsedMs });
-              return { ok: true, cacheHit: false, conditionalHit: Boolean(outcome.notModified), data: outcome.data, trace };
+              return { ok: true, cacheHit: false, conditionalHit: Boolean(outcome.notModified), data: finalData, trace };
             }
             const failure = geoMismatch || qualifierMismatch ? { ok: false, miss: true, reason: "geo_mismatch" } : dataFailure || outcome || {};
             if (failure.miss) hasGeoMiss = true;
@@ -528,9 +596,16 @@ export function Create_Pool(ctx = {}) {
                 const qualifierMismatch = isOffTarget(outcome, classified);
                 if (outcome?.ok && !dataFailure && !qualifierMismatch) {
                   await Mark_Success(source, runtimeCfg);
-                  await cache.Set(cacheKey, outcome.data, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+                  let finalData = outcome.data;
+                  if (!Has_Place_Coords(finalData, classified)) {
+                    finalData = await Backfill_Place_Coords(finalData, classified, runtimeCfg, querySignal, deadlineAt);
+                  }
+                  finalData = Fill_Feels_Like(finalData);
+                  if (Has_Place_Coords(finalData, classified)) {
+                    await cache.Set(cacheKey, finalData, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);
+                  }
                   trace.push({ source, lane: "browser", reason: "browser_fallback", status: "success", elapsedMs });
-                  return { ok: true, cacheHit: false, browserUsed: true, data: outcome.data, trace };
+                  return { ok: true, cacheHit: false, browserUsed: true, data: finalData, trace };
                 }
                 const failure = qualifierMismatch ? { ok: false, miss: true, reason: "geo_mismatch" } : dataFailure || outcome || {};
                 if (failure.miss) hasGeoMiss = true;

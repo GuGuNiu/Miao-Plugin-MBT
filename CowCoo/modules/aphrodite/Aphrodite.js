@@ -261,6 +261,7 @@ export function Aphrodite(ctx = {}) {
       tplName: "tools/aphrodite_gallery.html",
       data: view,
       width: 1044,
+      Transparent_Background: true,
       logger: options.logger || Hades
     });
   };
@@ -276,6 +277,7 @@ export function Aphrodite(ctx = {}) {
         maxPages: config.maxGalleryPages
       },
       width: 920,
+      Transparent_Background: true,
       logger: options.logger || Hades
     });
   };

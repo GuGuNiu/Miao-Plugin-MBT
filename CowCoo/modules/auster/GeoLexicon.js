@@ -195,6 +195,7 @@ const Foreign_Region_Seed = [
 
 const Blocked_Region_Map = new Map();
 const Cn_Province_Prefix_List = [];
+const Cn_Province_Formal_Name = new Map();
 
 for (const item of Cn_Province_Seed) {
   const entry = {
@@ -204,6 +205,8 @@ for (const item of Cn_Province_Seed) {
     capital: item.examples[0],
     examples: item.examples
   };
+  const formalSuffix = item.suffixes.reduce((longest, suffix) => (suffix.length > longest.length ? suffix : longest), "");
+  if (formalSuffix) Cn_Province_Formal_Name.set(item.name, item.name + formalSuffix);
   const keys = [item.name, ...item.suffixes.map((suffix) => item.name + suffix), ...(item.aliases ?? [])];
   for (const key of keys) {
     Blocked_Region_Map.set(key.toLowerCase(), entry);
@@ -1139,6 +1142,15 @@ export function Normalize_City(text = "") {
   return Strip_Suffix(text).toLowerCase();
 }
 
+export function Format_Admin1_Label(admin1 = "", countryCode = "") {
+  const raw = String(admin1 ?? "").trim();
+  if (!raw) return "";
+  const code = String(countryCode || "").trim().toUpperCase();
+  if (code && code !== "CN") return raw;
+  const formal = Cn_Province_Formal_Name.get(raw);
+  return formal || raw;
+}
+
 export function Resolve_Country_Spec(text = "") {
   const normalized = Normalize_Space(text).toLowerCase();
   if (!normalized) return null;
@@ -1398,5 +1410,6 @@ export default {
   isLabelClash,
   isLabelMatch,
   Strip_Suffix,
-  Normalize_City
+  Normalize_City,
+  Format_Admin1_Label
 };

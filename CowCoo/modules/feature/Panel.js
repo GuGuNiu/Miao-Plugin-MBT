@@ -285,6 +285,7 @@ export function Panel(ctx = {}) {
     }
     parts.push(mtimeOf(p.CommunityConfigPath ?? (p.YzPath ? path.join(p.YzPath, "resources", "CowCoos", "Communitys", "Config.json") : null)));
     parts.push(ActiveBans()?.size ?? 0);
+    parts.push(MBTCF?.banRevision ?? 0);
     return parts.join("|");
   };
 

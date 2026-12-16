@@ -6046,10 +6046,9 @@ const _wFactory = (ctx = {}) => {
       _metrics.lastError = String(err?.message ?? err);
       Hades.W(`图片扫描线程报错: ${_metrics.lastError} (${id})`);
     });
-    w.on("exit", (code) => {
+    w.on("exit", () => {
       if (_w === w) _w = null;
       _metrics.exits += 1;
-      if (code !== 0 && !_disposed) Hades.W(`图片扫描线程退出: 退出码 ${code} (${id})`);
     });
     w.unref?.();
     _instanceId = id;

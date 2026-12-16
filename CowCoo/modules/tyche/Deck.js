@@ -37,6 +37,7 @@ const Quote_Table = Table_Prefix + "quote";
 const Quote_Daily_Table = Table_Prefix + "quote_daily";
 const Layout_Table = Table_Prefix + "layout";
 const Calendar_Table = Table_Prefix + "calendar";
+const Kline_Table = Table_Prefix + "kline";
 const Meta_Table = Table_Prefix + "cache_meta";
 const Quote_Data_Ddl = "name TEXT NOT NULL DEFAULT '',price REAL,prev_close REAL,open REAL,high REAL,low REAL,chg REAL,pct REAL,volume REAL,amount REAL,turnover REAL,pe REAL,pb REAL,float_cap REAL,total_cap REAL,ts INTEGER,src TEXT,session_date TEXT";
 const Drop_Ddl_List = [
@@ -56,6 +57,8 @@ const Schema_Ddl_List = [
   "CREATE TABLE IF NOT EXISTS " + Layout_Table + "(cache_key TEXT PRIMARY KEY,market TEXT,universe TEXT,size_by TEXT,top_n INTEGER,trading_date TEXT,layout TEXT,built_at INTEGER)",
   "CREATE INDEX IF NOT EXISTS " + Layout_Table + "_built_at ON " + Layout_Table + "(built_at)",
   "CREATE TABLE IF NOT EXISTS " + Calendar_Table + "(market TEXT NOT NULL,trading_date TEXT NOT NULL,is_open INTEGER,session_open TEXT,session_close TEXT,PRIMARY KEY(market, trading_date))",
+  "CREATE TABLE IF NOT EXISTS " + Kline_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,scale INTEGER NOT NULL,payload TEXT NOT NULL,fetched_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,PRIMARY KEY(market, code, scale))",
+  "CREATE INDEX IF NOT EXISTS " + Kline_Table + "_expires_at ON " + Kline_Table + "(expires_at)",
   "CREATE TABLE IF NOT EXISTS " + Meta_Table + "(key TEXT PRIMARY KEY,value TEXT)"
 ];
 const Marks_Of = (count) => new Array(count).fill("?").join(",");
@@ -89,6 +92,10 @@ const Layout_Read_Sql = "SELECT layout FROM " + Layout_Table + " WHERE cache_key
 const Layout_Purge_Sql = "DELETE FROM " + Layout_Table + " WHERE built_at < ?";
 const Quote_Daily_Purge_Sql = "DELETE FROM " + Quote_Daily_Table + " WHERE trading_date < ?";
 const Calendar_Purge_Sql = "DELETE FROM " + Calendar_Table + " WHERE trading_date < ?";
+const Kline_Column_List = ["market", "code", "scale", "payload", "fetched_at", "expires_at"];
+const Kline_Upsert_Sql = Upsert_Sql_Of(Kline_Table, Kline_Column_List, ["market", "code", "scale"], ["payload", "fetched_at", "expires_at"]);
+const Kline_Read_Sql = "SELECT * FROM " + Kline_Table + " WHERE market=? AND code=? AND scale=?";
+const Kline_Purge_Sql = "DELETE FROM " + Kline_Table + " WHERE expires_at <= ?";
 
 const Numeric_Or_Null = (value) => {
   const numeric = Number(value);
@@ -393,6 +400,42 @@ export class Deck {
     return this.Read_Rows(Calendar_Read_Order_Sql, [Text_Or_Empty(market)]);
   }
 
+  async Kline_Put(market, code, scale, barList = [], fetchedAt = Date.now(), expiresAt = 0) {
+    if (!this.isReady || !Array.isArray(barList) || barList.length === 0) return false;
+    const row = {
+      market: Text_Or_Empty(market),
+      code: Text_Or_Empty(code),
+      scale: Numeric_Or_Null(scale) ?? 0,
+      payload: JSON.stringify(barList),
+      fetched_at: Numeric_Or_Null(fetchedAt) ?? Date.now(),
+      expires_at: Numeric_Or_Null(expiresAt) ?? 0
+    };
+    if (!row.market || !row.code || row.expires_at <= 0) return false;
+    return this.Run_Tx((conn) => {
+      conn.prepare(Kline_Upsert_Sql).run(...Values_Of(Kline_Column_List, row));
+      return true;
+    });
+  }
+
+  async Kline_Get(market, code, scale, now = Date.now()) {
+    const row = await this.Read_Row(Kline_Read_Sql, [Text_Or_Empty(market), Text_Or_Empty(code), Numeric_Or_Null(scale) ?? 0]);
+    if (!row || (Number(row.expires_at) || 0) <= now) return null;
+    try {
+      const barList = JSON.parse(row.payload);
+      return Array.isArray(barList) ? { barList, fetchedAt: Number(row.fetched_at) || 0, expiresAt: Number(row.expires_at) || 0 } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async Kline_Purge(now = Date.now()) {
+    if (!this.isReady) return false;
+    return this.Run_Tx((conn) => {
+      conn.prepare(Kline_Purge_Sql).run(Numeric_Or_Null(now) ?? Date.now());
+      return true;
+    });
+  }
+
   async Layout_Get(cacheKey) {
     const row = await this.Read_Row(Layout_Read_Sql, [Text_Or_Empty(cacheKey)]);
     return row?.layout ?? null;
@@ -429,6 +472,7 @@ export class Deck {
       conn.prepare(Layout_Purge_Sql).run(layoutEdge);
       conn.prepare(Quote_Daily_Purge_Sql).run(quoteDailyEdge);
       conn.prepare(Calendar_Purge_Sql).run(calendarEdge);
+      conn.prepare(Kline_Purge_Sql).run(now);
       return true;
     });
   }

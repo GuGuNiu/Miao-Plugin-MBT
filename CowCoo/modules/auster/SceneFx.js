@@ -188,12 +188,13 @@ const Build_Fx_Context = (params, layout, layer) => {
   const isFront = layer === "front";
   const textZones = safeLayout.Text_Zones ?? [];
   const cardZones = safeLayout.Card_Zones ?? [];
+  const backCardZones = cardZones.filter((zone) => zone.name === "hero-center" || zone.name === "metric-strip");
   return {
     isFront,
     canvas,
     ground,
     horizon: Number(safeLayout.Horizon_Y) || 856,
-    zones: isFront ? [...textZones, ...cardZones] : textZones,
+    zones: isFront ? [...textZones, ...cardZones] : [...textZones, ...backCardZones],
     textZones,
     cardZones,
     dark: isDarkScene(safeParams),
@@ -587,6 +588,7 @@ const Build_Petal_Back = (ctx) => {
     const y = roundTo(pickRange(rng, -20, ctx.canvas.height - 10));
     const spin = roundTo(pickRange(rng, 0, 360), 0);
     const scale = roundTo(pickRange(rng, 1.3, 2.6), 2);
+    if (isInTextZone([x, y], ctx.zones, 12 * scale)) continue;
     parts.push(
       `<path d="${Petal_Shape}" transform="translate(${x} ${y}) rotate(${spin}) scale(${scale})" fill="${Petal_Tint_List[i % Petal_Tint_List.length]}" fill-opacity="${roundTo(pickRange(rng, 0.66, 0.92), 2)}" stroke="#e58fb0" stroke-opacity=".5" stroke-width=".4"/>`
     );
@@ -604,6 +606,7 @@ const Build_Leaf_Back = (ctx) => {
     const y = roundTo(pickRange(rng, -20, ctx.canvas.height - 10));
     const spin = roundTo(pickRange(rng, 0, 360), 0);
     const scale = roundTo(pickRange(rng, 1.1, 2.3), 2);
+    if (isInTextZone([x, y], ctx.zones, 12 * scale)) continue;
     parts.push(
       `<path d="${Leaf_Shape}" transform="translate(${x} ${y}) rotate(${spin}) scale(${scale})" fill="${Leaf_Tint_List[i % Leaf_Tint_List.length]}" fill-opacity="${roundTo(pickRange(rng, 0.74, 0.94), 2)}" stroke="#6b3410" stroke-opacity=".5" stroke-width=".5"/>`
     );
@@ -622,6 +625,7 @@ const Build_Catkin_Back = (ctx) => {
   for (let i = 0; i < count; i += 1) {
     const x = pickRange(rng, 0, ctx.canvas.width);
     const y = pickRange(rng, 0, ctx.canvas.height);
+    if (isInTextZone([x, y], ctx.zones, 10)) continue;
     halos.push(`<circle cx="${roundTo(x)}" cy="${roundTo(y)}" r="${roundTo(pickRange(rng, 3.5, 7), 2)}"/>`);
     for (let j = 0; j < 3; j += 1) {
       dots.push(`<circle cx="${roundTo(x + pickRange(rng, -4.5, 4.5))}" cy="${roundTo(y + pickRange(rng, -4.5, 4.5))}" r="${roundTo(pickRange(rng, 0.7, 1.4), 2)}"/>`);

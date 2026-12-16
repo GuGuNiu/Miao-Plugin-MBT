@@ -45,11 +45,18 @@ export function Format_Weather_Reply(data) {
   } else if (p && p.probability !== null && p.probability !== undefined) {
     precipPart = `降水概率 ${p.probability}%`;
   }
+  const extraParts = [];
+  if (data.uvIndex !== null && data.uvIndex !== undefined) extraParts.push(`紫外线 ${data.uvIndex}`);
+  if (data.pm25 !== null && data.pm25 !== undefined) extraParts.push(`PM2.5 ${data.pm25} μg/m³`);
+  else if (data.pm10 !== null && data.pm10 !== undefined) extraParts.push(`PM10 ${data.pm10} μg/m³`);
   const kindDesc = Source_Kind_Copy[data.sourceKind] || "网络聚合检索";
   const timeText = data.sourceTime || data.localTime || "";
   const attrText = Array.isArray(data.attribution) && data.attribution.length ? data.attribution[0] : "";
   const footer = [kindDesc, timeText ? `数据时间 ${timeText}` : "", attrText].filter(Boolean).join(" · ");
-  return [label, `${tempPart} · ${condPart}${feelsPart}`, `${humPart} · ${windPart} · ${precipPart}`, footer].join("\n");
+  const lines = [label, `${tempPart} · ${condPart}${feelsPart}`, `${humPart} · ${windPart} · ${precipPart}`];
+  if (extraParts.length) lines.push(extraParts.join(" · "));
+  lines.push(footer);
+  return lines.join("\n");
 }
 
 export function Format_Ambiguous_Reply(query, candidates = []) {
@@ -117,7 +124,19 @@ export function Auster(ctx = {}) {
       await Reply_Text(e, Format_Region_Blocked_Copy(entry), generation);
       return { ok: false, reason: "region_unresolved" };
     }
-    const result = await Query_Weather(capital, { fields: "forecast" });
+    const regionName = String(entry.name || "").trim();
+    const regionQuery = regionName
+      ? {
+          query: capital,
+          place: capital,
+          englishPlace: "",
+          displayName: "",
+          qualifier: regionName,
+          countryCode: String(entry.countryCode || "CN").toUpperCase(),
+          adminTokens: [regionName]
+        }
+      : capital;
+    const result = await Query_Weather(regionQuery, { fields: "forecast" });
     if (disposed || generation !== currentGen) return { ok: false, reason: "stale_generation" };
     if (!result?.ok || !result.data) {
       await Reply_Text(e, Fail_Copy, generation);

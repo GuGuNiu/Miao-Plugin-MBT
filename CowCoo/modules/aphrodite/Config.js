@@ -47,13 +47,49 @@ const Sealed_Paths = {
 const Sealed_Vocabulary = {
   titleKeywords: [
     ["z2hm-Eh", "ymcWSfg"],
+    ["Xfq5d0_W","ZKJ42jlu","m6MVc8s"],
     ["1nH3NB", "wMYn4W"],
-    ["3Xq_KHh-XD", "Jrxxq5JPc"]
+    ["3Xq_KHh-XD", "Jrxxq5JPc"],
+    ["Xfr_4B", "V1Mmk"],
+    ["Xfo_gm", "UVMug"],
+    ["Xfo_8G", "UVsWU"],
+    ["Xfpu8H", "XxsWU"],
+    ["Xfod8B", "WSsWU"],
+    ["Xfr2i", "jPhZw"],
+    ["Xfqq3SGS", "dIRK5O4"],
+    ["XfqM6H", "XRcmA"],
+    ["Xfod6h", "WSsfA"],
+    ["Xfos0H", "Wwcew"],
+    ["XfpT3Tdy", "R4S41vY"],
+    ["Xfo_0G", "VQcew"],
+    ["Xfrc0G", "0wcew"],
+    ["Xfof6m", "01sfA"],
+    ["Xfqs-B", "2R8XM"],
+    ["XfpNhG", "Vzcn0"]
   ],
   protagonistKeywords: [],
   tagKeywords: [
     ["5EP", "1ig"],
-    ["Xfq5d0_W", "ZKJ42jlu", "m6MVc8s"]
+    ["Xfq5d0_W", "ZKJ42jlu", "m6MVc8s"],
+    ["Xfr_4B", "V1Mmk"],
+    ["Xfo_gm", "UVMug"],
+    ["Xfo_8G", "UVsWU"],
+    ["Xfpu8H", "XxsWU"],
+    ["Xfod8B", "WSsWU"],
+    ["Xfr2i", "jPhZw"],
+    ["Xfqq3SGS", "dIRK5O4"],
+    ["XfqM6H", "XRcmA"],
+    ["Xfod6h", "WSsfA"],
+    ["Xfos0H", "Wwcew"],
+    ["Xfo", "ZDw"],
+    ["Xfod7B", "WSMXI"],
+    ["XfpT3Tdy", "R4S41vY"],
+    ["Xfo_0G", "VQcew"],
+    ["Xfrc0G", "0wcew"],
+    ["Xfof6m", "01sfA"],
+    ["Xfo_tH", "URcnA"],
+    ["Xfqs-B", "2R8XM"],
+    ["XfpNhG", "Vzcn0"]
   ]
 };
 
