@@ -369,15 +369,9 @@ export function GitNotice(ctx = {}) {
           return await deliverDirect();
         }
         const inner = outboxRes?.result !== undefined ? outboxRes.result : outboxRes;
-        if (outboxRes?.ok === false || (inner?.ok === false && inner.reason !== "switch_off")) {
-          Hades?.W?.(`仓库推送分发未送达: ${repoKey} ${inner?.reason || outboxRes?.reason || outboxRes?.state || "failed"}`);
-        }
         return inner;
       }
       const directRes = await deliverDirect();
-      if (directRes?.ok === false && directRes.reason !== "switch_off") {
-        Hades?.W?.(`仓库推送分发未送达: ${repoKey} ${directRes.reason || "failed"}`);
-      }
       return directRes;
     } catch (err) {
       Hades?.W?.(`仓库推送分发失败: ${repoKey} ${err?.message ?? err}`);
@@ -729,7 +723,6 @@ export function GitNotice(ctx = {}) {
     }
     if (state.stopping) return;
 
-    let humanFailedCount = 0;
     for (const { pullChange, detail, receiptKey } of humanList) {
       if (state.stopping) return;
       try {
@@ -773,17 +766,14 @@ export function GitNotice(ctx = {}) {
         if (state.stopping) return;
         const card = await Render_Event_Safe(repoConfig.key, eventData);
         if (!card) {
-          humanFailedCount += 1;
           await Unclaim_Receipts([receiptKey]);
           continue;
         }
         const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", card);
         if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
-          humanFailedCount += 1;
           await Unclaim_Receipts([receiptKey]);
         }
       } catch (err) {
-        humanFailedCount += 1;
         await Unclaim_Receipts([receiptKey]);
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
@@ -793,9 +783,6 @@ export function GitNotice(ctx = {}) {
     const queued = await Read_Bot_Queue(repoConfig.key);
     const mergedBots = Merge_Bot_Entries(queued, botList);
     if (mergedBots.length === 0) {
-      if (humanFailedCount > 0 && humanFailedCount === humanList.length) {
-        Hades?.W?.(`仓库推送常规合并请求全部发送失败: ${Repo_Label_Of(repoConfig)} (共 ${humanFailedCount} 条)`);
-      }
       return;
     }
 
@@ -905,9 +892,6 @@ export function GitNotice(ctx = {}) {
           if (state.stopping || pollSignal?.aborted) return undefined;
           meta.failCount = (Number(meta.failCount) || 0) + 1;
           meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
-          if (!quiet && (meta.failCount === 1 || meta.failCount % 10 === 0)) {
-            Hades?.W?.(`仓库连通性检查没通过: ${repoName} (连续 ${meta.failCount} 次) ${err?.message ?? err}`);
-          }
           await Persist_Meta(key, meta, lastSnapshot);
           return undefined;
         }

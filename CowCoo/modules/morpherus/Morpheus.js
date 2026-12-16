@@ -559,19 +559,13 @@ class Morpheus {
     trace.after = this.#sampleTrace(this.#shotiumEngine);
     trace.completedAt = Date.now();
     trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
-    this.#finishTrace(trace, Hades);
+    this.#finishTrace(trace);
   }
 
-  static #finishTrace(trace, Hades) {
+  static #finishTrace(trace) {
     this.#startTrace(trace);
     if (!trace.enabled || trace.finished) return;
     trace.finished = true;
-    const queued = trace.before?.scheduler?.channels?.browser_render?.queued;
-    Hades.D(`${this.#traceLabel(trace, Hades)} 渲染调度: [${trace.businessName}] (排队 ${this.#formatMs(trace.schedulerWaitMs)}, 锁等待 ${this.#formatMs(trace.lockWaitMs)}, 准备 ${this.#formatMs(trace.prepareMs)}, 队列 ${queued ?? "未知"}, RSS ${this.#formatMb(trace.before?.memory?.rss)})`);
-    const stats = trace.stats ?? trace.errorStats;
-    const outcome = trace.status === "success" ? "成功" : trace.status === "failure" ? "失败" : trace.status === "unavailable" ? "不可用" : trace.status === "aborted" ? "已取消" : trace.status === "closing" ? "已关闭" : trace.status === "fallback" ? "回退成功" : "空结果";
-    const reason = trace.error ? `, 原因 ${trace.error.message}` : "";
-    Hades.D(`${this.#traceLabel(trace, Hades)} 渲染阶段: [${trace.businessName}] (结果 ${outcome}, 引擎 ${this.#formatMs(trace.engineMs)}, 引擎外 ${this.#formatMs(trace.engineOutsideCaptureMs)}, setup ${this.#formatMs(stats?.setup)}, fetch ${this.#formatMs(stats?.fetch)}, wait ${this.#formatMs(stats?.wait)}, lifecycle ${this.#formatMs(stats?.lifecycle)}, paint ${this.#formatMs(stats?.paint)}, raster ${this.#formatMs(stats?.raster)}, encode ${this.#formatMs(stats?.encode)}, total ${this.#formatMs(stats?.total)}, RSS ${this.#formatMb(trace.before?.memory?.rss)} → ${this.#formatMb(trace.after?.memory?.rss)}${reason})`);
     this.#writeTrace(trace);
   }
 
@@ -996,7 +990,7 @@ class Morpheus {
           message: String(failure?.message ?? failure).replace(/\s+/g, " ").slice(0, 240)
         };
       }
-      this.#finishTrace(trace, Hades);
+      this.#finishTrace(trace);
       if (buffer) this.#shotiumTraceImages.set(buffer, trace);
       this.#leaveShotium();
       if (this.#shotiumWedged) {

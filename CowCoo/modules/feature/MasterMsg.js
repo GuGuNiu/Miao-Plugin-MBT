@@ -136,7 +136,6 @@ export function MasterMsg(ctx = {}) {
     if (delay > 0) await sleep(delay);
 
     if (!owners.length) {
-      Hades.W("主人推送跳过: 未解析到有效主人账号");
       return { ok: false, target: null, used: 0, reason: "no_owner", retryable: false, tried: [], owners, at };
     }
 
