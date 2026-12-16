@@ -3,6 +3,11 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { Build_Common_Body, Provider_Should_Retry } from "../agents/Providers.js";
+import { Unseal_Text } from "../infra/Calypso.js";
+
+const Magpie_Base_Prefix = Unseal_Text(["XfqvX4GhH", "SAzp2X7D_", "ZXztRfXw"]);
+const Magpie_Chat_Path = Unseal_Text(["Xfps4uhYkP", "3BuJ4ttfbr", "NljhKr8IXg"]);
+const Magpie_Loopback_Host = Unseal_Text(["{{SECRET_cvj6u2x1}}", "{{SECRET_4x49tfgc}}"]);
 
 const Magpie_Default_Port = 3425;
 const Magpie_App_Id = "cowcoos";
@@ -99,7 +104,7 @@ const Normalize_Model = (raw) => {
   const output = raw.modalities?.output;
   if (Array.isArray(output) && !output.includes("text")) return null;
   const endpoints = raw.native_endpoints;
-  if (Array.isArray(endpoints) && !endpoints.includes("/v1/chat/completions")) return null;
+  if (Array.isArray(endpoints) && !endpoints.includes(Magpie_Chat_Path)) return null;
   const levels = Normalize_Levels(raw);
   const params = Array.isArray(raw.supported_parameters) ? raw.supported_parameters.map((item) => String(item).toLowerCase()) : null;
   const reasoningAllowed = raw.reasoning === true && levels.length > 0 && (params ? params.includes("reasoning") : true);
@@ -163,7 +168,7 @@ const Request_Json = (port, urlPath, { method = "GET", headers = {}, body = "", 
     const payload = body ? Buffer.from(body, "utf8") : null;
     const request = http.request(
       {
-        host: "127.0.0.1",
+        host: Magpie_Loopback_Host,
         port,
         path: urlPath,
         method,
@@ -336,7 +341,7 @@ export function Magpie(ctx = {}) {
   const Specs = () => {
     const current = Current();
     if (!current) return null;
-    const url = `http://127.0.0.1:${config.port}/v1/chat/completions`;
+    const url = `${Magpie_Base_Prefix}${config.port}${Magpie_Chat_Path}`;
     return current.selected.map((model, index) => ({
       name: model.id,
       enabled: true,

@@ -140,8 +140,8 @@ export function Tyche(ctx = {}) {
     return Boolean(fallback);
   };
 
-  const Market_Config = Read_Config("Stock_Markets", ["cn", "us"]);
-  const enabledMarketList = Array.isArray(Market_Config) ? Market_Config.filter((id) => typeof id === "string") : ["cn", "us"];
+  const Market_Config = Read_Config("Stock_Markets", ["cn", "us", "hk"]);
+  const enabledMarketList = Array.isArray(Market_Config) ? Market_Config.filter((id) => typeof id === "string") : ["cn", "us", "hk"];
   const market = new Market({ enabledList: enabledMarketList, defaultMarket: As_String(Read_Config("Stock_Default_Market", "cn"), "cn") });
 
   const comResPath = MiaoPluginMBT?.Paths?.ComResPath ?? opsPath;

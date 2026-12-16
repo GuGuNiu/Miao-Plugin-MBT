@@ -15,7 +15,8 @@ const Sealed_Site = {
     ["PJuCEBMddaLZ", "xr_UQ8rNQaaV", "hzutTWjhNk2k"],
     ["Q-SVQPUsXk", "56BTIyPCs1", "b5RI-EKA"],
     ["Su1xpOn75bY", "4Xy4Oaoqrj4", "HZULBLSS0"],
-    ["UfY1e845PGB3", "8nGl0xeuyVxy", "wMrUtwESqUP-"]
+    ["UfY1e845PGB3", "8nGl0xeuyVxy", "wMrUtwESqUP-"],
+    ["XfrbUq2jpR", "6NzQPwPCRJ", "guNxpI9n"],
   ],
   publisherUrl: ["WP9PeOAuKoPQ", "it2yIM5oZQIZ", "9fBe_9tIDvjL"],
   publisherPrefixes: [

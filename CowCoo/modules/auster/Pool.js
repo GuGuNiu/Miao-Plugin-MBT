@@ -1,6 +1,6 @@
 import { Build_Geo_Cache_Key, Build_Weather_Cache_Key } from "./Cache.js";
 import { Weather_Default_Providers } from "./Config.js";
-import { Cn_Domain_Code_Set, Match_Blocked_Region, Parse_Place_Query, Resolve_Query_Region, isCountryMatch, isLabelCountryMatch, isValidGeoFeature } from "./GeoLexicon.js";
+import { Cn_Domain_Code_Set, Match_Blocked_Region, Parse_Place_Query, Resolve_Query_Region, isCountryMatch, isLabelMatch, isValidGeoFeature } from "./GeoLexicon.js";
 import { Resolve_Weather_Plan, Weather_Source_Catalog } from "./Rules.js";
 
 const Fail_Threshold = 3;
@@ -49,10 +49,11 @@ export function Classify_Query(rawInput = "") {
     return { ok: true, kind: "icao", query: trimmed, icao, locationKey: icao };
   }
   const parsed = Parse_Place_Query(trimmed);
+  const isCountryOnly = Boolean(parsed.qualifier) && parsed.qualifier === trimmed;
   return {
     ok: true,
     kind: "place",
-    query: trimmed,
+    query: isCountryOnly && parsed.place ? parsed.place : trimmed,
     place: parsed.place || trimmed,
     englishPlace: parsed.englishPlace,
     displayName: parsed.displayName,
@@ -123,9 +124,17 @@ function isGeoCacheUsable(geoOutcome, classified) {
 function isWeatherCacheUsable(payload, fields, classified) {
   if (Weather_Data_Failure(payload, fields)) return false;
   if (classified?.countryCode || classified?.qualifier) {
-    return isLabelCountryMatch(payload?.location?.label, classified.countryCode, classified.qualifier);
+    const label = String(payload?.location?.label ?? "").trim();
+    if (!label) return true;
+    return isLabelMatch(label, classified.countryCode, classified.qualifier);
   }
   return true;
+}
+
+function isOffTarget(outcome, classified) {
+  if (!outcome?.ok || !(classified?.countryCode || classified?.qualifier)) return false;
+  const label = String(outcome?.data?.location?.label ?? "").trim();
+  return Boolean(label) && !isLabelMatch(label, classified.countryCode, classified.qualifier);
 }
 
 function Build_Geocode_Input(classified) {
@@ -455,7 +464,7 @@ export function Create_Pool(ctx = {}) {
             if (outcome?.browserNeeded && outcome.browser && !browserCandidate) browserCandidate = outcome.browser;
             const dataFailure = outcome?.ok ? Weather_Data_Failure(outcome.data, fields) : null;
             const geoMismatch = step.source === "wttr" && outcome?.ok && queryMeta.geoCandidates?.length > 0 && !Matches_Geo_Candidate(outcome.data?.location?.label, queryMeta.geoCandidates);
-            const qualifierMismatch = outcome?.ok && (classified.countryCode || classified.qualifier) && !isLabelCountryMatch(outcome.data?.location?.label, classified.countryCode, classified.qualifier);
+            const qualifierMismatch = isOffTarget(outcome, classified);
             if (outcome?.ok && !dataFailure && !geoMismatch && !qualifierMismatch) {
               await Mark_Success(step.source, runtimeCfg);
               if (step.source === "metno" && !outcome.notModified && typeof cache.Set_Snapshot === "function") {
@@ -516,7 +525,7 @@ export function Create_Pool(ctx = {}) {
                 const outcome = await providers.browser(browserCandidate, runtimeCfg, querySignal, remainingMs);
                 const elapsedMs = now() - startedAt;
                 const dataFailure = outcome?.ok ? Weather_Data_Failure(outcome.data, fields) : null;
-                const qualifierMismatch = outcome?.ok && (classified.countryCode || classified.qualifier) && !isLabelCountryMatch(outcome.data?.location?.label, classified.countryCode, classified.qualifier);
+                const qualifierMismatch = isOffTarget(outcome, classified);
                 if (outcome?.ok && !dataFailure && !qualifierMismatch) {
                   await Mark_Success(source, runtimeCfg);
                   await cache.Set(cacheKey, outcome.data, runtimeCfg.Weather_Cache_TTL_S, runtimeCfg);

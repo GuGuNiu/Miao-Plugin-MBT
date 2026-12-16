@@ -11,7 +11,7 @@ import {
   Wind_To_Mps
 } from "./Normalize.js";
 import { Create_Page_Providers } from "./Pages.js";
-import { Parse_Place_Query, Resolve_Country_Spec, isCountryMatch, isValidGeoFeature } from "./GeoLexicon.js";
+import { Normalize_City, Parse_Place_Query, Resolve_Country_Spec, isCountryMatch, isValidGeoFeature } from "./GeoLexicon.js";
 
 const Baidu_Search_Url = Unseal_Text(["EbYEpvg5jPo6", "kVSae5fw3QWH", "qYu6u4KhNQ"]);
 const Bing_Cn_Url = Unseal_Text(["MpU8d48RVTsGu", "JO2frfphxhG7I", "jhcKZDBT-kLw"]);
@@ -336,6 +336,8 @@ export function Deduplicate_Geo_Candidates(results = []) {
 
 const Geo_Capital_Codes = new Set(["PPLC", "PPLA", "PPLA2"]);
 const Geo_Split_Attempt_Max = 4;
+const Min_Population = 50000;
+const Population_Ratio = 5;
 const Geo_Token_Pat = /[\s,，、·・]+/;
 const Geo_Qualifier_Tail_Pat = /(特别行政区|自治区|自治州|地区|省|市)$/;
 
@@ -350,7 +352,7 @@ function Geo_Population(candidate = {}) {
 }
 
 function Rank_Geo_Candidates(candidates = []) {
-  return [...candidates].sort((a, b) => Geo_Tier(b) - Geo_Tier(a) || Geo_Population(b) - Geo_Population(a));
+  return [...candidates].sort((a, b) => Geo_Population(b) - Geo_Population(a) || Geo_Tier(b) - Geo_Tier(a));
 }
 
 function Pick_Dominant_Geo_Candidate(candidates = []) {
@@ -541,9 +543,9 @@ export function Create_Providers(ctx = {}) {
     };
 
     let candidates = [];
-    if (raw === targetName && !englishPlace) {
+    if (raw === targetName) {
       candidates = filterCandidates(await fetchGeo(raw, countryCode));
-    } else if (raw !== targetName) {
+    } else {
       const directRaw = filterCandidates(await fetchGeo(raw, countryCode));
       if (directRaw.length) {
         candidates = directRaw;
@@ -613,27 +615,43 @@ export function Create_Providers(ctx = {}) {
         const name = String(candidate.name || "").trim().toLowerCase();
         return name === expected || (expectedDisplay && name === expectedDisplay);
       });
-      if (exactName.length > 0 && exactName.length < candidates.length) candidates = exactName;
+      if (exactName.length > 0 && exactName.length < candidates.length) {
+        const topOverall = Rank_Geo_Candidates(candidates)[0];
+        const topExact = Rank_Geo_Candidates(exactName)[0];
+        const overallPop = Geo_Population(topOverall);
+        const exactPop = Geo_Population(topExact);
+        const strongOther = overallPop >= Min_Population && overallPop >= Math.max(exactPop, 1) * Population_Ratio;
+        if (!strongOther) candidates = exactName;
+      }
     }
 
     if (!candidates.length) {
       return { resolved: false, reason: countryCode || hint || qualifierTokens.length ? "qualifier_mismatch" : "not_found", candidates: [] };
     }
-    const formatCandidate = (candidate) => {
+    const Format_Candidate = (candidate, forceName = false) => {
       if (!displayName) return candidate;
-      const candName = String(candidate.name || "").trim().toLowerCase();
-      const sameEn = englishPlace && candName === englishPlace.toLowerCase();
-      if (!sameEn && candName !== displayName.toLowerCase()) return candidate;
-      const admin1Clean = String(candidate.admin1 || "").trim().toLowerCase() === englishPlace.toLowerCase() ? "" : candidate.admin1;
+      const candidateName = String(candidate.name ?? "").trim().toLowerCase();
+      const candKey = Normalize_City(candidate.name);
+      const targetKey = Normalize_City(targetName);
+      const displayKey = Normalize_City(displayName);
+      const sameEn = englishPlace && candidateName === englishPlace.toLowerCase();
+      const candidateCode = String(candidate.countryCode ?? candidate.country_code ?? "").trim().toUpperCase();
+      const sameCountry = forceName && Boolean(countryCode) && candidateCode === countryCode.toUpperCase();
+      const matchesQuery = candKey === targetKey || candKey === displayKey;
+      if (!sameEn && !matchesQuery && !sameCountry) return candidate;
+      const admin1 = String(candidate.admin1 ?? "").trim();
+      const adminKey = Normalize_City(admin1);
+      const englishKey = Normalize_City(englishPlace);
+      const admin1Clean = admin1 && (adminKey === englishKey || adminKey === candKey) ? "" : candidate.admin1;
       return { ...candidate, name: displayName, admin1: admin1Clean };
     };
-    if (candidates.length === 1) return { resolved: true, candidate: formatCandidate(candidates[0]), candidates: candidates.map(formatCandidate) };
+    if (candidates.length === 1) return { resolved: true, candidate: Format_Candidate(candidates[0], true), candidates: candidates.map((item) => Format_Candidate(item)) };
     const ranked = Rank_Geo_Candidates(candidates);
     if (cfg?.Weather_Geo_Auto_Resolve !== false) {
       const dominant = Pick_Dominant_Geo_Candidate(ranked);
-      if (dominant) return { resolved: true, candidate: formatCandidate(dominant), candidates: ranked.map(formatCandidate) };
+      if (dominant) return { resolved: true, candidate: Format_Candidate(dominant, true), candidates: ranked.map((item) => Format_Candidate(item)) };
     }
-    return { resolved: false, ambiguous: true, candidates: ranked.slice(0, 5).map(formatCandidate) };
+    return { resolved: false, ambiguous: true, candidates: ranked.slice(0, 5).map((item) => Format_Candidate(item)) };
   };
 
   const Query_OpenMeteo = async (queryMeta, cfg, signal, remainingMs) => {

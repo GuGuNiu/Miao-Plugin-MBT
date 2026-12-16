@@ -94,9 +94,10 @@
     .head-left {
       position: relative;
       z-index: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+      display: grid;
+      grid-template-rows: 21px 16px;
+      align-items: center;
+      row-gap: 6px;
       min-width: 0;
       flex: 1 1 auto;
       text-shadow: var(--text-halo);
@@ -168,10 +169,11 @@
     }
 
     .telemetry {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 5px;
+      display: grid;
+      grid-template-rows: 21px 16px;
+      align-items: center;
+      justify-items: end;
+      row-gap: 6px;
     }
 
     .telemetry-top {
@@ -187,7 +189,7 @@
     }
 
     .telemetry-verb {
-      font-size: 10.5px;
+      font-size: 13px;
       font-weight: 800;
       color: #1e3a8a;
       letter-spacing: 0.5px;
@@ -209,7 +211,6 @@
     }
 
     .telemetry-date {
-      padding: 4px 0 2px 0;
       font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
       font-size: 15px;
       font-weight: 500;
@@ -219,7 +220,7 @@
 
     .telemetry-clock {
       font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-      font-size: 21px;
+      font-size: 14px;
       font-weight: 700;
       color: #1e3a8a;
       line-height: 1;

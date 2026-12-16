@@ -15,7 +15,10 @@ const Bad_Coords_Copy = "经纬度格式不对，要按「经度,纬度」写（
 const Fail_Copy = "这次没取到天气，稍后再发一次。";
 const Candidate_Expire_Copy = "这个地点选择已经超时了，重新发一次 #地名天气 就行。";
 const No_Candidate_Copy = "这里没有等你选的地点，先发 #地名天气 查一个，再按提示回复 #1 到 #5 就行。";
+const Cooldown_Max = 1024;
 const Intent_Place_Max = 32;
+
+const Cooldown_Reply = (remainS) => `刚查过一次天气，${remainS} 秒后再发一次就行。`;
 
 const Source_Kind_Copy = {
   observation: "气象站观测",
@@ -223,18 +226,20 @@ export function Auster(ctx = {}) {
     }
   };
 
-  const In_Cooldown = (userId, cooldownS) => {
-    if (!cooldownS || cooldownS <= 0 || !userId) return false;
-    const key = String(userId);
-    const until = cooldownMap.get(key) || 0;
+  const Cooldown_Remain = (userId) => {
+    if (!userId) return 0;
+    const until = cooldownMap.get(String(userId)) ?? 0;
     const now = nowFn();
-    if (now < until) return true;
-    cooldownMap.set(key, now + cooldownS * 1000);
-    if (cooldownMap.size > 1024) {
+    return now < until ? Math.max(1, Math.ceil((until - now) / 1000)) : 0;
+  };
+
+  const Arm_Cooldown = (userId, cooldownS) => {
+    if (!cooldownS || cooldownS <= 0 || !userId) return;
+    cooldownMap.set(String(userId), nowFn() + cooldownS * 1000);
+    if (cooldownMap.size > Cooldown_Max) {
       const first = cooldownMap.keys().next().value;
       if (first !== undefined) cooldownMap.delete(first);
     }
-    return false;
   };
 
   const Candidate_Key = (e) => [e?.group_id || "private", e?.user_id ?? e?.sender?.user_id ?? "unknown"].join(":");
@@ -376,8 +381,14 @@ export function Auster(ctx = {}) {
         await Reply_Text(e, Candidate_Expire_Copy, generation);
         return true;
       }
-      if (!selected.candidate && In_Cooldown(e?.user_id ?? e?.sender?.user_id ?? e?.group_id, cfg.Weather_Cmd_Cooldown_S)) {
-        return true;
+      if (!selected.candidate) {
+        const userId = e?.user_id ?? e?.sender?.user_id ?? e?.group_id;
+        const remainS = Cooldown_Remain(userId);
+        if (remainS > 0) {
+          await Reply_Text(e, Cooldown_Reply(remainS), generation);
+          return true;
+        }
+        Arm_Cooldown(userId, cfg.Weather_Cmd_Cooldown_S);
       }
       let res = await Query_Weather(selected.place, { fields: "forecast" });
       if (disposed || generation !== currentGen || res.reason === "stale_generation") return true;

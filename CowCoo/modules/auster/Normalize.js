@@ -335,6 +335,22 @@ function Wttr_Condition(hour) {
   return langDesc || Map_Wwo_Code(hour.weatherCode);
 }
 
+function Wttr_Time(cur = {}, data = {}) {
+  const localTime = String(cur.localObsDateTime ?? "").trim();
+  if (localTime) return localTime;
+  const rawTime = String(cur.observation_time ?? "").trim();
+  if (!rawTime) return null;
+  if (/^\d{4}-\d{1,2}-\d{1,2}/.test(rawTime)) return rawTime;
+  const dayDate = String(data?.weather?.[0]?.date ?? "").trim();
+  const timeMatch = /^(\d{1,2}):(\d{2})\s*([AP]M)?$/i.exec(rawTime);
+  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(dayDate) || !timeMatch) return rawTime;
+  let hour = Number(timeMatch[1]);
+  const period = String(timeMatch[3] ?? "").toUpperCase();
+  if (period === "PM" && hour < 12) hour += 12;
+  if (period === "AM" && hour === 12) hour = 0;
+  return `${dayDate} ${String(hour).padStart(2, "0")}:${timeMatch[2]}`;
+}
+
 function Normalize_Wttr_Days(weather = []) {
   if (!Array.isArray(weather)) return [];
   return weather.slice(0, 15).map((day) => {
@@ -372,6 +388,7 @@ export function Normalize_Wttr(data, queryMeta = {}) {
   const condition = langDesc || wwoDesc;
   const dirInfo = Parse_Wind_Direction(cur.winddirDegree ?? cur.winddir16Point);
   const precip = Num_Or_Null(cur.precipMM);
+  const observedTime = Wttr_Time(cur, data);
   return Build_Weather_Payload({
     location: {
       query: queryMeta.query || "",
@@ -381,8 +398,8 @@ export function Normalize_Wttr(data, queryMeta = {}) {
       timezone: null,
       source: "wttr"
     },
-    localTime: cur.localObsDateTime || null,
-    sourceTime: cur.observation_time || cur.localObsDateTime || null,
+    localTime: cur.localObsDateTime || observedTime || null,
+    sourceTime: observedTime,
     sourceKind: "mixed",
     source: "wttr",
     tempC: cur.temp_C,

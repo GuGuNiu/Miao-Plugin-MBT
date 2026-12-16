@@ -79,7 +79,7 @@ const Default_Board_Map = { cn: "all", us: "us", hk: "hk" };
 
 export class Market {
   constructor(options = {}) {
-    const { enabledList = ["cn", "us"], defaultMarket = "cn" } = options;
+    const { enabledList = ["cn", "us", "hk"], defaultMarket = "cn" } = options;
     this._Enabled = enabledList.filter((id) => !!Market_Profiles[id]);
     if (this._Enabled.length === 0) this._Enabled = ["cn"];
     this._Default = this._Enabled.includes(defaultMarket) ? defaultMarket : this._Enabled[0];

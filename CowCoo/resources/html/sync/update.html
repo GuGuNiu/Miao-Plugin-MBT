@@ -1125,13 +1125,17 @@
             color: #334155;
             margin-top: 7px;
             width: 100%;
+            padding: 0;
+            overflow-wrap: break-word;
+            word-break: break-word;
+        }
+
+        .commit-entry-highlight .body {
             background: rgba(255, 255, 255, 0.82);
             border-radius: 6px 12px 12px 6px;
             padding: 8px 12px;
             border: 1px solid var(--repo-border-main);
             border-left: 3px solid var(--repo-border-main);
-            overflow-wrap: break-word;
-            word-break: break-word;
         }
 
         .commit-entry .body > *:first-child { margin-top: 0 !important; }

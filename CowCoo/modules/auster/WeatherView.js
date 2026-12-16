@@ -1,4 +1,5 @@
 import { Scene } from "./Scene.js";
+import { Normalize_City, Strip_Suffix } from "./GeoLexicon.js";
 
 export const Weather_Image_Width = 540;
 export const Weather_Image_Height = 960;
@@ -76,10 +77,10 @@ const Weekday_Of = (date) => {
 const Location_View = (location = {}) => {
   const label = String(location.label || location.query || "当前地区").trim();
   const parts = label.split(/\s*[·•]\s*|\s+[-–—]\s+|\s*,\s*|\s*，\s*/).map((part) => part.trim()).filter(Boolean);
-  const query = String(location.query || "").trim().replace(/市$/, "").toLowerCase();
-  const cityIndex = query ? parts.findIndex((part) => part.replace(/市$/, "").toLowerCase() === query) : -1;
+  const query = Normalize_City(location.query);
+  const cityIndex = query ? parts.findIndex((part) => Normalize_City(part) === query) : -1;
   const resolvedCityIndex = cityIndex >= 0 ? cityIndex : parts.length - 1;
-  const city = (parts[resolvedCityIndex] || "当前地区").replace(/市$/, "") || "当前地区";
+  const city = Strip_Suffix(parts[resolvedCityIndex]) || "当前地区";
   const regionText = parts.length > 1 ? parts.filter((part, index) => index !== resolvedCityIndex).join(" · ") : "全球天气";
   const lat = Finite(location.lat ?? location.latitude);
   const lon = Finite(location.lon ?? location.longitude);
