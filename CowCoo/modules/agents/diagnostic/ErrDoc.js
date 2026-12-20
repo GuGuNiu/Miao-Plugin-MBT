@@ -1,6 +1,6 @@
 import v8 from "node:v8";
 
-const DEFAULT_TUNING = Object.freeze({
+const Default_Tuning = Object.freeze({
     debounceMs: 5000,
     memoryThresholdGb: 1.2,
     memoryStressRatio: 0.85,
@@ -13,16 +13,16 @@ const DEFAULT_TUNING = Object.freeze({
     maxCandidates: 3
 });
 
-const SEVERITY_SET = new Set(["SEV1", "SEV2", "SEV3", "SEV4"]);
-const NATURE_SET = new Set(["transient", "permanent", "config", "user", "internal"]);
-const CATEGORY_SET = new Set([
+const Severity_Set = new Set(["SEV1", "SEV2", "SEV3", "SEV4"]);
+const Nature_Set = new Set(["transient", "permanent", "config", "user", "internal"]);
+const Category_Set = new Set([
     "network_io", "git_protocol", "filesystem_io", "config_invalid", "render_engine",
     "worker_abort", "scheduler_mutex", "memory_pressure", "community_repo", "studio_service",
     "fetcher_pipeline", "panel_mode", "takeover_pipe", "deps_missing", "lifecycle_state",
     "redis_io", "internal_bug", "undetermined"
 ]);
 
-const REDACTORS = Object.freeze([
+const Redactor_List = Object.freeze([
     [
         /bearer\s+[a-z0-9._-]{8,}/gi,
         "Bearer <redacted>"
@@ -53,7 +53,7 @@ function redact(value) {
     const text = String(value ?? "");
     if (!text) return "";
     let output = text;
-    for (const [pattern, replacement] of REDACTORS) output = output.replace(pattern, replacement);
+    for (const [pattern, replacement] of Redactor_List) output = output.replace(pattern, replacement);
     return output;
 }
 
@@ -115,13 +115,13 @@ function validateConfig(raw) {
         if (!Array.isArray(rule.suggestions) || rule.suggestions.length === 0) {
             errors.push(type + ": suggestions 要填非空数组");
         }
-        if (rule.severity !== undefined && !SEVERITY_SET.has(rule.severity)) {
+        if (rule.severity !== undefined && !Severity_Set.has(rule.severity)) {
             errors.push(type + ": severity 填的值不认识");
         }
-        if (rule.nature !== undefined && !NATURE_SET.has(rule.nature)) {
+        if (rule.nature !== undefined && !Nature_Set.has(rule.nature)) {
             errors.push(type + ": nature 填的值不认识");
         }
-        if (rule.category !== undefined && !CATEGORY_SET.has(rule.category)) {
+        if (rule.category !== undefined && !Category_Set.has(rule.category)) {
             errors.push(type + ": category 填的值不认识");
         }
         if (rule.weight !== undefined && !(Number(rule.weight) > 0)) {
@@ -160,12 +160,12 @@ export function ErrDoc(Nomos) {
     };
 
     function tuning() {
-        return state.compiled?.tuning ?? DEFAULT_TUNING;
+        return state.compiled?.tuning ?? Default_Tuning;
     }
 
     function compile(raw) {
         const diagnosis = raw?.diagnosis ?? {};
-        const fallback = DEFAULT_TUNING;
+        const fallback = Default_Tuning;
         const settings = {
             debounceMs: positiveNumber(diagnosis.debounce_ms, fallback.debounceMs),
             memoryThresholdGb: positiveNumber(diagnosis.memory_threshold_gb, fallback.memoryThresholdGb),
@@ -203,9 +203,9 @@ export function ErrDoc(Nomos) {
                 type,
                 order: rules.length,
                 weight: positiveNumber(rule?.weight, 1),
-                severity: SEVERITY_SET.has(rule?.severity) ? rule.severity : "SEV2",
-                nature: NATURE_SET.has(rule?.nature) ? rule.nature : "internal",
-                category: CATEGORY_SET.has(rule?.category) ? rule.category : "internal_bug",
+                severity: Severity_Set.has(rule?.severity) ? rule.severity : "SEV2",
+                nature: Nature_Set.has(rule?.nature) ? rule.nature : "internal",
+                category: Category_Set.has(rule?.category) ? rule.category : "internal_bug",
                 keywords: Object.freeze(keywords),
                 patterns: Object.freeze(patterns),
                 codes: Object.freeze((Array.isArray(rule?.codes) ? rule.codes : []).map(item => String(item).toUpperCase())),

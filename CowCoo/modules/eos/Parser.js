@@ -1,21 +1,17 @@
 import {
   Already_Marker_List,
-  Captcha_Marker_List,
-  Challenge_Marker_List,
-  Cloudflare_Marker_List,
   Continuous_Days_Field_Id,
   Level_Field_Id,
   Login_Required_Marker_List,
   Login_Success_Marker_List,
   Rank_Field_Id,
-  Rate_Limit_Marker_List,
   Reward_Field_Id,
-  Risk_Control_Marker_List,
   Sign_Link_Id,
   Success_Marker_List,
-  Total_Days_Field_Id,
-  Waf_Block_Marker_List
+  Total_Days_Field_Id
 } from "./Site.js";
+import { Has_Challenge_Marker as Has_Challenge_Marker_Shared } from "../argus/Detect.js";
+import { Classify_Risk } from "../argus/Risk.js";
 
 export function Decode_Entities(text = "") {
   return String(text ?? "")
@@ -108,22 +104,9 @@ export function Parse_Stats(html = "") {
 }
 
 export function Detect_Anti_Crawler(status = 0, html = "", headers = {}) {
-  const code = Number(status) || 0;
   const text = Decode_Entities(String(html ?? ""));
-  const server = String(headers?.["server"] ?? "").toLowerCase();
-  const signals = [];
-  const push = (signal) => {
-    if (!signals.includes(signal)) signals.push(signal);
-  };
-  if (code === 429) push("rate_limited");
-  if (code === 403) push("forbidden");
-  if (Contains_Any(text, Rate_Limit_Marker_List)) push("rate_limited");
-  if (Contains_Any(text, Risk_Control_Marker_List)) push("risk_control");
-  if (Contains_Any(text, Cloudflare_Marker_List)) push("cloudflare");
-  if (code >= 400 && server.includes("cloudflare")) push("cloudflare");
-  if (Contains_Any(text, Captcha_Marker_List)) push("captcha");
-  if (Contains_Any(text, Waf_Block_Marker_List)) push("waf");
-  return { blocked: signals.length > 0, signals };
+  const verdict = Classify_Risk(status, text, headers, { emptyShell: false });
+  return { blocked: verdict.outcome !== "ok" || verdict.signals.length > 0, signals: verdict.signals };
 }
 
 export function Classify_Signin(html = "", stats = null) {
@@ -140,5 +123,5 @@ export function Is_Login_Success(html = "") {
 }
 
 export function Has_Challenge_Marker(html = "") {
-  return Contains_Any(String(html ?? ""), Challenge_Marker_List);
+  return Has_Challenge_Marker_Shared(String(html ?? ""));
 }

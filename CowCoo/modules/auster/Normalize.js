@@ -52,6 +52,7 @@ const Wwo_Code_Table = Object.freeze({
   119: "多云",
   122: "阴",
   143: "轻雾",
+  149: "烟霾",
   176: "零星小雨",
   179: "零星雨夹雪",
   182: "零星冻雨",
@@ -98,6 +99,78 @@ const Wwo_Code_Table = Object.freeze({
 });
 
 const Beaufort_Mps_Table = Object.freeze([0.2, 1.0, 2.5, 4.4, 6.7, 9.3, 12.3, 15.5, 18.9, 22.6, 26.5, 30.6, 34.0]);
+
+function Iso_Hour_Key(value) {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2})/.exec(String(value ?? "").trim());
+  return match ? `${match[1]}T${String(match[2]).padStart(2, "0")}` : "";
+}
+
+function Iso_Date_Key(value) {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? "").trim());
+  return match ? match[1] : "";
+}
+
+function Find_Hourly_Probability(hourly, currentTime) {
+  const times = Array.isArray(hourly?.time) ? hourly.time : [];
+  const probs = Array.isArray(hourly?.precipitation_probability) ? hourly.precipitation_probability : [];
+  if (!times.length || !probs.length) return null;
+  const target = Iso_Hour_Key(currentTime);
+  let index = target ? times.findIndex((time) => Iso_Hour_Key(time) === target) : -1;
+  if (index < 0 && target) {
+    const targetDate = target.slice(0, 10);
+    const targetHour = Number(target.slice(-2));
+    let bestIndex = -1;
+    let bestDiff = 99;
+    times.forEach((time, itemIndex) => {
+      const key = Iso_Hour_Key(time);
+      if (!key || key.slice(0, 10) !== targetDate) return;
+      const diff = Math.abs(Number(key.slice(-2)) - targetHour);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIndex = itemIndex;
+      }
+    });
+    index = bestIndex;
+  }
+  if (index < 0) index = 0;
+  return Num_Or_Null(probs[index]);
+}
+
+function Find_Daily_Probability(daily, currentTime) {
+  const times = Array.isArray(daily?.time) ? daily.time : [];
+  const probs = Array.isArray(daily?.precipitation_probability_max) ? daily.precipitation_probability_max : [];
+  if (!times.length || !probs.length) return null;
+  const date = Iso_Date_Key(currentTime);
+  const index = date ? times.findIndex((time) => String(time) === date) : -1;
+  return Num_Or_Null(probs[index >= 0 ? index : 0]);
+}
+
+export function Resolve_OpenMeteo_Probability(data, currentTime, allowDaily = true) {
+  const hourlyProb = Find_Hourly_Probability(data?.hourly, currentTime);
+  if (hourlyProb !== null) return hourlyProb;
+  const currentProb = Num_Or_Null(data?.current?.precipitation_probability);
+  if (currentProb !== null) return currentProb;
+  return allowDaily ? Find_Daily_Probability(data?.daily, currentTime) : null;
+}
+
+function Wmo_Code_Label(code) {
+  const key = Num_Or_Null(code);
+  if (key === null) return "";
+  return Wmo_Code_Table[key] ?? `天气编码 ${key}`;
+}
+
+function Wwo_Code_Label(code) {
+  const key = Num_Or_Null(code);
+  if (key === null) return "";
+  return Wwo_Code_Table[key] ?? "";
+}
+
+function Prefer_Cn_Condition(desc, code) {
+  const raw = String(desc ?? "").trim();
+  if (raw && /[\u4e00-\u9fa5]/.test(raw)) return raw;
+  const mapped = Wwo_Code_Label(code);
+  return mapped || raw || Map_Wwo_Code(code);
+}
 
 export function Map_Wmo_Code(code) {
   const key = Num_Or_Null(code);
@@ -179,6 +252,13 @@ export function Wind_To_Mps(value, unit = "m/s") {
   return null;
 }
 
+export function Visibility_To_M(value) {
+  const match = /^>?\s*(\d+(?:\.\d+)?)\s*\+?$/.exec(String(value ?? "").trim());
+  if (!match) return null;
+  const meters = Number(match[1]) * 1609.344;
+  return Number.isFinite(meters) ? Round_1(meters) : null;
+}
+
 export function Magnus_Humidity(tempC, dewpointC) {
   const t = Num_Or_Null(tempC);
   const td = Num_Or_Null(dewpointC);
@@ -241,6 +321,7 @@ export function Build_Weather_Payload(fields = {}) {
   const intensity = interval !== null && interval > 0 && precip.allowIntensity === true && amount !== null ? Round_1((amount * 60) / interval) : Num_Or_Null(precip.intensityMmH);
   const state = precip.state || (amount === null ? "unknown" : amount > 0 ? "rain" : "none");
   const hum = Num_Or_Null(fields.humidity);
+  const cloud = Num_Or_Null(fields.cloudCover);
   return {
     schemaVersion: 2,
     location: {
@@ -261,9 +342,14 @@ export function Build_Weather_Payload(fields = {}) {
     feelsLikeC: Round_1(fields.feelsLikeC),
     feelsLikeEstimated: Boolean(fields.feelsLikeEstimated),
     humidity: hum !== null ? Math.max(0, Math.min(100, Math.round(hum))) : null,
+    dewPointC: Round_1(fields.dewPointC),
+    cloudCover: cloud !== null ? Math.max(0, Math.min(100, Math.round(cloud))) : null,
     windSpeedMps: Round_1(fields.windSpeedMps),
+    windGustMps: Round_1(fields.windGustMps),
     windDir: Num_Or_Null(fields.windDir),
     windDirNote: fields.windDirNote ? String(fields.windDirNote) : null,
+    pressureHpa: Round_1(fields.pressureHpa),
+    visibilityM: Round_1(fields.visibilityM),
     condition: fields.condition ? String(fields.condition) : null,
     uvIndex: Round_1(fields.uvIndex),
     pm25: Round_1(fields.pm25),
@@ -311,6 +397,7 @@ export function Normalize_OpenMeteo(data, queryMeta = {}) {
   const rainAmount = Num_Or_Null(cur.rain);
   const amountMm = precipAmount !== null ? precipAmount : rainAmount;
   const dirInfo = Parse_Wind_Direction(cur.wind_direction_10m);
+  const probability = Resolve_OpenMeteo_Probability(data, cur.time, queryMeta.fields === "forecast");
   return Build_Weather_Payload({
     location: {
       query: queryMeta.query || "",
@@ -318,6 +405,8 @@ export function Normalize_OpenMeteo(data, queryMeta = {}) {
       lat: Num_Or_Null(data.latitude ?? queryMeta.lat),
       lon: Num_Or_Null(data.longitude ?? queryMeta.lon),
       timezone: data.timezone || queryMeta.timezone || null,
+      country: queryMeta.geoCandidate?.country || "",
+      admin1: queryMeta.geoCandidate?.admin1 || "",
       source: queryMeta.geoSource || "open-meteo"
     },
     localTime: cur.time || null,
@@ -327,9 +416,14 @@ export function Normalize_OpenMeteo(data, queryMeta = {}) {
     tempC: cur.temperature_2m,
     feelsLikeC: cur.apparent_temperature,
     humidity: cur.relative_humidity_2m,
+    dewPointC: cur.dew_point_2m,
+    cloudCover: cur.cloud_cover,
     windSpeedMps: Wind_To_Mps(cur.wind_speed_10m, "m/s"),
+    windGustMps: Wind_To_Mps(cur.wind_gusts_10m, "m/s"),
     windDir: dirInfo.dir,
     windDirNote: dirInfo.note,
+    pressureHpa: cur.surface_pressure,
+    visibilityM: cur.visibility,
     condition: Map_Wmo_Code(cur.weather_code),
     uvIndex: cur.uv_index,
     precipitation: {
@@ -337,7 +431,7 @@ export function Normalize_OpenMeteo(data, queryMeta = {}) {
       intervalMin,
       amountMm,
       intensityMmH: null,
-      probability: null
+      probability
     },
     days: queryMeta.fields === "forecast" ? Normalize_OpenMeteo_Days(data.daily) : [],
     attribution: [`Weather data by ${OpenMeteo_Label} (CC BY 4.0)`]
@@ -351,7 +445,50 @@ function Wttr_Hour_At(hourly = [], target = "1200") {
 function Wttr_Condition(hour) {
   if (!hour) return null;
   const langDesc = hour.lang_zh?.[0]?.value || hour["lang_zh-cn"]?.[0]?.value || hour.weatherDesc?.[0]?.value || "";
-  return langDesc || Map_Wwo_Code(hour.weatherCode);
+  return Prefer_Cn_Condition(langDesc, hour.weatherCode);
+}
+
+function Parse_Clock_Minutes(value) {
+  const match = /(\d{1,2}):(\d{2})\s*([AP]M)?/i.exec(String(value ?? ""));
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  const period = String(match[3] ?? "").toUpperCase();
+  if (period === "PM" && hour < 12) hour += 12;
+  if (period === "AM" && hour === 12) hour = 0;
+  return hour * 60 + minute;
+}
+
+function Parse_Hourly_Minutes(value) {
+  const raw = String(value ?? "").trim();
+  if (!/^\d{1,4}$/.test(raw)) return null;
+  const num = Number(raw);
+  const hour = Math.floor(num / 100);
+  const minute = num % 100;
+  return hour >= 0 && hour <= 24 && minute < 60 ? hour * 60 + minute : null;
+}
+
+function Wttr_Hour_Probability(data, cur) {
+  const hourly = Array.isArray(data?.weather?.[0]?.hourly) ? data.weather[0].hourly : [];
+  if (!hourly.length) return null;
+  const obs = String(cur?.localObsDateTime ?? "").trim() || String(cur?.observation_time ?? "").trim();
+  const target = Parse_Clock_Minutes(obs);
+  let pick = hourly[4] ?? hourly[0];
+  if (target !== null) {
+    let best = pick;
+    let bestDiff = 24 * 60 + 1;
+    for (const hour of hourly) {
+      const minutes = Parse_Hourly_Minutes(hour?.time);
+      if (minutes === null) continue;
+      const diff = Math.min(Math.abs(minutes - target), 1440 - Math.abs(minutes - target));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = hour;
+      }
+    }
+    pick = best;
+  }
+  return Num_Or_Null(pick?.chanceofrain);
 }
 
 function Wttr_Time(cur = {}, data = {}) {
@@ -403,11 +540,11 @@ export function Normalize_Wttr(data, queryMeta = {}) {
   const country = area?.country?.[0]?.value || "";
   const label = queryMeta.label || [areaName, country].filter(Boolean).join(", ") || queryMeta.query || "";
   const langDesc = cur.lang_zh?.[0]?.value || cur["lang_zh-cn"]?.[0]?.value || "";
-  const wwoDesc = Map_Wwo_Code(cur.weatherCode);
-  const condition = langDesc || wwoDesc;
+  const condition = Prefer_Cn_Condition(langDesc, cur.weatherCode);
   const dirInfo = Parse_Wind_Direction(cur.winddirDegree ?? cur.winddir16Point);
   const precip = Num_Or_Null(cur.precipMM);
   const observedTime = Wttr_Time(cur, data);
+  const probability = Wttr_Hour_Probability(data, cur);
   return Build_Weather_Payload({
     location: {
       query: queryMeta.query || "",
@@ -415,6 +552,8 @@ export function Normalize_Wttr(data, queryMeta = {}) {
       lat: Num_Or_Null(area?.latitude ?? queryMeta.lat),
       lon: Num_Or_Null(area?.longitude ?? queryMeta.lon),
       timezone: null,
+      country,
+      admin1: area?.region?.[0]?.value || "",
       source: "wttr"
     },
     localTime: cur.localObsDateTime || observedTime || null,
@@ -424,9 +563,15 @@ export function Normalize_Wttr(data, queryMeta = {}) {
     tempC: cur.temp_C,
     feelsLikeC: cur.FeelsLikeC,
     humidity: cur.humidity,
+    cloudCover: cur.cloudcover,
     windSpeedMps: Wind_To_Mps(cur.windspeedKmph, "km/h"),
     windDir: dirInfo.dir,
     windDirNote: dirInfo.note,
+    pressureHpa: cur.pressure,
+    visibilityM: (() => {
+      const visibilityKm = Num_Or_Null(cur.visibility);
+      return visibilityKm === null ? null : Math.round(visibilityKm * 1000);
+    })(),
     condition,
     uvIndex: cur.uvIndex,
     precipitation: {
@@ -434,7 +579,7 @@ export function Normalize_Wttr(data, queryMeta = {}) {
       intervalMin: null,
       amountMm: precip,
       intensityMmH: null,
-      probability: null
+      probability
     },
     days: queryMeta.fields === "forecast" ? Normalize_Wttr_Days(data.weather) : [],
     attribution: [`Weather data via ${Wttr_Host_Label}`]
@@ -448,6 +593,7 @@ export function Normalize_Noaa_Metar(rows, queryMeta = {}) {
   const dewpC = Num_Or_Null(row.dewp);
   const dirInfo = Parse_Wind_Direction(row.wdir);
   const windSpeedMps = Wind_To_Mps(row.wspd, "knots");
+  const visibilityM = Visibility_To_M(row.visib);
   const humidity = Magnus_Humidity(tempC, dewpC);
   const condition = Map_Metar_Condition(row.rawOb, row.wxString, row.cover) || "实况观测";
   const label = row.name ? `${row.icaoId || queryMeta.query || ""} · ${row.name}` : String(row.icaoId || queryMeta.query || "").toUpperCase();
@@ -468,8 +614,10 @@ export function Normalize_Noaa_Metar(rows, queryMeta = {}) {
     source: "noaa",
     tempC,
     feelsLikeC: null,
+    dewPointC: dewpC,
     humidity,
     windSpeedMps,
+    visibilityM,
     windDir: dirInfo.dir,
     windDirNote: dirInfo.note,
     condition,
@@ -539,6 +687,7 @@ export default {
   Map_Metar_Condition,
   Temp_To_C,
   Wind_To_Mps,
+  Visibility_To_M,
   Magnus_Humidity,
   Estimate_Feels_Like,
   Parse_Wind_Direction,

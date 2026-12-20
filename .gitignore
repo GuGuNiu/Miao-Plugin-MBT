@@ -6,9 +6,11 @@
 /**/达达利亚.webp
 /test
 *.bak
-/CowStudio
 /agents.md
 /.render_preview
-/.agents
+/.agents/*
+!/.agents/agent-presets/
 /temp
+/CowStudio/node_modules/
 /*.log
+/CowStudio

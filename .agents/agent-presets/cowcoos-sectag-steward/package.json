@@ -1,0 +1,17 @@
+{
+  "name": "agent-cowcoos-sectag-steward",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CowCoos Secondary-Tag Steward Agent — a data-stewardship preset for curating the secondary-tag pool and tagging gallery panel images.",
+  "files": [
+    "cordis.patch.yml",
+    "skills/**/*.md",
+    "README.md"
+  ],
+  "agent": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

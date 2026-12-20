@@ -1,38 +1,22 @@
 import { Hermes_Json_Fetch, Hermes_Text_Fetch, Require_Hermes } from "../infra/Hermes_Gate.js";
-import { Unseal_Text } from "../infra/Calypso.js";
+import { Header_Value } from "../argus/Detect.js";
+import { Classify_Risk } from "../argus/Risk.js";
+import { Argus_Current } from "../argus/Argus.js";
 
-const Cf_Chall_Host = Unseal_Text(["RuHG5gS4OVAG", "_6SutKu57KV4", "0gK76pg0J4x_"]);
-const Waf_Body_Sigs = [
-  "cf-browser-verification",
-  "checking your browser",
-  "just a moment",
-  "attention required",
-  "cf_chl_prog",
-  "_cf_chl_opt",
-  "turnstile",
-  Cf_Chall_Host,
-  "verify you are human",
-  "hcaptcha",
-  "g-recaptcha",
-  "请输入验证码",
-  "安全验证",
-  "人机验证",
-  "ddos-guard"
-];
+const Waf_Signature_Profile = { signatureLimit: 30000, emptyShell: false };
 
 export function Detect_Weather_Waf(status, body = "", headers = {}) {
   const code = Number(status) || 0;
   const text = String(body ?? "");
-  const lower = text.toLowerCase();
+  const retryAfter = Header_Value(headers, "retry-after");
   if (code === 401 || code === 403 || code === 429) {
-    return { blocked: true, waf: true, status: code, reason: `http_${code}`, retryAfter: Header_Get(headers, "retry-after") };
+    return { blocked: true, waf: true, status: code, reason: `http_${code}`, retryAfter };
   }
-  const hasCf = Boolean(Header_Get(headers, "cf-ray")) || Header_Get(headers, "server").toLowerCase().includes("cloudflare");
-  if (code === 503 && (hasCf || Waf_Body_Sigs.some((sig) => lower.includes(sig)))) {
-    return { blocked: true, waf: true, status: code, reason: "waf_503", retryAfter: Header_Get(headers, "retry-after") };
-  }
-  if (text.length < 30000 && Waf_Body_Sigs.some((sig) => lower.includes(sig))) {
-    return { blocked: true, waf: true, status: code || 403, reason: "captcha_or_challenge", retryAfter: "" };
+  const verdict = Classify_Risk(code, text, headers, Waf_Signature_Profile);
+  if (verdict.blocked) {
+    const is503 = code === 503;
+    const reason = verdict.outcome === "auth" ? "login_wall" : verdict.outcome === "throttled" ? (is503 ? "waf_503" : "rate_limited") : is503 ? "waf_503" : verdict.outcome === "challenge" ? "challenge_detected" : "waf_blocked";
+    return { blocked: true, waf: true, status: code || 403, reason, retryAfter: is503 || verdict.outcome === "throttled" ? retryAfter : "" };
   }
   if (text.length > 0 && text.length < 512 && /<form[^>]+(?:login|signin|verify)/i.test(text)) {
     return { blocked: true, waf: true, status: code || 403, reason: "login_wall", retryAfter: "" };
@@ -40,24 +24,16 @@ export function Detect_Weather_Waf(status, body = "", headers = {}) {
   return { blocked: false, waf: false, status: code, reason: "", retryAfter: "" };
 }
 
-function Header_Get(headers, name) {
-  if (!headers) return "";
-  if (typeof headers.get === "function") return String(headers.get(name) ?? "");
-  const target = name.toLowerCase();
-  for (const [k, v] of Object.entries(headers)) {
-    if (k.toLowerCase() === target) return Array.isArray(v) ? String(v[0] ?? "") : String(v ?? "");
-  }
-  return "";
-}
-
 export function Create_Transport(ctx = {}) {
-  const { Hermes, Morpheus = null, Hades = null } = ctx;
+  const { Hermes, Morpheus = null, Hades = null, Argus: Argus_Mod = null } = ctx;
+  const argusOf = () => Argus_Mod || Argus_Current();
   const jsonFetch = ctx.jsonFetch || Hermes_Json_Fetch;
   const textFetch = ctx.textFetch || Hermes_Text_Fetch;
 
   const Fetch_Text = async (url, opts = {}) => {
     Require_Hermes(Hermes, Hades);
-    const res = await textFetch(Hermes, url, {
+    const argus = argusOf();
+    const buildOptions = (jar, headers) => ({
       retries: 0,
       skipUAPool: false,
       timeout: opts.timeoutMs ?? 8000,
@@ -65,12 +41,28 @@ export function Create_Transport(ctx = {}) {
       stealth: opts.stealth,
       stealthAccept: opts.stealthAccept,
       profile: opts.profile,
-      cookieJar: opts.cookieJar,
-      headers: opts.headers,
+      cookieJar: jar,
+      headers,
       signal: opts.signal
     });
-    const text = await res.text();
-    const waf = Detect_Weather_Waf(res.status, text, res.headers);
+    const baseHeaders = argus?.Bind_Request ? argus.Bind_Request(url, { ...(opts.headers || {}) }) : opts.headers;
+    let res = await textFetch(Hermes, url, buildOptions(opts.cookieJar, baseHeaders));
+    let text = await res.text();
+    let waf = Detect_Weather_Waf(res.status, text, res.headers);
+    if (waf.blocked && !opts.cookieJar) {
+      const fides = argus?.Access_Fides?.(url) || null;
+      if (fides?.cookieJar?.size > 0) {
+        const retryHeaders = argus.Bind_Request(url, { ...(opts.headers || {}) });
+        const retried = await textFetch(Hermes, url, buildOptions(fides.cookieJar, retryHeaders));
+        const retryText = await retried.text();
+        const retryWaf = Detect_Weather_Waf(retried.status, retryText, retried.headers);
+        if (!retryWaf.blocked) {
+          res = retried;
+          text = retryText;
+          waf = retryWaf;
+        }
+      }
+    }
     return {
       ok: res.ok && !waf.blocked,
       status: res.status,
@@ -179,6 +171,10 @@ export function Create_Transport(ctx = {}) {
         const html = await page.evaluate(() => document.documentElement?.outerHTML || "");
         const waf = Detect_Weather_Waf(status, html, headers);
         if (waf.blocked) return { ok: false, status, html: "", waf };
+        const argus = argusOf();
+        if (argus && typeof argus.Adopt_Page === "function") {
+          await argus.Adopt_Page(page, page.url?.() || url, {}).catch(() => false);
+        }
         return { ok: true, status, html, waf };
       } finally {
         opts.signal?.removeEventListener("abort", onAbort);

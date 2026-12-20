@@ -72,15 +72,15 @@ async function callProvider(providerSpec, requestBody, Hades, Hermes, options = 
   let retryCount = 0;
 
   const magicWord = provider.decryptKey(api.key_encrypted);
-  if (magicWord === null) return { success: false, content: `模型 ${name} 的密钥没读出来`, authError: true };
-  if (!magicWord) return { success: false, content: `模型 ${name} 的配置还不全`, authError: true };
-  if (!Hermes?.request) return { success: false, content: `模型 ${name} 的网络通道还没准备好` };
+  if (magicWord === null) return { success: false, content: `模型 ${name} 的密钥没读出来`, authError: true, failureKind: "config" };
+  if (!magicWord) return { success: false, content: `模型 ${name} 的配置还不全`, authError: true, failureKind: "config" };
+  if (!Hermes?.request) return { success: false, content: `模型 ${name} 的网络通道还没准备好`, failureKind: "transport" };
 
   while (retryCount < maxRetries) {
     retryCount += 1;
     try {
       const timeoutMs = resolveTimeout();
-      if (timeoutMs <= 0) return { success: false, content: `模型 ${name} 的请求时间到了` };
+      if (timeoutMs <= 0) return { success: false, content: `模型 ${name} 的请求时间到了`, failureKind: "transport" };
       const extraHeaders = typeof provider.headers === "function" ? provider.headers(providerSpec) : provider.headers;
       const result = await Hermes.request(api.url, {
         method: "POST",
@@ -103,16 +103,20 @@ async function callProvider(providerSpec, requestBody, Hades, Hermes, options = 
           continue;
         }
         if (status === 401) {
-          return { success: false, content: `模型 ${name} 登录验证没通过`, authError: true };
+          return { success: false, content: `模型 ${name} 登录验证没通过`, authError: true, failureKind: "http" };
         }
         if (status) {
-          return { success: false, content: `模型 ${name} 请求没成功（HTTP ${status}）` };
+          return { success: false, content: `模型 ${name} 请求没成功（HTTP ${status}）`, failureKind: "http" };
         }
-        return { success: false, content: `模型 ${name} 连不上：${result?.error?.message ?? "网络请求没成功"}` };
+        return { success: false, content: `模型 ${name} 连不上：${result?.error?.message ?? "网络请求没成功"}`, failureKind: "transport" };
       }
 
       const responseData = typeof result.body === "string" ? JSON.parse(result.body) : result.body;
-      return provider.parseResponse(responseData);
+      const parsed = provider.parseResponse(responseData);
+      if (parsed && typeof parsed === "object" && parsed.success !== true && !parsed.failureKind) {
+        parsed.failureKind = parsed.providerError === true ? "provider" : "http";
+      }
+      return parsed;
     } catch (aiError) {
       const message = aiError?.message ?? String(aiError);
       const retriable =
@@ -125,10 +129,10 @@ async function callProvider(providerSpec, requestBody, Hades, Hermes, options = 
         await new Promise((resolve) => setTimeout(resolve, (api.retry_delay_ms ?? 500) * retryCount));
         continue;
       }
-      return { success: false, content: `模型 ${name} 连不上：${message}` };
+      return { success: false, content: `模型 ${name} 连不上：${message}`, failureKind: "transport" };
     }
   }
-  return { success: false, content: `模型 ${name} 重试多次还是没响应` };
+  return { success: false, content: `模型 ${name} 重试多次还是没响应`, failureKind: "transport" };
 }
 
 const Builtin_Task_Spec_Table = {
@@ -236,13 +240,21 @@ export function Agent(ctx = {}) {
     return _pool;
   }
 
-  function getMagpiePool(Hades) {
+  const Has_Image_Messages = (messages = []) =>
+    Array.isArray(messages) &&
+    messages.some(
+      (message) =>
+        Array.isArray(message?.content) &&
+        message.content.some((part) => part && (part.type === "image_url" || part.type === "input_image" || part.type === "image" || part.image_url))
+    );
+
+  function getMagpiePool(Hades, options = {}) {
     if (!Use_Model_Gateway()) return null;
     const runtime = Get_Magpie_Runtime();
     if (!runtime || typeof runtime.resolvePoolSpecs !== "function") return null;
     let specs = null;
     try {
-      specs = runtime.resolvePoolSpecs();
+      specs = runtime.resolvePoolSpecs(options.requireImage ? { requireImage: true } : undefined);
     } catch {
       return null;
     }
@@ -269,6 +281,7 @@ export function Agent(ctx = {}) {
     const maxAttempts = Math.min(pool.size(), Number.isFinite(configuredAttempts) ? Math.max(1, Math.floor(configuredAttempts)) : pool.size());
     const attemptedNames = new Set();
     let lastError = "原因还不清楚";
+    let lastFailureKind = "provider";
     let semanticFailure = null;
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -284,6 +297,7 @@ export function Agent(ctx = {}) {
       if (!result.success) {
         pool.markFailed(name);
         lastError = result.content;
+        lastFailureKind = result.providerError === true ? "provider" : result.failureKind || "provider";
         continue;
       }
 
@@ -306,8 +320,13 @@ export function Agent(ctx = {}) {
       };
     }
 
-    if (semanticFailure) return semanticFailure;
-    return { ok: false, content: lastError };
+    if (semanticFailure) return { ...semanticFailure, failureKind: "semantic" };
+    return {
+      ok: false,
+      content: lastError,
+      reason: lastFailureKind === "transport" ? "gateway_failed" : "provider_failed",
+      failureKind: lastFailureKind
+    };
   }
 
   async function invokeWithFallback(buildRequest, callOptions, Hades, inspectContent = null) {
@@ -322,16 +341,17 @@ export function Agent(ctx = {}) {
     const requested = Number(callOptions.timeoutMs ?? 10000);
     const overallMs = Math.max(500, Math.min(Number.isFinite(requested) ? requested : 10000, capMs));
     const deadlineAt = startedAt + overallMs;
-    const gatewayDeadline = startedAt + Math.min(overallMs, Math.max(300, Math.floor(overallMs * 0.55)));
     let lastOutcome = null;
     let gatewayTried = false;
-    const gateway = getMagpiePool(Hades);
+    const gateway = getMagpiePool(Hades, { requireImage: callOptions.requireImage === true });
 
     if (gateway) {
       gatewayTried = true;
+      const gatewayAttempts = Math.max(1, Math.min(gateway.pool.size(), Number(callOptions.gatewayMaxAttempts ?? 1) || 1));
+      const gatewayDeadline = callOptions.requireImage === true ? deadlineAt : startedAt + Math.min(overallMs, Math.max(300, Math.floor(overallMs * 0.55)));
       const gatewayOptions = {
         ...callOptions,
-        maxProviderAttempts: 1,
+        maxProviderAttempts: gatewayAttempts,
         timeoutMs: overallMs,
         timeoutCapMs: Math.min(capMs, overallMs),
         deadlineAt: gatewayDeadline
@@ -341,11 +361,16 @@ export function Agent(ctx = {}) {
         gateway.runtime.markSuccess?.();
         return outcome;
       }
-      gateway.runtime.markFailure?.(outcome?.reason ?? outcome?.content ?? "magpie_failed");
+      if (outcome?.reason === "gateway_failed" || ["transport", "http", "semantic"].includes(outcome?.failureKind)) {
+        gateway.runtime.markFailure?.(outcome?.reason ?? outcome?.content ?? "magpie_failed");
+      }
       lastOutcome = outcome;
     }
 
     const localPool = await getLocalPool(Hades);
+    if (callOptions.requireImage === true) {
+      return lastOutcome ?? { ok: false, reason: "no_vision_provider", content: "没有可用的视觉模型" };
+    }
     if (!localPool || localPool.size() === 0) {
       return lastOutcome ?? { ok: false, reason: "no_provider", content: "没有可用的模型" };
     }
@@ -422,12 +447,13 @@ export function Agent(ctx = {}) {
   async function executeTask(taskTypeOrSpec, payload = {}, options = {}) {
     const spec = resolveTaskSpec(taskTypeOrSpec);
     const Hades = Resolve_Hades(ctx, options.logger);
+    const skipBreaker = options.skipBreaker === true;
 
     const cacheKey = options.cacheKey ?? spec.cacheKey?.(payload, options) ?? "";
     const cached = readCache(cacheKey);
     if (cached) return { ...cached, cached: true };
 
-    if (breakerOpenUntil > Date.now()) {
+    if (!skipBreaker && breakerOpenUntil > Date.now()) {
       return { ok: false, reason: "circuit_open" };
     }
 
@@ -448,7 +474,10 @@ export function Agent(ctx = {}) {
       const callOptions = {
         timeoutMs: options.timeoutMs ?? spec.timeoutMs ?? Intent_Timeout_Default_Ms,
         timeoutCapMs: options.timeoutCapMs ?? spec.timeoutCapMs ?? Oracle_Timeout_Cap_Ms,
-        maxProviderAttempts: options.maxProviderAttempts ?? spec.maxProviderAttempts
+        maxProviderAttempts: options.maxProviderAttempts ?? spec.maxProviderAttempts,
+        gatewayMaxAttempts: options.gatewayMaxAttempts,
+        requireImage: options.requireImage === true || Has_Image_Messages(bodyOptions.messages),
+        skipBreaker
       };
 
       const Inspect_Content = (content) => {
@@ -499,6 +528,9 @@ export function Agent(ctx = {}) {
         return { ok: false, reason: "no_provider" };
       }
       if (!outcome?.ok) {
+        if (skipBreaker) {
+          return { ok: false, reason: outcome?.reason || "provider_failed", error: outcome?.content || "模型请求没有成功" };
+        }
         if (outcome.reason && outcome.reason !== "provider_failed") {
           breakerFailures = 0;
           breakerOpenUntil = 0;
@@ -515,7 +547,7 @@ export function Agent(ctx = {}) {
       breakerFailures = 0;
       breakerOpenUntil = 0;
       const finalResult = { ok: true, data: outcome.data, provider: outcome.provider };
-      const ttlMs = options.cacheTtlMs ?? spec.cacheTtlMs ?? Task_Cache_Default_TTL_Ms;
+      const ttlMs = options.cacheTTLMs ?? spec.cacheTTLMs ?? Task_Cache_Default_TTL_Ms;
       writeCache(cacheKey, finalResult, ttlMs);
       return finalResult;
     };

@@ -29,12 +29,6 @@ export const Already_Marker_List = ["您今天已经签到", "今日已签到", 
 export const Success_Marker_List = ["签到成功", "已签到"];
 export const Login_Required_Marker_List = ["请先登录", "您需要登录", "登录后"];
 export const Login_Success_Marker_List = ["欢迎您回来", "登录成功"];
-export const Rate_Limit_Marker_List = ["too many requests", "访问过于频繁", "请求过于频繁"];
-export const Risk_Control_Marker_List = ["风控"];
-export const Cloudflare_Marker_List = ["__cfrlu", "cf-challenge", "cdn-cgi/challenge-platform", "cloudflare"];
-export const Captcha_Marker_List = ["captcha", "验证码"];
-export const Waf_Block_Marker_List = ["access denied", "request blocked", "waf"];
-export const Challenge_Marker_List = ["cdn-cgi/challenge-platform", "cf-challenge", "__cf_chl", "just a moment", "checking your browser"];
 
 export function Normalize_Domain(raw = "") {
   const text = String(raw ?? "").trim();

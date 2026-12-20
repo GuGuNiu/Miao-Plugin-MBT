@@ -13,9 +13,9 @@ import { Query_Download_Eligibility, Resolve_Mediafire_Direct, Resolve_Ouo_Short
 import { Domain_Health_Tracker, Domain_Pool, Is_Same_Site_Mirror, Rotate_Domain_Execution, Swap_Origin } from "./Health.js";
 import { Aphrodite_Rule_List, Parse_Command, Require_Non_Empty_Target } from "./Rule.js";
 import { Scrape_Gallery, Search_Gallery, Search_Random_Gallery } from "./Scraper.js";
+import { Argus } from "../argus/Argus.js";
 
-const Version_Label = "v1.0";
-const Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Aphrodite.Runtime.v1");
+const Aphrodite_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Aphrodite.Runtime.v1");
 
 function Sniff_Mime(buffer, url = "") {
   if (Buffer.isBuffer(buffer) && buffer.length >= 12) {
@@ -39,7 +39,7 @@ async function Fetch_Single_Image(targetUrl, { Hermes, referer, cookieJar, userA
   try {
     const headers = userAgent ? { "User-Agent": userAgent } : {};
     const res = await Hermes.request(targetUrl, {
-      timeout: 12000,
+      timeout: 15000,
       stealth: "chrome",
       stealthAccept: "image",
       referer: referer || targetUrl,
@@ -48,6 +48,7 @@ async function Fetch_Single_Image(targetUrl, { Hermes, referer, cookieJar, userA
       profile: "browser-modern",
       buffer: true,
       retries: 0,
+      skipGate: true,
       maxBodyBytes: maxBytes
     });
     if (res?.success && res.status >= 200 && res.status < 300 && Buffer.isBuffer(res.body) && res.body.length > 0) {
@@ -56,6 +57,7 @@ async function Fetch_Single_Image(targetUrl, { Hermes, referer, cookieJar, userA
     }
     return {
       ok: false,
+      clientError: res?.status === 404 || res?.status === 410,
       rateLimited: res?.status === 403 || res?.status === 429,
       reason: res?.error?.message || `HTTP ${res?.status || 0}`
     };
@@ -64,48 +66,85 @@ async function Fetch_Single_Image(targetUrl, { Hermes, referer, cookieJar, userA
   }
 }
 
-async function Hydrate_Preview_Items(items, { Hermes, health = null, pool = null, domains = [], referer = "", cookieJar = null, userAgent = "", concurrency = 4, maxBytes = 2 * 1024 * 1024 }) {
+const Image_Cache_TTL_Ms = 10 * 60 * 1000;
+const Image_Cache_Max_Entries = 160;
+const Image_Cache_Max_Chars = 48 * 1024 * 1024;
+
+async function Fetch_Preview_Src(item, { Hermes, health = null, pool = null, mirrorPool = [], referer = "", cookieJar = null, userAgent = "", maxBytes = 2 * 1024 * 1024, imageCache = null, imageInflight = null }) {
+  const key = String(item?.url || "");
+  if (!key) return { src: "", hydrated: false };
+  if (imageCache) {
+    const hit = imageCache.get(key);
+    if (hit) {
+      if (hit.expiresAt > Date.now()) {
+        imageCache.delete(key);
+        imageCache.set(key, hit);
+        return { src: hit.src, hydrated: true };
+      }
+      imageCache.delete(key);
+    }
+  }
+  const pending = imageInflight?.get(key);
+  if (pending) return await pending;
+  const task = (async () => {
+    if (mirrorPool.length > 0 && Is_Same_Site_Mirror(key, mirrorPool)) {
+      const hit = await Rotate_Domain_Execution({
+        domains: mirrorPool,
+        preferredUrl: key,
+        health,
+        pool,
+        Hermes,
+        attempt: (mirrorDomain) =>
+          Fetch_Single_Image(Swap_Origin(key, mirrorDomain), {
+            Hermes,
+            referer: `${mirrorDomain.replace(/\/+$/, "")}/`,
+            cookieJar,
+            userAgent,
+            maxBytes
+          })
+      });
+      if (hit.ok) return { src: hit.src, hydrated: true };
+      return { src: "", hydrated: false };
+    }
+    const direct = await Fetch_Single_Image(key, { Hermes, referer, cookieJar, userAgent, maxBytes });
+    return direct.ok ? { src: direct.src, hydrated: true } : { src: "", hydrated: false };
+  })();
+  if (imageInflight) {
+    imageInflight.set(key, task);
+    task.finally(() => {
+      if (imageInflight.get(key) === task) imageInflight.delete(key);
+    }).catch(() => {});
+  }
+  const resolved = await task;
+  if (resolved.hydrated && imageCache) {
+    imageCache.set(key, { src: resolved.src, expiresAt: Date.now() + Image_Cache_TTL_Ms });
+    let totalChars = 0;
+    for (const entry of imageCache.values()) totalChars += entry.src.length;
+    while (imageCache.size > Image_Cache_Max_Entries || (totalChars > Image_Cache_Max_Chars && imageCache.size > 1)) {
+      const oldestKey = imageCache.keys().next().value;
+      const oldestEntry = imageCache.get(oldestKey);
+      totalChars -= oldestEntry?.src?.length || 0;
+      imageCache.delete(oldestKey);
+    }
+  }
+  return resolved;
+}
+
+async function Hydrate_Preview_Items(items, { Hermes, health = null, pool = null, domains = [], referer = "", cookieJar = null, userAgent = "", concurrency = 4, maxBytes = 2 * 1024 * 1024, imageCache = null, imageInflight = null }) {
   if (!Hermes || typeof Hermes.request !== "function") {
     return items.map((item) => ({ ...item, src: item.url, hydrated: false }));
   }
   const output = new Array(items.length);
   const mirrorPool = Array.isArray(domains) && domains.length > 0 ? domains : pool?.getSnapshot?.().domains || [];
+  const context = { Hermes, health, pool, mirrorPool, referer, cookieJar, userAgent, maxBytes, imageCache, imageInflight };
   let cursor = 0;
 
   const runner = async () => {
     while (cursor < items.length) {
       const idx = cursor++;
       const item = items[idx];
-      let src = "";
-      let hydrated = false;
-      if (mirrorPool.length > 0 && Is_Same_Site_Mirror(item.url, mirrorPool)) {
-        const hit = await Rotate_Domain_Execution({
-          domains: mirrorPool,
-          preferredUrl: item.url,
-          health,
-          pool,
-          Hermes,
-          attempt: (mirrorDomain) =>
-            Fetch_Single_Image(Swap_Origin(item.url, mirrorDomain), {
-              Hermes,
-              referer: `${mirrorDomain.replace(/\/+$/, "")}/`,
-              cookieJar,
-              userAgent,
-              maxBytes
-            })
-        });
-        if (hit.ok) {
-          src = hit.src;
-          hydrated = true;
-        }
-      } else {
-        const direct = await Fetch_Single_Image(item.url, { Hermes, referer, cookieJar, userAgent, maxBytes });
-        if (direct.ok) {
-          src = direct.src;
-          hydrated = true;
-        }
-      }
-      output[idx] = { ...item, src, hydrated };
+      const fetched = await Fetch_Preview_Src(item, context);
+      output[idx] = { ...item, src: fetched.src, hydrated: fetched.hydrated };
     }
   };
 
@@ -126,14 +165,15 @@ export function Aphrodite(ctx = {}) {
     DocHub
   } = ctx;
   const Hades = Resolve_Hades(ctx, ctx?.Hades || console);
+  const Host_Version = String(MiaoPluginMBT?.Version ?? "");
   const config = Resolve_Aphrodite_Config(MiaoPluginMBT?.MBTConfig);
   const health = Domain_Health_Tracker();
   const pool = Domain_Pool({ config });
-  const session = {
-    cookieJar: typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null,
-    userAgent: ""
-  };
+  const argus = ctx.Argus || Argus({ Hermes, Morpheus, Hades, opsPath: ctx.opsPath || MiaoPluginMBT?.Paths?.OpsPath, yzPath: ctx.yzPath || MiaoPluginMBT?.Paths?.YzPath });
+  const fides = argus.Access_Fides(config.baseUrl || "");
   const cache = new Map();
+  const imageCache = new Map();
+  const imageInflight = new Map();
   const lock = typeof Metis === "function" ? new Metis("Aphrodite", Hades) : null;
 
   let active = false;
@@ -151,7 +191,11 @@ export function Aphrodite(ctx = {}) {
   const start = async () => {
     active = true;
     if (typeof Hestia?.register === "function" && !reaperToken) {
-      reaperToken = Hestia.register("Aphrodite", "AphroditeCache", cache, () => cache.clear());
+      reaperToken = Hestia.register("Aphrodite", "AphroditeCache", cache, () => {
+        cache.clear();
+        imageCache.clear();
+        imageInflight.clear();
+      });
     }
     return true;
   };
@@ -159,6 +203,8 @@ export function Aphrodite(ctx = {}) {
   const stop = async () => {
     active = false;
     cache.clear();
+    imageCache.clear();
+    imageInflight.clear();
     return true;
   };
 
@@ -170,8 +216,8 @@ export function Aphrodite(ctx = {}) {
       } catch {}
     }
     reaperToken = null;
-    if (globalThis[Runtime_Symbol] === AphroditeSource) {
-      delete globalThis[Runtime_Symbol];
+    if (globalThis[Aphrodite_Runtime_Symbol] === AphroditeSource) {
+      delete globalThis[Aphrodite_Runtime_Symbol];
     }
     return true;
   };
@@ -221,20 +267,31 @@ export function Aphrodite(ctx = {}) {
       url: img.url,
       format: Image_Format_Tag(img.url)
     }));
-    const gallerySession = gallery?.session && typeof gallery.session === "object" ? gallery.session : session;
-    const activeJar = gallerySession?.cookieJar || session.cookieJar || (typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null);
-    const activeUa = gallerySession?.userAgent || session.userAgent || "";
+    const galleryFides = gallery?.fides && typeof gallery.fides === "object" ? gallery.fides : fides;
+    const activeJar = galleryFides?.cookieJar || fides.cookieJar || (typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null);
+    const activeUa = galleryFides?.userAgent || fides.userAgent || "";
     const mirrorDomains = pool ? await pool.Get_Domains(Hermes) : [];
-    const hydratedSlice = hydrate
-      ? await Hydrate_Preview_Items(slice, { Hermes, health, pool, domains: mirrorDomains, referer: gallery?.canonicalUrl || gallery?.usedDomain, cookieJar: activeJar, userAgent: activeUa })
-      : slice.map((item) => ({ ...item, src: item.url, hydrated: false }));
-
-    const coverResult = hydrate && coverUrl
-      ? await Hydrate_Preview_Items([{ url: coverUrl }], { Hermes, health, pool, domains: mirrorDomains, referer: gallery?.canonicalUrl, cookieJar: activeJar, userAgent: activeUa, concurrency: 1 })
-      : [{ src: coverUrl }];
+    const hydrateConcurrency = Math.max(1, Number(config.Hydrate_Concurrency) || 6);
+    const hydrateContext = { Hermes, health, pool, domains: mirrorDomains, referer: gallery?.canonicalUrl || gallery?.usedDomain, cookieJar: activeJar, userAgent: activeUa, imageCache, imageInflight };
+    let hydratedSlice;
+    let coverResult;
+    if (hydrate) {
+      const coverIsInSlice = Boolean(coverUrl) && slice.some((item) => item.url === coverUrl);
+      const targets = coverUrl && !coverIsInSlice ? [{ url: coverUrl }, ...slice] : slice;
+      const hydratedAll = await Hydrate_Preview_Items(targets, { ...hydrateContext, concurrency: hydrateConcurrency });
+      if (coverUrl && !coverIsInSlice) {
+        coverResult = [hydratedAll[0]];
+        hydratedSlice = hydratedAll.slice(1);
+      } else {
+        coverResult = coverUrl ? [{ src: (hydratedAll.find((item) => item.url === coverUrl) || {}).src || coverUrl }] : [{ src: coverUrl }];
+        hydratedSlice = hydratedAll;
+      }
+    } else {
+      hydratedSlice = slice.map((item) => ({ ...item, src: item.url, hydrated: false }));
+      coverResult = [{ src: coverUrl }];
+    }
 
     return {
-      version: Version_Label,
       width: 1044,
       articleId: gallery?.articleId || "",
       title: gallery?.title || "未命名图集",
@@ -295,8 +352,9 @@ export function Aphrodite(ctx = {}) {
         pool,
         health,
         config,
-        session,
-        Hades
+        fides,
+        Hades,
+        argus
       });
       if (outcome.ok) {
         cache.set(cacheKey, { at: Date.now(), value: outcome });
@@ -321,8 +379,9 @@ export function Aphrodite(ctx = {}) {
       pool,
       health,
       config,
-      session,
-      Hades
+      fides,
+      Hades,
+      argus
     });
   };
 
@@ -333,8 +392,9 @@ export function Aphrodite(ctx = {}) {
       pool,
       health,
       config,
-      session,
-      Hades
+      fides,
+      Hades,
+      argus
     });
   };
 
@@ -431,8 +491,8 @@ export function Aphrodite(ctx = {}) {
       }
       const g = outcome.result;
       const archive = g.archive || {};
-      const activeJar = g.session?.cookieJar || session.cookieJar;
-      const activeUa = g.session?.userAgent || session.userAgent || "";
+      const activeJar = g.fides?.cookieJar || fides.cookieJar;
+      const activeUa = g.fides?.userAgent || fides.userAgent || "";
       if (archive.pageId && !archive.downloadUrl && !archive.ouoUrl) {
         const eligibility = await Query_Download_Eligibility({
           Hermes,
@@ -490,7 +550,6 @@ export function Aphrodite(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』图站鉴赏",
-        dsc: "『咕咕牛』图集浏览与可视化",
         event: "message",
         priority: 48,
         rule: Aphrodite_Rule_List
@@ -498,7 +557,7 @@ export function Aphrodite(ctx = {}) {
     }
 
     async Route(e) {
-      const runtime = globalThis[Runtime_Symbol];
+      const runtime = globalThis[Aphrodite_Runtime_Symbol];
       if (!runtime || typeof runtime.Dispatch !== "function") {
         if (typeof Pheme?.quote === "function") await Pheme.quote(e, "图站鉴赏还没准备好，稍后再试。");
         return true;
@@ -539,10 +598,10 @@ export function Aphrodite(ctx = {}) {
     config,
     PluginClass: Controller,
     rules: Aphrodite_Rule_List,
-    version: Version_Label
+    version: Host_Version
   };
 
-  globalThis[Runtime_Symbol] = AphroditeSource;
+  globalThis[Aphrodite_Runtime_Symbol] = AphroditeSource;
   return AphroditeSource;
 }
 

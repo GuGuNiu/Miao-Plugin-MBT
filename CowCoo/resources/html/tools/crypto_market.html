@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 数字加密货币行情</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2'),
+                 url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        :root {
+            --bg-container: #fcfdff;
+            --card-border: #e2e8f5;
+            --card-lip: #e3ebfa;
+            --card-inner: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --text-muted: #94a3b8;
+            --brand-blue: #1e3a8a;
+            --sky-line: #dbe6fb;
+            --dir-up: #e11d48;
+            --dir-down: #047857;
+            --dir-flat: #64748b;
+            --gold-accent: #b45309;
+            --gold-surface: #fef6db;
+            --gold-border: #f3c862;
+            --shell-stripe-a: #dde5f6;
+            --shell-stripe-b: #eef2fc;
+            --shell-border: #c5d5ef;
+            --shell-lip: #dbe4f3;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        h1,
+        h2,
+        p,
+        span,
+        small,
+        b,
+        i {
+            margin: 0;
+            font-style: normal;
+        }
+
+        body {
+            margin: 0 auto;
+            padding: 14px;
+            width: 760px;
+            overflow-x: hidden;
+            color: var(--text-primary);
+            font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+            background: transparent !important;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .main-wrapper {
+            position: relative;
+            padding: 5px;
+            border: 2.5px solid var(--shell-border);
+            border-radius: 32px;
+            background: repeating-linear-gradient(-45deg, var(--shell-stripe-a) 0 8px, var(--shell-stripe-b) 8px 16px);
+            box-shadow: 0 8px 0 var(--shell-lip), inset 0 1px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            border: 2px solid #ffffff;
+            border-radius: 26px;
+            background-color: var(--bg-container);
+            background-image: url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23cbd5f5' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%2393c5fd' opacity='0.4'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23bfdbfe' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23bfdbfe' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23fde68a' opacity='0.4'/%3E%3C/svg%3E");
+            background-size: 140px 140px;
+            box-shadow: inset 0 0 0 1.5px #e8eef9;
+            overflow: hidden;
+        }
+
+        .header-band {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 20px 20px;
+            background: linear-gradient(180deg, #e6f0ff 0%, #f3f8ff 58%, #fbfdff 100%);
+            border-bottom: 1.5px solid #e4ecfa;
+            overflow: hidden;
+        }
+
+        .header-bg-scene {
+            position: absolute;
+            inset: 0;
+            opacity: 0.75;
+            pointer-events: none;
+        }
+
+        .header-wave {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: -1px;
+            height: 16px;
+            pointer-events: none;
+        }
+
+        .header-identity {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .market-crest {
+            position: relative;
+            width: 54px;
+            height: 54px;
+            flex-shrink: 0;
+            border-radius: 16px;
+            border: 2px solid #dbe6fb;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 4px 0 #dbe6fb, inset 0 2px 0 #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .market-crest svg {
+            width: 40px;
+            height: 40px;
+            display: block;
+        }
+
+        .identity-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .identity-title-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .identity-title {
+            font-size: 25px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            line-height: 1.12;
+            color: var(--brand-blue);
+            text-shadow: 0 2px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .identity-kicker {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .market-code-badge {
+            display: inline-flex;
+            align-items: center;
+            height: 20px;
+            padding: 2px 8px 0 8px;
+            border-radius: 5px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            line-height: 1;
+            color: var(--gold-accent);
+            background: var(--gold-surface);
+            border: 1.5px solid var(--gold-border);
+            white-space: nowrap;
+        }
+
+        .board-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 20px;
+            padding: 0 8px;
+            border-radius: 5px;
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--text-secondary);
+            background: #ffffff;
+            border: 1.5px solid #e2e8f5;
+            white-space: nowrap;
+        }
+
+        .phase-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 20px;
+            padding: 0 9px 0 8px;
+            border-radius: 5px;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f5;
+        }
+
+        .phase-beacon {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--dir-flat);
+            flex-shrink: 0;
+        }
+
+        .phase-pill.live .phase-beacon {
+            background: #10b981;
+            box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.2);
+        }
+
+        .phase-pill.warn .phase-beacon {
+            background: #f59e0b;
+            box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.2);
+        }
+
+        .phase-pill.wait .phase-beacon {
+            background: #60a5fa;
+            box-shadow: 0 0 0 2.5px rgba(96, 165, 250, 0.2);
+        }
+
+        .phase-pill.error .phase-beacon {
+            background: #ef4444;
+            box-shadow: 0 0 0 2.5px rgba(239, 68, 68, 0.2);
+        }
+
+        .phase-text {
+            font-size: 10.5px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .identity-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            line-height: 1.2;
+        }
+
+        .meta-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .meta-zone-tag {
+            font-size: 10px;
+            font-weight: 700;
+            color: #1d4ed8;
+            padding: 1.5px 6px;
+            border-radius: 4px;
+            background: #eff6ff;
+            border: 1px solid #cfe0fb;
+            line-height: 1.2;
+        }
+
+        .meta-clock-num {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            color: var(--text-primary);
+        }
+
+        .meta-pipe {
+            width: 1px;
+            height: 10px;
+            background: #d5dfef;
+            flex-shrink: 0;
+        }
+
+        .hero-index-card {
+            position: relative;
+            z-index: 2;
+            flex-shrink: 0;
+            min-width: 236px;
+            padding: 10px 14px 11px;
+            border-radius: 14px;
+            border: 2px solid #dbe6fb;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 4px 0 #dbe6fb, inset 0 2px 0 #ffffff;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hero-index-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .hero-index-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--text-primary);
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .hero-index-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 2px;
+            background: var(--dir-flat);
+            flex-shrink: 0;
+        }
+
+        .hero-index-dot.up {
+            background: var(--dir-up);
+        }
+
+        .hero-index-dot.down {
+            background: var(--dir-down);
+        }
+
+        .hero-index-code {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: var(--text-secondary);
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #f5f8ff;
+            border: 1px solid #e2e8f5;
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .hero-index-body {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .hero-index-price {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 23px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            color: var(--dir-flat);
+            white-space: nowrap;
+        }
+
+        .hero-index-price.up {
+            color: var(--dir-up);
+        }
+
+        .hero-index-price.down {
+            color: var(--dir-down);
+        }
+
+        .hero-index-delta {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            margin-left: auto;
+        }
+
+        .hero-chg-sub {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--dir-flat);
+            white-space: nowrap;
+        }
+
+        .hero-chg-sub.up {
+            color: var(--dir-up);
+        }
+
+        .hero-chg-sub.down {
+            color: var(--dir-down);
+        }
+
+        .hero-pct-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+            line-height: 1.1;
+            color: var(--dir-flat);
+            background: #f1f5fb;
+            border: 1.5px solid #dbe4f0;
+            white-space: nowrap;
+        }
+
+        .hero-pct-pill.up {
+            color: var(--dir-up);
+            background: #fff1f2;
+            border-color: #fecdd3;
+        }
+
+        .hero-pct-pill.down {
+            color: var(--dir-down);
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+        }
+
+        .stat-arrow {
+            width: 9px;
+            height: 9px;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+
+        .stat-arrow.up {
+            color: var(--dir-up);
+        }
+
+        .stat-arrow.down {
+            color: var(--dir-down);
+        }
+
+        .panel-body {
+            position: relative;
+            z-index: 2;
+            padding: 14px 20px 16px;
+        }
+
+        .delay-strip {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            padding: 7px 12px;
+            border: 1.5px solid #fcd34d;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #fffdf5 0%, #fef9e7 100%);
+            box-shadow: 0 3px 0 #fde68a, inset 0 2px 0 #ffffff;
+        }
+
+        .delay-strip.error {
+            border-color: #fca5a5;
+            background: linear-gradient(180deg, #fff8f8 0%, #fff1f2 100%);
+            box-shadow: 0 3px 0 #fecaca, inset 0 2px 0 #ffffff;
+        }
+
+        .delay-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--gold-accent);
+            background: #ffffff;
+            border: 1.5px solid #f3c862;
+            border-radius: 999px;
+        }
+
+        .delay-chip::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #f59e0b;
+        }
+
+        .delay-strip.error .delay-chip {
+            color: #e11d48;
+            border-color: #fda4af;
+        }
+
+        .delay-strip.error .delay-chip::before {
+            background: #ef4444;
+        }
+
+        .delay-text {
+            flex: 1 1 auto;
+            min-width: 0;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-align: right;
+        }
+
+        .telemetry-deck {
+            margin-bottom: 12px;
+            border-radius: 16px;
+            border: 2px solid var(--card-border);
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 4px 0 var(--card-lip), inset 0 2px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 0.95fr 0.95fr 0.85fr 1.35fr;
+        }
+
+        .stat-cell {
+            padding: 10px 14px 9px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            min-width: 0;
+            border-left: 1px solid #e8eef9;
+        }
+
+        .stat-cell:first-child {
+            border-left: 0;
+        }
+
+        .stat-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .stat-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        .stat-sub {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .stat-beacon {
+            width: 5px;
+            height: 5px;
+            flex-shrink: 0;
+            border-radius: 1px;
+            background: var(--text-muted);
+        }
+
+        .stat-beacon.up {
+            background: var(--dir-up);
+        }
+
+        .stat-beacon.down {
+            background: var(--dir-down);
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: 0.3px;
+            color: var(--text-primary);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            line-height: 1;
+        }
+
+        .turnover-cell .stat-value {
+            font-size: 16px;
+        }
+
+        .stat-value.up {
+            color: var(--dir-up);
+        }
+
+        .stat-value.down {
+            color: var(--dir-down);
+        }
+
+        .stat-value.flat {
+            color: var(--dir-flat);
+        }
+
+        .breadth-strip {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 7px 14px 8px;
+            background: rgba(239, 246, 255, 0.72);
+            border-top: 1px solid #e8eef9;
+        }
+
+        .breadth-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .breadth-side {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .breadth-side.up {
+            color: var(--dir-up);
+        }
+
+        .breadth-side.down {
+            color: var(--dir-down);
+        }
+
+        .breadth-track {
+            flex: 1;
+            min-width: 0;
+            height: 6px;
+            border-radius: 99px;
+            background: #e2e8f5;
+            overflow: hidden;
+            display: flex;
+            gap: 1px;
+        }
+
+        .breadth-seg {
+            height: 100%;
+        }
+
+        .breadth-seg.up {
+            background: var(--dir-up);
+        }
+
+        .breadth-seg.flat {
+            background: #94a3b8;
+        }
+
+        .breadth-seg.down {
+            background: var(--dir-down);
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding-bottom: 8px;
+        }
+
+        .category-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .category-note {
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+            color: var(--text-secondary);
+            padding: 3px 8px;
+            border-radius: 5px;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f5;
+            white-space: nowrap;
+        }
+
+        .category-line {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-left: 6px;
+            min-width: 24px;
+        }
+
+        .category-line::before {
+            content: '';
+            flex: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #dbe4f3 0, #dbe4f3 6px, transparent 6px, transparent 12px);
+        }
+
+        .category-line::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 900;
+            line-height: 1;
+            color: var(--text-muted);
+        }
+
+        .market-stage-wrap {
+            position: relative;
+        }
+
+        .market-stage {
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #ffffff;
+            box-shadow: inset 0 0 0 1.5px #e2e8f5, 0 4px 0 var(--card-lip);
+        }
+
+        .stage-topline {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            z-index: 4;
+            pointer-events: none;
+            background: linear-gradient(90deg, #f3c862 0%, #7eb3f7 40%, rgba(126, 179, 247, 0) 85%);
+        }
+
+        .coin-tile {
+            position: absolute;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            overflow: hidden;
+            text-align: center;
+            padding: 0 2px;
+            font-weight: 700;
+            line-height: 1.12;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+        }
+
+        .coin-label {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+        }
+
+        .coin-label:empty {
+            display: none;
+        }
+
+        .coin-sub {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+            font-weight: 600;
+            opacity: 0.82;
+        }
+
+        .coin-sub:empty {
+            display: none;
+        }
+
+        .coin-pct {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.82em;
+            font-weight: 700;
+            opacity: 0.92;
+            display: block;
+            max-width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .coin-pct:empty {
+            display: none;
+        }
+
+        .legend-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 0 14px;
+        }
+
+        .legend-title {
+            flex-shrink: 0;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            line-height: 1;
+            color: var(--text-secondary);
+        }
+
+        .legend-ramp {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .legend-bar {
+            height: 10px;
+            border-radius: 5px;
+            border: 1.5px solid #e2e8f5;
+            box-shadow: 0 2px 0 var(--card-lip), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .legend-ticks {
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--text-muted);
+        }
+
+        .list-card {
+            border: 2px solid var(--card-border);
+            border-radius: 16px;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 4px 0 var(--card-lip), inset 0 2px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .list-head {
+            display: grid;
+            grid-template-columns: 44px 1.4fr 1.1fr 0.9fr 1fr 1fr;
+            gap: 6px;
+            padding: 9px 14px;
+            border-bottom: 1.5px solid #e8eef9;
+            background: rgba(239, 246, 255, 0.7);
+            font-size: 10px;
+            font-weight: 800;
+            color: var(--text-muted);
+            letter-spacing: 0.4px;
+        }
+
+        .list-row {
+            display: grid;
+            grid-template-columns: 44px 1.4fr 1.1fr 0.9fr 1fr 1fr;
+            gap: 6px;
+            align-items: center;
+            padding: 9px 14px;
+            border-bottom: 1px dashed #e8eef9;
+        }
+
+        .list-row:last-child {
+            border-bottom: none;
+        }
+
+        .cell {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .cell.rank {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+
+        .cell.symbol {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            line-height: 1.25;
+        }
+
+        .cell.symbol b {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: var(--text-primary);
+        }
+
+        .cell.symbol small {
+            font-size: 9.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .cell.price {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .cell.pct {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+        }
+
+        .cell.pct.up {
+            color: var(--dir-up);
+        }
+
+        .cell.pct.down {
+            color: var(--dir-down);
+        }
+
+        .cell.pct.flat {
+            color: var(--dir-flat);
+        }
+
+        .cell.dim {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .detail-card {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 10px;
+        }
+
+        .detail-main {
+            position: relative;
+            padding: 14px 16px;
+            border: 2px solid var(--card-border);
+            border-radius: 16px;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 4px 0 var(--card-lip), inset 0 2px 0 #ffffff;
+        }
+
+        .detail-symbol {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .detail-symbol b {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--text-primary);
+        }
+
+        .detail-symbol span {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .detail-price {
+            margin-top: 6px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 26px;
+            font-weight: 900;
+            line-height: 1.15;
+            color: var(--text-primary);
+        }
+
+        .detail-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            background: #ffffff;
+            border: 1.5px solid #e2e8f5;
+            box-shadow: 0 2px 0 #eef2fc;
+        }
+
+        .detail-change.up {
+            color: var(--dir-up);
+        }
+
+        .detail-change.down {
+            color: var(--dir-down);
+        }
+
+        .detail-change.flat {
+            color: var(--dir-flat);
+        }
+
+        .detail-range {
+            margin-top: 14px;
+            padding-top: 11px;
+            border-top: 1.5px dashed #e2e8f5;
+        }
+
+        .range-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .range-head b {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--text-secondary);
+        }
+
+        .range-track {
+            position: relative;
+            height: 8px;
+            margin-top: 6px;
+            border-radius: 99px;
+            background: #e2e8f5;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+        }
+
+        .range-fill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            border-radius: 99px;
+            background: linear-gradient(90deg, #bfdbfe 0%, #7eb3f7 100%);
+        }
+
+        .range-dot {
+            position: absolute;
+            top: 50%;
+            width: 10px;
+            height: 10px;
+            margin: -5px 0 0 -5px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #1e3a8a;
+            box-shadow: 0 2px 0 #cbe0fa;
+        }
+
+        .range-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 6px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .detail-item {
+            padding: 8px 11px;
+            border: 1.5px solid #e2e8f5;
+            border-radius: 12px;
+            background: #ffffff;
+            box-shadow: 0 2px 0 #eef2fc;
+        }
+
+        .detail-item span {
+            display: block;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .detail-item b {
+            display: block;
+            margin-top: 1px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .state-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 30px 20px;
+            border: 2px dashed #cbd5f5;
+            border-radius: 18px;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            text-align: center;
+        }
+
+        .state-card.error {
+            border-color: #fca5a5;
+            background: linear-gradient(180deg, #fff8f8 0%, #fff1f2 100%);
+        }
+
+        .state-card.warn {
+            border-color: #fcd34d;
+            background: linear-gradient(180deg, #fffdf5 0%, #fef9e7 100%);
+        }
+
+        .state-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 46px;
+            height: 46px;
+            border-radius: 16px;
+            background: #eff6ff;
+            border: 2px solid #bfdbfe;
+            box-shadow: 0 3px 0 #dbeafe;
+            color: #1d4ed8;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 18px;
+            font-weight: 900;
+        }
+
+        .state-card.error .state-icon {
+            background: #fff1f2;
+            border-color: #fecaca;
+            box-shadow: 0 3px 0 #fecaca;
+            color: #e11d48;
+        }
+
+        .state-card.warn .state-icon {
+            background: #fef9e7;
+            border-color: #fde68a;
+            box-shadow: 0 3px 0 #fde68a;
+            color: var(--gold-accent);
+        }
+
+        .state-title {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--text-primary);
+        }
+
+        .state-message {
+            max-width: 460px;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .state-code {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            background: #ffffff;
+            border: 1.5px solid #e2e8f5;
+            border-radius: 999px;
+        }
+
+        .meta-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            margin-top: 14px;
+            padding-top: 11px;
+            border-top: 1.5px dashed #e2e8f5;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .meta-left {
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .meta-left b {
+            color: var(--text-secondary);
+            font-weight: 700;
+        }
+
+        .meta-sep {
+            margin: 0 6px;
+            opacity: 0.5;
+        }
+
+        .meta-right {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-secondary);
+        }
+
+        .meta-right svg {
+            width: 15px;
+            height: 15px;
+            display: block;
+        }
+    </style>
+</head>
+
+<body style="width: {{ width }}px; {{ RenderMatrix }}">
+    <div class="main-wrapper">
+        <div class="container">
+
+            <div class="header-band">
+                <svg class="header-bg-scene" viewBox="0 0 760 120" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M-20 96 Q90 62 190 88 T400 80 T620 92 T800 76 L800 120 L-20 120 Z" fill="#ffffff" opacity="0.6" />
+                    <path d="M40 30h16M48 22v16" stroke="#bfd6fb" stroke-width="1.4" stroke-linecap="round" opacity="0.7" />
+                    <path d="M352 18h12M358 12v12" stroke="#bfd6fb" stroke-width="1.3" stroke-linecap="round" opacity="0.6" />
+                    <circle cx="222" cy="26" r="1.8" fill="#f3c862" opacity="0.7" />
+                    <circle cx="520" cy="40" r="1.6" fill="#93c5fd" opacity="0.7" />
+                    <circle cx="128" cy="52" r="1.4" fill="#93c5fd" opacity="0.6" />
+                    <path d="M604 24l5-8M609 24l5-8" stroke="#cfe0fb" stroke-width="1.3" stroke-linecap="round" opacity="0.7" />
+                </svg>
+                <svg class="header-wave" viewBox="0 0 760 16" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M0 10 Q95 0 190 9 T380 9 T570 9 T760 8 L760 16 L0 16 Z" fill="#fcfdff" />
+                    <path d="M0 10 Q95 0 190 9 T380 9 T570 9 T760 8" stroke="#cfe0fb" stroke-width="1.2" stroke-dasharray="4 3" stroke-linecap="round" />
+                </svg>
+                <div class="header-identity">
+                    <div class="market-crest">
+                        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="24" cy="24" r="18" fill="#dbeafe" opacity="0.55" />
+                            <path d="M12 13h5M14.5 10.5v5" stroke="#7eb3f7" stroke-width="1.5" stroke-linecap="round" />
+                            <path d="M36 12h4M38 10v4" stroke="#f3c862" stroke-width="1.5" stroke-linecap="round" />
+                            <rect x="9" y="26" width="4" height="9" rx="1.2" fill="#bfdbfe" stroke="#1e3a8a" stroke-width="1.6" />
+                            <path d="M11 23v3M11 35v2.5" stroke="#1e3a8a" stroke-width="1.5" stroke-linecap="round" />
+                            <rect x="35" y="20" width="4" height="15" rx="1.2" fill="#a7f3d0" stroke="#065f46" stroke-width="1.6" />
+                            <path d="M37 17v3M37 35v2.5" stroke="#065f46" stroke-width="1.5" stroke-linecap="round" />
+                            <circle cx="24" cy="25" r="11" fill="#fde68a" stroke="#78350f" stroke-width="2" />
+                            <circle cx="24" cy="25" r="7.6" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="2 2" />
+                            <path d="M25.4 18.6L20.6 25.4H24L22.6 31.4L27.4 24.6H24L25.4 18.6Z" fill="#ffffff" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round" />
+                            <path d="M16.5 19.5A10 10 0 0 1 23 15.2" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        </svg>
+                    </div>
+                    <div class="identity-copy">
+                        <div class="identity-title-row">
+                            <h1 class="identity-title">咕咕牛 · 数字加密货币</h1>
+                            <div class="identity-kicker">
+                                <span class="market-code-badge">CRYPTO</span>
+                                <span class="board-pill">{{ if mode === 'watch' }}自选{{ else if mode === 'detail' }}单币{{ else }}全币种{{ /if }}</span>
+                                <div class="phase-pill {{ phaseClass }}">
+                                    <span class="phase-beacon"></span>
+                                    <span class="phase-text">{{ phaseText }}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="identity-meta">
+                            <span class="meta-chip">
+                                <span class="meta-zone-tag">北京时间</span>
+                                <span class="meta-clock-num">{{ updatedText }}</span>
+                            </span>
+                            <span class="meta-pipe"></span>
+                            <span class="meta-chip">计价 USDT</span>
+                        </div>
+                    </div>
+                </div>
+                {{ if hero && mode !== 'detail' }}
+                <div class="hero-index-card">
+                    <div class="hero-index-head">
+                        <span class="hero-index-title">
+                            <i class="hero-index-dot {{ hero.direction }}"></i>
+                            {{ hero.name }} {{ hero.symbol }}
+                        </span>
+                        <span class="hero-index-code">{{ hero.rankText || 'CORE' }}</span>
+                    </div>
+                    <div class="hero-index-body">
+                        <span class="hero-index-price {{ hero.direction }}">{{ hero.priceText }}</span>
+                        <div class="hero-index-delta">
+                            <span class="hero-chg-sub {{ hero.direction }}">{{ hero.chgText }}</span>
+                            <span class="hero-pct-pill {{ hero.direction }}">
+                                {{ hero.pctText }}
+                                {{ if hero.direction === 'up' }}
+                                <svg class="stat-arrow up" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 1.5L9.5 8H0.5L5 1.5Z" /></svg>
+                                {{ else if hero.direction === 'down' }}
+                                <svg class="stat-arrow down" viewBox="0 0 10 10" aria-hidden="true" fill="currentColor"><path d="M5 8.5L0.5 2H9.5L5 8.5Z" /></svg>
+                                {{ /if }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                {{ /if }}
+            </div>
+
+            <div class="panel-body">
+                {{ if delayText || stateHint }}
+                <div class="delay-strip {{ state === 'error' || state === 'empty' ? 'error' : '' }}">
+                    <span class="delay-chip">{{ stateTitle || '降级展示' }}</span>
+                    {{ if delayText }}
+                    <span class="delay-chip">{{ delayText }}</span>
+                    {{ /if }}
+                    {{ if stateHint }}
+                    <span class="delay-chip">{{ stateHint }}</span>
+                    {{ /if }}
+                    <span class="delay-text">{{ disclaimer }}</span>
+                </div>
+                {{ /if }}
+
+                {{ if stateCard }}
+                <div class="state-card {{ state === 'empty' ? 'warn' : state === 'error' ? 'error' : '' }}">
+                    <span class="state-icon">{{ state === 'loading' ? '...' : state === 'empty' ? '0' : '!' }}</span>
+                    <span class="state-title">{{ stateTitle }}</span>
+                    <span class="state-message">{{ stateMessage }}</span>
+                    {{ if stateCode }}
+                    <span class="state-code">CODE // {{ stateCode }}</span>
+                    {{ /if }}
+                </div>
+                {{ else if mode === 'detail' && detail }}
+                <div class="detail-card">
+                    <div class="detail-main">
+                        <div class="detail-symbol">
+                            <b>{{ detail.symbol }}</b>
+                            <span>{{ detail.name }}</span>
+                        </div>
+                        <div class="detail-price">{{ detail.priceText }}</div>
+                        <div class="detail-change {{ detail.direction }}">{{ detail.pctText }} · {{ detail.chgText }}</div>
+                        {{ if detail.range && detail.range.isReady }}
+                        <div class="detail-range">
+                            <div class="range-head">
+                                <span>24h 区间</span>
+                                <b>{{ detail.range.posPct }}%</b>
+                            </div>
+                            <div class="range-track">
+                                <span class="range-fill" style="width: {{ detail.range.posPct }}%;"></span>
+                                <i class="range-dot" style="left: {{ detail.range.posPct }}%;"></i>
+                            </div>
+                            <div class="range-foot">
+                                <span>低 {{ detail.lowText }}</span>
+                                <span>高 {{ detail.highText }}</span>
+                            </div>
+                        </div>
+                        {{ /if }}
+                    </div>
+                    <div class="detail-grid">
+                        <div class="detail-item"><span>24h 最高</span><b>{{ detail.highText }}</b></div>
+                        <div class="detail-item"><span>24h 最低</span><b>{{ detail.lowText }}</b></div>
+                        <div class="detail-item"><span>24h 开盘</span><b>{{ detail.openText }}</b></div>
+                        <div class="detail-item"><span>24h 成交额</span><b>{{ detail.amountText }}</b></div>
+                        <div class="detail-item"><span>24h 成交量</span><b>{{ detail.volumeText }}</b></div>
+                        <div class="detail-item"><span>市值</span><b>{{ detail.marketCapText }}</b></div>
+                        <div class="detail-item"><span>流通量</span><b>{{ detail.circulatingText }}</b></div>
+                        <div class="detail-item"><span>时间</span><b>{{ detail.timeText }}</b></div>
+                    </div>
+                </div>
+                {{ else }}
+                <div class="telemetry-deck">
+                    <div class="stat-grid">
+                        <div class="stat-cell">
+                            <div class="stat-meta">
+                                <span class="stat-label"><i class="stat-beacon up"></i>上涨币种</span>
+                                <span class="stat-sub">占比 {{ gauge.up }}%</span>
+                            </div>
+                            <span class="stat-value up">{{ stat.up }}</span>
+                        </div>
+                        <div class="stat-cell">
+                            <div class="stat-meta">
+                                <span class="stat-label"><i class="stat-beacon down"></i>下跌币种</span>
+                                <span class="stat-sub">占比 {{ gauge.down }}%</span>
+                            </div>
+                            <span class="stat-value down">{{ stat.down }}</span>
+                        </div>
+                        <div class="stat-cell">
+                            <div class="stat-meta">
+                                <span class="stat-label"><i class="stat-beacon"></i>平盘币种</span>
+                                <span class="stat-sub">占比 {{ gauge.flat }}%</span>
+                            </div>
+                            <span class="stat-value flat">{{ stat.flat }}</span>
+                        </div>
+                        <div class="stat-cell turnover-cell">
+                            <div class="stat-meta">
+                                <span class="stat-label"><i class="stat-beacon"></i>总市值</span>
+                                <span class="stat-sub">成交额 {{ stat.amountText }}</span>
+                            </div>
+                            <span class="stat-value">{{ stat.marketCapText }}</span>
+                        </div>
+                    </div>
+                    <div class="breadth-strip">
+                        <span class="breadth-title">市场广度</span>
+                        <span class="breadth-side up">涨 {{ gauge.up }}%</span>
+                        <div class="breadth-track">
+                            <span class="breadth-seg up" style="width: {{ gauge.up }}%;"></span>
+                            <span class="breadth-seg flat" style="width: {{ gauge.flat }}%;"></span>
+                            <span class="breadth-seg down" style="width: {{ gauge.down }}%;"></span>
+                        </div>
+                        <span class="breadth-side down">跌 {{ gauge.down }}%</span>
+                    </div>
+                </div>
+
+                {{ if heat }}
+                <div class="section-head">
+                    <span class="category-title">币种热力图</span>
+                    <span class="category-note">权重: {{ heat.sizeByLabel }}</span>
+                    {{ if heat.tailCount }}
+                    <span class="category-note">其余 {{ heat.tailCount }} 个合并</span>
+                    {{ /if }}
+                    <span class="category-line"></span>
+                </div>
+                <div class="market-stage-wrap">
+                    <div class="market-stage" style="height: {{ heat.height }}px;">
+                        <span class="stage-topline"></span>
+                        {{ each heat.tiles tile }}
+                        <div class="coin-tile" title="{{ tile.title }}" style="left:{{ tile.x }}px;top:{{ tile.y }}px;width:{{ tile.w }}px;height:{{ tile.h }}px;background:{{ tile.color }};color:{{ tile.textColor }};font-size:{{ tile.fontSize }}px;border-radius:{{ tile.radius }}px;">
+                            <span class="coin-label">{{ tile.label }}</span>
+                            {{ if tile.subText }}
+                            <span class="coin-sub" style="font-size:{{ tile.subFont }}px;">{{ tile.subText }}</span>
+                            {{ /if }}
+                            {{ if tile.pctText }}
+                            <span class="coin-pct">{{ tile.pctText }}</span>
+                            {{ /if }}
+                        </div>
+                        {{ /each }}
+                    </div>
+                </div>
+                <div class="legend-area">
+                    <span class="legend-title">涨跌幅</span>
+                    <div class="legend-ramp">
+                        <div class="legend-bar" style="background: linear-gradient(90deg, {{ heat.legend.stops[0].color }} 0%, {{ heat.legend.stops[1].color }} 25%, {{ heat.legend.stops[2].color }} 50%, {{ heat.legend.stops[3].color }} 75%, {{ heat.legend.stops[4].color }} 100%);"></div>
+                        <div class="legend-ticks">
+                            {{ each heat.legend.ticks tick }}
+                            <span>{{ tick }}</span>
+                            {{ /each }}
+                        </div>
+                    </div>
+                </div>
+                {{ /if }}
+
+                <div class="section-head">
+                    <span class="category-title">行情明细</span>
+                    <span class="category-note">入图 {{ stat.shown }} / {{ stat.total }} 个</span>
+                    <span class="category-line"></span>
+                </div>
+                <div class="list-card">
+                    <div class="list-head">
+                        <span>排名</span>
+                        <span>币种</span>
+                        <span>价格</span>
+                        <span>24h 涨跌</span>
+                        <span>24h 成交额</span>
+                        <span>市值</span>
+                    </div>
+                    {{ each rows row }}
+                    <div class="list-row">
+                        <span class="cell rank">{{ row.rank }}</span>
+                        <span class="cell symbol"><b>{{ row.symbol }}</b><small>{{ row.name }}</small></span>
+                        <span class="cell price">{{ row.priceText }}</span>
+                        <span class="cell pct {{ row.direction }}">{{ row.pctText }}</span>
+                        <span class="cell dim">{{ row.amountText }}</span>
+                        <span class="cell dim">{{ row.marketCapText }}</span>
+                    </div>
+                    {{ /each }}
+                </div>
+                {{ /if }}
+
+                <div class="meta-bar">
+                    <div class="meta-left">
+                        数据源: <b>{{ sourceLabel }}</b>
+                        <span class="meta-sep">|</span>{{ disclaimer }}
+                        {{ if hiddenCount }}
+                        <span class="meta-sep">|</span>未展开 {{ hiddenCount }} 个
+                        {{ /if }}
+                    </div>
+                    <div class="meta-right">
+                        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
+                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
+                        </svg>
+                        <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {
+                requestAnimationFrame(function () {
+                    console.log('CowCoo:Morpheus-Ready');
+                });
+            });
+        });
+    </script>
+</body>
+
+</html>

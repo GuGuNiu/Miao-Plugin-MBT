@@ -7,11 +7,13 @@ import {
   Normalize_Noaa_Metar,
   Normalize_OpenMeteo,
   Normalize_Wttr,
+  Parse_Wind_Direction,
+  Resolve_OpenMeteo_Probability,
   Temp_To_C,
   Wind_To_Mps
 } from "./Normalize.js";
 import { Create_Page_Providers } from "./Pages.js";
-import { Normalize_City, Parse_Place_Query, Resolve_Country_Spec, isCountryMatch, isValidGeoFeature } from "./GeoLexicon.js";
+import { Normalize_Admin1_Label, Normalize_City, Parse_Place_Query, Resolve_Country_Spec, isCountryMatch, isPlaceFeature } from "./GeoLexicon.js";
 
 const Baidu_Search_Url = Unseal_Text(["EbYEpvg5jPo6", "kVSae5fw3QWH", "qYu6u4KhNQ"]);
 const Bing_Cn_Url = Unseal_Text(["MpU8d48RVTsGu", "JO2frfphxhG7I", "jhcKZDBT-kLw"]);
@@ -304,9 +306,9 @@ export function Extract_Baidu_Weather_Html(html = "", queryMeta = {}) {
 }
 
 export function Build_OpenMeteo_Url(lat, lon, fields = "basic") {
-  const vars = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index";
-  const daily = fields === "forecast" ? "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant&forecast_days=15" : "";
-  return `${OpenMeteo_Url}?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=${vars}${daily}&wind_speed_unit=ms&timezone=auto`;
+  const vars = "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,surface_pressure,dew_point_2m,visibility,precipitation_probability";
+  const daily = fields === "forecast" ? "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_direction_10m_dominant&forecast_days=15" : "&forecast_days=1";
+  return `${OpenMeteo_Url}?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=${vars}&hourly=precipitation_probability${daily}&wind_speed_unit=ms&timezone=auto`;
 }
 
 export function Build_Air_Quality_Url(lat, lon) {
@@ -314,7 +316,8 @@ export function Build_Air_Quality_Url(lat, lon) {
   return `${OpenMeteo_Air_Url}?latitude=${encodeURIComponent(String(lat))}&longitude=${encodeURIComponent(String(lon))}&current=${vars}&timezone=auto`;
 }
 
-export async function Fetch_Air_Quality(transport, lat, lon, cfg = {}, signal = null, remainingMs = null) {
+export async function Fetch_Air_Quality(transport, lat, lon, cfg = {}, signal = null, remainingMs = null, Hades = null) {
+  if (signal?.aborted) return null;
   const latNum = Number(lat);
   const lonNum = Number(lon);
   if (!Number.isFinite(latNum) || !Number.isFinite(lonNum) || latNum < -90 || latNum > 90 || lonNum < -180 || lonNum > 180) return null;
@@ -331,9 +334,162 @@ export async function Fetch_Air_Quality(transport, lat, lon, cfg = {}, signal = 
     const aqi = Number.isFinite(Number(cur.us_aqi)) && cur.us_aqi !== null ? Number(cur.us_aqi) : null;
     if (pm25 === null && pm10 === null && uvIndex === null && aqi === null) return null;
     return { pm25, pm10, uvIndex, aqi };
-  } catch {
+  } catch (err) {
+    Hades?.D?.(`空气质量补数失败: ${err?.message ?? err}`);
     return null;
   }
+}
+
+function Enrich_Number(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function Merge_Enrichment_Days(days, daily) {
+  const times = Array.isArray(daily?.time) ? daily.time : [];
+  if (!times.length || !Array.isArray(days) || !days.length) return days;
+  const indexByDate = new Map(times.map((date, index) => [String(date), index]));
+  return days.map((day) => {
+    const index = indexByDate.get(String(day?.date ?? ""));
+    if (index === undefined) return day;
+    const probability = Enrich_Number(daily.precipitation_probability_max?.[index]);
+    const amount = Enrich_Number(daily.precipitation_sum?.[index]);
+    if (probability === null && amount === null) return day;
+    return {
+      ...day,
+      precipitationProbability: day.precipitationProbability ?? probability,
+      precipitationMm: day.precipitationMm ?? amount
+    };
+  });
+}
+
+function Needs_Weather_Leg(payload, fields) {
+  if (Enrich_Number(payload?.uvIndex) === null) return true;
+  if (Enrich_Number(payload?.precipitation?.probability) === null) return true;
+  if (Enrich_Number(payload?.dewPointC) === null || Enrich_Number(payload?.cloudCover) === null || Enrich_Number(payload?.windGustMps) === null || Enrich_Number(payload?.pressureHpa) === null || Enrich_Number(payload?.visibilityM) === null) return true;
+  if (fields === "forecast" && Array.isArray(payload?.days) && payload.days.some((day) => Enrich_Number(day?.precipitationProbability) === null)) return true;
+  return false;
+}
+
+function Needs_Air_Leg(payload) {
+  if (Enrich_Number(payload?.pm25) === null || Enrich_Number(payload?.pm10) === null) return true;
+  return Enrich_Number(payload?.uvIndex) === null;
+}
+
+function Merge_Enrichment(payload, enrichment) {
+  const current = enrichment.current ?? {};
+  const air = enrichment.air ?? null;
+  const base = payload.precipitation ?? {};
+  const amount = Enrich_Number(current.precipitation) ?? Enrich_Number(current.rain);
+  const baseProbability = Enrich_Number(base.probability);
+  const probability = baseProbability ?? Enrich_Number(enrichment.probability);
+  const next = {
+    ...payload,
+    feelsLikeC: payload.feelsLikeC ?? Enrich_Number(current.apparent_temperature),
+    dewPointC: payload.dewPointC ?? Enrich_Number(current.dew_point_2m),
+    cloudCover: payload.cloudCover ?? Enrich_Number(current.cloud_cover),
+    windSpeedMps: payload.windSpeedMps ?? Enrich_Number(current.wind_speed_10m),
+    windGustMps: payload.windGustMps ?? Enrich_Number(current.wind_gusts_10m),
+    windDir: payload.windDir ?? Parse_Wind_Direction(current.wind_direction_10m).dir,
+    windDirNote: payload.windDirNote ?? Parse_Wind_Direction(current.wind_direction_10m).note,
+    pressureHpa: payload.pressureHpa ?? Enrich_Number(current.surface_pressure),
+    visibilityM: payload.visibilityM ?? Enrich_Number(current.visibility),
+    uvIndex: payload.uvIndex ?? Enrich_Number(current.uv_index) ?? air?.uvIndex ?? null,
+    pm25: payload.pm25 ?? air?.pm25 ?? null,
+    pm10: payload.pm10 ?? air?.pm10 ?? null,
+    aqi: payload.aqi ?? air?.aqi ?? null
+  };
+  const nextPrecip = { ...base };
+  if (nextPrecip.amountMm === null || nextPrecip.amountMm === undefined) {
+    nextPrecip.amountMm = amount;
+    nextPrecip.state = amount === null ? "unknown" : amount > 0 ? "rain" : "none";
+  }
+  if (nextPrecip.probability === null || nextPrecip.probability === undefined) {
+    nextPrecip.probability = probability;
+  }
+  next.precipitation = nextPrecip;
+  if (enrichment.daily) next.days = Merge_Enrichment_Days(payload.days, enrichment.daily);
+  return next;
+}
+
+export async function Enrich_Weather_Payload(transport, payload, options = {}) {
+  const { cfg = {}, budgetMs = null, signal = null, fields = "basic", Hades = null, cache = null } = options;
+  if (!payload || typeof transport?.Fetch_Json !== "function") return payload;
+  const lat = Enrich_Number(payload.location?.lat);
+  const lon = Enrich_Number(payload.location?.lon);
+  if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return payload;
+  const wantWeather = Needs_Weather_Leg(payload, fields);
+  const wantAir = Needs_Air_Leg(payload);
+  if (!wantWeather && !wantAir) return payload;
+  const budget = budgetMs !== null && budgetMs !== undefined && Number.isFinite(Number(budgetMs)) ? Math.max(1, Number(budgetMs)) : Number(cfg.Weather_Request_Timeout_Ms) || 8000;
+  const deadlineAt = Date.now() + budget;
+  const maxTimeout = Number(cfg.Weather_Request_Timeout_Ms) || 8000;
+  const wantForecast = fields === "forecast";
+  const cacheKey = cache ? `auster:enrich:v1:${lat.toFixed(3)},${lon.toFixed(3)}:${wantForecast ? "forecast" : "basic"}` : null;
+  let cached = null;
+  if (cacheKey && typeof cache.Get === "function") {
+    cached = await cache.Get(cacheKey, cfg).catch(() => null);
+  }
+  let weatherData = cached?.weatherData ?? null;
+  let air = cached?.air ?? null;
+  const cacheComplete = Boolean(cached)
+    && (!wantWeather || Boolean(weatherData))
+    && (!wantAir || Boolean(air));
+  if (!cacheComplete) {
+    const requestJson = async (url, maxBodyBytes, label) => {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const remaining = deadlineAt - Date.now();
+        if (remaining <= 50) break;
+        const timeoutMs = Math.min(maxTimeout, remaining);
+        try {
+          const res = await transport.Fetch_Json(url, { timeoutMs, maxBodyBytes, signal });
+          if (res?.ok && res.data) return res;
+          if (res?.status >= 400 && res?.status < 500) return res;
+          lastError = new Error(`${label}状态 ${res?.status ?? 0}`);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      if (lastError) throw lastError;
+      return null;
+    };
+    const [weatherResult, airResult] = await Promise.allSettled([
+      wantWeather ? requestJson(Build_OpenMeteo_Url(lat, lon, wantForecast ? "forecast" : "basic"), 512 * 1024, "天气补数") : Promise.resolve(null),
+      wantAir ? requestJson(Build_Air_Quality_Url(lat, lon), 256 * 1024, "空气质量补数") : Promise.resolve(null)
+    ]);
+    const settle = (result, label) => {
+      if (result.status === "fulfilled") return result.value;
+      Hades?.D?.(`${label}失败: ${result.reason?.message ?? result.reason}`);
+      return null;
+    };
+    const weatherRes = settle(weatherResult, "天气补数");
+    const airRes = settle(airResult, "空气质量补数");
+    weatherData = weatherRes?.ok && weatherRes.data ? weatherRes.data : null;
+    const airCurrent = airRes?.ok ? airRes.data?.current : null;
+    air = airCurrent
+      ? {
+          pm25: Enrich_Number(airCurrent.pm2_5),
+          pm10: Enrich_Number(airCurrent.pm10),
+          uvIndex: Enrich_Number(airCurrent.uv_index),
+          aqi: Enrich_Number(airCurrent.us_aqi)
+        }
+      : null;
+  }
+  if (!weatherData && !air) return payload;
+  const current = weatherData?.current ?? {};
+  const probability = weatherData ? Resolve_OpenMeteo_Probability(weatherData, payload.localTime || current.time, wantForecast) : null;
+  const merged = Merge_Enrichment(payload, {
+    current,
+    daily: wantForecast ? weatherData?.daily ?? null : null,
+    air,
+    probability
+  });
+  if (!cacheComplete && cacheKey && typeof cache?.Set === "function" && !Needs_Weather_Leg(merged, fields) && !Needs_Air_Leg(merged)) {
+    await cache.Set(cacheKey, { weatherData, air }, 300, cfg).catch(() => null);
+  }
+  return merged;
 }
 
 export function Deduplicate_Geo_Candidates(results = []) {
@@ -349,7 +505,7 @@ export function Deduplicate_Geo_Candidates(results = []) {
       name: String(item.name || ""),
       country: String(item.country || ""),
       countryCode: String(item.country_code || ""),
-      admin1: String(item.admin1 || ""),
+      admin1: Normalize_Admin1_Label(item.admin1 || ""),
       admin2: String(item.admin2 || ""),
       admin3: String(item.admin3 || ""),
       featureCode: String(item.feature_code || "").toUpperCase(),
@@ -392,6 +548,30 @@ function Pick_Dominant_Geo_Candidate(candidates = []) {
   return topPopulation > 0 && (secondPopulation === 0 || topPopulation >= secondPopulation * 5) ? top : null;
 }
 
+const City_Feature_Set = new Set(["PPLC", "PPLA", "PPLA2"]);
+const City_Population_Min = 100000;
+
+function Merge_Geo_Candidates(...lists) {
+  const seen = new Set();
+  const out = [];
+  for (const list of lists) {
+    for (const item of list || []) {
+      const key = `${String(item.name || "").toLowerCase()}|${String(item.countryCode || item.country_code || "").toLowerCase()}|${String(item.admin1 || "").toLowerCase()}|${Number(item.lat ?? item.latitude).toFixed(4)}|${Number(item.lon ?? item.longitude).toFixed(4)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+function Geo_Is_City_Level(candidate = {}) {
+  const code = String(candidate.featureCode || candidate.feature_code || "").toUpperCase();
+  if (City_Feature_Set.has(code)) return true;
+  const population = Number(candidate.population);
+  return code.startsWith("PPL") && Number.isFinite(population) && population >= City_Population_Min;
+}
+
 function Build_Qualifier_Splits(raw = "") {
   const text = String(raw || "").trim();
   const splits = [];
@@ -426,7 +606,7 @@ function Split_Qualifier_Tokens(qualifier = "") {
     .filter((token) => token.length >= 2);
 }
 
-function isGeoQualifierMatch(candidate = {}, tokens = []) {
+function isQualifierMatch(candidate = {}, tokens = []) {
   if (!tokens.length) return true;
   const haystack = [candidate.country, candidate.admin1, candidate.admin2, candidate.admin3].filter(Boolean).join(" ").toLowerCase();
   return tokens.every((token) => haystack.includes(token.toLowerCase()));
@@ -451,23 +631,24 @@ export function Create_Providers(ctx = {}) {
       cookieJar,
       signal
     });
+    const baiduBrowser = () => ({
+      ok: false,
+      browserNeeded: true,
+      browser: {
+        source: "baidu",
+        url: searchUrl,
+        queryMeta: { query },
+        waitSelector: "[data-tpl='weather'], [tpl='weather'], [data-module='weather'], .weather-current, .weather-card, #wtr_currTemp",
+        kind: "auster_baidu"
+      },
+      status: ssrRes.status
+    });
     if (ssrRes.waf?.blocked) {
       return { ok: false, waf: ssrRes.waf, status: ssrRes.status };
     }
     const extracted = Extract_Baidu_Weather_Html(ssrRes.text, { query });
-    if (!extracted.matched && extracted.hasWeatherShell && cfg.Weather_Browser_Fallback) {
-      return {
-        ok: false,
-        browserNeeded: true,
-        browser: {
-          source: "baidu",
-          url: searchUrl,
-          queryMeta: { query },
-          waitSelector: "[data-tpl='weather'], [tpl='weather'], [data-module='weather'], .weather-current, .weather-card",
-          kind: "auster_baidu"
-        },
-        status: ssrRes.status
-      };
+    if (!extracted.matched && (extracted.hasWeatherShell || cfg.Weather_Browser_Fallback)) {
+      return baiduBrowser();
     }
     if (!extracted.matched) return { ok: false, miss: true, status: ssrRes.status };
     const normalized = Normalize_Baidu_Card(extracted.card, { query });
@@ -493,12 +674,24 @@ export function Create_Providers(ctx = {}) {
       cookieJar,
       signal
     });
+    const bingBrowser = () => ({
+      ok: false,
+      browserNeeded: true,
+      browser: {
+        source: "bing",
+        url: searchUrl,
+        queryMeta: { query, defaultUnit: "C" },
+        waitSelector: "#wtr_currTemp, .wtr_currTemp, [data-tag='weather'], #wtr_loc, .b_weather",
+        kind: "auster_bing"
+      },
+      status: ssrRes.status
+    });
     if (ssrRes.waf?.blocked) {
       return { ok: false, waf: ssrRes.waf, status: ssrRes.status };
     }
     const extracted = Extract_Bing_Weather_Html(ssrRes.text, { query, defaultUnit: "C" });
-    if (!extracted.matched && extracted.hasWeatherShell && cfg.Weather_Browser_Fallback) {
-      return { ok: false, browserNeeded: true, browser: { source: "bing", url: searchUrl, queryMeta: { query, defaultUnit: "C" } }, status: ssrRes.status };
+    if (!extracted.matched && (extracted.hasWeatherShell || cfg.Weather_Browser_Fallback)) {
+      return bingBrowser();
     }
     if (!extracted.matched) return { ok: false, miss: true, status: ssrRes.status };
     const normalized = Normalize_Bing_Card(extracted.card, { query });
@@ -536,7 +729,7 @@ export function Create_Providers(ctx = {}) {
     let hint = parsed.qualifier || "";
     let cityFilter = "";
     let qualifierTokens = [...(parsed.adminTokens || [])];
-    const englishPlace = parsed.englishPlace || "";
+    const placeEn = parsed.placeEn || "";
     const displayName = parsed.displayName || "";
 
     const fetchGeo = async (name, cc = "") => {
@@ -549,16 +742,16 @@ export function Create_Providers(ctx = {}) {
         signal
       });
       if (res.waf?.blocked) throw Object.assign(new Error("地理编码受限"), { waf: res.waf, status: res.status });
-      return Deduplicate_Geo_Candidates(res.data?.results || []).filter(isValidGeoFeature);
+      return Deduplicate_Geo_Candidates(res.data?.results || []).filter(isPlaceFeature);
     };
 
     const filterCandidates = (list) => {
       let filtered = [...list];
       if (countryCode || hint) {
-        filtered = filtered.filter((candidate) => (countryCode ? isCountryMatch(candidate, countryCode, hint) : isGeoQualifierMatch(candidate, [hint])));
+        filtered = filtered.filter((candidate) => (countryCode ? isCountryMatch(candidate, countryCode, hint) : isQualifierMatch(candidate, [hint])));
       }
       if (qualifierTokens.length) {
-        filtered = filtered.filter((candidate) => isGeoQualifierMatch(candidate, qualifierTokens));
+        filtered = filtered.filter((candidate) => isQualifierMatch(candidate, qualifierTokens));
       }
       if (cityFilter) {
         const stem = cityFilter.replace(/市$/, "");
@@ -587,9 +780,9 @@ export function Create_Providers(ctx = {}) {
       }
     }
 
-    if (!candidates.length && englishPlace) {
-      candidates = filterCandidates(await fetchGeo(englishPlace, countryCode));
-      if (candidates.length) targetName = englishPlace;
+    if (!candidates.length && placeEn) {
+      candidates = filterCandidates(await fetchGeo(placeEn, countryCode));
+      if (candidates.length) targetName = placeEn;
     }
 
     if (!candidates.length && !countryCode && !hint && raw.endsWith("市") && raw.length >= 3) {
@@ -621,7 +814,7 @@ export function Create_Providers(ctx = {}) {
         if (!countrySpec && !tokens.length) continue;
         const fetched = await fetchGeo(split.place, countrySpec?.code || "");
         if (!fetched.length) continue;
-        const matched = fetched.filter((candidate) => (countrySpec ? isCountryMatch(candidate, countrySpec.code, countrySpec.zhName) : isGeoQualifierMatch(candidate, tokens)));
+        const matched = fetched.filter((candidate) => (countrySpec ? isCountryMatch(candidate, countrySpec.code, countrySpec.zhName) : isQualifierMatch(candidate, tokens)));
         if (!matched.length) continue;
         candidates = matched;
         targetName = split.place;
@@ -635,6 +828,22 @@ export function Create_Providers(ctx = {}) {
       }
     }
 
+    const Is_Weak_Cn_Target = /^[\u4e00-\u9fa5]+$/.test(targetName) && !/[区县镇村乡]$/.test(targetName);
+    if (!candidates.some(Geo_Is_City_Level) && Is_Weak_Cn_Target && !qualifierTokens.length && !hint && deadlineAt - Date.now() > 1200) {
+      if (!targetName.endsWith("市")) {
+        const cityResults = filterCandidates(await fetchGeo(targetName + "市", countryCode || "CN"));
+        if (cityResults.length) candidates = Merge_Geo_Candidates(cityResults, candidates);
+      }
+      if (!candidates.some(Geo_Is_City_Level) && placeEn && deadlineAt - Date.now() > 1200) {
+        const enResults = filterCandidates(await fetchGeo(placeEn, countryCode || "CN"));
+        if (enResults.length) {
+          candidates = Merge_Geo_Candidates(enResults, candidates);
+          targetName = placeEn;
+        }
+      }
+    }
+    const City_Level = candidates.filter(Geo_Is_City_Level);
+    if (City_Level.length > 0) candidates = City_Level;
     candidates = filterCandidates(candidates);
     if (candidates.length > 1) {
       const expected = targetName.trim().toLowerCase();
@@ -662,16 +871,16 @@ export function Create_Providers(ctx = {}) {
       const candKey = Normalize_City(candidate.name);
       const targetKey = Normalize_City(targetName);
       const displayKey = Normalize_City(displayName);
-      const sameEn = englishPlace && candidateName === englishPlace.toLowerCase();
+      const sameEn = placeEn && candidateName === placeEn.toLowerCase();
       const candidateCode = String(candidate.countryCode ?? candidate.country_code ?? "").trim().toUpperCase();
       const sameCountry = forceName && Boolean(countryCode) && candidateCode === countryCode.toUpperCase();
       const matchesQuery = candKey === targetKey || candKey === displayKey;
       if (!sameEn && !matchesQuery && !sameCountry) return candidate;
       const admin1 = String(candidate.admin1 ?? "").trim();
       const adminKey = Normalize_City(admin1);
-      const englishKey = Normalize_City(englishPlace);
-      const admin1Clean = admin1 && (adminKey === englishKey || adminKey === candKey) ? "" : candidate.admin1;
-      return { ...candidate, name: displayName, admin1: admin1Clean };
+      const enKey = Normalize_City(placeEn);
+      const admin1Clean = admin1 && (adminKey === enKey || adminKey === candKey) ? "" : candidate.admin1;
+      return { ...candidate, name: displayName, admin1: admin1Clean ? Normalize_Admin1_Label(admin1Clean) : admin1Clean };
     };
     if (candidates.length === 1) return { resolved: true, candidate: Format_Candidate(candidates[0], true), candidates: candidates.map((item) => Format_Candidate(item)) };
     const ranked = Rank_Geo_Candidates(candidates);
@@ -712,11 +921,13 @@ export function Create_Providers(ctx = {}) {
       lat,
       lon,
       timezone,
+      geoCandidate: queryMeta.geoCandidate ?? null,
       geoSource: queryMeta.geoCandidate ? "open-meteo-geo" : "coords",
       fields: queryMeta.fields
     });
     if (!normalized) return { ok: false, miss: true };
-    const air = await Fetch_Air_Quality(transport, lat, lon, cfg, signal, deadlineAt - Date.now());
+    if (signal?.aborted) return { ok: false, reason: "aborted" };
+    const air = await Fetch_Air_Quality(transport, lat, lon, cfg, signal, deadlineAt - Date.now(), ctx.Hades ?? null);
     if (air) {
       normalized.uvIndex = air.uvIndex ?? normalized.uvIndex;
       normalized.pm25 = air.pm25 ?? normalized.pm25;
@@ -726,13 +937,25 @@ export function Create_Providers(ctx = {}) {
     return { ok: true, data: normalized };
   };
 
+  const Wttr_Query_Accepted = (data, queryMeta = {}) => {
+    const label = String(data?.location?.label ?? "").toLowerCase();
+    const query = String(queryMeta.place || queryMeta.query || "").trim().toLowerCase();
+    const placeEn = String(queryMeta.placeEn || "").trim().toLowerCase();
+    const displayName = String(queryMeta.displayName || "").trim().toLowerCase();
+    if (!label) return false;
+    if (query && label.includes(query)) return true;
+    if (placeEn && label.includes(placeEn)) return true;
+    if (displayName && label.includes(displayName)) return true;
+    return !query && !placeEn && !displayName;
+  };
+
   const Query_Wttr = async (queryMeta, cfg, signal, remainingMs) => {
     const deadlineAt = Date.now() + Math.max(0, Number(remainingMs) || 0);
     const target = Number.isFinite(queryMeta.lat) && Number.isFinite(queryMeta.lon)
       ? `${queryMeta.lat.toFixed(4)},${queryMeta.lon.toFixed(4)}`
       : queryMeta.geoCandidate
         ? `${queryMeta.geoCandidate.lat.toFixed(4)},${queryMeta.geoCandidate.lon.toFixed(4)}`
-        : queryMeta.englishPlace || (queryMeta.qualifier && queryMeta.query) || queryMeta.place || queryMeta.icao || queryMeta.query;
+        : queryMeta.placeEn || (queryMeta.qualifier && queryMeta.query) || queryMeta.place || queryMeta.icao || queryMeta.query;
     if (!target) return { ok: false, miss: true };
     const bases = [Wttr_In_Url, Wttr_Is_Url];
     let lastFail = { ok: false, miss: true };
@@ -757,7 +980,8 @@ export function Create_Providers(ctx = {}) {
         continue;
       }
       const normalized = Normalize_Wttr(res.data, { query: queryMeta.query, label: queryMeta.label, fields: queryMeta.fields });
-      if (normalized) return { ok: true, data: normalized };
+      if (normalized && Wttr_Query_Accepted(normalized, queryMeta)) return { ok: true, data: normalized };
+      lastFail = { ok: false, miss: true, reason: "geo_mismatch" };
     }
     return lastFail;
   };
@@ -801,9 +1025,32 @@ export function Create_Providers(ctx = {}) {
     }
     if (res.waf?.blocked) return { ok: false, waf: res.waf, status: res.status };
     if (!res.ok || !res.data) return { ok: false, status: res.status, miss: res.status === 400 || res.status === 404 };
-    const details = res.data?.properties?.timeseries?.[0]?.data?.instant?.details;
+    const firstSeries = res.data?.properties?.timeseries?.[0];
+    const details = firstSeries?.data?.instant?.details;
     if (!details || details.air_temperature === null || details.air_temperature === undefined || details.air_temperature === "" || !Number.isFinite(Number(details.air_temperature))) return { ok: false, miss: true };
-    const sourceTime = res.data?.properties?.timeseries?.[0]?.time || null;
+    const sourceTime = firstSeries?.time || null;
+    const next1 = firstSeries?.data?.next_1_hours;
+    const next6 = firstSeries?.data?.next_6_hours;
+    const symbol = next1?.summary?.symbol_code || next6?.summary?.symbol_code || "";
+    const next1Amount = Enrich_Number(next1?.details?.precipitation_amount);
+    const next6Amount = Enrich_Number(next6?.details?.precipitation_amount);
+    const precipAmount = next1Amount ?? next6Amount;
+    const intervalMin = next1Amount !== null ? 60 : next6Amount !== null ? 360 : null;
+    const condition = [next1?.summary?.symbol_code, next6?.summary?.symbol_code].map((item) => [item, null]).length ? (() => {
+      const codes = [next1?.summary?.symbol_code, next6?.summary?.symbol_code].filter(Boolean);
+      for (const code of codes) {
+        const raw = String(code).toLowerCase().replace(/[_-]+/g, "");
+        if (raw.includes("thunder")) return raw.includes("snow") ? "雷阵雪" : "雷阵雨";
+        if (raw.includes("sleet")) return raw.includes("light") ? "小雨夹雪" : "雨夹雪";
+        if (raw.includes("snow")) return raw.includes("heavy") ? "大雪" : raw.includes("shower") ? "阵雪" : raw.includes("light") ? "小雪" : "雪";
+        if (raw.includes("rain")) return raw.includes("heavy") ? "大雨" : raw.includes("shower") ? "阵雨" : raw.includes("light") ? "小雨" : "雨";
+        if (raw.includes("fog")) return "雾";
+        if (raw.includes("partlycloudy")) return "多云";
+        if (raw.includes("cloudy")) return raw.includes("partly") ? "多云" : "阴";
+        if (raw.includes("fair") || raw.includes("clearsky")) return "晴";
+      }
+      return null;
+    })() : null;
     return {
       ok: true,
       headers: res.headers,
@@ -816,8 +1063,22 @@ export function Create_Providers(ctx = {}) {
         tempC: Temp_To_C(details.air_temperature, "C"),
         humidity: Number.isFinite(Number(details.relative_humidity)) ? Math.round(Number(details.relative_humidity)) : null,
         windSpeedMps: Wind_To_Mps(details.wind_speed, "m/s"),
+        windGustMps: Wind_To_Mps(details.wind_speed_of_gust, "m/s"),
         windDir: Number.isFinite(Number(details.wind_from_direction)) ? Math.round(Number(details.wind_from_direction)) : null,
-        condition: null,
+        pressureHpa: Enrich_Number(details.air_pressure ?? details.air_pressure_at_sea_level),
+        cloudCover: Enrich_Number(details.cloud_area_fraction),
+        visibilityM: (() => {
+          const visibility = Enrich_Number(details.visibility_in_air);
+          return visibility === null ? null : Math.round(visibility * 1000);
+        })(),
+        condition,
+        precipitation: {
+          state: precipAmount === null ? "unknown" : precipAmount > 0 ? "rain" : "none",
+          intervalMin,
+          amountMm: precipAmount,
+          intensityMmH: null,
+          probability: null
+        },
         attribution: ["Weather data from MET Norway"]
       })
     };
@@ -829,7 +1090,8 @@ export function Create_Providers(ctx = {}) {
 
   return {
     ...pageProviders,
-    airQuality: (lat, lon, cfg, signal, remainingMs) => Fetch_Air_Quality(transport, lat, lon, cfg, signal, remainingMs),
+    airQuality: (lat, lon, cfg, signal, remainingMs) => Fetch_Air_Quality(transport, lat, lon, cfg, signal, remainingMs, ctx.Hades ?? null),
+    enrich: (payload, options = {}) => Enrich_Weather_Payload(transport, payload, { ...options, cache: options.cache ?? ctx.cache ?? null, Hades: ctx.Hades ?? null }),
     browser: Query_Browser,
     baidu: Query_Baidu,
     bing: Query_Bing,
@@ -849,6 +1111,7 @@ export default {
   Build_OpenMeteo_Url,
   Build_Air_Quality_Url,
   Fetch_Air_Quality,
+  Enrich_Weather_Payload,
   Deduplicate_Geo_Candidates,
   Create_Providers,
   Urls: Object.freeze({

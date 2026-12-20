@@ -1,5 +1,6 @@
 import { Aphrodite_Limits, Resolve_Aphrodite_Config } from "./Config.js";
 import { Extract_Tag_Blocks } from "./Dom.js";
+import { Argus } from "../argus/Argus.js";
 
 const Core_CcTld_Reg = /(?:^|\.)([a-z0-9][a-z0-9-]*)\.(?:com?|net|org|gov|edu|ac)\.[a-z]{2}$/i;
 const Core_Simple_Reg = /(?:^|\.)([a-z0-9][a-z0-9-]*)\.[a-z]{2,}$/i;
@@ -59,40 +60,10 @@ export function Swap_Origin(rawUrl, targetOrigin) {
   }
 }
 
-export async function Sync_Browser_Session(page, pageUrl, cookieJar) {
-  let userAgent = "";
-  try {
-    userAgent = String((await page?.evaluate?.(() => navigator.userAgent)) || "").trim();
-  } catch {}
-  if (!cookieJar || typeof cookieJar.setCookies !== "function" || typeof page?.cookies !== "function") {
-    return { userAgent, importedCount: 0 };
-  }
-  let cookies = [];
-  try {
-    cookies = await page.cookies();
-  } catch {
-    cookies = [];
-  }
-  let importedCount = 0;
-  for (const item of Array.isArray(cookies) ? cookies : []) {
-    if (!item?.name) continue;
-    const rawDomain = String(item.domain || "").trim();
-    const cleanDomain = rawDomain.replace(/^\.+/, "");
-    const targetUrl = cleanDomain ? `https://${cleanDomain}/` : pageUrl;
-    if (!targetUrl) continue;
-    const parts = [`${item.name}=${item.value ?? ""}`];
-    if (rawDomain.startsWith(".") && cleanDomain.includes(".")) {
-      parts.push(`Domain=${cleanDomain}`);
-    }
-    parts.push(`Path=${item.path && String(item.path).startsWith("/") ? item.path : "/"}`);
-    if (item.secure) parts.push("Secure");
-    if (Number.isFinite(item.expires) && item.expires > 0) {
-      parts.push(`Expires=${new Date(item.expires * 1000).toUTCString()}`);
-    }
-    cookieJar.setCookies(targetUrl, parts.join("; "));
-    importedCount += 1;
-  }
-  return { userAgent, importedCount };
+export async function Sync_Browser_Fides(page, pageUrl, cookieJar, argus = null) {
+  const runner = argus && typeof argus.Adopt_Page === "function" ? argus : Argus({});
+  const adopted = await runner.Adopt_Page(page, pageUrl, { cookieJar });
+  return { userAgent: adopted.userAgent || "", importedCount: adopted.importedCount || 0 };
 }
 
 export function Domain_Health_Tracker(options = {}) {
@@ -130,7 +101,7 @@ export function Domain_Health_Tracker(options = {}) {
   };
 
   const computeScore = (rec, currentTime) => {
-    if (!rec || rec.samples === 0) return 1;
+    if (!rec || rec.samples === 0) return 0.5;
     const speed = 1 / (1 + rec.ewmaLatencyMs / latencyRefMs);
     const reliability = Math.max(0, 1 - rec.ewmaErrorRate);
     const load = 1 / (1 + (loadWeight * rec.inflight) / loadRef);
@@ -323,6 +294,7 @@ export function Domain_Pool(options = {}) {
           stealthAccept: "document",
           profile: "browser-modern",
           retries: 1,
+          skipGate: true,
           maxBodyBytes: cfg.Max_Html_Bytes
         });
         if (res?.success && res.status >= 200 && res.status < 300 && res.body) {
@@ -398,7 +370,7 @@ export async function Rotate_Domain_Execution({
       }
       if (outcome?.rateLimited) {
         health?.Mark_Rate_Limited(domain, outcome?.reason || "403/429");
-      } else {
+      } else if (!outcome?.clientError) {
         health?.Mark_Failure(domain, outcome?.reason || "unreachable");
       }
       if (outcome?.reason) lastReason = outcome.reason;

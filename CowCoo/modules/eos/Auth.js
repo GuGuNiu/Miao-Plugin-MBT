@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { Detect_Anti_Crawler, Extract_Formhash, Is_Login_Success } from "./Parser.js";
 import { Auth_Cookie_Pat, Join_Url, Login_Action_Path, Space_Page_Path } from "./Site.js";
 
-const Login_Cookie_Ttl = "2592000";
+const Login_Cookie_TTL = "2592000";
 
-export function Md5_Hex(text = "") {
+export function MD5_Hex(text = "") {
   return createHash("md5").update(String(text ?? ""), "utf8").digest("hex");
 }
 
@@ -12,10 +12,10 @@ export function Build_Login_Body(formhash = "", username = "", password = "") {
   const body = new URLSearchParams();
   body.set("formhash", String(formhash ?? ""));
   body.set("username", String(username ?? ""));
-  body.set("password", Md5_Hex(password));
+  body.set("password", MD5_Hex(password));
   body.set("questionid", "0");
   body.set("answer", "");
-  body.set("cookietime", Login_Cookie_Ttl);
+  body.set("cookietime", Login_Cookie_TTL);
   return body.toString();
 }
 
@@ -29,14 +29,14 @@ const Auth_Value = (jar = null) => {
 };
 
 export async function Login(options = {}) {
-  const { session = null, jar = null, origin = "", username = "", password = "" } = options;
+  const { fides = null, jar = null, origin = "", username = "", password = "" } = options;
   const result = { ok: false, transient: false, message: "" };
-  if (!session) {
+  if (!fides) {
     result.message = "请求会话不可用";
     result.transient = true;
     return result;
   }
-  const space = await session.get(Join_Url(origin, Space_Page_Path));
+  const space = await fides.get(Join_Url(origin, Space_Page_Path));
   if (!space.ok) {
     result.message = "打开登录页失败";
     result.transient = true;
@@ -49,7 +49,7 @@ export async function Login(options = {}) {
     return result;
   }
   const previousAuth = Auth_Value(jar);
-  const response = await session.post(Join_Url(origin, Login_Action_Path), Build_Login_Body(formhash, username, password), {
+  const response = await fides.post(Join_Url(origin, Login_Action_Path), Build_Login_Body(formhash, username, password), {
     Referer: origin + "/",
     Origin: origin,
     "X-Requested-With": "XMLHttpRequest"

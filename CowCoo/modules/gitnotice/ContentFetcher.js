@@ -1,19 +1,24 @@
 import { Parse_Atom_Entries, Strip_Html_Tags, Decode_Xml_Entities, Extract_Image_Urls } from "./AtomParser.js";
 import { Hydrate_Release_Images, Hydrate_Avatar_Image } from "./MediaHydrator.js";
 import { Fetch_Release_Enrichment, Fetch_Commit_Stats, Fetch_Compare_Bundle, Fetch_Pull_Metadata, Fetch_Pull_Files, Resolve_Host } from "./ForgeAdapter.js";
+import { Fetch_Commit_Objects } from "./GitSentinel.js";
 import { Unseal_Text } from "../infra/Calypso.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Request_With_Mirror } from "./MirrorRouter.js";
+import { Parse_Unified_Diff_Summary } from "./DiffPreview.js";
 
 const Request_Timeout_Ms = 8000;
+const Html_Timeout_Ms = 15000;
 const Image_Reg = /(https?:\/\/[^\s)"']+\.(?:png|jpg|jpeg|webp|gif))/gi;
 const Commit_Batch_Limit = 250;
 const Commit_Title_Limit = 15;
 const Commit_Description_Limit = 3;
 const Commit_File_Limit = 30;
+const Fallback_Stats = { timeout: 0, rate_limit: 0, mirror_404: 0, parse_fail: 0, ok: 0 };
 const Gh_Origin_Prefix = Unseal_Text(["RuE7wWiNQL", "66snvAIsbc", "z9XS_jtq"]);
 const Gt_Origin_Prefix = Unseal_Text(["fNuzK8HRF", "3XqO7foWd", "0bra2R390"]);
 const Gc_Origin_Prefix = Unseal_Text(["lzAbfkoZTH", "fGMYCVuV7O", "i2jEz5k07g"]);
+const Patch_Diff_Prefix = Unseal_Text(["YcYI09z6jVmIzdYwDqXVT", "ZM5-mM6UgyCN_iWqdHdLN", "tUdp7VyHDAZDHZJkEOW4E"]);
 
 const Feed_Endpoint_Table = {
   github: (host, repoName, branch) => `${Gh_Origin_Prefix}${repoName}/commits/${branch}.atom`,
@@ -42,29 +47,72 @@ async function Build_Media(body, options = {}) {
   return Hydrate_Release_Images(String(body || "").match(Image_Reg) ?? [], options);
 }
 
+function Is_Usable_Mirror_Text(text = "") {
+  const trimmed = String(text ?? "").trim();
+  if (trimmed.length < 32) return false;
+  return trimmed.includes("<") || trimmed.includes("{") || trimmed.includes("[");
+}
+
 async function Fetch_Mirror_Text(targetUrl, options = {}) {
-  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, DFC = null, PoseidonSpear = null, Proteus = null, Morpheus = null, Hades = null, wafTargetUrl = "" } = options;
+  const { headers = {}, timeoutMs = Html_Timeout_Ms, Hermes = null, DFC = null, PoseidonSpear = null, Proteus = null, Morpheus = null, Hades = null, wafTargetUrl = "", allowMirror = true } = options;
   if (!targetUrl || !Hermes?.request) return { ok: false, status: 0, text: "" };
-  const res = await Request_With_Mirror(targetUrl, {
-    Hermes,
-    DFC,
-    PoseidonSpear,
-    Proteus,
-    Morpheus,
-    Hades,
-    timeoutMs,
-    buffer: false,
-    headers: { Accept: "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8", ...headers },
-    stealth: "chrome",
-    profile: "browser-modern",
-    requireRawCap: true,
-    wafTargetUrl
-  });
+  const requestOnce = (mirrorAllowed) =>
+    Request_With_Mirror(targetUrl, {
+      Hermes,
+      DFC,
+      PoseidonSpear,
+      Proteus,
+      Morpheus,
+      Hades,
+      timeoutMs,
+      buffer: false,
+      headers: { Accept: "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8", ...headers },
+      stealth: "chrome",
+      profile: "browser-modern",
+      requireRawCap: true,
+      wafTargetUrl,
+      allowMirror: mirrorAllowed
+    });
+  let res = await requestOnce(allowMirror);
+  let text = String(res?.body ?? "");
+  if (res?.ok && res?.mirror && !Is_Usable_Mirror_Text(text)) {
+    Fallback_Stats.parse_fail += 1;
+    res = await requestOnce(false);
+    text = String(res?.body ?? "");
+  }
+  if (!res?.ok) {
+    if (res?.status === 404) Fallback_Stats.mirror_404 += 1;
+    else if (res?.status === 403 || res?.status === 429) Fallback_Stats.rate_limit += 1;
+    else if (res?.status === 0) Fallback_Stats.timeout += 1;
+  } else if (Is_Usable_Mirror_Text(text)) {
+    Fallback_Stats.ok += 1;
+  } else {
+    Fallback_Stats.parse_fail += 1;
+    return { ok: false, status: 0, text: "" };
+  }
   return {
     ok: Boolean(res?.ok),
     status: Number(res?.status) || 0,
-    text: String(res?.body ?? "")
+    text
   };
+}
+
+export function Read_Fallback_Stats() {
+  return { ...Fallback_Stats };
+}
+
+export function Reset_Fallback_Stats() {
+  for (const key of Object.keys(Fallback_Stats)) Fallback_Stats[key] = 0;
+}
+
+async function Fetch_Diff_Summary_Fallback(targetUrl, options = {}) {
+  const { mediaOpts = {}, wafTargetUrl = "" } = options;
+  if (!targetUrl) return null;
+  const res = await Fetch_Mirror_Text(targetUrl, { ...mediaOpts, wafTargetUrl, allowMirror: false });
+  if (!res.ok || !res.text) return null;
+  const summary = Parse_Unified_Diff_Summary(res.text);
+  if (!summary || summary.files.length === 0) return null;
+  return summary;
 }
 
 function Parse_Github_Release_Html(html = "", tag = "") {
@@ -95,28 +143,90 @@ function Parse_Github_Release_Html(html = "", tag = "") {
   };
 }
 
+function Parse_Embedded_Authors(source = "") {
+  const markerIndex = source.indexOf('"authors":');
+  if (markerIndex < 0) return "";
+  const start = source.indexOf("[", markerIndex);
+  if (start < 0) return "";
+  let depth = 0;
+  let end = -1;
+  for (let index = start; index < source.length; index += 1) {
+    const char = source[index];
+    if (char === "[") depth += 1;
+    else if (char === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        end = index;
+        break;
+      }
+    }
+  }
+  if (end < 0) return "";
+  try {
+    const list = JSON.parse(source.slice(start, end + 1));
+    const first = Array.isArray(list) ? list[0] : null;
+    return String(first?.login || first?.displayName || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function Strip_Og_Title_Suffix(rawTitle = "", prId = "") {
+  const prPattern = prId ? `#${prId}` : "#\\d+";
+  return rawTitle.replace(new RegExp(`\\s+by\\s+.+?\\s+·\\s+Pull Request\\s+${prPattern}\\s+·\\s+.+$`), "").trim();
+}
+
 function Parse_Github_Commit_Html(html = "", sha = "") {
   const source = String(html || "");
   if (!source) return null;
-  const titleMatch = /<div[^>]*class=["'][^"']*commit-title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i.exec(source) || /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(source);
-  const title = titleMatch ? Strip_Html_Tags(Decode_Xml_Entities(titleMatch[1])).split("·")[0].trim() : "";
+  const containerMatch = /class=["'][^"']*commitMessageContainer[^"']*["'][^>]*>[\s\S]{0,200}?<div>([\s\S]*?)<\/div>/i.exec(source);
+  const ogMatch = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(source);
+  const legacyMatch = /<div[^>]*class=["'][^"']*commit-title[^"']*["'][^>]*>([\s\S]*?)<\/div>/i.exec(source);
+  let title = containerMatch ? Strip_Html_Tags(Decode_Xml_Entities(containerMatch[1])).trim() : "";
+  if (!title && ogMatch) title = Decode_Xml_Entities(ogMatch[1]).split("·")[0].trim();
+  if (!title && legacyMatch) title = Strip_Html_Tags(Decode_Xml_Entities(legacyMatch[1])).split("·")[0].trim();
   if (!title) return null;
   const authorMatch = /class=["'][^"']*commit-author[^"']*["'][^>]*>([^<]+)<\/a>/i.exec(source);
-  const author = authorMatch ? Strip_Html_Tags(authorMatch[1]) : "";
+  const authorLinkMatch = /href=["']\/[^"']*[?&]author=([^"'&]+)/i.exec(source);
+  const author =
+    Parse_Embedded_Authors(source) ||
+    (authorLinkMatch ? decodeURIComponent(authorLinkMatch[1]) : "") ||
+    (authorMatch ? Strip_Html_Tags(authorMatch[1]) : "");
   return { sha, title, author };
 }
 
 function Parse_Pull_Html(html = "", prId = "") {
   const source = String(html || "");
   if (!source) return null;
-  const titleMatch = /<bdi[^>]*class=["'][^"']*js-issue-title[^"']*["'][^>]*>([\s\S]*?)<\/bdi>/i.exec(source) || /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(source);
-  const title = titleMatch ? Strip_Html_Tags(Decode_Xml_Entities(titleMatch[1])).replace(new RegExp(`#${prId}\\s*$`), "").trim() : "";
+  const bdiMatch = /<bdi[^>]*class=["'][^"']*js-issue-title[^"']*["'][^>]*>([\s\S]*?)<\/bdi>/i.exec(source);
+  const h1Match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(source);
+  const ogMatch = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(source);
+  let title = "";
+  if (bdiMatch) title = Strip_Html_Tags(Decode_Xml_Entities(bdiMatch[1])).trim();
+  if (!title && h1Match) title = Strip_Html_Tags(Decode_Xml_Entities(h1Match[1])).trim();
+  if (!title && ogMatch) title = Strip_Og_Title_Suffix(Decode_Xml_Entities(ogMatch[1]), prId);
+  if (title) {
+    title = title
+      .replace(new RegExp(`\\s*-\\s*#\\s*${prId}\\s*$`), "")
+      .replace(new RegExp(`#${prId}\\s*$`), "")
+      .trim();
+  }
   if (!title) return null;
-  const lower = source.toLowerCase();
-  const isMerged = /State--merged|badge-merged|已合并/i.test(lower);
-  const isClosed = !isMerged && /State--closed|badge-closed|已关闭/i.test(lower);
+  const stateLabelMatch = /data-component=["']StateLabel["'][^>]*data-status=["']([^"']+)["']/i.exec(source);
+  let isMerged = false;
+  let isClosed = false;
+  if (stateLabelMatch) {
+    const status = stateLabelMatch[1].toLowerCase();
+    isMerged = status.includes("merged");
+    isClosed = !isMerged && status.includes("closed");
+  } else {
+    const lower = source.toLowerCase();
+    isMerged = /State--merged|badge-merged|已合并/i.test(lower);
+    isClosed = !isMerged && /State--closed|badge-closed|已关闭/i.test(lower);
+  }
   const authorMatch = /class=["'][^"']*author[^"']*["'][^>]*>([^<]+)<\/a>/i.exec(source);
-  const author = authorMatch ? Strip_Html_Tags(Decode_Xml_Entities(authorMatch[1])) : "";
+  const ogAuthorMatch = ogMatch ? /\sby\s+(.+?)\s+·\s+Pull Request/i.exec(Decode_Xml_Entities(ogMatch[1])) : null;
+  const author = authorMatch ? Strip_Html_Tags(Decode_Xml_Entities(authorMatch[1])) : ogAuthorMatch ? ogAuthorMatch[1].trim() : "";
   return {
     title,
     author,
@@ -345,6 +455,37 @@ function Commit_Candidate(branch, newSha, oldSha) {
   };
 }
 
+function Normalize_Git_Commit_Object(item = {}) {
+  const sha = String(item?.sha || "").trim();
+  const message = String(item?.body ?? "");
+  return {
+    sha,
+    parents: Array.isArray(item?.parents) ? item.parents.map((parent) => String(parent || "").trim()).filter(Boolean) : [],
+    title: String(item?.title || message).split("\n")[0].trim(),
+    body: message,
+    author: String(item?.author || ""),
+    avatarUrl: "",
+    committedAt: Number(item?.committedAt) || 0
+  };
+}
+
+function Build_Git_Commit_Bundle(objects = [], options = {}) {
+  const { truncated = false } = options;
+  const commits = (Array.isArray(objects) ? objects : []).map(Normalize_Git_Commit_Object).filter((commit) => commit.sha || commit.title);
+  return {
+    compareStatus: "",
+    totalCommits: commits.length,
+    commitsTruncated: Boolean(truncated),
+    commits,
+    additions: 0,
+    deletions: 0,
+    changedFiles: 0,
+    apiFilesCapped: false,
+    filesTruncated: false,
+    files: []
+  };
+}
+
 export function Match_Atom_Entry(entries = [], targetSha = "") {
   const shortSha = String(targetSha || "").slice(0, 7);
   if (shortSha.length === 7) {
@@ -537,6 +678,34 @@ export async function Fetch_Commit_Detail(options = {}) {
     candidate.compareStatus = bundle.compareStatus;
   }
 
+  if (provider === "gitee" && newSha && (!bundle || isEmptyCompare)) {
+    const objects = await Fetch_Commit_Objects(url, {
+      want: newSha,
+      have: oldSha || "",
+      deepen: oldSha ? Commit_Batch_Limit + 1 : 1,
+      Hermes,
+      Hades
+    });
+    if (objects && objects.length > 0) {
+      const truncated = objects.length > Commit_Batch_Limit;
+      const limited = truncated ? objects.slice(-Commit_Batch_Limit) : objects;
+      const fallbackBundle = Build_Git_Commit_Bundle(limited, { truncated });
+      const ranged = await Build_Commit_Range(candidate, fallbackBundle, newSha, oldSha, mediaOpts);
+      const stats = await Fetch_Commit_Stats({ provider, repoName, url, sha: newSha || ranged.fullSha, Hades, Hermes, Morpheus });
+      if (stats) {
+        ranged.additions = stats.additions;
+        ranged.deletions = stats.deletions;
+        ranged.changedFiles = stats.changedFiles;
+        ranged.apiFilesCapped = Boolean(stats.apiFilesCapped);
+        ranged.files = Array.isArray(stats.files) ? stats.files : [];
+        if (!ranged.avatarImage) {
+          ranged.avatarImage = await Hydrate_Avatar_Image(stats.avatarUrl, mediaOpts);
+        }
+      }
+      return ranged;
+    }
+  }
+
   const feedBuilder = Feed_Endpoint_Table[provider];
   if (feedBuilder) {
     const res = await Fetch_Mirror_Text(feedBuilder(host, repoName, branch), { ...mediaOpts, wafTargetUrl });
@@ -581,6 +750,20 @@ export async function Fetch_Commit_Detail(options = {}) {
     if (parsed) {
       candidate.title = parsed.title;
       if (parsed.author) candidate.author = parsed.author;
+    }
+  }
+
+  if (!stats && provider === "github" && repoName && newSha && candidate.files.length === 0 && candidate.changedFiles === 0) {
+    const diffUrl = oldSha
+      ? `${Gh_Origin_Prefix}${repoName}/compare/${encodeURIComponent(oldSha)}...${encodeURIComponent(newSha)}.diff`
+      : `${Gh_Origin_Prefix}${repoName}/commit/${encodeURIComponent(newSha)}.diff`;
+    const diffSummary = await Fetch_Diff_Summary_Fallback(diffUrl, { mediaOpts, wafTargetUrl });
+    if (diffSummary) {
+      candidate.files = diffSummary.files;
+      candidate.additions = diffSummary.additions;
+      candidate.deletions = diffSummary.deletions;
+      candidate.changedFiles = diffSummary.changedFiles;
+      candidate.filesTruncated = diffSummary.filesTruncated;
     }
   }
 
@@ -646,6 +829,16 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
           deletions = pullFiles.deletions;
         }
       }
+    }
+  }
+
+  if (!apiMetadata && provider === "github" && includeFiles && repoName && prId && files.length === 0) {
+    const diffSummary = await Fetch_Diff_Summary_Fallback(`${Patch_Diff_Prefix}${repoName}/pull/${encodeURIComponent(prId)}.diff`, { mediaOpts, wafTargetUrl });
+    if (diffSummary) {
+      files = diffSummary.files;
+      additions = diffSummary.additions;
+      deletions = diffSummary.deletions;
+      changedFiles = diffSummary.changedFiles;
     }
   }
 

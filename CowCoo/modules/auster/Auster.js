@@ -8,7 +8,7 @@ import { Auster_Intent_Spec } from "./IntentSpec.js";
 import { Format_Region_Blocked_Copy, Match_Blocked_Region, Resolve_Region_Capital } from "./GeoLexicon.js";
 
 const Query_Cmd_Pat = /^#(?:(.+?)天气|([1-5]))$/;
-const Candidate_Ttl_Ms = 5 * 60 * 1000;
+const Candidate_TTL_Ms = 5 * 60 * 1000;
 const Candidate_Max_Entries = 512;
 const Long_Query_Copy = "地名太长了，最多 128 个字符，简短点再发吧。";
 const Bad_Coords_Copy = "经纬度格式不对，要按「经度,纬度」写（例如 #-79.3832,43.6532天气），经度 -180 到 180，纬度 -90 到 90。";
@@ -69,7 +69,7 @@ export function Format_Ambiguous_Reply(query, candidates = []) {
 }
 
 export function Auster(ctx = {}) {
-  const { Pheme, Hermes, Morpheus, Hades, Moirai, MiaoPluginMBT, HotModule, Ananke, Cerberus, Nomos } = ctx;
+  const { Pheme, Hermes, Morpheus, Hades, Moirai, MiaoPluginMBT, HotModule, Ananke, Cerberus, Nomos, DocHub = null } = ctx;
   const nowFn = typeof ctx.now === "function" ? ctx.now : Date.now;
   let store = ctx.CowStore || null;
   let currentGen = Number(Moirai?.currentGen) || 0;
@@ -88,8 +88,8 @@ export function Auster(ctx = {}) {
 
   const cache = Create_Cache({ CowStore: store, Hades, now: nowFn });
   cache.Set_Query_Generation?.(currentGen);
-  const transport = Create_Transport({ Hermes, Morpheus, Hades, jsonFetch: ctx.jsonFetch, textFetch: ctx.textFetch });
-  const providers = Create_Providers({ transport, cookieJar, cache });
+  const transport = Create_Transport({ Hermes, Morpheus, Hades, Argus: ctx.Argus || null, jsonFetch: ctx.jsonFetch, textFetch: ctx.textFetch });
+  const providers = Create_Providers({ transport, cookieJar, cache, Hades });
   const pool = Create_Pool({ providers, cache, now: nowFn, rand: ctx.rand });
 
   const Cfg = () => Resolve_Weather_Config(ctx);
@@ -129,7 +129,7 @@ export function Auster(ctx = {}) {
       ? {
           query: capital,
           place: capital,
-          englishPlace: "",
+          placeEn: "",
           displayName: "",
           qualifier: regionName,
           countryCode: String(entry.countryCode || "CN").toUpperCase(),
@@ -230,13 +230,13 @@ export function Auster(ctx = {}) {
           region: { name: data.place || text, kindLabel: "省级或州级行政区", examples: [] }
         };
       }
-      const hasExpansion = Boolean(data.englishPlace || data.countryCode || data.qualifier);
+      const hasExpansion = Boolean(data.placeEn || data.countryCode || data.qualifier);
       if (!hasExpansion) return null;
       return {
         query: text,
         place: data.place,
         qualifier: data.qualifier || "",
-        englishPlace: data.englishPlace || "",
+        placeEn: data.placeEn || "",
         countryCode: data.countryCode || ""
       };
     } catch (error) {
@@ -266,7 +266,7 @@ export function Auster(ctx = {}) {
   const Save_Candidates = (e, candidates = []) => {
     const now = nowFn();
     for (const [existingKey, entry] of candidateMap.entries()) {
-      if (!entry || now - entry.createdAt > Candidate_Ttl_Ms) candidateMap.delete(existingKey);
+      if (!entry || now - entry.createdAt > Candidate_TTL_Ms) candidateMap.delete(existingKey);
     }
     while (candidateMap.size >= Candidate_Max_Entries) {
       const oldest = candidateMap.keys().next().value;
@@ -283,7 +283,7 @@ export function Auster(ctx = {}) {
     if (!pending) {
       return silentWhenMissing ? { place, candidate: null, passThrough: true } : { place, candidate: null, expired: true };
     }
-    if (nowFn() - pending.createdAt > Candidate_Ttl_Ms) {
+    if (nowFn() - pending.createdAt > Candidate_TTL_Ms) {
       candidateMap.delete(key);
       return { place, candidate: null, expired: true };
     }
@@ -292,7 +292,23 @@ export function Auster(ctx = {}) {
       return { place, candidate: null, outOfRange: true, maxIndex: pending.candidates.length };
     }
     candidateMap.delete(key);
-    if (!Number.isFinite(candidate.lat) || !Number.isFinite(candidate.lon)) return { place, candidate: null, expired: true };
+    if (!Number.isFinite(candidate.lat) || !Number.isFinite(candidate.lon)) {
+      if (candidate.name || candidate.place) {
+        const name = candidate.name || candidate.place;
+        return {
+          place: {
+            query: name,
+            place: name,
+            placeEn: candidate.placeEn || "",
+            qualifier: candidate.qualifier || candidate.admin1 || "",
+            countryCode: String(candidate.countryCode || "").toUpperCase(),
+            adminTokens: Array.isArray(candidate.adminTokens) ? candidate.adminTokens : candidate.admin1 ? [candidate.admin1] : []
+          },
+          candidate
+        };
+      }
+      return { place, candidate: null, expired: true };
+    }
     return { place: `${candidate.lon},${candidate.lat}`, candidate };
   };
 
@@ -366,7 +382,6 @@ export function Auster(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』全球天气",
-        dsc: "全球天气查询",
         event: "message",
         priority: 45,
         rule: Auster_Rules
@@ -374,6 +389,22 @@ export function Auster(ctx = {}) {
     }
 
     async Weather(e) {
+      try {
+        return await this._WeatherRun(e);
+      } catch (err) {
+        if (DocHub?.report) {
+          await DocHub.report(e, "天气查询指令", err, "", Hades).catch(() => {
+            Hades?.E?.("天气查询指令执行失败:", err);
+          });
+        } else {
+          Hades?.E?.("天气查询指令执行失败:", err);
+        }
+        await Reply_Text(e, Fail_Copy, currentGen).catch(() => {});
+        return true;
+      }
+    }
+
+    async _WeatherRun(e) {
       const generation = currentGen;
       const cfg = Cfg();
       if (!cfg.Weather_Enabled || disposed) return false;
@@ -427,7 +458,7 @@ export function Auster(ctx = {}) {
             {
               query: assisted.query,
               place: assisted.place,
-              englishPlace: assisted.englishPlace,
+              placeEn: assisted.placeEn,
               qualifier: assisted.qualifier,
               countryCode: assisted.countryCode
             },

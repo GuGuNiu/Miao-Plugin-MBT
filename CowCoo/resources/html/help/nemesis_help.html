@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 安全审计指令手册</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype');
+        }
+
+        :root {
+            --bg-canvas: #fcfdff;
+            --shell-stripe-a: #c7dcf7;
+            --shell-stripe-b: #e6f0fd;
+            --shell-border: #7eb3f7;
+            --shell-lip: #b8d4f8;
+            --text-main: #1e293b;
+            --text-sub: #475569;
+            --text-muted: #94a3b8;
+            --brand-deep: #0c4a6e;
+            --brand-blue: #0284c7;
+            --brand-sky: #38bdf8;
+            --line-soft: #dbe4f3;
+            --line-tint: #f4f8ff;
+            --tone: #0284c7;
+            --tone-soft: #e0f2fe;
+            --tone-ink: #0c4a6e;
+            --tone-lip: #bae6fd;
+            --card-lip: #cbe0fa;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        h1,
+        h2,
+        p,
+        span,
+        code,
+        small {
+            margin: 0;
+        }
+
+        body {
+            margin: 0 auto;
+            padding: 14px;
+            width: 920px;
+            overflow-x: hidden;
+            color: var(--text-main);
+            font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+            background: transparent !important;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .help-shell {
+            position: relative;
+            width: 100%;
+            padding: 5px;
+            border-radius: 32px;
+            border: 2.5px solid var(--shell-border);
+            background-image: repeating-linear-gradient(-45deg, var(--shell-stripe-a) 0 8px, var(--shell-stripe-b) 8px 16px);
+            box-shadow:
+                0 8px 0 var(--shell-lip),
+                inset 0 1px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .help-page {
+            position: relative;
+            z-index: 1;
+            padding: 22px 26px 20px;
+            border-radius: 26px;
+            border: 2px solid #ffffff;
+            background-color: var(--bg-canvas);
+            background-image:
+                radial-gradient(circle at 88% 4%, rgba(125, 211, 252, 0.16), transparent 30%),
+                radial-gradient(circle at 4% 96%, rgba(191, 219, 254, 0.2), transparent 32%),
+                linear-gradient(180deg, #fcfdff 0%, #f7fbff 100%);
+            box-shadow: inset 0 0 0 1.5px #e8eef9;
+        }
+
+        .masthead {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .mast-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .mascot {
+            width: 44px;
+            height: 44px;
+            flex: 0 0 auto;
+            filter: drop-shadow(0 3px 0 var(--shell-lip));
+        }
+
+        .brand-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .brand-line {
+            font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+            font-size: 27px;
+            font-weight: 400;
+            line-height: 1.1;
+            color: #1e3a8a;
+            text-shadow: 0 2px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .badge-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .nameplate {
+            display: inline-flex;
+            align-items: center;
+            height: 21px;
+            padding: 0 10px;
+            border-radius: 6px 10px 10px 2px;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            border: 1.5px solid #7dd3fc;
+            box-shadow: 2px 2px 0 #bfdbfe;
+            color: var(--brand-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8.5px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        .vercap {
+            display: inline-flex;
+            align-items: center;
+            height: 21px;
+            padding: 3px 9px 1px 8px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 1.5px solid #bbf7d0;
+            box-shadow: 0 2px 0 #dcfce7;
+            color: #16a34a;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        .rail-line {
+            flex: 1;
+            min-width: 40px;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #bfdbfe 0 6px, transparent 6px 12px);
+            position: relative;
+        }
+
+        .rail-line::after {
+            content: '/';
+            position: absolute;
+            right: -2px;
+            top: -8px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 12px;
+            font-weight: 900;
+            color: #7eb3f7;
+        }
+
+        .mast-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 7px;
+            flex: 0 0 auto;
+        }
+
+        .tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px 4px 8px;
+            border-radius: 999px;
+            border: 1.5px dashed #bcd6f7;
+            background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+            box-shadow: 0 2px 0 #e6edf8;
+            color: var(--text-sub);
+            font-size: 10.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .tips svg {
+            width: 16px;
+            height: 11px;
+            flex: 0 0 auto;
+        }
+
+        .count-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px 2px 9px;
+            border-radius: 999px;
+            border: 1.5px solid #bcd6f7;
+            background: #ffffff;
+            box-shadow: 0 2px 0 #e6edf8;
+            color: var(--text-main);
+            font-size: 10.5px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .count-pill::before {
+            content: 'AUDIT';
+            margin-right: 7px;
+            padding: 2px 6px 1px;
+            border-radius: 999px;
+            background: var(--brand-blue);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+        }
+
+        .banner {
+            position: relative;
+            height: 196px;
+            margin: 16px 0 14px;
+            padding: 18px 24px;
+            border-radius: 24px;
+            border: 2.5px solid #bcd6f7;
+            background-image:
+                radial-gradient(circle at 78% 42%, rgba(125, 211, 252, 0.28), transparent 38%),
+                linear-gradient(118deg, #ffffff 0%, #f4f8ff 42%, #e0f2fe 100%);
+            box-shadow:
+                0 6px 0 var(--card-lip),
+                inset 0 2px 0 #ffffff;
+            overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .banner-scene {
+            position: absolute;
+            right: 22px;
+            top: 8px;
+            z-index: 1;
+            width: 336px;
+            height: 180px;
+            pointer-events: none;
+        }
+
+        .banner-caption-pill {
+            position: absolute;
+            left: 22px;
+            bottom: 18px;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 520px;
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 999px;
+            border: 1.5px solid #ffffff;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.9) 100%);
+            box-shadow:
+                0 3px 0 #cbe0fa,
+                inset 0 1.5px 0 #ffffff;
+            color: var(--brand-deep);
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .banner-caption-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #e0f2fe, #7dd3fc);
+            color: var(--brand-deep);
+            font-size: 9.5px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            white-space: nowrap;
+        }
+
+        .banner-rec {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 9px 2px 7px;
+            border-radius: 999px;
+            background: rgba(12, 74, 110, 0.72);
+            color: #ffffff;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8.5px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .banner-rec::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #fb7185;
+        }
+
+        .prefix-strip {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            border-radius: 14px;
+            border: 1.5px solid #dbe4f3;
+            background: #ffffff;
+            box-shadow:
+                0 3px 0 #e6edf8,
+                inset 0 1.5px 0 #ffffff;
+        }
+
+        .prefix-label {
+            color: var(--text-sub);
+            font-size: 11px;
+            font-weight: 800;
+            margin-right: 2px;
+        }
+
+        .prefix-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px 2px;
+            border-radius: 999px;
+            border: 1.5px solid #bcd6f7;
+            background: linear-gradient(180deg, #ffffff 0%, #eff6ff 100%);
+            box-shadow: 0 2px 0 #dbeafe;
+            color: var(--brand-deep);
+            font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .prefix-note {
+            margin-left: auto;
+            color: var(--text-muted);
+            font-size: 10px;
+            white-space: nowrap;
+        }
+
+        .deck {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .group {
+            padding: 14px 16px 16px;
+            border-radius: 20px;
+            border: 2px solid #dbe4f3;
+            background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+            box-shadow:
+                0 4px 0 #e6edf8,
+                inset 0 1.5px 0 #ffffff;
+        }
+
+        .group-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .group-title {
+            color: #1e3a8a;
+            font-size: 16px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .group-rail {
+            flex: 1;
+            height: 2px;
+            background: repeating-linear-gradient(90deg, #dbe4f3 0 6px, transparent 6px 12px);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .group-rail::after {
+            content: '/';
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 900;
+            color: #94a3b8;
+        }
+
+        .group-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 9px 2px;
+            border-radius: 999px;
+            border: 1.5px solid #bcd6f7;
+            background: #f4f8ff;
+            color: var(--brand-blue);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 0.7px;
+            white-space: nowrap;
+        }
+
+        .cmd-card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1.5px solid #e2e8f5;
+            background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+            box-shadow:
+                0 3px 0 #e6edf8,
+                inset 0 1.5px 0 #ffffff;
+        }
+
+        .command-primary {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .command-caption {
+            display: inline-flex;
+            flex-direction: column;
+            line-height: 1.15;
+            padding-right: 4px;
+        }
+
+        .command-caption strong {
+            color: var(--brand-deep);
+            font-size: 12px;
+            font-weight: 900;
+        }
+
+        .command-caption small {
+            color: var(--text-muted);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+        }
+
+        .command-primary code {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px 3px;
+            border-radius: 8px;
+            border: 1.5px solid #dbe4f0;
+            background: #ffffff;
+            box-shadow: 0 1.5px 0 #e2e8f0;
+            color: var(--brand-deep);
+            font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .command-note {
+            color: var(--text-sub);
+            font-size: 10.5px;
+            line-height: 1.6;
+        }
+
+        .option-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .option-list.cols-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .option-list.cols-4 {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .option-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1.5px solid #e2e8f5;
+            background: #ffffff;
+            box-shadow: 0 2px 0 #e6edf8;
+        }
+
+        .option-label {
+            color: var(--brand-deep);
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .option-examples {
+            color: var(--text-sub);
+            font-size: 10.5px;
+            line-height: 1.7;
+            word-break: break-word;
+        }
+
+        .examples-section {
+            padding: 10px 12px 12px;
+            border-radius: 14px;
+            border: 1.5px dashed #c7dcf7;
+            background: #f8fbff;
+        }
+
+        .examples-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            color: var(--text-sub);
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .examples-head small {
+            color: var(--text-muted);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 10px;
+        }
+
+        .example-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .example-label {
+            color: var(--text-muted);
+            font-size: 9.5px;
+            font-weight: 700;
+        }
+
+        .example-code {
+            display: block;
+            padding: 4px 8px 3px;
+            border-radius: 8px;
+            border: 1.5px solid #dbe4f0;
+            background: #ffffff;
+            box-shadow: 0 1.5px 0 #e2e8f0;
+            color: var(--brand-deep);
+            font-family: 'Consolas', 'Menlo', 'Noto Sans SC', monospace;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.45;
+            word-break: break-all;
+        }
+
+        .help-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1.5px dashed #dbe4f3;
+        }
+
+        .foot-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-sub);
+            font-size: 10.5px;
+            font-weight: 700;
+        }
+
+        .foot-brand svg {
+            width: 18px;
+            height: 18px;
+            flex: 0 0 auto;
+        }
+
+        .foot-note {
+            color: var(--text-muted);
+            font-size: 10px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+
+<body style="width: {{ width }}px; {{ RenderMatrix }}">
+    <div class="help-shell">
+        <div class="help-page">
+
+            <div class="masthead">
+                <div class="mast-left">
+                    <svg class="mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#0c4a6e" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#38bdf8" />
+                        <circle cx="14" cy="20" r="2" fill="#0c4a6e" />
+                        <circle cx="26" cy="20" r="2" fill="#0c4a6e" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#f0f9ff" stroke="#0c4a6e" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#0c4a6e" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#0c4a6e" />
+                    </svg>
+                    <div class="brand-stack">
+                        <h1 class="brand-line">咕咕牛的秘密基地</h1>
+                        <div class="badge-row">
+                            <span class="nameplate">/SAFETY AUDIT/</span>
+                            <span class="vercap">{{ Version }}</span>
+                            <span class="rail-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mast-right">
+                    <span class="tips">
+                        <svg viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 11h16" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 11V7" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 7h7" stroke="#0284c7" stroke-width="1.6" stroke-linecap="round" />
+                            <circle cx="13.5" cy="5.5" r="1.8" fill="#0284c7" />
+                            <path d="M17 4c1 1 1 4 0 5" stroke="#38bdf8" stroke-width="1.2" stroke-linecap="round" />
+                        </svg>
+                        违禁词旁路监听 · 静默处置
+                    </span>
+                    <span class="count-pill">词库 3 类</span>
+                </div>
+            </div>
+
+            <div class="banner">
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 150" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M2 128V145C2 146.657 3.34315 148 5 148H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M786 148H805C806.657 148 808 146.657 808 145V128" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                        <path d="M365 148V143M380 148V145M395 148V143M410 148V140M425 148V143M440 148V145M455 148V143" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+                    </svg>
+                </div>
+                <div class="banner-rec">REC</div>
+                <svg class="banner-scene" viewBox="0 0 336 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="196" cy="94" r="72" fill="#ffffff" opacity="0.34" />
+                    <circle cx="196" cy="94" r="56" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="5 6" opacity="0.7" />
+                    <path d="M196 38V52M196 136V150M140 94H154M238 94H252" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.75" />
+                    <path d="M166 58C176 47 190 40 206 40" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+                    <path d="M168 92L196 66L224 92V120C224 134 212 144 196 148C180 144 168 134 168 120V92Z" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="2.4" stroke-linejoin="round" />
+                    <path d="M181 102H211M181 113H204" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" />
+                    <circle cx="207" cy="121" r="10" fill="#fde047" stroke="#0c4a6e" stroke-width="2" />
+                    <path d="M214 128L223 137" stroke="#0c4a6e" stroke-width="2.6" stroke-linecap="round" />
+                    <path d="M270 48L274 58L284 62L274 66L270 76L266 66L256 62L266 58Z" fill="#ffffff" stroke="#38bdf8" stroke-width="1.5" opacity="0.9" />
+                    <path d="M108 70L111 77L118 80L111 83L108 90L105 83L98 80L105 77Z" fill="#fde047" opacity="0.85" />
+                    <circle cx="286" cy="122" r="3" fill="#7dd3fc" opacity="0.8" />
+                    <circle cx="118" cy="126" r="2.4" fill="#ffffff" opacity="0.9" />
+                </svg>
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">注意 // AUDIT</span>
+                    <span>命中后按配置静默处置，不在群里刷屏。</span>
+                </div>
+            </div>
+
+            <div class="prefix-strip">
+                <span class="prefix-label">常用指令</span>
+                <span class="prefix-chip">#咕咕牛违禁词</span>
+                <span class="prefix-chip">#安全审计帮助</span>
+                <span class="prefix-note">主人指令作用于全局 · 群主/管理员指令作用于本群</span>
+            </div>
+
+            <div class="deck">
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">处置开关</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">CONTROL // 01</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#咕咕牛违禁词 拦截|警告|撤回 开|关</code>
+                            <span class="command-note">三类动作可以分别开关；没单独设置的群会跟随全局设置。</span>
+                        </div>
+                        <div class="option-list cols-3">
+                            <div class="option-item">
+                                <span class="option-label">拦截</span>
+                                <span class="option-examples">命中后不再让这条消息继续处理，机器人保持安静。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">警告</span>
+                                <span class="option-examples">命中后发一条固定提示，同一用户短时间只提醒一次。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">撤回</span>
+                                <span class="option-examples">命中后尝试撤回触发消息；机器人不是管理员时会自动跳过。</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">打开拦截</span><code class="example-code">#咕咕牛违禁词 拦截 开</code></div>
+                                <div class="example-item"><span class="example-label">关闭拦截</span><code class="example-code">#咕咕牛违禁词 拦截 关</code></div>
+                                <div class="example-item"><span class="example-label">打开警告</span><code class="example-code">#咕咕牛违禁词 警告 开</code></div>
+                                <div class="example-item"><span class="example-label">打开撤回</span><code class="example-code">#咕咕牛违禁词 撤回 开</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">自定义词库</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">LEXICON // 02</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#咕咕牛违禁词 添加|删除 词</code>
+                            <span class="command-note">自定义词会密文保存，回复里只显示数量，不回显词条。</span>
+                        </div>
+                        <div class="option-list cols-3">
+                            <div class="option-item">
+                                <span class="option-label">添加</span>
+                                <span class="option-examples">一次可以写多个词，用空格隔开。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">删除</span>
+                                <span class="option-examples">按词删掉当前作用域里的自定义词。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">清空</span>
+                                <span class="option-examples">清掉当前作用域的全部自定义词，内置词不受影响。</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">添加词</span><code class="example-code">#咕咕牛违禁词 添加 关键词</code></div>
+                                <div class="example-item"><span class="example-label">批量添加</span><code class="example-code">#咕咕牛违禁词 添加 关键词 另一个词</code></div>
+                                <div class="example-item"><span class="example-label">删除词</span><code class="example-code">#咕咕牛违禁词 删除 关键词</code></div>
+                                <div class="example-item"><span class="example-label">清空自定义词</span><code class="example-code">#咕咕牛违禁词 清空</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">查询与统计</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">AUDIT // 03</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#咕咕牛违禁词 状态|统计|重置</code>
+                            <span class="command-note">群主/管理员查看本群，主人查看全局；统计只显示触发次数，不显示触发内容。</span>
+                        </div>
+                        <div class="option-list cols-3">
+                            <div class="option-item">
+                                <span class="option-label">状态</span>
+                                <span class="option-examples">查看当前作用域的拦截/警告/撤回开关、词条数与累计触发。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">统计</span>
+                                <span class="option-examples">按触发者列出前 10 名与次数；群管只看本群。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">重置</span>
+                                <span class="option-examples">群管重置后本群恢复跟随全局；主人重置全局为默认开关。</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">查看状态</span><code class="example-code">#咕咕牛违禁词 状态</code></div>
+                                <div class="example-item"><span class="example-label">查看排行</span><code class="example-code">#咕咕牛违禁词 统计</code></div>
+                                <div class="example-item"><span class="example-label">恢复默认</span><code class="example-code">#咕咕牛违禁词 重置</code></div>
+                                <div class="example-item"><span class="example-label">再次打开手册</span><code class="example-code">#安全审计帮助</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">权限与范围</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">SCOPE // 04</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="option-list cols-4">
+                            <div class="option-item">
+                                <span class="option-label">主人</span>
+                                <span class="option-examples">下发指令修改全局设置，对所有群生效。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">群主 / 管理员</span>
+                                <span class="option-examples">下发指令只改当前群，未覆盖项跟随全局。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">消息免检</span>
+                                <span class="option-examples">主人、群主、管理员自己发的消息不做违禁词检测。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">默认处置</span>
+                                <span class="option-examples">拦截默认打开；警告、撤回默认关闭，可按群单独打开。</span>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+            </div>
+
+            <div class="help-foot">
+                <span class="foot-brand">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                </span>
+                <span class="foot-note">SAFETY AUDIT // HELP MENU</span>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            var done = function () {
+                requestAnimationFrame(function () {
+                    console.log('CowCoo:Morpheus-Ready');
+                });
+            };
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(done).catch(done);
+            } else {
+                done();
+            }
+        });
+    </script>
+</body>
+
+</html>

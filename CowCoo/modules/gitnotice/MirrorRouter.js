@@ -1,37 +1,24 @@
-import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
+import { Unseal_List } from "../infra/Calypso.js";
 import { Fault_Verdict_Of } from "../infra/Fault_Rules.js";
+import { Classify_Risk } from "../argus/Risk.js";
+import { Argus, Argus_Current } from "../argus/Argus.js";
 
 const Mirror_State_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.MirrorState.v1");
-const Waf_Cooldown_Ms = 5 * 60 * 1000;
 const Direct_Cooldown_Ms = 5 * 60 * 1000;
 const Local_Mirror_Cooldown_Ms = 3 * 60 * 1000;
-const Browser_Nav_Timeout_Ms = 20000;
-const Browser_Poll_Ms = 6000;
-const Browser_Poll_Step_Ms = 400;
 const Max_Mirror_Probes = 5;
 
-const Cloudflare_Sig_List = [
-  "cf-browser-verification",
-  "checking your browser",
-  "just a moment",
-  "attention required",
-  "cf_chl_prog",
-  "_cf_chl_opt",
-  Unseal_Text(["eN-YeszXYJh4", "4bUrj6rk6xcZ", "N5KmXEEc4tJg"]),
-  "turnstile",
-  "cf-ray"
-];
+let Shared_Argus = null;
+let Shared_Argus_Hermes = null;
 
-const Challenge_Sig_List = [
-  "enable javascript",
-  "please turn javascript on",
-  "browser check",
-  "ddos-guard",
-  "captcha",
-  "hcaptcha",
-  "g-recaptcha",
-  "verify you are human"
-];
+const Argus_Of = (Hermes = null) => {
+  const current = Argus_Current();
+  if (current) return current;
+  if (Shared_Argus && Shared_Argus_Hermes === Hermes) return Shared_Argus;
+  Shared_Argus = Argus({ Hermes });
+  Shared_Argus_Hermes = Hermes;
+  return Shared_Argus;
+};
 
 const Github_Host_Set = new Set(
   Unseal_List([
@@ -51,8 +38,6 @@ function Read_Mirror_State() {
   const existing = globalThis[Mirror_State_Symbol];
   if (existing) return existing;
   const created = {
-    sessions: new Map(),
-    pendingWaf: new Map(),
     directCooldown: new Map(),
     mirrorHealth: new Map(),
     stickyMirror: ""
@@ -63,11 +48,11 @@ function Read_Mirror_State() {
 
 export function Reset_Mirror_State() {
   const state = Read_Mirror_State();
-  state.sessions.clear();
-  state.pendingWaf.clear();
   state.directCooldown.clear();
   state.mirrorHealth.clear();
   state.stickyMirror = "";
+  Shared_Argus = null;
+  Shared_Argus_Hermes = null;
 }
 
 export function Resolve_Host_Name(rawUrl = "") {
@@ -89,150 +74,43 @@ export function isGithubHost(rawUrl = "") {
 }
 
 export function isWafChallenge(status = 0, body = "", headers = {}) {
-  const code = Number(status) || 0;
-  const text = typeof body === "string" ? body : "";
-  const trimmed = text.trim();
-  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-    try {
-      JSON.parse(trimmed);
-      return false;
-    } catch {}
-  }
-  const lower = text.toLowerCase();
-  const serverHeader = String(headers?.server || headers?.Server || "").toLowerCase();
-  const isCfHeader = Boolean(headers?.["cf-ray"] || headers?.["CF-Ray"]) || serverHeader.includes("cloudflare");
-  if ((code === 403 || code === 503) && (isCfHeader || Cloudflare_Sig_List.some((sig) => lower.includes(sig)) || lower.includes("ddos-guard"))) {
-    return true;
-  }
-  if (text.length > 0 && text.length < 15000 && Cloudflare_Sig_List.some((sig) => lower.includes(sig))) {
-    return true;
-  }
-  if (text.length > 0 && text.length < 10000 && Challenge_Sig_List.some((sig) => lower.includes(sig))) {
-    return true;
-  }
-  if (code === 403 && /<html[\s>]/i.test(text) && text.length < 12000) {
-    return true;
-  }
-  return false;
+  return Classify_Risk(status, body, headers, { emptyShell: false }).challenge === true;
 }
 
-export function Read_Host_Session(rawUrlOrHost = "", Hermes = null) {
+export function Read_Host_Fides(rawUrlOrHost = "", Hermes = null) {
   const host = Resolve_Host_Name(rawUrlOrHost);
   if (!host) return null;
-  const state = Read_Mirror_State();
-  let session = state.sessions.get(host);
-  if (!session) {
-    session = {
-      host,
-      cookieJar: typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null,
-      userAgent: "",
-      wafCooldownUntil: 0,
-      lastSolvedAt: 0
-    };
-    state.sessions.set(host, session);
-  } else if (!session.cookieJar && typeof Hermes?.createCookieJar === "function") {
-    session.cookieJar = Hermes.createCookieJar();
-  }
-  return session;
+  return Argus_Of(Hermes).Access_Fides(host, { Hermes });
 }
 
-export function Build_Request_Headers(baseHeaders = {}, session = null) {
+export function Build_Request_Headers(baseHeaders = {}, fides = null) {
   const headers = { ...baseHeaders };
   const uaKey = "user-agent";
   const isUaSet = Object.keys(headers).some((key) => key.toLowerCase() === uaKey);
-  if (session?.userAgent && !isUaSet) {
-    headers[uaKey] = session.userAgent;
+  if (fides?.userAgent && !isUaSet) {
+    headers[uaKey] = fides.userAgent;
   }
   return headers;
 }
 
-async function Sync_Page_Session(page, pageUrl, cookieJar) {
-  let userAgent = "";
-  try {
-    userAgent = String((await page?.evaluate?.(() => navigator.userAgent)) || "").trim();
-  } catch {}
-  if (!cookieJar || typeof cookieJar.setCookies !== "function" || typeof page?.cookies !== "function") {
-    return { userAgent, importedCount: 0 };
-  }
-  let cookies = [];
-  try {
-    cookies = await page.cookies();
-  } catch {
-    cookies = [];
-  }
-  let importedCount = 0;
-  for (const item of Array.isArray(cookies) ? cookies : []) {
-    if (!item?.name) continue;
-    const rawDomain = String(item.domain || "").trim();
-    const cleanDomain = rawDomain.replace(/^\.+/, "");
-    const targetUrl = cleanDomain ? `https://${cleanDomain}/` : pageUrl;
-    if (!targetUrl) continue;
-    const parts = [`${item.name}=${item.value ?? ""}`];
-    if (rawDomain.startsWith(".") && cleanDomain.includes(".")) {
-      parts.push(`Domain=${cleanDomain}`);
-    }
-    parts.push(`Path=${item.path && String(item.path).startsWith("/") ? item.path : "/"}`);
-    if (item.secure) parts.push("Secure");
-    if (Number.isFinite(item.expires) && item.expires > 0) {
-      parts.push(`Expires=${new Date(item.expires * 1000).toUTCString()}`);
-    }
-    cookieJar.setCookies(targetUrl, parts.join("; "));
-    importedCount += 1;
-  }
-  return { userAgent, importedCount };
+async function Sync_Page_Fides(page, pageUrl, cookieJar, argus = null) {
+  const runner = argus || Argus_Of(null);
+  const adopted = await runner.Adopt_Page(page, pageUrl, { cookieJar });
+  return { userAgent: adopted.userAgent || "", importedCount: adopted.importedCount || 0 };
 }
 
-export async function Solve_Waf_Session(options = {}) {
+export async function Solve_Waf_Fides(options = {}) {
   const { targetUrl = "", Hermes = null, Morpheus = null, Hades = null } = options;
   if (!targetUrl || typeof Morpheus?.withPage !== "function" || typeof Hermes?.createCookieJar !== "function") {
-    return { ok: false, session: null };
+    return { ok: false, fides: null };
   }
   const host = Resolve_Host_Name(targetUrl);
-  if (!host) return { ok: false, session: null };
-  const state = Read_Mirror_State();
-  const session = Read_Host_Session(host, Hermes);
-  if (!session) return { ok: false, session: null };
-  if (session.wafCooldownUntil > Date.now()) {
-    return { ok: false, session };
-  }
-  const existingPending = state.pendingWaf.get(host);
-  if (existingPending) return existingPending;
-
-  const task = (async () => {
-    try {
-      const outcome = await Morpheus.withPage(async (page) => {
-        page.setDefaultNavigationTimeout?.(Browser_Nav_Timeout_Ms);
-        await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: Browser_Nav_Timeout_Ms });
-        const deadline = Date.now() + Browser_Poll_Ms;
-        let html = await page.content();
-        while (Date.now() < deadline && isWafChallenge(200, html, {})) {
-          await new Promise((resolve) => setTimeout(resolve, Browser_Poll_Step_Ms));
-          html = await page.content();
-        }
-        if (isWafChallenge(200, html, {})) {
-          return { ok: false };
-        }
-        const synced = await Sync_Page_Session(page, page.url() || targetUrl, session.cookieJar);
-        if (synced.userAgent) session.userAgent = synced.userAgent;
-        session.lastSolvedAt = Date.now();
-        return { ok: synced.importedCount > 0 || Boolean(synced.userAgent), html, url: page.url() || targetUrl };
-      }, Hades, { priority: "P3", kind: "gitnotice_mirror" });
-      if (!outcome?.ok) {
-        session.wafCooldownUntil = Date.now() + Waf_Cooldown_Ms;
-        return { ok: false, session };
-      }
-      session.wafCooldownUntil = 0;
-      return { ok: true, session, html: outcome.html || "", url: outcome.url || targetUrl };
-    } catch {
-      session.wafCooldownUntil = Date.now() + Waf_Cooldown_Ms;
-      return { ok: false, session };
-    } finally {
-      state.pendingWaf.delete(host);
-    }
-  })();
-
-  state.pendingWaf.set(host, task);
-  return task;
+  if (!host) return { ok: false, fides: null };
+  const argus = Argus_Of(Hermes);
+  const solved = await argus.Ensure_Clearance({ url: targetUrl, Hermes, Morpheus, Hades, priority: "P3", kind: "gitnotice_mirror" });
+  const fides = Read_Host_Fides(host, Hermes);
+  if (!solved.ok) return { ok: false, fides };
+  return { ok: true, fides, html: solved.html || "", url: solved.url || targetUrl };
 }
 
 export function isDirectCooled(rawUrl = "") {
@@ -346,7 +224,7 @@ export function Build_Git_Mirror_Url(node, repoUrl = "", suffixPath = "") {
   return `${prefix}/${cleanRepo}${cleanSuffix}`;
 }
 
-export function Build_Http_Mirror_Url(node, targetUrl = "") {
+export function Build_HTTP_Mirror_Url(node, targetUrl = "") {
   const prefix = String(node?.TestUrlPrefix || node?.ClonePrefix || "").trim().replace(/\/+$/, "");
   const cleanTarget = String(targetUrl || "").trim().replace(/^\/+/, "");
   if (!prefix || !cleanTarget) return "";
@@ -397,15 +275,16 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
     maxBodyBytes = 0,
     maxMirrors = Max_Mirror_Probes,
     requireRawCap = true,
-    wafTargetUrl = ""
+    wafTargetUrl = "",
+    allowMirror = true
   } = options;
 
   if (!Hermes?.request) return { ok: false, status: 0, body: buffer ? null : "", headers: null };
 
   const host = Resolve_Host_Name(targetUrl);
-  const session = isLoopbackHost(targetUrl) ? null : Read_Host_Session(host, Hermes);
-  const isCookieReady = Boolean(session?.cookieJar?.size > 0);
-  const effectiveHeaders = Build_Request_Headers(headers, session);
+  const fides = isLoopbackHost(targetUrl) ? null : Read_Host_Fides(host, Hermes);
+  const isCookieReady = Boolean(fides?.cookieJar?.size > 0);
+  const effectiveHeaders = Build_Request_Headers(headers, fides);
 
   const callHermes = async (url, reqHeaders, jar) => {
     const reqOpts = {
@@ -423,7 +302,7 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
 
   const tryDirect = async () => {
     const startedAt = Date.now();
-    const res = await callHermes(targetUrl, effectiveHeaders, isCookieReady ? session.cookieJar : null).catch(() => null);
+    const res = await callHermes(targetUrl, effectiveHeaders, isCookieReady ? fides.cookieJar : null).catch(() => null);
     if (res?.success && res.status >= 200 && res.status < 300) {
       if (!buffer && isWafChallenge(res.status, res.body, res.headers)) {
         return { ok: false, waf: true, status: res.status, res };
@@ -440,10 +319,13 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
   };
 
   const tryMirrors = async () => {
+    if (!allowMirror) return null;
     if (!isGithubHost(targetUrl) || isLoopbackHost(targetUrl)) return null;
     const nodes = Select_Mirror_Nodes({ DFC, PoseidonSpear, requireRawCap }).slice(0, maxMirrors);
+    let lastStatus = 0;
+    let lastHeaders = null;
     for (const node of nodes) {
-      const mirrorUrl = Build_Http_Mirror_Url(node, targetUrl);
+      const mirrorUrl = Build_HTTP_Mirror_Url(node, targetUrl);
       if (!mirrorUrl) continue;
       const startedAt = Date.now();
       const res = await callHermes(mirrorUrl, headers, null).catch((err) => ({ success: false, status: 0, error: err }));
@@ -457,18 +339,24 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
         return { ok: true, status: res.status, body: res.body, headers: res.headers, mirror: node.name };
       }
       if (Number(res?.status) === 404) {
-        return { ok: false, status: 404, body: buffer ? null : "", headers: res?.headers || null };
+        lastStatus = 404;
+        lastHeaders = res?.headers || null;
+        continue;
       }
       Note_Mirror_Outcome(node.name, false, elapsedMs, res, PoseidonSpear);
+    }
+    if (lastStatus === 404) {
+      return { ok: false, status: 404, body: buffer ? null : "", headers: lastHeaders };
     }
     return null;
   };
 
-  const preferMirrors = await shouldPreferMirrors({ targetUrl, DFC, PoseidonSpear, Proteus, Hermes, requireRawCap });
+  const preferMirrors = allowMirror && await shouldPreferMirrors({ targetUrl, DFC, PoseidonSpear, Proteus, Hermes, requireRawCap });
+  let mirrorFallback = null;
   if (preferMirrors) {
     const mirrorHit = await tryMirrors();
     if (mirrorHit?.ok) return mirrorHit;
-    if (mirrorHit?.status === 404) return mirrorHit;
+    mirrorFallback = mirrorHit;
   }
 
   const directHit = await tryDirect();
@@ -477,19 +365,23 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
   }
 
   if (directHit.waf && Morpheus?.withPage) {
-    const solved = await Solve_Waf_Session({ targetUrl: wafTargetUrl || targetUrl, Hermes, Morpheus, Hades });
-    if (solved.ok && solved.session?.cookieJar) {
-      const retryHeaders = Build_Request_Headers(headers, solved.session);
-      const retryRes = await callHermes(targetUrl, retryHeaders, solved.session.cookieJar).catch(() => null);
+    const solved = await Solve_Waf_Fides({ targetUrl: wafTargetUrl || targetUrl, Hermes, Morpheus, Hades });
+    if (solved.ok && solved.fides?.cookieJar) {
+      const retryHeaders = Build_Request_Headers(headers, solved.fides);
+      const retryRes = await callHermes(targetUrl, retryHeaders, solved.fides.cookieJar).catch(() => null);
       if (isUsableTextResponse(retryRes) || (buffer && retryRes?.success && retryRes.status >= 200 && retryRes.status < 300)) {
         return { ok: true, status: retryRes.status, body: retryRes.body, headers: retryRes.headers };
       }
     }
   }
 
-  if (!preferMirrors && directHit.status !== 404) {
+  if (!preferMirrors && allowMirror && directHit.status !== 404) {
     const mirrorHit = await tryMirrors();
     if (mirrorHit?.ok) return mirrorHit;
+  }
+
+  if (mirrorFallback?.status === 404) {
+    return { ok: false, status: 404, body: mirrorFallback.body, headers: mirrorFallback.headers };
   }
 
   return { ok: false, status: directHit.status || 0, body: buffer ? null : "", headers: directHit.res?.headers || null };

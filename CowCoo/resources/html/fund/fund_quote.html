@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>咕咕牛 - 基金行情</title>
+    <style>
+      @font-face {
+        font-family: "Noto Sans SC";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Rajdhani";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2") format("woff2");
+      }
+      :root {
+        --bg-container: #fcfdff;
+        --ink: #1e293b;
+        --sub: #64748b;
+        --muted: #94a3b8;
+        --tone: #7eb3f7;
+        --tone-soft: #e5f0fd;
+        --tone-lip: #cbe0fa;
+        --tone-ink: #1e3a8a;
+        --up: #dc2626;
+        --down: #16a34a;
+        --line: #e2e8f5;
+        --card-border: #dce6f5;
+        --card-lip: #e6edf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      h1,
+      h2,
+      p,
+      span,
+      small {
+        margin: 0;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+      }
+      body {
+        width: max-content;
+        min-width: 920px;
+        color: var(--ink);
+        font-family: "Noto Sans SC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .main-wrapper {
+        position: relative;
+        width: var(--panel-width, 920px);
+        padding: 5px;
+        overflow: hidden;
+        border: 2.5px solid #c5d5ef;
+        border-radius: 32px;
+        background: repeating-linear-gradient(-45deg, #dde5f6 0 8px, #eef2fc 8px 16px);
+        box-shadow:
+          0 8px 0 #dbe4f3,
+          inset 0 1px 0 #ffffff;
+      }
+      .container {
+        position: relative;
+        z-index: 1;
+        overflow: hidden;
+        border: 2px solid #ffffff;
+        border-radius: 26px;
+        background-color: var(--bg-container);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='1' opacity='.38'%3E%3Cpath d='M18 24h10M23 19v10M101 94l5 5M106 94l-5 5'/%3E%3Ccircle cx='112' cy='31' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: 140px 140px;
+        box-shadow: inset 0 0 0 1.5px #e8eef9;
+      }
+      .header {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+        min-height: 128px;
+        padding: 22px 30px 30px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #e8f1ff 0%, #f1f6ff 52%, #fafcff 100%);
+      }
+      .header-bg-scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.75;
+        pointer-events: none;
+      }
+      .header::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 22px;
+        background: linear-gradient(180deg, rgba(252, 253, 255, 0) 0%, #fcfdff 100%);
+        pointer-events: none;
+        z-index: 1;
+      }
+      .header-wave-mist {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 15px;
+        pointer-events: none;
+        z-index: 2;
+        display: block;
+      }
+      .header-main {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .header-info {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .header-info h1 {
+        color: var(--tone-ink);
+        font-size: 27px;
+        font-weight: 900;
+        line-height: 1.2;
+        letter-spacing: 1px;
+        text-shadow: 0 2px 0 #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+      .header-subtitle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 7px;
+        flex-wrap: wrap;
+      }
+      .sub-chip {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 7px;
+        background: #ffffff;
+        border: 1.5px solid var(--card-border);
+        color: var(--sub);
+        font-size: 10.5px;
+        font-weight: 700;
+        box-shadow: 0 2px 0 #eef3fb;
+        white-space: nowrap;
+      }
+      .sub-chip.code {
+        font-family: "Rajdhani", sans-serif;
+        letter-spacing: 1px;
+        color: #2563eb;
+        border-color: #c7ddfb;
+        background: #eef5ff;
+      }
+      .header-side {
+        position: relative;
+        z-index: 3;
+        flex: none;
+      }
+      .time-telemetry {
+        display: flex;
+        flex-direction: column;
+        min-width: 176px;
+        border-radius: 15px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.84) 100%);
+        border: 1.5px solid #ffffff;
+        box-shadow:
+          0 3px 0 #cbe0fa,
+          inset 0 2px 0 #ffffff;
+        overflow: hidden;
+      }
+      .telemetry-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px 6px 8px;
+        background: rgba(255, 255, 255, 0.42);
+        border-bottom: 1.5px dashed #cfe0f7;
+      }
+      .telemetry-verb {
+        display: inline-flex;
+        align-items: center;
+        height: 21px;
+        padding: 0 10px;
+        border-radius: 9px 4px 9px 4px;
+        background: #e0edff;
+        color: #2563eb;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .telemetry-scope {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--sub);
+      }
+      .telemetry-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #6ee7b7;
+        box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.2);
+      }
+      .telemetry-body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 7px 10px 6px;
+      }
+      .telemetry-date,
+      .telemetry-clock {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+        color: #334155;
+        line-height: 1;
+      }
+      .telemetry-sep {
+        width: 1px;
+        height: 12px;
+        background: #cbd5e1;
+      }
+      .body {
+        padding: 16px 26px 12px;
+      }
+      .section {
+        margin-top: 15px;
+      }
+      .body > .section:first-child {
+        margin-top: 0;
+      }
+      .shelf-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px 2px;
+      }
+      .shelf-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--tone);
+        box-shadow: 0 0 0 3px rgba(126, 179, 247, 0.18);
+      }
+      .shelf-title {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink);
+        letter-spacing: 0.5px;
+      }
+      .shelf-count {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--sub);
+        padding: 1px 7px;
+        border-radius: 99px;
+        background: #eef4ff;
+        border: 1px solid var(--card-border);
+      }
+      .shelf-rail {
+        flex: 1;
+        height: 2px;
+        background: repeating-linear-gradient(90deg, #e2e8f0 0 6px, transparent 6px 12px);
+      }
+      .shelf-slash {
+        font-family: "Orbitron", sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        line-height: 1;
+      }
+      .shelf-card {
+        border: 1.5px solid var(--card-border);
+        border-radius: 16px;
+        background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+        box-shadow:
+          0 3px 0 var(--card-lip),
+          inset 0 1.5px 0 #ffffff;
+        overflow: hidden;
+      }
+      .shelf-card.pad {
+        padding: 14px 16px;
+      }
+      .shelf-card.flush {
+        padding: 0;
+        overflow: hidden;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 14px 16px;
+      }
+      .hero-main {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .hero-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        color: var(--sub);
+      }
+      .hero-price {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .hero-nav {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 46px;
+        font-weight: 700;
+        line-height: 0.95;
+        color: var(--ink);
+        letter-spacing: 0.5px;
+      }
+      .chg-capsule {
+        display: inline-flex;
+        align-items: center;
+        height: 26px;
+        padding: 4px 11px 2px;
+        border-radius: 99px;
+        font-family: "Rajdhani", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        border: 1.5px solid #e2e8f0;
+        background: #f8fafc;
+        color: var(--sub);
+        box-shadow: 0 2px 0 #e8eef7;
+      }
+      .chg-capsule.up {
+        color: var(--up);
+        border-color: #fecdd3;
+        background: #fff1f2;
+        box-shadow: 0 2px 0 #ffe4e6;
+      }
+      .chg-capsule.down {
+        color: var(--down);
+        border-color: #bbf7d0;
+        background: #f0fdf4;
+        box-shadow: 0 2px 0 #dcfce7;
+      }
+      .hero-note {
+        font-size: 10.5px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .hero-side {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        min-width: 0;
+      }
+      .mini-tile {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 9px 12px;
+        border-radius: 11px;
+        border: 1.5px solid #e6edf8;
+        background: #ffffff;
+        box-shadow: 0 2px 0 #eef3fb;
+        min-width: 0;
+      }
+      .mini-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      .mini-value {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+        color: #334155;
+        line-height: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .est-card {
+        border: 1.5px solid var(--card-border);
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow:
+          0 3px 0 var(--card-lip),
+          inset 0 1.5px 0 #ffffff;
+      }
+      .est-top {
+        padding: 11px 16px 13px;
+        background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+      }
+      .est-label {
+        font-size: 12px;
+        font-weight: 800;
+        color: #334155;
+      }
+      .est-label b {
+        color: #2563eb;
+        font-weight: 800;
+      }
+      .est-sub {
+        margin-top: 4px;
+        font-size: 10.5px;
+        color: var(--sub);
+        line-height: 1.55;
+      }
+      .wave-divider-svg {
+        display: block;
+        width: 100%;
+        height: 11px;
+      }
+      .est-bottom {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 9px 16px 10px;
+        background: linear-gradient(180deg, #f4f8ff 0%, #eaf2ff 100%);
+      }
+      .est-cap {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--sub);
+      }
+      .est-right {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        font-family: "Rajdhani", sans-serif;
+      }
+      .est-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: var(--ink);
+        line-height: 1;
+      }
+      .est-pct {
+        font-size: 15px;
+        font-weight: 700;
+        color: #2563eb;
+        line-height: 1;
+      }
+      .stat-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 11px;
+      }
+      .stat {
+        padding: 11px 14px 12px;
+        border: 1.5px solid var(--card-border);
+        border-radius: 14px;
+        background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+        box-shadow:
+          0 3px 0 var(--card-lip),
+          inset 0 1.5px 0 #ffffff;
+        min-width: 0;
+      }
+      .stat-label {
+        font-size: 10.5px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stat-value {
+        margin-top: 4px;
+        font-family: "Rajdhani", sans-serif;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stat-value.up {
+        color: var(--up);
+      }
+      .stat-value.down {
+        color: var(--down);
+      }
+      .stat-sub {
+        margin-top: 4px;
+        font-size: 10px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .chart-block {
+        margin-top: 14px;
+      }
+      .chart-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-bottom: 1.5px dashed #e3ebf7;
+      }
+      .chart-title {
+        font-size: 12px;
+        font-weight: 800;
+        color: #334155;
+        letter-spacing: 0.4px;
+      }
+      .chart-title b {
+        color: #2563eb;
+        font-weight: 800;
+      }
+      .chart-note {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 0.6px;
+      }
+      .chart-body {
+        padding: 10px 12px 8px;
+      }
+      svg.chart {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .mgr-card {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        min-width: 340px;
+        padding: 11px 15px;
+        border: 1.5px solid #ffffff;
+        border-radius: 18px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(247, 250, 255, 0.92) 100%);
+        box-shadow:
+          0 3px 0 #cbe0fa,
+          inset 0 2px 0 #ffffff;
+      }
+      .mgr-avatar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 58px;
+        height: 58px;
+        border-radius: 15px;
+        overflow: hidden;
+        flex: none;
+        border: 2.5px solid #ffffff;
+        box-shadow: 0 2px 0 #dbeafe;
+        background: linear-gradient(180deg, #eff6ff, #dbeafe);
+      }
+      .mgr-initial {
+        font-size: 23px;
+        font-weight: 800;
+        color: #2563eb;
+        line-height: 1;
+      }
+      .mgr-avatar-img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center top;
+        display: block;
+      }
+      .mgr-body {
+        min-width: 0;
+      }
+      .mgr-role {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        color: var(--muted);
+      }
+      .mgr-name-row {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-top: 1px;
+      }
+      .mgr-name {
+        font-size: 18px;
+        font-weight: 800;
+        color: var(--ink);
+      }
+      .mgr-stars {
+        font-size: 13px;
+        letter-spacing: 1px;
+        color: #f59e0b;
+      }
+      .mgr-meta {
+        font-size: 11px;
+        color: var(--sub);
+        margin-top: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mgr-profit {
+        font-size: 11px;
+        color: #475569;
+        margin-top: 3px;
+        white-space: nowrap;
+        display: flex;
+        gap: 10px;
+      }
+      .mgr-profit-item {
+        white-space: nowrap;
+      }
+      .mgr-profit-k {
+        color: var(--sub);
+      }
+      .num {
+        font-family: "Rajdhani", sans-serif;
+        font-weight: 700;
+      }
+      .up {
+        color: var(--up);
+      }
+      .down {
+        color: var(--down);
+      }
+      .flat {
+        color: var(--ink);
+      }
+      .cell-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .cell {
+        min-width: 0;
+        padding: 9px 12px 10px;
+        border: 1.5px solid var(--card-border);
+        border-radius: 12px;
+        background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+        box-shadow:
+          0 3px 0 var(--card-lip),
+          inset 0 1.5px 0 #ffffff;
+      }
+      .cell .label {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      .cell .value {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 16px;
+        font-weight: 700;
+        margin-top: 3px;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .card-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: var(--sub);
+        margin-bottom: 10px;
+      }
+      .card-title::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--tone);
+      }
+      .shelf-card > .card-title {
+        margin-bottom: 10px;
+      }
+      .pe-head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .pe-avr {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 30px;
+        font-weight: 700;
+        color: #2563eb;
+        line-height: 1;
+      }
+      .pe-head small {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 700;
+      }
+      .score-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 6px 0;
+      }
+      .score-label {
+        width: 60px;
+        font-size: 11px;
+        color: var(--sub);
+        flex: none;
+      }
+      .score-track {
+        flex: 1;
+        height: 8px;
+        border-radius: 99px;
+        background: #eef2f8;
+        overflow: hidden;
+        box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+      }
+      .score-fill {
+        height: 100%;
+        border-radius: 99px;
+        background: linear-gradient(90deg, #bfd7fb, #7eb3f7);
+      }
+      .score-val {
+        width: 34px;
+        text-align: right;
+        font-family: "Rajdhani", sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        color: #475569;
+        flex: none;
+      }
+      .jd-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11.5px;
+      }
+      .jd-table th {
+        font-size: 10px;
+        font-weight: 800;
+        color: var(--muted);
+        letter-spacing: 0.5px;
+        padding: 0 0 6px;
+        text-align: right;
+        border: 0;
+        background: none;
+      }
+      .jd-table th:first-child {
+        text-align: left;
+      }
+      .jd-table th:last-child {
+        text-align: center;
+      }
+      .jd-table td {
+        padding: 5px 0;
+        border: 0;
+        text-align: right;
+        color: #334155;
+      }
+      .jd-table td.jd-t {
+        text-align: left;
+        color: var(--sub);
+        font-weight: 700;
+      }
+      .jd-table td.num {
+        font-size: 13px;
+      }
+      .jd-table td.jd-empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 8px 0;
+      }
+      .sifen {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 800;
+        border: 1px solid;
+        border-radius: 6px;
+        padding: 0 7px;
+        line-height: 16px;
+      }
+      .sifen-great {
+        color: var(--up);
+        border-color: rgba(220, 38, 38, 0.28);
+        background: rgba(220, 38, 38, 0.06);
+      }
+      .sifen-good {
+        color: #ea580c;
+        border-color: rgba(234, 88, 12, 0.28);
+        background: rgba(234, 88, 12, 0.06);
+      }
+      .sifen-mid {
+        color: var(--sub);
+        border-color: rgba(100, 116, 139, 0.28);
+        background: rgba(100, 116, 139, 0.06);
+      }
+      .sifen-poor {
+        color: var(--muted);
+        border-color: rgba(148, 163, 184, 0.32);
+        background: rgba(148, 163, 184, 0.08);
+      }
+      .alloc-bar {
+        display: flex;
+        height: 20px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #eef2f8;
+        box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+      }
+      .alloc-bar > div {
+        height: 100%;
+      }
+      .alloc-legend {
+        display: flex;
+        gap: 14px;
+        margin-top: 10px;
+        font-size: 11px;
+        color: var(--sub);
+        flex-wrap: wrap;
+      }
+      .alloc-legend i {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 3px;
+        margin-right: 5px;
+        vertical-align: middle;
+      }
+      .alloc-legend b {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .pos-line {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px dashed #e2e8f0;
+        font-size: 11px;
+        color: var(--sub);
+      }
+      .pos-line b {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 14px;
+        color: var(--ink);
+      }
+      .scale-chart {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 2px;
+      }
+      .scale-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+      }
+      .scale-v {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: #475569;
+      }
+      .scale-bar-wrap {
+        height: 66px;
+        display: flex;
+        align-items: flex-end;
+      }
+      .scale-bar {
+        width: 26px;
+        border-radius: 6px 6px 3px 3px;
+        background: linear-gradient(180deg, #bfd7fb 0%, #7eb3f7 100%);
+        box-shadow: 0 2px 0 #dbe4f3;
+      }
+      .scale-x {
+        font-size: 10px;
+        color: var(--muted);
+      }
+      table.main {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 12px;
+      }
+      table.main th,
+      table.main td {
+        padding: 9px 12px;
+        text-align: left;
+        border-bottom: 1px solid #eef2f8;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      table.main th {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: var(--sub);
+        letter-spacing: 0.5px;
+        background: rgba(239, 246, 255, 0.6);
+      }
+      table.main tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      table.main td {
+        color: #334155;
+      }
+      table.main td.num {
+        font-size: 13.5px;
+      }
+      .empty {
+        padding: 44px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .empty-box {
+        padding: 22px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+        border: 1.5px dashed #d5e0f0;
+        border-radius: 12px;
+        background: rgba(248, 250, 255, 0.7);
+      }
+      .stale {
+        margin-top: 11px;
+        padding: 9px 12px;
+        border-radius: 11px;
+        border: 1.5px solid #fed7aa;
+        background: linear-gradient(180deg, #fffaf5 0%, #fff7ed 100%);
+        color: #9a3412;
+        font-size: 11px;
+        box-shadow: 0 2px 0 #ffedd5;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 26px 14px;
+        margin-top: 14px;
+        border-top: 1px solid #e8eef7;
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .footer-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .footer-right svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body style="--panel-width:{{width}}px; {{RenderMatrix}}">
+    <main class="main-wrapper">
+      <div class="container">
+        <header class="header">
+          <svg class="header-bg-scene" viewBox="0 0 920 130" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <circle cx="712" cy="24" r="56" fill="#dbeafe" opacity="0.58" />
+            <circle cx="808" cy="94" r="42" fill="#e6ecff" opacity="0.62" />
+            <path
+              d="M558 92h64c8.5 0 15.5-6.9 15.5-15.5 0-7.6-5.5-13.9-12.7-15.2-2.2-10.7-11.6-18.8-23-18.8-10.6 0-19.5 6.9-22.6 16.5-1.3-.4-2.8-.7-4.3-.7-7.9 0-14.5 6.4-14.5 14.3V92z"
+              fill="#ffffff"
+              opacity="0.78"
+            />
+            <path d="M446 24l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#93c5fd" opacity="0.7" />
+            <path d="M674 96l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" fill="#bfd7fb" opacity="0.75" />
+          </svg>
+          <div class="header-main">
+            <div class="header-info">
+              <h1>{{name}}</h1>
+              <div class="header-subtitle">
+                <span class="sub-chip code">{{code}}</span><span class="sub-chip">{{detail.profile.type || "--"}}</span
+                ><span class="sub-chip">{{detail.profile.company || "--"}}</span>
+              </div>
+            </div>
+          </div>
+          <div class="header-side">
+            {{ if detail.manager }}
+            <div class="mgr-card">
+              <div class="mgr-avatar">
+                <span class="mgr-initial">{{detail.manager.initial}}</span>{{ if detail.manager.avatar }}<img
+                  class="mgr-avatar-img"
+                  src="{{detail.manager.avatar}}"
+                  alt=""
+                  onerror="this.style.display = 'none'"
+                />{{ /if }}
+              </div>
+              <div class="mgr-body">
+                <div class="mgr-role">基金经理</div>
+                <div class="mgr-name-row"><span class="mgr-name">{{detail.manager.name}}</span><span class="mgr-stars">{{detail.manager.starText}}</span></div>
+                <div class="mgr-meta">{{detail.manager.metaText}}</div>
+                {{ if detail.manager.profitList.length > 0 }}
+                <div class="mgr-profit">
+                  {{ each detail.manager.profitList p }}<span class="mgr-profit-item"
+                    ><span class="mgr-profit-k">{{p.name}}</span> <b class="num {{p.cls}}">{{p.valueText}}</b></span
+                  >{{ /each }}
+                </div>
+                {{ /if }}
+              </div>
+            </div>
+            {{ else }}
+            <div class="time-telemetry">
+              <div class="telemetry-top">
+                <span class="telemetry-verb">净值披露</span><span class="telemetry-scope"><i class="telemetry-dot"></i><span>{{navDate}}</span></span>
+              </div>
+              <div class="telemetry-body">
+                <span class="telemetry-date">NAV</span><span class="telemetry-sep"></span
+                ><span class="telemetry-clock"
+                  >{{ if estimateState === "unavailable" }}暂无估值{{ else if estimateState === "settled" }}已结算{{ else if estimateState === "stale" }}偏旧{{ else }}盘中{{ /if
+                  }}</span
+                >
+              </div>
+            </div>
+            {{ /if }}
+          </div>
+          <svg class="header-wave-mist" viewBox="0 0 920 15" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 7 C115 0, 230 14, 345 7 C460 0, 575 14, 690 7 C805 0, 865 10, 920 5 V15 H0 Z" fill="#fcfdff" opacity="0.72" />
+            <path d="M0 10 C145 3, 290 15, 435 10 C580 4, 750 14, 920 8 V15 H0 Z" fill="#fcfdff" />
+          </svg>
+        </header>
+        <div class="body">
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">净值速览</span><span class="shelf-count">{{navDate}}</span><span class="shelf-rail"></span
+              ><span class="shelf-slash">/</span>
+            </div>
+            <div class="shelf-card">
+              <div class="hero">
+                <div class="hero-main">
+                  <span class="hero-label">单位净值</span>
+                  <div class="hero-price"><span class="hero-nav">{{navText}}</span><span class="chg-capsule {{dailyClass}}">{{dailyPctText}}</span></div>
+                  <span class="hero-note">日涨跌按最新披露净值计算，累计净值含分红拆分。</span>
+                </div>
+                <div class="hero-side">
+                  <div class="mini-tile"><span class="mini-label">累计净值</span><span class="mini-value">{{accNavText}}</span></div>
+                  <div class="mini-tile"><span class="mini-label">净值日期</span><span class="mini-value">{{navDate}}</span></div>
+                  <div class="mini-tile">
+                    <span class="mini-label">估值状态</span
+                    ><span class="mini-value"
+                      >{{ if estimateState === "unavailable" }}暂无{{ else if estimateState === "settled" }}已结算{{ else if estimateState === "stale" }}偏旧{{ else }}盘中{{ /if
+                      }}</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">盘中估算</span
+              ><span class="shelf-count">{{ if estimateState === "unavailable" }}暂无{{ else }}{{estimateAt}}{{ /if }}</span><span class="shelf-rail"></span
+              ><span class="shelf-slash">/</span>
+            </div>
+            <div class="est-card">
+              <div class="est-top">
+                {{ if estimateState === "unavailable" }}
+                <div class="est-label"><b>暂无盘中估值</b> · 以已披露净值为准</div>
+                <div class="est-sub">这只基金当前没有可用的盘中估算，不展示估算净值。</div>
+                {{ else }}
+                <div class="est-label"><b>{{estimateLabel}}</b>{{ if estimateAt }} · {{estimateAt}}{{ /if }}</div>
+                <div class="est-sub">盘中估算不是官方净值，可能偏差；最终以基金公司公告为准。</div>
+                {{ /if }}
+              </div>
+              <svg class="wave-divider-svg" viewBox="0 0 700 11" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 6 C60 0, 120 11, 180 6 C240 0, 300 11, 360 6 C420 0, 480 11, 540 6 C600 0, 660 11, 700 5 V11 H0 Z" fill="#f4f8ff" />
+                <path
+                  d="M0 6 C60 0, 120 11, 180 6 C240 0, 300 11, 360 6 C420 0, 480 11, 540 6 C600 0, 660 11, 700 5"
+                  fill="none"
+                  stroke="#bfd7fb"
+                  stroke-width="1.4"
+                  stroke-dasharray="4 3"
+                  stroke-linecap="round"
+                />
+              </svg>
+              {{ if estimateState !== "unavailable" }}
+              <div class="est-bottom">
+                <span class="est-cap">估算净值 / 估算涨跌</span>
+                <div class="est-right"><span class="est-value">{{estimateNavText}}</span><span class="est-pct">{{estimatePctText}}</span></div>
+              </div>
+              {{ else }}
+              <div class="est-bottom">
+                <span class="est-cap">估算净值 / 估算涨跌</span>
+                <div class="est-right"><span class="est-value">--</span><span class="est-pct">--</span></div>
+              </div>
+              {{ /if }}
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">区间净值</span><span class="shelf-count">{{periodLabel}}</span><span class="shelf-rail"></span
+              ><span class="shelf-slash">/</span>
+            </div>
+            {{ if history.empty }}
+            <div class="shelf-card"><div class="empty">暂无净值走势数据，稍后再试。</div></div>
+            {{ else }}
+            <div class="stat-row">
+              <div class="stat">
+                <div class="stat-label">区间起点</div>
+                <div class="stat-value">{{history.firstNav}}</div>
+                <div class="stat-sub">{{history.firstDate}}</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">区间终点</div>
+                <div class="stat-value">{{history.lastNav}}</div>
+                <div class="stat-sub">{{history.lastDate}}</div>
+              </div>
+              <div class="stat">
+                <div class="stat-label">区间变化</div>
+                <div class="stat-value {{history.changeClass}}">{{history.changeText}}</div>
+                <div class="stat-sub">按单位净值计算</div>
+              </div>
+            </div>
+            <div class="chart-block">
+              <div class="shelf-head">
+                <span class="shelf-dot"></span><span class="shelf-title">单位净值走势</span><span class="shelf-count">{{history.rowCount}} 点</span><span class="shelf-rail"></span
+                ><span class="shelf-slash">/</span>
+              </div>
+              <div class="shelf-card">
+                <div class="chart-head">
+                  <span class="chart-title"><b>单位净值</b> · {{history.firstDate}} 至 {{history.lastDate}}</span><span class="chart-note">NAV / UNIT</span>
+                </div>
+                <div class="chart-body">
+                  <svg class="chart" viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg">
+                    <line x1="18" y1="55" x2="842" y2="55" stroke="#e2e8f5" stroke-width="1" stroke-dasharray="4 4" />
+                    <line x1="18" y1="110" x2="842" y2="110" stroke="#e2e8f5" stroke-width="1" stroke-dasharray="4 4" />
+                    <line x1="18" y1="165" x2="842" y2="165" stroke="#e2e8f5" stroke-width="1" stroke-dasharray="4 4" />
+                    <line x1="18" y1="202" x2="842" y2="202" stroke="#dbe4f0" stroke-width="1" />
+                    <path d="{{history.chart.area}}" fill="#7eb3f7" fill-opacity="0.16" />
+                    <path d="{{history.chart.path}}" fill="none" stroke="#5b9bf0" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            {{ /if }}
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">基金概况</span><span class="shelf-count">{{detail.cells.length}} 项</span><span class="shelf-rail"></span
+              ><span class="shelf-slash">/</span>
+            </div>
+            <div class="cell-grid">
+              {{ each detail.cells cell }}
+              <div class="cell">
+                <div class="label">{{cell.label}}</div>
+                <div class="value {{cell.cls}}">{{cell.value}}</div>
+              </div>
+              {{ /each }}
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">业绩评价 · 同类排名</span><span class="shelf-rail"></span><span class="shelf-slash">/</span>
+            </div>
+            <div class="grid2">
+              <div class="shelf-card pad">
+                <div class="card-title">业绩评价（综合评分）</div>
+                {{ if detail.performance.empty }}
+                <div class="empty-box">暂无业绩评价数据。</div>
+                {{ else }}
+                <div class="pe-head"><span class="pe-avr">{{detail.performance.avrText}}</span><small>/ 100</small></div>
+                {{ each detail.performance.scoreList s }}
+                <div class="score-row">
+                  <span class="score-label">{{s.label}}</span>
+                  <div class="score-track"><div class="score-fill" style="width:{{s.widthPct}}%"></div></div>
+                  <span class="score-val">{{s.valueText}}</span>
+                </div>
+                {{ /each }} {{ /if }}
+              </div>
+              <div class="shelf-card pad">
+                <div class="card-title">同类排名（阶段涨幅）</div>
+                <table class="jd-table">
+                  <thead>
+                    <tr>
+                      <th>周期</th>
+                      <th>涨幅</th>
+                      <th>同类排名</th>
+                      <th>四分位</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {{ if detail.rankList.length === 0 }}
+                    <tr>
+                      <td colspan="4" class="jd-empty">暂无阶段排名数据。</td>
+                    </tr>
+                    {{ /if }} {{ each detail.rankList r }}
+                    <tr>
+                      <td class="jd-t">{{r.title}}</td>
+                      <td class="num {{r.pctClass}}">{{r.pctText}}</td>
+                      <td class="num">{{r.rankText}}</td>
+                      <td><span class="sifen sifen-{{r.quartileClass}}">{{r.quartile}}</span></td>
+                    </tr>
+                    {{ /each }}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">资产配置 · 规模变动</span><span class="shelf-rail"></span><span class="shelf-slash">/</span>
+            </div>
+            <div class="grid2">
+              <div class="shelf-card pad">
+                <div class="card-title">资产配置（最新季度）</div>
+                {{ if detail.allocation.empty }}
+                <div class="empty-box">暂无资产配置数据。</div>
+                {{ else }}
+                <div class="alloc-bar">
+                  <div style="width:{{detail.allocation.stockPct}}%;background:linear-gradient(90deg,#bfd7fb,#7eb3f7)"></div>
+                  <div style="width:{{detail.allocation.bondPct}}%;background:#c7d2fe"></div>
+                  <div style="width:{{detail.allocation.cashPct}}%;background:#a7f3d0"></div>
+                </div>
+                <div class="alloc-legend">
+                  <span><i style="background: #7eb3f7"></i>股票 <b>{{detail.allocation.stockText}}</b></span
+                  ><span><i style="background: #c7d2fe"></i>债券 <b>{{detail.allocation.bondText}}</b></span
+                  ><span><i style="background: #a7f3d0"></i>现金 <b>{{detail.allocation.cashText}}</b></span
+                  ><span>净资产 <b>{{detail.allocation.netAssetText}}</b></span>
+                </div>
+                <div class="pos-line"><span>当前股票仓位</span><b>{{detail.allocation.sharesText}}</b></div>
+                {{ /if }}
+              </div>
+              <div class="shelf-card pad">
+                <div class="card-title">规模变动趋势（近 {{detail.scaleTrend.bars.length}} 季 · 亿元）</div>
+                {{ if detail.scaleTrend.empty }}
+                <div class="empty-box">暂无规模变动数据。</div>
+                {{ else }}
+                <div class="scale-chart">
+                  {{ each detail.scaleTrend.bars bar }}
+                  <div class="scale-col">
+                    <div class="scale-v">{{bar.valueText}}</div>
+                    <div class="scale-bar-wrap"><div class="scale-bar" style="height:{{bar.heightPx}}px"></div></div>
+                    <div class="scale-x">{{bar.label}}</div>
+                  </div>
+                  {{ /each }}
+                </div>
+                {{ /if }}
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">持仓 · 最新披露</span><span class="shelf-count">{{detail.holdings.length}} 条</span
+              ><span class="shelf-rail"></span><span class="shelf-slash">/</span>
+            </div>
+            {{ if detail.holdings.length === 0 }}
+            <div class="empty-box">暂无持仓披露数据。</div>
+            {{ else }}
+            <div class="shelf-card flush">
+              <table class="main">
+                <thead>
+                  <tr>
+                    <th style="width: 15%">股票代码</th>
+                    <th style="width: 27%">股票名称</th>
+                    <th style="width: 18%">占净值比例</th>
+                    <th style="width: 18%">持股数</th>
+                    <th>持仓市值</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {{ each detail.holdings row }}
+                  <tr>
+                    <td class="num">{{row["股票代码"]}}</td>
+                    <td>{{row["股票名称"]}}</td>
+                    <td class="num">{{row["占净值比例"]}}</td>
+                    <td class="num">{{row["持股数"]}}</td>
+                    <td class="num">{{row["持仓市值"]}}</td>
+                  </tr>
+                  {{ /each }}
+                </tbody>
+              </table>
+            </div>
+            {{ /if }}
+          </div>
+
+          <div class="section">
+            <div class="shelf-head">
+              <span class="shelf-dot"></span><span class="shelf-title">持有人结构</span><span class="shelf-count">{{detail.holders.length}} 条</span><span class="shelf-rail"></span
+              ><span class="shelf-slash">/</span>
+            </div>
+            {{ if detail.holders.length === 0 }}
+            <div class="empty-box">暂无持有人披露数据。</div>
+            {{ else }}
+            <div class="shelf-card flush">
+              <table class="main">
+                <thead>
+                  <tr>
+                    <th style="width: 18%">公告日期</th>
+                    <th style="width: 21%">机构持有</th>
+                    <th style="width: 21%">个人持有</th>
+                    <th style="width: 21%">内部持有</th>
+                    <th>总份额</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {{ each detail.holders row }}
+                  <tr>
+                    <td class="num">{{row["公告日期"]}}</td>
+                    <td class="num">{{row["机构持有比例"]}}</td>
+                    <td class="num">{{row["个人持有比例"]}}</td>
+                    <td class="num">{{row["内部持有比例"]}}</td>
+                    <td class="num">{{row["总份额"]}}</td>
+                  </tr>
+                  {{ /each }}
+                </tbody>
+              </table>
+            </div>
+            {{ /if }}
+          </div>
+
+          {{ if staleLabel }}
+          <div class="stale">{{staleLabel}}</div>
+          {{ /if }}
+        </div>
+        <div class="footer">
+          <span>{{disclaimer}}</span>
+          <span class="footer-right"
+            ><svg viewBox="0 0 16 16" fill="currentColor">
+              <path
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+              /></svg
+            ><span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span></span
+          >
+        </div>
+      </div>
+    </main>
+    <script>
+      window.addEventListener("load", function () {
+        document.fonts.ready.then(function () {
+          requestAnimationFrame(function () {
+            console.log("CowCoo:Morpheus-Ready");
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

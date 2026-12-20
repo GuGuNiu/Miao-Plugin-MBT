@@ -1,0 +1,562 @@
+import { Unseal_Text } from "../infra/Calypso.js";
+import { Classify_Risk } from "../argus/Risk.js";
+import { Argus_Current } from "../argus/Argus.js";
+
+const Binance_Url = Unseal_Text(["C6xaiKcrINCvW7QyhzpO","MrySZhYS1iEjyjekw5of","-6Mjfgz9S9cIcw47ha8"]);
+const Okx_Url = Unseal_Text(["F7BL_phNz100gs4tt4kB5gVlfp","HCMTvpuopktgyQMXXtR6P7U_CN","CwQnNmCPmodGThMaDkP7INrp"]);
+const CoinGecko_Url = Unseal_Text(["JYLhKq46ID4NEOJcW8VKsORH4_5sDNFwdHjpS_PY4NG6U7bRyd4VJgdY6Q0w","e1tnAn64QRZqSd3TpLFr-BGSpr2dhg0naHVfa9K5w4VVwVMYRpCThdmXXqMU","i1uJk2dF-el_nUazGHJubNm5757-ruRCQrBaQ2tgd5gdhT65HD2lZ8eVc-0"]);
+const CoinCap_Url = Unseal_Text(["KY5VAWkOB7qBZiV9UmzH","cJ8kY2_XI3lbM_47bfyv","JhCh4EvrkcNqcHfARIA"]);
+const CryptoCompare_Url = Unseal_Text(["NZLr37FLfzMZ39yQBDf3XpIgdx7qFGVRw","IG-Erwz5O6tgjDQL2uHBrcZJyje7plGDS","4B3s1KBgBu6NBiQpBjQAAR8MyUqu77_lQ"]);
+const Bitfinex_Url = Unseal_Text(["Q-SqMbkasCAFFn01s5g6zXu3","vob755NZMOCghkWv6clg03fN","bHpbIDVHnJVWxWlV998R_Lw"]);
+const Kraken_Url = Unseal_Text(["R-AYUu5ln2gZenweFq","DNucZKlTmpzIj0nfZr","Gh3gjG5_mz8x_zXDzQ"]);
+const Htx_Url = Unseal_Text(["U_RYgvg8lxvU1diQo","Nedst4ohZKpM1UPWq","v0UdzE2gnWEb57UjQ"]);
+const Binance_Vision_Url = Unseal_Text(["YcY29mYIjlMhUuECPo2K9wXz","ZtGqXKdfo5UYzmuA1Pg08kZV","jubbZ1myBmyyZHwX3ugZ-Q"]);
+
+const Source_Spec_List = [
+  { id: "binance", label: "Binance", url: Binance_Url, region: "intl", kind: "binance" },
+  { id: "okx", label: "OKX", url: Okx_Url, region: "intl", kind: "okx" },
+  { id: "coingecko", label: "CoinGecko", url: CoinGecko_Url, region: "intl", kind: "coingecko" },
+  { id: "coincap", label: "CoinCap", url: CoinCap_Url, region: "intl", kind: "coincap" },
+  { id: "cryptocompare", label: "CryptoCompare", url: CryptoCompare_Url, region: "intl", kind: "cryptocompare" },
+  { id: "bitfinex", label: "Bitfinex", url: Bitfinex_Url, region: "intl", kind: "bitfinex" },
+  { id: "kraken", label: "Kraken", url: Kraken_Url, region: "intl", kind: "kraken" },
+  { id: "htx", label: "HTX", url: Htx_Url, region: "cn", kind: "htx" },
+  { id: "binance_vision", label: "Binance Vision", url: Binance_Vision_Url, region: "intl", kind: "binance" }
+];
+
+const Source_Spec_Map = Object.fromEntries(Source_Spec_List.map((spec) => [spec.id, spec]));
+const Default_Source_List = Source_Spec_List.map((spec) => spec.id);
+const Default_Timeout_Ms = 8000;
+const Default_Max_Body_Bytes = 4 * 1024 * 1024;
+const Waf_Signature_Profile = { signatureLimit: 30000, emptyShell: false };
+const Detect_Waf = (status, text = "", headers = {}) => {
+  const verdict = Classify_Risk(status, text, headers, Waf_Signature_Profile);
+  if (!verdict.blocked) return { blocked: false, reason: "" };
+  const code = Number(status) || 0;
+  if (code === 403 || code === 429) return { blocked: true, reason: `http_${code}` };
+  if (code === 503) return { blocked: true, reason: "waf_503" };
+  return { blocked: true, reason: verdict.outcome === "throttled" ? "rate_limited" : "challenge" };
+};
+const Quote_Name_Map = {
+  BTC: "比特币",
+  ETH: "以太坊",
+  USDT: "泰达币",
+  BNB: "币安币",
+  SOL: "索拉纳",
+  XRP: "瑞波币",
+  USDC: "美元硬币",
+  ADA: "艾达币",
+  DOGE: "狗狗币",
+  TRX: "波场",
+  TON: "电报币",
+  AVAX: "雪崩",
+  LINK: "链环",
+  DOT: "波卡",
+  BCH: "比特现金",
+  LTC: "莱特币",
+  SHIB: "柴犬币",
+  UNI: "优尼斯瓦普",
+  XLM: "恒星币",
+  ATOM: "宇宙币",
+  ETC: "以太经典",
+  FIL: "文件币",
+  APT: "阿普托斯",
+  ARB: "阿比特龙",
+  OP: "乐观",
+  NEAR: "近协议",
+  ICP: "互联网计算机",
+  MATIC: "多边形",
+  POL: "多边形生态",
+  PEPE: "佩佩币"
+};
+const Stable_Set = new Set(["USDT", "USDC", "BUSD", "DAI", "TUSD", "FDUSD", "USDP", "USDE"]);
+const Fiat_Quote_Set = new Set(["USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USD", "USDP"]);
+
+const Numeric = (value, fallback = 0) => {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : fallback;
+};
+
+const Numeric_Or_Null = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+};
+
+const Classify_Error = (result = {}) => {
+  const error = result?.error ?? {};
+  const code = String(error.code ?? result?.code ?? "");
+  const message = String(error.message ?? result?.message ?? "");
+  const status = Number(result?.status) || 0;
+  if (/Timeout|timeout|超时/i.test(code) || /timeout|超时/i.test(message)) return "timeout";
+  if (/Abort|abort/i.test(code)) return "aborted";
+  if (/Size|TooLarge|maxBody/i.test(code)) return "size_limit";
+  if (status === 403 || status === 429) return "waf";
+  if (status >= 400) return "http_status";
+  if (!code && !status) return "network_error";
+  return "network_error";
+};
+
+const Decode_Body = (result) => {
+  const raw = result?.body;
+  if (Buffer.isBuffer(raw)) return raw.toString("utf8");
+  return String(raw ?? "");
+};
+
+const Map_Symbol_Name = (symbol, name = "") => {
+  const clean = String(name ?? "").trim();
+  const key = String(symbol ?? "").toUpperCase();
+  if (Quote_Name_Map[key] && (!clean || /^[a-z0-9 .-]+$/i.test(clean))) return Quote_Name_Map[key];
+  return clean || Quote_Name_Map[key] || key;
+};
+
+const Finalize_Quotes = (rawList, src) => {
+  const seen = new Map();
+  for (const raw of rawList) {
+    const symbol = String(raw?.symbol ?? "").toUpperCase();
+    if (!symbol || seen.has(symbol)) continue;
+    const price = Numeric_Or_Null(raw.price);
+    if (price === null || price <= 0) continue;
+    const pct = Numeric_Or_Null(raw.pct);
+    const chg = Numeric_Or_Null(raw.chg) ?? (pct !== null ? (price * pct) / (100 + pct) : null);
+    seen.set(symbol, {
+      symbol,
+      rank: 0,
+      name: Map_Symbol_Name(symbol, raw.name),
+      price,
+      pct: pct ?? 0,
+      chg: chg ?? 0,
+      open: Numeric_Or_Null(raw.open),
+      high: Numeric_Or_Null(raw.high),
+      low: Numeric_Or_Null(raw.low),
+      volume: Numeric_Or_Null(raw.volume),
+      amount: Numeric_Or_Null(raw.amount),
+      marketCap: Numeric_Or_Null(raw.marketCap),
+      circulating: Numeric_Or_Null(raw.circulating),
+      ts: Numeric(raw.ts) || Date.now(),
+      src: raw.src || src
+    });
+  }
+  const list = [...seen.values()];
+  list.sort((left, right) => {
+    const lCap = left.marketCap ?? -1;
+    const rCap = right.marketCap ?? -1;
+    if (rCap !== lCap) return rCap - lCap;
+    const lAmt = left.amount ?? -1;
+    const rAmt = right.amount ?? -1;
+    return rAmt - lAmt;
+  });
+  list.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+  return list;
+};
+
+const Parse_Binance = (payload) => {
+  const list = Array.isArray(payload) ? payload : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toUpperCase();
+    if (!pair.endsWith("USDT")) continue;
+    const base = pair.slice(0, -4);
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.lastPrice);
+    if (price === null || price <= 0) continue;
+    const quoteVolume = Numeric_Or_Null(item.quoteVolume) ?? 0;
+    rawList.push({
+      symbol: base,
+      price,
+      pct: Numeric_Or_Null(item.priceChangePercent),
+      chg: Numeric_Or_Null(item.priceChange),
+      open: Numeric_Or_Null(item.openPrice),
+      high: Numeric_Or_Null(item.highPrice),
+      low: Numeric_Or_Null(item.lowPrice),
+      volume: Numeric_Or_Null(item.volume),
+      amount: quoteVolume,
+      marketCap: null,
+      circulating: null,
+      ts: Numeric(item.closeTime) || Date.now(),
+      src: "binance"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Okx = (payload) => {
+  const list = Array.isArray(payload?.data) ? payload.data : [];
+  const rawList = [];
+  for (const item of list) {
+    const inst = String(item?.instId ?? "").toUpperCase();
+    if (!inst.endsWith("-USDT")) continue;
+    const base = inst.slice(0, -5);
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.last);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.open24h);
+    const pct = open && open > 0 ? ((price - open) / open) * 100 : null;
+    rawList.push({
+      symbol: base,
+      price,
+      pct,
+      chg: open !== null ? price - open : null,
+      open,
+      high: Numeric_Or_Null(item.high24h),
+      low: Numeric_Or_Null(item.low24h),
+      volume: Numeric_Or_Null(item.vol24h),
+      amount: Numeric_Or_Null(item.volCcy24h),
+      marketCap: null,
+      circulating: null,
+      ts: Numeric(item.ts) || Date.now(),
+      src: "okx"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_CoinGecko = (payload) => {
+  const list = Array.isArray(payload) ? payload : [];
+  const rawList = [];
+  for (const item of list) {
+    const symbol = String(item?.symbol ?? "").toUpperCase();
+    const price = Numeric_Or_Null(item?.current_price);
+    if (!symbol || price === null || price <= 0) continue;
+    rawList.push({
+      symbol,
+      name: String(item?.name ?? ""),
+      price,
+      pct: Numeric_Or_Null(item?.price_change_percentage_24h),
+      chg: Numeric_Or_Null(item?.price_change_24h),
+      open: null,
+      high: Numeric_Or_Null(item?.high_24h),
+      low: Numeric_Or_Null(item?.low_24h),
+      volume: Numeric_Or_Null(item?.total_volume),
+      amount: Numeric_Or_Null(item?.total_volume),
+      marketCap: Numeric_Or_Null(item?.market_cap),
+      circulating: Numeric_Or_Null(item?.circulating_supply),
+      ts: Date.parse(String(item?.last_updated ?? "")) || Date.now(),
+      src: "coingecko"
+    });
+  }
+  return rawList.slice(0, 120);
+};
+
+const Parse_CoinCap = (payload) => {
+  const list = Array.isArray(payload?.data) ? payload.data : [];
+  const rawList = [];
+  for (const item of list) {
+    const symbol = String(item?.symbol ?? "").toUpperCase();
+    const price = Numeric_Or_Null(item?.priceUsd);
+    if (!symbol || price === null || price <= 0) continue;
+    const pct = Numeric_Or_Null(item?.changePercent24Hr);
+    rawList.push({
+      symbol,
+      name: String(item?.name ?? ""),
+      price,
+      pct,
+      chg: pct !== null ? (price * pct) / (100 + pct) : null,
+      open: null,
+      high: null,
+      low: null,
+      volume: Numeric_Or_Null(item?.volumeUsd24Hr),
+      amount: Numeric_Or_Null(item?.volumeUsd24Hr),
+      marketCap: Numeric_Or_Null(item?.marketCapUsd),
+      circulating: Numeric_Or_Null(item?.supply),
+      ts: Date.parse(String(item?.updated ?? "")) || Date.now(),
+      src: "coincap"
+    });
+  }
+  return rawList.slice(0, 120);
+};
+
+const Parse_CryptoCompare = (payload) => {
+  const list = Array.isArray(payload?.Data) ? payload.Data : [];
+  const rawList = [];
+  for (const item of list) {
+    const info = item?.CoinInfo ?? {};
+    const raw = item?.RAW?.USD ?? {};
+    const symbol = String(info.Name ?? "").toUpperCase();
+    const price = Numeric_Or_Null(raw.PRICE);
+    if (!symbol || price === null || price <= 0) continue;
+    rawList.push({
+      symbol,
+      name: String(info.FullName ?? ""),
+      price,
+      pct: Numeric_Or_Null(raw.CHANGEPCT24HOUR),
+      chg: Numeric_Or_Null(raw.CHANGE24HOUR),
+      open: Numeric_Or_Null(raw.OPEN24HOUR),
+      high: Numeric_Or_Null(raw.HIGH24HOUR),
+      low: Numeric_Or_Null(raw.LOW24HOUR),
+      volume: Numeric_Or_Null(raw.VOLUME24HOUR),
+      amount: Numeric_Or_Null(raw.VOLUME24HOURTO),
+      marketCap: Numeric_Or_Null(raw.MKTCAP),
+      circulating: Numeric_Or_Null(raw.SUPPLY),
+      ts: Numeric(raw.LASTUPDATE) ? Numeric(raw.LASTUPDATE) * 1000 : Date.now(),
+      src: "cryptocompare"
+    });
+  }
+  return rawList.slice(0, 120);
+};
+
+const Parse_Bitfinex = (payload) => {
+  const list = Array.isArray(payload) ? payload : [];
+  const rawList = [];
+  for (const row of list) {
+    if (!Array.isArray(row) || row.length < 12) continue;
+    const pair = String(row[0] ?? "");
+    if (!/^t[A-Z0-9]+:USD$/.test(pair)) continue;
+    const base = pair.slice(1, pair.indexOf(":"));
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(row[6]);
+    if (price === null || price <= 0) continue;
+    const pct = Numeric_Or_Null(row[5]);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: pct !== null ? pct * 100 : null,
+      chg: Numeric_Or_Null(row[4]),
+      open: null,
+      high: Numeric_Or_Null(row[8]),
+      low: Numeric_Or_Null(row[9]),
+      volume: Numeric_Or_Null(row[7]),
+      amount: Numeric_Or_Null(row[7]) !== null ? Numeric(row[7]) * price : null,
+      marketCap: null,
+      circulating: null,
+      ts: Date.now(),
+      src: "bitfinex"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Kraken = (payload) => {
+  const result = payload?.result && typeof payload.result === "object" ? payload.result : {};
+  const rawList = [];
+  for (const [pair, info] of Object.entries(result)) {
+    if (!/USD$/.test(pair)) continue;
+    if (!info || typeof info !== "object") continue;
+    const baseRaw = pair.replace(/^X/, "").replace(/USD$/, "");
+    const base = baseRaw.replace(/^Z/, "");
+    if (!/^[A-Z0-9]{2,10}$/.test(base) || Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(info.c?.[0]);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(info.o);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : null,
+      chg: open !== null ? price - open : null,
+      open,
+      high: Numeric_Or_Null(info.h?.[1]),
+      low: Numeric_Or_Null(info.l?.[1]),
+      volume: Numeric_Or_Null(info.v?.[1]),
+      amount: Numeric_Or_Null(info.v?.[1]) !== null ? Numeric(info.v[1]) * price : null,
+      marketCap: null,
+      circulating: null,
+      ts: Date.now(),
+      src: "kraken"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Htx = (payload) => {
+  const list = Array.isArray(payload?.data) ? payload.data : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toLowerCase();
+    if (!pair.endsWith("usdt")) continue;
+    const base = pair.slice(0, -4).toUpperCase();
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.close);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.open);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : null,
+      chg: open !== null ? price - open : null,
+      open,
+      high: Numeric_Or_Null(item.high),
+      low: Numeric_Or_Null(item.low),
+      volume: Numeric_Or_Null(item.vol),
+      amount: Numeric_Or_Null(item.amount),
+      marketCap: null,
+      circulating: null,
+      ts: Numeric(item.ts) || Date.now(),
+      src: "htx"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parser_Map = {
+  binance: Parse_Binance,
+  okx: Parse_Okx,
+  coingecko: Parse_CoinGecko,
+  coincap: Parse_CoinCap,
+  cryptocompare: Parse_CryptoCompare,
+  bitfinex: Parse_Bitfinex,
+  kraken: Parse_Kraken,
+  htx: Parse_Htx
+};
+
+export class Feed {
+  constructor(options = {}) {
+    const { Hermes = null, Hades = null, timeout = Default_Timeout_Ms, sourceList = Default_Source_List, argus = null } = options;
+    this._Hermes = Hermes;
+    this._Hades = Hades;
+    this._Argus = argus;
+    this._Timeout = Math.max(1000, Number(timeout) || Default_Timeout_Ms);
+    this._Source_List = (Array.isArray(sourceList) ? sourceList : Default_Source_List).filter((id) => Boolean(Source_Spec_Map[id]));
+    if (this._Source_List.length === 0) this._Source_List = [...Default_Source_List];
+    this._Health = new Map();
+  }
+
+  get isReady() {
+    return typeof this._Hermes?.request === "function";
+  }
+
+  get sourceList() {
+    return [...this._Source_List];
+  }
+
+  sourceLabel(id) {
+    return Source_Spec_Map[id]?.label ?? "公开行情";
+  }
+
+  healthOf(id) {
+    const row = this._Health.get(id);
+    return row ? { ...row } : { failCount: 0, nextRetryAt: 0, latencyMs: 0, lastOkAt: 0, lastError: "" };
+  }
+
+  resetHealth() {
+    this._Health.clear();
+  }
+
+  Mark_Failure(id, kind, latencyMs) {
+    const row = this._Health.get(id) ?? { failCount: 0, nextRetryAt: 0, latencyMs: 0, lastOkAt: 0, lastError: "" };
+    row.failCount += 1;
+    row.lastError = kind;
+    row.latencyMs = latencyMs;
+    const backoff = Math.min(5 * 60 * 1000, 15000 * 2 ** Math.min(5, row.failCount - 1));
+    row.nextRetryAt = Date.now() + backoff;
+    this._Health.set(id, row);
+  }
+
+  Mark_Success(id, latencyMs) {
+    const row = this._Health.get(id) ?? { failCount: 0, nextRetryAt: 0, latencyMs: 0, lastOkAt: 0, lastError: "" };
+    row.failCount = 0;
+    row.nextRetryAt = 0;
+    row.latencyMs = Math.round(latencyMs);
+    row.lastOkAt = Date.now();
+    row.lastError = "";
+    this._Health.set(id, row);
+  }
+
+  Candidate_Order(now = Date.now()) {
+    const healthy = [];
+    const cooling = [];
+    for (const id of this._Source_List) {
+      const row = this._Health.get(id);
+      if (!row || row.nextRetryAt <= now) healthy.push(id);
+      else cooling.push(id);
+    }
+    healthy.sort((left, right) => {
+      const l = this._Health.get(left);
+      const r = this._Health.get(right);
+      const lf = l?.failCount ?? 0;
+      const rf = r?.failCount ?? 0;
+      if (lf !== rf) return lf - rf;
+      return (l?.latencyMs ?? 0) - (r?.latencyMs ?? 0);
+    });
+    cooling.sort((left, right) => (this._Health.get(left)?.nextRetryAt ?? 0) - (this._Health.get(right)?.nextRetryAt ?? 0));
+    return [...healthy, ...cooling];
+  }
+
+  async Request_Source(spec, options = {}) {
+    const { timeout = this._Timeout, signal = null } = options;
+    const startedAt = Date.now();
+    if (!this.isReady) return { ok: false, kind: "missing_hermes", source: spec.id, latencyMs: 0 };
+    try {
+      const argus = (typeof this._Argus === "function" ? this._Argus() : this._Argus) || Argus_Current();
+      const fides = argus?.Access_Fides?.(spec.url) || null;
+      const baseHeaders = { Accept: "application/json, text/plain, */*" };
+      const headers = argus?.Bind_Request ? argus.Bind_Request(spec.url, baseHeaders) : baseHeaders;
+      const requestOptions = {
+        timeout,
+        method: "GET",
+        headers,
+        buffer: false,
+        retries: 1,
+        max_body_bytes: Default_Max_Body_Bytes,
+        ...(signal ? { signal } : {})
+      };
+      if (fides?.cookieJar?.size > 0) requestOptions.cookieJar = fides.cookieJar;
+      const result = await this._Hermes.request(spec.url, requestOptions);
+      const latencyMs = Date.now() - startedAt;
+      if (!result?.success) {
+        const status = Number(result?.status) || 0;
+        const bodyText = Decode_Body(result);
+        const waf = Detect_Waf(status, bodyText, result?.headers ?? {});
+        if (waf.blocked) return { ok: false, kind: "waf", status, source: spec.id, latencyMs };
+        return { ok: false, kind: Classify_Error(result), status, source: spec.id, latencyMs };
+      }
+      const text = Decode_Body(result);
+      const waf = Detect_Waf(result?.status, text, result?.headers ?? {});
+      if (waf.blocked) return { ok: false, kind: "waf", status: result?.status, source: spec.id, latencyMs };
+      let payload;
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        return { ok: false, kind: "parse_error", status: result?.status, source: spec.id, latencyMs };
+      }
+      const parser = Parser_Map[spec.kind];
+      const rawList = typeof parser === "function" ? parser(payload) : [];
+      const quoteList = Finalize_Quotes(rawList, spec.id);
+      if (quoteList.length === 0) return { ok: false, kind: "empty", status: result?.status, source: spec.id, latencyMs };
+      return { ok: true, kind: "ok", source: spec.id, sourceLabel: spec.label, quoteList, latencyMs };
+    } catch (err) {
+      const latencyMs = Date.now() - startedAt;
+      const code = String(err?.code ?? "");
+      if (code === "E_Safepoint_Paused" || err?.name === "AbortError") return { ok: false, kind: "aborted", source: spec.id, latencyMs };
+      return { ok: false, kind: /timeout|超时/i.test(code + String(err?.message ?? "")) ? "timeout" : "network_error", source: spec.id, latencyMs };
+    }
+  }
+
+  async Fetch_Quotes(options = {}) {
+    const { signal = null, timeout = this._Timeout } = options;
+    if (!this.isReady) return { ok: false, quoteList: [], source: "none", kind: "missing_hermes", errorKind: "missing_hermes", attempts: [], latencyMs: 0 };
+    const order = this.Candidate_Order();
+    const attempts = [];
+    const failures = [];
+    for (const id of order) {
+      const spec = Source_Spec_Map[id];
+      if (!spec) continue;
+      if (signal?.aborted) break;
+      const result = await this.Request_Source(spec, { timeout, signal });
+      attempts.push({ source: id, ok: Boolean(result.ok), kind: result.kind, latencyMs: result.latencyMs });
+      if (result.ok) {
+        this.Mark_Success(id, result.latencyMs);
+        return {
+          ok: true,
+          quoteList: result.quoteList,
+          source: id,
+          sourceLabel: result.sourceLabel,
+          errorKind: "",
+          attempts,
+          latencyMs: result.latencyMs,
+          failedSources: failures
+        };
+      }
+      this.Mark_Failure(id, result.kind, result.latencyMs);
+      failures.push({ source: id, kind: result.kind });
+      if (result.kind === "aborted" || result.kind === "missing_hermes") break;
+    }
+    const dominant = failures.find((item) => item.kind === "waf")?.kind ?? failures[0]?.kind ?? "network_error";
+    return { ok: false, quoteList: [], source: "none", kind: dominant, errorKind: dominant, attempts, latencyMs: 0, failedSources: failures };
+  }
+}
+
+export { Source_Spec_List, Default_Source_List, Detect_Waf, Classify_Error, Finalize_Quotes, Quote_Name_Map };
+
+export default { Feed };

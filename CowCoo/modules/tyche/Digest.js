@@ -453,7 +453,7 @@ const Run_With_Limit = async (taskList, limit) => {
   return resultList;
 };
 
-const Digest_Cache_Ttl_S = 300;
+const Digest_Cache_TTL_S = 300;
 const Digest_Cache_Limit = 64;
 const Digest_Cache = new Map();
 
@@ -471,7 +471,7 @@ const Digest_Cache_Read = (cacheKey) => {
 
 const Digest_Cache_Write = (cacheKey, value) => {
   Digest_Cache.delete(cacheKey);
-  Digest_Cache.set(cacheKey, { value, expireAt: Date.now() + Digest_Cache_Ttl_S * 1000 });
+  Digest_Cache.set(cacheKey, { value, expireAt: Date.now() + Digest_Cache_TTL_S * 1000 });
   while (Digest_Cache.size > Digest_Cache_Limit) {
     const oldestKey = Digest_Cache.keys().next().value;
     Digest_Cache.delete(oldestKey);

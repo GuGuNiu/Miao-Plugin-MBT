@@ -9,7 +9,7 @@ const Check_Pfl = (item, level) => {
 };
 
 export function Filter(ctx = {}) {
-  const { MiaoPluginMBT, Nomos, Ananke, Pheme, Morpheus, DFC, MBTPagination, Version, MetisError, common, toPosix, toFileUrl } = ctx;
+  const { MiaoPluginMBT, Nomos, Ananke, Pheme, Morpheus, DFC, MBTPagination, MetisError, common, toPosix, toFileUrl } = ctx;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
   const tianshuOf = () => (typeof ctx.getTianshu === "function" ? ctx.getTianshu() : null) ?? null;
   const store = ctx.CowStore ?? null;
@@ -371,7 +371,6 @@ export function Filter(ctx = {}) {
           const imgBuffer = await Morpheus.shot(`PFL-P${currentPage}`, {
             tplName: "filter/banlist.html",
             data: {
-              Version,
               emoji: "🌱",
               listTypeName: "净化屏蔽",
               listTypeClass: "purified",

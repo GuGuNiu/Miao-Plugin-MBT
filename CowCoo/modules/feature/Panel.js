@@ -18,8 +18,8 @@ const Mode_List = ["M0", "M1", "M2"];
 const Img_Reg = /\.(png|webp|jpe?g|bmp)$/i;
 const Game_Map = { "gs-character": "gs", "sr-character": "sr", "zzz-character": "zzz", "waves-character": "waves" };
 const Guard_Ms = 400;
-const Md5_Chunk_Bytes = 262144;
-const Md5_Budget_Bytes = 8388608;
+const MD5_Chunk_Bytes = 262144;
+const MD5_Budget_Bytes = 8388608;
 const Panel_Disk_Floor_Bytes = Math.round(9.9 * 1024 ** 3);
 
 const Game_Of = dirName => Game_Map[String(dirName ?? "")] ?? null;
@@ -423,7 +423,7 @@ export function Panel(ctx = {}) {
     const dropped = new Set();
     for (const group of bySize.values()) {
       if (group.length < 2) continue;
-      if (group[0]?.size > Md5_Budget_Bytes) continue;
+      if (group[0]?.size > MD5_Budget_Bytes) continue;
       const seen = new Set();
       for (const item of group) {
         let digest = "";
@@ -933,11 +933,11 @@ export function Panel(ctx = {}) {
     }
   };
 
-  const md5Of = (file, budget = Md5_Budget_Bytes) => {
+  const md5Of = (file, budget = MD5_Budget_Bytes) => {
     const hash = crypto.createHash("md5");
     const fd = fs.openSync(file, "r");
     try {
-      const buf = Buffer.alloc(Md5_Chunk_Bytes);
+      const buf = Buffer.alloc(MD5_Chunk_Bytes);
       let read = 0;
       while (read < budget) {
         const n = fs.readSync(fd, buf, 0, buf.length, null);

@@ -1,9 +1,236 @@
 import fs from "node:fs";
 import path from "node:path";
-import { stat, statfs } from "node:fs/promises";
+import net from "node:net";
+import http from "node:http";
+import https from "node:https";
+import zlib from "node:zlib";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readFile as readFileAsync, stat, statfs } from "node:fs/promises";
 import { Resolve_Hades } from "../infra/Hades.js";
 
 const Vis_Supported_Exts = new Set([".jpg", ".png", ".jpeg", ".webp", ".bmp"]);
+const Exec_File = promisify(execFile);
+
+const Network_Probe_Sources = [
+  { url: "http://ip-api.com/json/?lang=zh-CN", ip: "query", country: "country", code: "countryCode", region: "regionName", city: "city", zh: true },
+  { url: "https://api.ip.sb/geoip", ip: "ip", country: "country", code: "country_code", region: "region", city: "city" },
+  { url: "https://ipapi.co/json/", ip: "ip", country: "country_name", code: "country_code", region: "region", city: "city" },
+  { url: "https://free.freeipapi.com/api/json", ip: "ipAddress", country: "countryName", code: "countryCode", region: "regionName", city: "cityName" }
+];
+
+const Network_Fallback = () => ({
+  proxyDetected: false,
+  proxySoftware: "",
+  proxyEndpoint: "",
+  direct: { country: "未知", ipv4Masked: "未获取", ipv6Masked: "未分配" },
+  proxy: { country: "未知", ipv4Masked: "未获取", ipv6Masked: "未分配" }
+});
+
+const Network_Mask_Ip = (ip) => {
+  const text = String(ip ?? "").trim();
+  if (!text || text === "N/A") return "";
+  if (net.isIPv4(text)) return text.replace(/^(\d{1,3})\.\d{1,3}\.\d{1,3}\.(\d{1,3})$/, "$1.***.***.$2");
+  if (net.isIPv6(text)) {
+    const mapped = text.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+    if (mapped) return Network_Mask_Ip(mapped[1]);
+    const parts = text.split(":").filter(Boolean);
+    if (parts.length === 0) return "";
+    const first = parts[0];
+    const last = String(parts[parts.length - 1] || "").slice(-4);
+    return `${first}:***:***:**${last}`;
+  }
+  return "";
+};
+
+const Network_Region_Names = (() => {
+  try {
+    return new Intl.DisplayNames(["zh-CN"], { type: "region" });
+  } catch {
+    return null;
+  }
+})();
+
+const Network_Localize_Country = (code, fallback) => {
+  const cc = String(code ?? "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(cc) && Network_Region_Names) {
+    try {
+      const name = Network_Region_Names.of(cc);
+      if (name && name !== cc) return name;
+    } catch {}
+  }
+  return String(fallback ?? "").trim();
+};
+
+const Network_Parse_Geo = (data, src) => {
+  const ip = String(data?.[src.ip] ?? "").trim();
+  if (!ip) return null;
+  const country = Network_Localize_Country(data?.[src.code], data?.[src.country]);
+  const region = String(data?.[src.region] ?? "").trim();
+  const city = String(data?.[src.city] ?? "").trim();
+  const hasCjk = /[\u4e00-\u9fa5]/.test(`${country}${region}${city}`);
+  const place = [country, region && region !== country ? region : city].filter(Boolean).join(" · ");
+  return { ip, country: place || "未知", hasCjk };
+};
+
+const Network_Probe_Geo = async (requestFn, proxy = null, timeout = 2500) => {
+  if (typeof requestFn !== "function") return null;
+  const base = { timeout, method: "GET", skipUAPool: true, skipGate: true, singleFlight: false };
+  const opts = proxy
+    ? { ...base, proxy: { scheme: proxy.scheme || "http", host: proxy.host, port: proxy.port }, forceProxy: true }
+    : { ...base, skipRoute: true, skipSense: true, skipProxy: true };
+  const probe = async (src) => {
+    const res = await requestFn(src.url, opts);
+    if (!res?.success || res.status !== 200) throw new Error("bad response");
+    const parsed = Network_Parse_Geo(JSON.parse(String(res.body ?? "")), src);
+    if (!parsed) throw new Error("no ip");
+    return parsed;
+  };
+  const zhSource = Network_Probe_Sources.find((src) => src.zh);
+  const zhAttempt = zhSource ? probe(zhSource).catch(() => null) : Promise.resolve(null);
+  const racePromise = Promise.any(Network_Probe_Sources.map(probe)).catch(() => null);
+  const winner = await racePromise;
+  if (!zhSource) return winner;
+  const zh = await Promise.race([
+    zhAttempt,
+    new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(null), winner ? 800 : 1500);
+      timer.unref?.();
+    })
+  ]);
+  if (zh) return zh;
+  return winner;
+};
+
+const Network_Probe_Ipv6 = async (timeout = 2000) => {
+  const sources = [
+    { url: "https://v6.ident.me/.json", field: "address" },
+    { url: "https://api6.ipify.org?format=json", field: "ip" }
+  ];
+  const attempts = sources.map(
+    (src) =>
+      new Promise((resolve, reject) => {
+        const lib = src.url.startsWith("https:") ? https : http;
+        const req = lib.get(src.url, { family: 6, timeout, headers: { "User-Agent": "curl/7.68.0" } }, (res) => {
+          let body = "";
+          res.on("data", (chunk) => (body += chunk));
+          res.on("end", () => {
+            try {
+              const ip = JSON.parse(body)?.[src.field];
+              if (net.isIPv6(ip)) resolve(ip);
+              else reject(new Error("not ipv6"));
+            } catch (err) {
+              reject(err);
+            }
+          });
+          res.on("error", reject);
+        });
+        req.on("error", reject);
+        req.on("timeout", () => {
+          req.destroy(new Error("timeout"));
+          reject(new Error("timeout"));
+        });
+      })
+  );
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return "";
+  }
+};
+
+const Format_Repo_Updated = (timestamp) => {
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || ts <= 0) return "--";
+  const date = new Date(ts * 1000);
+  if (Number.isNaN(date.getTime())) return "--";
+  const yy = String(date.getFullYear()).slice(-2);
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${yy}-${mm}/${dd}`;
+};
+
+const Read_Loose_Commit_Time = async (repoPath, sha) => {
+  try {
+    const objectFile = path.join(repoPath, ".git", "objects", sha.slice(0, 2), sha.slice(2));
+    const raw = await readFileAsync(objectFile);
+    const text = zlib.inflateSync(raw).toString("utf8");
+    const match = text.match(/^committer .* (\d+) [+-]\d{4}$/m);
+    return match ? Number(match[1]) || 0 : 0;
+  } catch {
+    return 0;
+  }
+};
+
+const Repo_Updated_Cache = new Map();
+
+const Build_Network_View = async (hermes, nyx, Hades) => {
+  const view = Network_Fallback();
+  const requestFn = typeof hermes?.request === "function" ? hermes.request.bind(hermes) : null;
+  if (!requestFn) return view;
+  const sysProxy =
+    typeof hermes.getSystemProxy === "function"
+      ? await Promise.resolve()
+          .then(() => hermes.getSystemProxy(Hades))
+          .catch(() => null)
+      : null;
+  const scanned =
+    typeof nyx?.scan === "function"
+      ? await Promise.resolve()
+          .then(() => nyx.scan([], null, { network: { proxy: sysProxy } }, { probeTimeoutMs: 500 }))
+          .catch(() => [])
+      : [];
+  const list = Array.isArray(scanned) ? scanned : [];
+  const verified = list.find((item) => item && item.verified === true && item.isDirectMode !== true) || null;
+  const sysEntry = sysProxy && (Array.isArray(sysProxy.entries) && sysProxy.entries.length > 0 ? sysProxy.entries[0] : sysProxy.host && sysProxy.port ? sysProxy : null);
+  const proxyEntry = verified
+    ? { host: verified.host || "127.0.0.1", port: verified.port, scheme: verified.protocol || "http", software: verified.software || "" }
+    : sysEntry
+      ? { host: sysEntry.host || "127.0.0.1", port: sysEntry.port, scheme: sysEntry.scheme || "http", software: sysEntry.software || "" }
+      : null;
+  const proxyDetected = Boolean(proxyEntry);
+  const proxySoftware = proxyEntry?.software || list.find((item) => item?.software)?.software || "";
+  const [directGeo, proxyGeo, ipv6] = await Promise.all([
+    Network_Probe_Geo(requestFn, null).catch(() => null),
+    proxyDetected ? Network_Probe_Geo(requestFn, proxyEntry).catch(() => null) : Promise.resolve(null),
+    Network_Probe_Ipv6().catch(() => "")
+  ]);
+  return {
+    proxyDetected,
+    proxySoftware,
+    proxyEndpoint: proxyEntry ? `${proxyEntry.host}:${proxyEntry.port}` : "",
+    direct: {
+      country: directGeo?.country || "未知",
+      ipv4Masked: Network_Mask_Ip(directGeo?.ip) || "未获取",
+      ipv6Masked: Network_Mask_Ip(ipv6) || "未分配"
+    },
+    proxy: proxyDetected
+      ? {
+          country: proxyGeo?.country || "未知",
+          ipv4Masked: Network_Mask_Ip(proxyGeo?.ip) || "未获取",
+          ipv6Masked: "未分配"
+        }
+      : { country: "未知", ipv4Masked: "未获取", ipv6Masked: "未分配" }
+  };
+};
+
+const Resolve_Repo_Updated = async (repoPath, sha) => {
+  const target = String(sha ?? "").trim();
+  if (!repoPath || !/^[0-9a-f]{7,40}$/i.test(target)) return "--";
+  const key = `${repoPath}|${target}`;
+  if (Repo_Updated_Cache.has(key)) return Repo_Updated_Cache.get(key);
+  let ts = 0;
+  try {
+    const res = await Exec_File("git", ["log", "-1", "--format=%ct"], { cwd: repoPath, timeout: 4000, windowsHide: true, encoding: "utf8" });
+    ts = Number(String(res?.stdout ?? "").trim()) || 0;
+  } catch {}
+  if (!ts) ts = await Read_Loose_Commit_Time(repoPath, target);
+  if (!ts) return "--";
+  const formatted = Format_Repo_Updated(ts);
+  if (Repo_Updated_Cache.size > 200) Repo_Updated_Cache.clear();
+  Repo_Updated_Cache.set(key, formatted);
+  return formatted;
+};
 
 const Format_Commit_Body = (body) => {
   let html = body
@@ -37,6 +264,107 @@ const Format_Commit_Body = (body) => {
   return html;
 };
 
+const Format_Token_Count = (value) => {
+  const count = Math.max(0, Number(value) || 0);
+  if (count >= 1e9) return (count / 1e9).toFixed(2).replace(/\.0+$/, "") + "B";
+  if (count >= 1e6) return (count / 1e6).toFixed(2).replace(/\.0+$/, "") + "M";
+  if (count >= 1e3) return (count / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(Math.round(count));
+};
+
+const Format_Count_Text = (value) => Math.max(0, Math.round(Number(value) || 0)).toLocaleString("en-US");
+
+const Format_Duration_Text = (ms) => {
+  const minutes = Math.floor(Math.max(0, Number(ms) || 0) / 60000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return minutes + " 分钟";
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest > 0 ? hours + " 小时 " + rest + " 分" : hours + " 小时";
+  }
+  const days = Math.floor(hours / 24);
+  const restHours = hours % 24;
+  return restHours > 0 ? days + " 天 " + restHours + " 小时" : days + " 天";
+};
+
+const Format_Elapsed_Ms_Text = (ms) => {
+  const value = Math.max(0, Number(ms) || 0);
+  if (value < 1000) return `${Math.round(value)} ms`;
+  if (value < 60000) return `${(value / 1000).toFixed(1).replace(/\.0$/, "")} 秒`;
+  const totalSeconds = Math.round(value / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分`;
+};
+
+const Format_Day_Text = (value) => {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+};
+
+const Magpie_Usage_Totals_Of = (source = {}) => ({
+  calls: Number(source.calls) || 0,
+  errors: Number(source.errors) || 0,
+  input_tokens: Number(source.input) || 0,
+  output_tokens: Number(source.output) || 0,
+  cache_read_tokens: Number(source.cache_read) || 0,
+  cache_write_tokens: Number(source.cache_write) || 0,
+  reasoning_tokens: Number(source.reasoning) || 0,
+  cost: Number(source.cost) || 0
+});
+
+const Magpie_Daily_Rows_Of = (payload = {}) => {
+  const series = Array.isArray(payload?.series) ? payload.series : [];
+  const rows = [];
+  const updatedAt = Date.now();
+  for (const point of series) {
+    const day = Format_Day_Text(point?.time ?? "");
+    if (!day) continue;
+    rows.push({ day, ...Magpie_Usage_Totals_Of(point), updated_at: updatedAt });
+  }
+  return rows;
+};
+
+const Magpie_Model_Rows_Of = (payload = {}) => {
+  const models = Array.isArray(payload?.models) ? payload.models : [];
+  const aggregated = new Map();
+  const updatedAt = Date.now();
+  for (const item of models) {
+    const provider = String(item?.provider ?? "").trim();
+    const model = String(item?.model ?? "").trim();
+    if (!provider && !model) continue;
+    const key = provider && model ? provider + "/" + model : provider || model;
+    let row = aggregated.get(key);
+    if (!row) {
+      row = {
+        model_key: key,
+        provider,
+        model,
+        display_name: "",
+        calls: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        cache_read_tokens: 0,
+        reasoning_tokens: 0,
+        cost: 0,
+        updated_at: updatedAt
+      };
+      aggregated.set(key, row);
+    }
+    row.calls += Number(item?.calls) || 0;
+    row.input_tokens += Number(item?.input) || 0;
+    row.output_tokens += Number(item?.output) || 0;
+    row.cache_read_tokens += Number(item?.cache_read) || 0;
+    row.reasoning_tokens += Number(item?.reasoning) || 0;
+    row.cost += Number(item?.cost) || 0;
+    const shownName = String(item?.name ?? "").trim();
+    if (!row.display_name && shownName && shownName !== model) row.display_name = shownName;
+  }
+  return [...aggregated.values()];
+};
+
 export function Showcase(ctx = {}) {
   const {
     MiaoPluginMBT,
@@ -64,7 +392,11 @@ export function Showcase(ctx = {}) {
     toBase64Url,
     HotModule = null,
     getPanelApi = null,
-    getExtensionCount = null
+    getExtensionCount = null,
+    Hermes = null,
+    getNyx = null,
+    getArgus = null,
+    CowStore = null
   } = ctx;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
   const panelOf = () => (typeof ctx.getPanel === "function" ? ctx.getPanel() : null) ?? null;
@@ -73,6 +405,185 @@ export function Showcase(ctx = {}) {
   const mapTileOf = () => (typeof ctx.getMapTile === "function" ? ctx.getMapTile() : null) ?? null;
   const filterOf = () => (typeof ctx.getFilter === "function" ? ctx.getFilter() : null) ?? null;
   const capsuleOf = () => (typeof ctx.getCapsule === "function" ? ctx.getCapsule() : null) ?? null;
+  const nyxOf = () => (typeof getNyx === "function" ? getNyx() : null) ?? null;
+  const argusOf = () => (typeof getArgus === "function" ? getArgus() : null) ?? null;
+
+  let magpieFallbackSince = 0;
+
+  const Build_Magpie_View = async (runtime, status, store) => {
+    const linked = Boolean(status?.usable);
+    const port = Number(status?.port) || 0;
+    const modelCount = Number(status?.modelCount) || 0;
+    const dayText = Format_Day_Text(Date.now());
+    const fromDate = new Date();
+    fromDate.setHours(0, 0, 0, 0);
+    fromDate.setDate(fromDate.getDate() - 6);
+    const fromDay = Format_Day_Text(fromDate);
+    const storeReady = Boolean(
+      store &&
+        typeof store.Mg_Usage_Upsert === "function" &&
+        typeof store.Mg_Usage_Daily_List === "function" &&
+        typeof store.Mg_Model_Replace === "function" &&
+        typeof store.Mg_Model_Top === "function"
+    );
+    let connectedSince = 0;
+    if (linked) {
+      if (storeReady && typeof store.Meta_Get === "function") {
+        const storedText = await Promise.resolve()
+          .then(() => store.Meta_Get("magpie", "connected_since"))
+          .catch(() => "");
+        const storedAt = Number(storedText) || 0;
+        connectedSince = storedAt > 0 && storedAt <= Date.now() ? storedAt : Date.now();
+        if (connectedSince !== storedAt && typeof store.Meta_Set === "function") {
+          await Promise.resolve()
+            .then(() => store.Meta_Set("magpie", "connected_since", String(connectedSince)))
+            .catch(() => false);
+        }
+      } else {
+        if (!magpieFallbackSince) magpieFallbackSince = Date.now();
+        connectedSince = magpieFallbackSince;
+      }
+    } else {
+      magpieFallbackSince = 0;
+      if (storeReady && typeof store.Meta_Get === "function" && typeof store.Meta_Set === "function") {
+        const storedText = await Promise.resolve()
+          .then(() => store.Meta_Get("magpie", "connected_since"))
+          .catch(() => "");
+        if (String(storedText ?? "").trim()) {
+          await Promise.resolve()
+            .then(() => store.Meta_Set("magpie", "connected_since", ""))
+            .catch(() => false);
+        }
+      }
+    }
+    const connectedText = linked ? Format_Duration_Text(Date.now() - connectedSince) : "--";
+    let liveDailyRows = [];
+    let liveModelRows = [];
+    if (linked && runtime && typeof runtime.usage === "function") {
+      let due = true;
+      if (storeReady && typeof store.Meta_Get === "function") {
+        const lastText = await Promise.resolve()
+          .then(() => store.Meta_Get("magpie", "last_sync_at"))
+          .catch(() => "");
+        const lastAt = Number(lastText) || 0;
+        due = Date.now() - lastAt >= 30000;
+      }
+      if (due) {
+        const [todayRaw, weekRaw] = await Promise.all([
+          Promise.resolve()
+            .then(() => runtime.usage("today"))
+            .catch(() => null),
+          Promise.resolve()
+            .then(() => runtime.usage("7d"))
+            .catch(() => null)
+        ]);
+        if (todayRaw || weekRaw) {
+          const rowMap = new Map();
+          for (const row of Magpie_Daily_Rows_Of(weekRaw ?? {})) rowMap.set(row.day, row);
+          if (todayRaw) rowMap.set(dayText, { day: dayText, ...Magpie_Usage_Totals_Of(todayRaw), updated_at: Date.now() });
+          liveDailyRows = [...rowMap.values()].filter((row) => row.day >= fromDay && row.day <= dayText);
+          liveModelRows = Magpie_Model_Rows_Of(weekRaw ?? todayRaw ?? {});
+          if (storeReady) {
+            const dailySaved = await Promise.resolve()
+              .then(() => store.Mg_Usage_Upsert(liveDailyRows))
+              .catch(() => false);
+            await Promise.resolve()
+              .then(() => store.Mg_Model_Replace(liveModelRows))
+              .catch(() => false);
+            if (dailySaved && typeof store.Meta_Set === "function") {
+              await Promise.resolve()
+                .then(() => store.Meta_Set("magpie", "last_sync_at", String(Date.now())))
+                .catch(() => false);
+            }
+          }
+        }
+      }
+    }
+    let dailyRows = [];
+    let modelRows = [];
+    if (storeReady) {
+      dailyRows = await Promise.resolve()
+        .then(() => store.Mg_Usage_Daily_List(fromDay, dayText))
+        .catch(() => []);
+      modelRows = await Promise.resolve()
+        .then(() => store.Mg_Model_Top(3))
+        .catch(() => []);
+    }
+    if (!dailyRows.length && liveDailyRows.length) dailyRows = liveDailyRows;
+    if (!modelRows.length && liveModelRows.length) {
+      modelRows = liveModelRows
+        .filter((row) => String(row.display_name ?? "").trim())
+        .slice()
+        .sort(
+          (a, b) =>
+            (Number(b.calls) || 0) - (Number(a.calls) || 0) ||
+            Number(b.input_tokens) + Number(b.output_tokens) - (Number(a.input_tokens) + Number(a.output_tokens))
+        )
+        .slice(0, 3);
+    }
+    const sortedRows = dailyRows.slice().sort((a, b) => String(a.day).localeCompare(String(b.day)));
+    const todayRow = sortedRows.find((row) => row.day === dayText) || null;
+    const hasUsage = Boolean(todayRow);
+    const dayTokens = (row) => (Number(row?.input_tokens) || 0) + (Number(row?.output_tokens) || 0);
+    const weekCalls = sortedRows.reduce((sum, row) => sum + (Number(row.calls) || 0), 0);
+    const weekTokens = sortedRows.reduce((sum, row) => sum + dayTokens(row), 0);
+    const weekCacheRead = sortedRows.reduce((sum, row) => sum + (Number(row.cache_read_tokens) || 0), 0);
+    const weekCost = sortedRows.reduce((sum, row) => sum + (Number(row.cost) || 0), 0);
+    const maxDayTokens = Math.max(1, ...sortedRows.map(dayTokens));
+    const bars = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - offset);
+      const day = Format_Day_Text(date);
+      const row = sortedRows.find((item) => item.day === day) || null;
+      const tokens = dayTokens(row);
+      bars.push({
+        label: day.slice(5).replace("-", "/"),
+        tokensText: Format_Token_Count(tokens),
+        heightPct: tokens > 0 ? Math.max(10, Math.round((tokens / maxDayTokens) * 100)) : 4,
+        isToday: day === dayText
+      });
+    }
+    const namedModels = modelRows.filter((row) => String(row.display_name ?? "").trim()).slice(0, 3);
+    const maxModelCalls = Math.max(1, ...namedModels.map((row) => Number(row.calls) || 0));
+    const topModels = namedModels.map((row, index) => ({
+      rank: String(index + 1).padStart(2, "0"),
+      name: String(row.display_name ?? "").trim(),
+      callsText: Format_Count_Text(row.calls),
+      tokensText: Format_Token_Count(dayTokens(row)),
+      barPct: Math.max(8, Math.round(((Number(row.calls) || 0) / maxModelCalls) * 100))
+    }));
+    const gatewayAddress = status?.address || (port ? `127.0.0.1:${port}` : "");
+    const gatewayConfigured = status?.configured === true || Boolean(gatewayAddress);
+    return {
+      linked,
+      stateClass: linked ? "is-ready" : gatewayConfigured ? "is-warn" : "is-err",
+      stateText: linked ? "已连接" : gatewayConfigured ? "未连接" : "未配置",
+      headerText: linked ? "已连接 · " + (gatewayAddress || "端口 " + port) : gatewayConfigured ? "未连接 · " + gatewayAddress : "未配置网关",
+      port,
+      modelCount,
+      connectedText,
+      hasUsage,
+      today: {
+        callsText: hasUsage ? Format_Count_Text(todayRow.calls) : "--",
+        tokensText: hasUsage ? Format_Token_Count(dayTokens(todayRow)) : "--",
+        inputText: hasUsage ? Format_Token_Count(todayRow.input_tokens) : "--",
+        outputText: hasUsage ? Format_Token_Count(todayRow.output_tokens) : "--",
+        cacheReadText: hasUsage ? Format_Token_Count(todayRow.cache_read_tokens) : "--",
+        costText: hasUsage ? "$" + (Number(todayRow.cost) || 0).toFixed(2) : "--"
+      },
+      week: {
+        callsText: Format_Count_Text(weekCalls),
+        tokensText: Format_Token_Count(weekTokens),
+        cacheReadText: Format_Token_Count(weekCacheRead),
+        costText: "$" + weekCost.toFixed(2)
+      },
+      bars,
+      hasWeek: sortedRows.length > 0,
+      topModels
+    };
+  };
 
   const Build_Title_Prefix = async (data) => {
     if (data.type !== "character" || data.gameKey !== "zzz") return null;
@@ -249,6 +760,75 @@ export function Showcase(ctx = {}) {
     }
   };
 
+  const Build_Decode_View = async () => {
+    const argus = argusOf();
+    const stats = typeof argus?.Stats_View === "function"
+      ? await Promise.resolve()
+          .then(() => argus.Stats_View({ days: 7 }))
+          .catch(() => null)
+      : null;
+    const hasStats = Boolean(stats);
+    const config = MiaoPluginMBT?.MBTConfig || {};
+    const argusSolveOn = Boolean(config.Argus_Solve_Enabled === true || DFC?.Argus_Solve_Enabled === true);
+    const total = Math.max(0, Number(stats?.total) || 0);
+    const solved = Math.max(0, Number(stats?.solved) || 0);
+    const failed = Math.max(0, Number(stats?.failed) || 0);
+    const today = Math.max(0, Number(stats?.today) || 0);
+    const todayFailed = Math.max(0, Number(stats?.todayFailed) || 0);
+    const msSum = Math.max(0, Number(stats?.msSum) || 0);
+    const msCount = Math.max(0, Number(stats?.msCount) || 0);
+    const todayText = Format_Day_Text(Date.now());
+    const dailyMap = new Map((Array.isArray(stats?.daily) ? stats.daily : []).map((row) => [String(row?.day ?? ""), row]));
+    const bars = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - offset);
+      const day = Format_Day_Text(date);
+      const row = dailyMap.get(day) || null;
+      bars.push({ day, label: day.slice(5).replace("-", "/"), total: Math.max(0, Number(row?.total) || 0), isToday: day === todayText });
+    }
+    const maxDay = Math.max(1, ...bars.map((bar) => bar.total));
+    const hasUsage = hasStats && (total > 0 || bars.some((bar) => bar.total > 0));
+    const Count_Text_Of = (value) => (hasStats ? Format_Count_Text(value) : "--");
+    const successRateText = hasStats && total > 0 ? `${((solved / total) * 100).toFixed(1)}%` : "--";
+    const avgMsText = hasStats && msCount > 0 ? Format_Elapsed_Ms_Text(msSum / msCount) : "--";
+    const memoryOnly = Boolean(stats?.memoryOnly);
+    return {
+      argusSolveOff: !argusSolveOn,
+      argusSolvePillText: `解码器 ${argusSolveOn ? "已开启" : "已关闭"}`,
+      argusSolvePillClass: argusSolveOn ? "days-pill" : "",
+      totalText: Count_Text_Of(total),
+      failedText: Count_Text_Of(failed),
+      todayText: Count_Text_Of(today),
+      todayFailedText: Count_Text_Of(todayFailed),
+      successRateText,
+      avgMsText,
+      memoryOnly,
+      memoryTagText: memoryOnly ? "仅本次运行" : "",
+      hasUsage,
+      bars: bars.map((bar) => ({
+        label: bar.label,
+        heightPct: bar.total > 0 ? Math.max(10, Math.round((bar.total / maxDay) * 100)) : 4,
+        isToday: bar.isToday
+      })),
+      emptyText: hasStats ? "最近 7 天还没有解码记录" : "暂时读不到解码统计，详情可以看后台日志",
+      offNoteText: "解码器已关闭，遇到验证码不会自动处理；发 #咕咕牛设置解码器开启 可以打开。"
+    };
+  };
+
+  const Build_Decode_Summary = (view) => {
+    const lines = [
+      "解码统计",
+      `解码器：${view.argusSolveOff ? "已关闭" : "已开启"}`,
+      `总次数 ${view.totalText} · 失败 ${view.failedText} · 今日 ${view.todayText} · 今日失败 ${view.todayFailedText}`,
+      `成功率 ${view.successRateText} · 平均耗时 ${view.avgMsText}`
+    ];
+    if (view.memoryOnly) lines.push(view.memoryTagText);
+    if (!view.hasUsage) lines.push(view.emptyText);
+    return lines.join("\n");
+  };
+
   const CheckStatus = async (e, rawLogger) => {
     const repo1Exists = await MiaoPluginMBT.ICI();
     if (!repo1Exists) return Pheme.noRepo(e);
@@ -271,7 +851,16 @@ export function Showcase(ctx = {}) {
         return Number(cachedRepos[name]?.gitSize) || 0;
       };
       const worker = await ctx.loadHarma();
-      const repoTasks = scanRepos.map((r) => Promise.all([tianshu?.ResolveGitNode?.(r.path) ?? "未知", Nomos.getRepoStatus(r.path).then((res) => res.sha.slice(0, 15))]));
+      const repoTasks = scanRepos.map((r) => {
+        const statusTask = Promise.resolve()
+          .then(() => Nomos.getRepoStatus(r.path))
+          .catch(() => ({ sha: "N/A" }));
+        return Promise.all([
+          tianshu?.ResolveGitNode?.(r.path) ?? "未知",
+          statusTask.then((res) => String(res?.sha ?? "N/A").slice(0, 15)),
+          statusTask.then((res) => Resolve_Repo_Updated(r.path, res?.sha))
+        ]);
+      });
       const scanBudgetMs = Math.max(1000, Number(DFC?.Status_Scan_Budget_Ms) || 8000);
       const scanTask = Promise.resolve()
         .then(() => worker.run("SCAN_STATS", scanRepos))
@@ -330,7 +919,7 @@ export function Showcase(ctx = {}) {
       let gitKnownCount = 0;
       scanRepos.forEach((repo, index) => {
         const data = scanResults[repo.name] || null;
-        const [nodeName, currentSha] = repoResults[index] || ["未知", "N/A"];
+        const [nodeName, currentSha, lastUpdated] = repoResults[index] || ["未知", "N/A", "--"];
         const scanKnown = Boolean(data?.summary);
         const gitSize = Cached_Git_Size(repo.name);
         if (scanKnown) scanKnownCount++;
@@ -343,6 +932,7 @@ export function Showcase(ctx = {}) {
           name: [Repo1, Repo2, Repo3, Repo4][parseInt(repo.name, 10) - 1],
           nodeName,
           sha: currentSha,
+          lastUpdated: lastUpdated || "--",
           exists: true,
           filesSize: scanKnown ? data.summary.filesSize : 0,
           gitSize,
@@ -495,6 +1085,8 @@ export function Showcase(ctx = {}) {
 
       const yunzaiDiskPercentage = diskUsed > 0 ? ((robotSize / diskUsed) * 100).toFixed(2) : "0.00";
       const yunzaiBarWidth = diskUsed > 0 ? Math.min(100, Math.max(2, Number(((robotSize / diskUsed) * 100).toFixed(2)))).toFixed(2) : "0";
+      const yunzaiTotalWidth = diskSize > 0 && robotSize > 0 ? Math.min(100, (Math.min(robotSize, diskUsed) / diskSize) * 100).toFixed(2) : "0";
+      const otherUsedWidth = diskSize > 0 ? Math.max(0, ((diskUsed - Math.min(robotSize, diskUsed)) / diskSize) * 100).toFixed(2) : "0";
 
       const mStatus = Morpheus?.status?.() ?? {};
       const backendRaw = String(mStatus.backend || "shotium").toLowerCase();
@@ -529,6 +1121,14 @@ export function Showcase(ctx = {}) {
         }
       };
 
+      const magpieRuntime = MiaoPluginMBT?.MagpieRuntime ?? null;
+      let magpieStatus = null;
+      try {
+        magpieStatus = typeof magpieRuntime?.status === "function" ? magpieRuntime.status() : null;
+      } catch {}
+      const networkTask = Build_Network_View(Hermes, nyxOf(), Hades);
+      const magpie = await Build_Magpie_View(magpieRuntime, magpieStatus, CowStore);
+
       const viewProps = {
         stats: statsData,
         config: {
@@ -555,6 +1155,8 @@ export function Showcase(ctx = {}) {
           usedSizeFormatted: await Ananke.measure(diskUsed, true),
           freeSizeFormatted: await Ananke.measure(diskFree, true),
           usedPercentage: diskSize > 0 ? ((diskUsed / diskSize) * 100).toFixed(2) : 0,
+          yunzaiWidth: yunzaiTotalWidth,
+          otherUsedWidth,
           chartValues: [diskUsed, diskFree]
         },
         Footprint: footprint,
@@ -566,6 +1168,8 @@ export function Showcase(ctx = {}) {
         },
         submodules,
         renderEngine,
+        network: await networkTask,
+        magpie,
         JSON,
         Date
       };
@@ -586,6 +1190,34 @@ export function Showcase(ctx = {}) {
       await Trigger_Map_Gen(e, Hades);
     } catch (error) {
       await docHub?.report?.(e, "咕咕牛状态或地图", error);
+    }
+    return true;
+  };
+
+  const DecodeStats = async (e, rawLogger) => {
+    if (!(await MiaoPluginMBT.ICI())) return Pheme.noRepo(e);
+    const Hades = Resolve_Hades(ctx, rawLogger);
+    const docHub = docHubOf();
+
+    try {
+      const data = await Build_Decode_View();
+      const imgBuffer = await Morpheus.shot("DecodeStats", {
+        tplName: "tools/decode_stats.html",
+        data,
+        logger: Hades,
+        width: 670,
+        pageBoundingRect: { selector: "body" },
+        Transparent_Background: true,
+        MorpheusSignal: true
+      });
+      if (imgBuffer) {
+        await Pheme.img(e, imgBuffer, "解码统计图片没发出去，可以再发一次 #咕咕牛解码统计。", Hades);
+      } else {
+        const summary = Build_Decode_Summary(data);
+        await Pheme.send(e, `${summary}\n（解码统计图片没生成出来，可以再发一次 #咕咕牛解码统计 试试）`);
+      }
+    } catch (error) {
+      await docHub?.report?.(e, "咕咕牛解码统计", error);
     }
     return true;
   };
@@ -641,8 +1273,9 @@ export function Showcase(ctx = {}) {
       primaryName = aliasResult?.mainName || roleNameInput;
 
       const panel = panelOf();
+      const panelMode = panel?.snapshot?.().mode ?? null;
       let poolImages = [];
-      if (panel?.snapshot?.().mode === "M2" && typeof panel?.roleImages === "function") {
+      if (panelMode === "M2" && typeof panel?.roleImages === "function") {
         const result = await panel.roleImages(primaryName);
         if (result?.mode === "M2" && Array.isArray(result.items)) poolImages = result.items;
       }
@@ -754,7 +1387,8 @@ export function Showcase(ctx = {}) {
             odometer: totalDigits,
             originPlugin,
             originPluginKey,
-            folderSize: folderSizeFormatted
+            folderSize: folderSizeFormatted,
+            panelMode
           },
           logger: Hades,
           navOpts: { waitUntil: "load", timeout: 45000 },
@@ -1195,7 +1829,143 @@ export function Showcase(ctx = {}) {
     }
   };
 
-  const ShowcaseSource = { CheckStatus, QueryData, VisSplashes, Preempt, SnapIndex, FormatUpdateLogs, DeliverUpdateReport };
+  const Magpie_Runtime = () => MiaoPluginMBT?.MagpieRuntime ?? null;
+  const Magpie_Time_Text = () => {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  };
+  const Magpie_Probe_Text = (status) =>
+    ({ online: "探测在线", auth_required: "还需要配置密钥", unreachable: "暂时没连上" })[status] || "";
+  const Magpie_Config_Error_Text = (code) => {
+    const message = {
+      store_unavailable: "网关没保存成功，稍后再试。",
+      store_failed: "网关没保存成功，稍后再试。",
+      default_failed: "网关没设为当前使用，稍后再试。",
+      scheme: "网关地址只认 http 或 https，例如 #咕咕牛配置网关192.168.31.6:1229。",
+      host: "网关地址里的主机名不对，例如 #咕咕牛配置网关192.168.31.6:1229。",
+      port: "网关端口要在 1 到 65535 之间，例如 #咕咕牛配置网关192.168.31.6:1229。",
+      unspecified: "不要填 0.0.0.0 这类监听地址，要填实际能连上的地址。"
+    }[code];
+    return message || "网关地址格式不对，要写成 地址:端口，例如 #咕咕牛配置网关192.168.31.6:1229。";
+  };
+  const Magpie_Key_Error_Text = (code) => {
+    const message = {
+      empty: "在指令后面写上密钥，例如 #咕咕牛网关密钥xxxxxxxxxx。",
+      length: "密钥长度要控制在 8 到 512 个字符。",
+      chars: "密钥里不能有空格或控制字符。",
+      no_gateway: "还没有当前网关，先发 #咕咕牛配置网关地址:端口，再配置密钥。",
+      gateway_missing: "没找到这个网关，先发 #咕咕牛配置网关地址:端口 添加。",
+      secret_unavailable: "密钥文件不可用，这次没有保存。检查密钥文件权限后再试。",
+      store_unavailable: "密钥没保存成功，稍后再试。",
+      store_failed: "密钥没保存成功，稍后再试。",
+      address: "网关地址格式不对，要写成 地址:端口。"
+    }[code];
+    return message || "密钥没保存成功，稍后再试。";
+  };
+  const Magpie_Source_Text = (source) =>
+    ({ manual: "手动配置", windows_discovery: "Windows 自动发现", legacy: "旧配置迁移" })[source] || "手动配置";
+  const Magpie_Status_Text = (status) => ({ online: "在线", auth_required: "需要密钥", unreachable: "连不上" })[status] || "未检查";
+  const Magpie_Status_Class = (status) => ({ online: "is-ready", auth_required: "is-warn", unreachable: "is-err" })[status] || "is-idle";
+  const Magpie_Key_Class = (item) => {
+    if (item.keySet) return item.keyReadable ? "is-ready" : "is-err";
+    return item.isLoopback ? "is-muted" : "is-warn";
+  };
+  const Build_Magpie_List_View = (data) => {
+    const gateways = (Array.isArray(data?.gateways) ? data.gateways : []).map((item) => {
+      const sourceText = Magpie_Source_Text(item.source);
+      const versionText = item.version ? "v" + String(item.version).replace(/^v/i, "") : "";
+      const pidText = item.pid ? "PID " + item.pid : "";
+      const scopeText = item.isLoopback ? "本机" : "局域网";
+      return {
+        ...item,
+        scopeText,
+        sourceText,
+        statusText: Magpie_Status_Text(item.lastStatus),
+        statusClass: Magpie_Status_Class(item.lastStatus),
+        keyStatusText: item.keyStatusText || (item.keySet ? "密钥已配置" : "未配置"),
+        keyClass: Magpie_Key_Class(item),
+        metaText: [scopeText, sourceText, versionText, pidText].filter(Boolean).join(" · "),
+        versionText,
+        pidText
+      };
+    });
+    return {
+      platformLabel: data?.platformLabel || "Windows",
+      countText: String(gateways.length),
+      gateways,
+      hasGateways: gateways.length > 0,
+      defaultAddress: data?.defaultAddress || "",
+      commandExample: data?.commandExample || "#咕咕牛配置网关192.168.31.6:1229",
+      timeText: Magpie_Time_Text()
+    };
+  };
+  const MagpieConfig = async (e) => {
+    if (!e?.isMaster) return Pheme.noPerm(e);
+    const runtime = Magpie_Runtime();
+    if (!runtime?.configureGateway) return Pheme.quote(e, "网关模块还没准备好，稍后再试。");
+    const raw = String(e.msg ?? "").trim();
+    const match = raw.match(/^#\s*咕咕牛\s*配置网关(?:\s*(.*?))?\s*$/i);
+    const address = String(match?.[1] ?? "").trim();
+    if (!address) return Pheme.quote(e, "在指令后面写上网关地址，例如 #咕咕牛配置网关192.168.31.6:1229。");
+    const result = await runtime.configureGateway(address);
+    if (!result?.ok) return Pheme.quote(e, Magpie_Config_Error_Text(result?.code));
+    const addressText = result.gateway?.displayAddress || address;
+    const probeText = Magpie_Probe_Text(result.status);
+    return Pheme.quote(e, `网关已保存并设为当前使用：${addressText}${probeText ? "，" + probeText : ""}。`);
+  };
+  const MagpieKey = async (e) => {
+    if (!e?.isMaster) return Pheme.noPerm(e);
+    const runtime = Magpie_Runtime();
+    if (!runtime?.setGatewayKey) return Pheme.quote(e, "网关模块还没准备好，稍后再试。");
+    const raw = String(e.msg ?? "").trim();
+    const match = raw.match(/^#\s*咕咕牛\s*网关密钥(?:\s*(.*?))?\s*$/i);
+    const body = String(match?.[1] ?? "").trim();
+    if (!body) return Pheme.quote(e, "在指令后面写上密钥，例如 #咕咕牛网关密钥xxxxxxxxxx；给指定网关配置时写成 #咕咕牛网关密钥192.168.31.6:1229 密钥。");
+    const parts = body.split(/\s+/).filter(Boolean);
+    if (parts.length > 2) return Pheme.quote(e, "密钥指令最多带一个网关地址，格式：#咕咕牛网关密钥192.168.31.6:1229 密钥。");
+    let target = "";
+    let key = "";
+    if (parts.length === 2) {
+      target = parts[0];
+      key = parts[1];
+      if (!runtime.parseGatewayAddress?.(target)?.ok) return Pheme.quote(e, Magpie_Key_Error_Text("address"));
+    } else {
+      key = parts[0];
+      if (runtime.parseGatewayAddress?.(key)?.ok) return Pheme.quote(e, "这是网关地址，后面还要写密钥，例如 #咕咕牛网关密钥192.168.31.6:1229 密钥。");
+    }
+    const result = await runtime.setGatewayKey(key, target);
+    if (!result?.ok) return Pheme.quote(e, Magpie_Key_Error_Text(result?.code));
+    const addressText = result.gateway?.displayAddress || target || "当前网关";
+    const probeText = Magpie_Probe_Text(result.status);
+    return Pheme.quote(e, `密钥已更新：${addressText}（${result.keyMasked || "••••"}）${probeText ? "，" + probeText : ""}。`);
+  };
+  const MagpieList = async (e) => {
+    if (!e?.isMaster) return Pheme.noPerm(e);
+    const runtime = Magpie_Runtime();
+    if (!runtime?.gatewayList) return Pheme.quote(e, "网关模块还没准备好，稍后再试。");
+    const data = await runtime.gatewayList();
+    const viewProps = Build_Magpie_List_View(data);
+    const imgBuffer = await Morpheus.shot("Magpie-List", {
+      tplName: "tools/gateway_list.html",
+      data: viewProps,
+      logger: Hades,
+      width: 640,
+      pageBoundingRect: { selector: "body" },
+      MorpheusSignal: true,
+      Transparent_Background: true
+    });
+    if (imgBuffer) {
+      await Pheme.img(e, imgBuffer, "网关列表图片没发出去，可以再发一次 #咕咕牛网关列表。", Hades);
+      return true;
+    }
+    const lines = viewProps.hasGateways
+      ? viewProps.gateways.map((item) => `${item.isDefault ? "【当前】" : ""}${item.displayAddress} · ${item.statusText} · ${item.keyStatusText}${item.keyMasked ? " " + item.keyMasked : ""}`)
+      : ["还没有配置网关。", `发送 ${viewProps.commandExample} 添加。`];
+    await Pheme.send(e, lines.join("\n"));
+    return true;
+  };
+
+  const ShowcaseSource = { CheckStatus, DecodeStats, QueryData, VisSplashes, Preempt, SnapIndex, FormatUpdateLogs, DeliverUpdateReport, MagpieConfig, MagpieList, MagpieKey };
   return ShowcaseSource;
 }
 

@@ -1,0 +1,17 @@
+{
+  "name": "agent-cowcoos-retouch-prompt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CowCoos Gallery Retouch Prompt Agent — a prompt-engineering agent preset for gallery illustration retouching.",
+  "files": [
+    "cordis.patch.yml",
+    "skills/**/*.md",
+    "README.md"
+  ],
+  "agent": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

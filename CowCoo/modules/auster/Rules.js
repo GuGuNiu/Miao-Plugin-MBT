@@ -98,10 +98,9 @@ export const Weather_Source_Catalog = Object.freeze({
 });
 
 const Weather_Base_Order = Object.freeze(["noaa", "openmeteo", "wttr", "metno", "qweather", "weaoo", "weathercn", "baidu", "bing"]);
-const Weather_Cn_Order = Object.freeze(["noaa", "weathercn", "weaoo", "qweather", "baidu", "bing", "openmeteo", "wttr", "metno"]);
-const Weather_Cn_Geo_Order = Object.freeze(["noaa", "qweather", "weaoo", "weathercn", "baidu", "bing", "openmeteo", "wttr", "metno"]);
-const Weather_Priority_Source = Object.freeze({ baidu_first: "baidu", bing_first: "bing" });
-const Weather_Lane_Reasons = Object.freeze({
+const Weather_Cn_Order = Object.freeze(["noaa", "weathercn", "weaoo", "qweather", "openmeteo", "wttr", "metno", "baidu", "bing"]);
+const Weather_Cn_Geo_Order = Object.freeze(["noaa", "qweather", "weaoo", "weathercn", "openmeteo", "wttr", "metno", "baidu", "bing"]);
+const Weather_Priority_Source = Object.freeze({ baidu_first: "baidu", bing_first: "bing" });const Weather_Lane_Reasons = Object.freeze({
   observation: "observation_match",
   structured: "structured_match",
   directPage: "direct_page_match",

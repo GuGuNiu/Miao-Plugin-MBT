@@ -1,15 +1,16 @@
 import https from "node:https";
 import http from "node:http";
 import zlib from "node:zlib";
+import crypto from "node:crypto";
 import { Resolve_Hades } from "../infra/Hades.js";
 import {
   Build_Git_Mirror_Url,
   Build_Request_Headers,
   Note_Direct_Outcome,
   Note_Mirror_Outcome,
-  Read_Host_Session,
+  Read_Host_Fides,
   Select_Mirror_Nodes,
-  Solve_Waf_Session,
+  Solve_Waf_Fides,
   isGithubHost,
   isLoopbackHost,
   isWafChallenge,
@@ -436,7 +437,7 @@ export function Serialize_Snapshot(snapshot) {
 }
 
 const Fetch_Refs_V2 = async (baseUrl, options = {}) => {
-  const { timeoutMs = Timeout_Default_Ms, includePulls = true, Hermes = null, session = null, signal = null } = options;
+  const { timeoutMs = Timeout_Default_Ms, includePulls = true, Hermes = null, fides = null, signal = null } = options;
   Throw_If_Aborted(signal);
   const requestBody = Build_Ls_Refs_Body({ includePulls });
   if (Hermes?.request && !isLoopbackHost(baseUrl)) {
@@ -446,13 +447,13 @@ const Fetch_Refs_V2 = async (baseUrl, options = {}) => {
         "Content-Type": Upload_Pack_Request,
         Accept: Upload_Pack_Result
       },
-      session
+      fides
     );
     const res = await Hermes.request(`${baseUrl}/git-upload-pack`, {
       method: "POST",
       body: requestBody,
       headers: reqHeaders,
-      cookieJar: session?.cookieJar?.size > 0 ? session.cookieJar : null,
+      cookieJar: fides?.cookieJar?.size > 0 ? fides.cookieJar : null,
       timeout: timeoutMs,
       signal,
       buffer: true,
@@ -481,6 +482,176 @@ const Fetch_Refs_V2 = async (baseUrl, options = {}) => {
 function Decode_Response_Text(body) {
   if (Buffer.isBuffer(body)) return body.toString("utf-8");
   return String(body ?? "");
+}
+
+function Parse_Identity_Line(line = "") {
+  const matched = /^[a-z]+\s+(.*?)\s*<[^>]*>(?:\s+(\d+))?/i.exec(String(line || ""));
+  if (!matched) return { name: "", at: 0 };
+  const timestamp = Number(matched[2]);
+  return { name: String(matched[1] || "").trim(), at: Number.isFinite(timestamp) && timestamp > 0 ? timestamp * 1000 : 0 };
+}
+
+function Parse_Commit_Object(rawBuffer = null, sha = "") {
+  if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length === 0) return null;
+  const rawText = rawBuffer.toString("utf8");
+  const splitIndex = rawText.indexOf("\n\n");
+  const headerText = splitIndex >= 0 ? rawText.slice(0, splitIndex) : rawText;
+  const message = splitIndex >= 0 ? rawText.slice(splitIndex + 2) : "";
+  const parents = [];
+  let authorName = "";
+  let authorAt = 0;
+  let committerAt = 0;
+  for (const line of headerText.split("\n")) {
+    if (line.startsWith("parent ")) {
+      const parentSha = line.slice(7).trim();
+      if (parentSha) parents.push(parentSha);
+    } else if (line.startsWith("author ")) {
+      const identity = Parse_Identity_Line(line);
+      authorName = identity.name;
+      authorAt = identity.at;
+    } else if (line.startsWith("committer ")) {
+      committerAt = Parse_Identity_Line(line).at;
+    }
+  }
+  if (!authorName && !sha) return null;
+  const title = String(message).split("\n")[0].trim();
+  return {
+    sha,
+    parents,
+    title,
+    body: message,
+    author: authorName,
+    committedAt: authorAt || committerAt
+  };
+}
+
+function Parse_Pack_Commits(pack = Buffer.alloc(0)) {
+  if (!Buffer.isBuffer(pack) || pack.length < 32) return [];
+  if (pack.subarray(0, 4).toString("latin1") !== "PACK") return [];
+  const count = pack.readUInt32BE(8);
+  let offset = 12;
+  const commits = [];
+  for (let index = 0; index < count; index += 1) {
+    if (offset >= pack.length) break;
+    let byte = pack[offset];
+    offset += 1;
+    const type = (byte >> 4) & 7;
+    let size = byte & 15;
+    let shift = 4;
+    while (byte & 0x80) {
+      if (offset >= pack.length) return commits;
+      byte = pack[offset];
+      offset += 1;
+      size |= (byte & 0x7f) << shift;
+      shift += 7;
+    }
+    if (type === 6) {
+      let deltaByte = pack[offset];
+      offset += 1;
+      while (deltaByte & 0x80) {
+        deltaByte = pack[offset];
+        offset += 1;
+      }
+    } else if (type === 7) {
+      offset += 20;
+    }
+    let inflated = null;
+    try {
+      inflated = zlib.inflateSync(pack.subarray(offset), { info: true });
+    } catch {
+      break;
+    }
+    offset += Number(inflated.engine?.bytesWritten) || 0;
+    if (type !== 1) continue;
+    const rawBuffer = inflated.buffer;
+    const sha = crypto.createHash("sha1").update(`commit ${rawBuffer.length}\0`).update(rawBuffer).digest("hex");
+    const commit = Parse_Commit_Object(rawBuffer, sha);
+    if (commit) commits.push(commit);
+  }
+  return commits;
+}
+
+function Parse_Fetch_Response_Commits(rawBuffer = null) {
+  if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length < 12) return [];
+  const chunks = [];
+  let offset = 0;
+  while (offset + 4 <= rawBuffer.length) {
+    const lengthHex = rawBuffer.subarray(offset, offset + 4).toString("latin1");
+    offset += 4;
+    if (lengthHex === "0000" || lengthHex === "0001" || lengthHex === "0002") continue;
+    const length = Number.parseInt(lengthHex, 16);
+    if (!Number.isFinite(length) || length < 4) break;
+    const payload = rawBuffer.subarray(offset, offset + length - 4);
+    offset += length - 4;
+    if (payload.length === 0) continue;
+    if (payload[0] === 1) chunks.push(payload.subarray(1));
+  }
+  return Parse_Pack_Commits(Buffer.concat(chunks));
+}
+
+function Order_Commits_By_Parents(commits = [], tipSha = "") {
+  const list = Array.isArray(commits) ? commits : [];
+  if (list.length === 0) return [];
+  const bySha = new Map(list.map((commit) => [String(commit?.sha || "").toLowerCase(), commit]));
+  const ordered = [];
+  const visited = new Set();
+  const visit = (sha, depth) => {
+    const key = String(sha || "").trim().toLowerCase();
+    if (!key || visited.has(key) || depth > 5000) return;
+    visited.add(key);
+    const commit = bySha.get(key);
+    if (!commit) return;
+    for (const parent of Array.isArray(commit.parents) ? commit.parents : []) visit(parent, depth + 1);
+    ordered.push(commit);
+  };
+  visit(tipSha, 0);
+  if (ordered.length === 0) {
+    return list.slice().sort((left, right) => (Number(left.committedAt) || 0) - (Number(right.committedAt) || 0));
+  }
+  for (const commit of list) {
+    const key = String(commit?.sha || "").toLowerCase();
+    if (!visited.has(key)) ordered.push(commit);
+  }
+  return ordered;
+}
+
+export async function Fetch_Commit_Objects(repoUrl = "", options = {}) {
+  const { want = "", have = "", deepen = 0, maxBytes = 4 * 1024 * 1024, Hermes = null, timeoutMs = Timeout_Default_Ms, signal = null } = options;
+  const baseUrl = String(repoUrl || "").replace(/\/+$/, "");
+  if (!baseUrl || !want || typeof Hermes?.request !== "function") return null;
+  Throw_If_Aborted(signal);
+  const argumentList = ["no-progress", `want ${want}`];
+  if (have) argumentList.push(`have ${have}`);
+  if (Number(deepen) > 0) argumentList.push(`deepen ${Math.floor(Number(deepen))}`);
+  argumentList.push("filter tree:0");
+  const requestBody = `${Encode_Packet_Line("command=fetch")}${Encode_Packet_Line(`agent=${Agent_Protocol}`)}0001${argumentList.map(Encode_Packet_Line).join("")}${Encode_Packet_Line("done")}0000`;
+  const fides = Read_Host_Fides(baseUrl, Hermes);
+  const reqHeaders = Build_Request_Headers(
+    {
+      "Git-Protocol": "version=2",
+      "Content-Type": Upload_Pack_Request,
+      Accept: Upload_Pack_Result
+    },
+    fides
+  );
+  const res = await Hermes.request(`${baseUrl}/git-upload-pack`, {
+    method: "POST",
+    body: requestBody,
+    headers: reqHeaders,
+    cookieJar: fides?.cookieJar?.size > 0 ? fides.cookieJar : null,
+    timeout: timeoutMs,
+    signal,
+    buffer: true,
+    max_body_bytes: maxBytes,
+    retries: 0
+  });
+  Throw_If_Aborted(signal, res);
+  if (!res?.success || res.status < 200 || res.status >= 300 || !res.body) return null;
+  const rawBuffer = Buffer.isBuffer(res.body) ? res.body : Buffer.from(String(res.body), "utf8");
+  const parsed = Parse_Fetch_Response_Commits(rawBuffer);
+  if (parsed.length === 0) return null;
+  const ordered = Order_Commits_By_Parents(parsed, want);
+  return ordered.length > 0 ? ordered : null;
 }
 
 function isPacketRefsPayload(rawText = "") {
@@ -549,12 +720,12 @@ async function Probe_Via_Mirrors(options = {}) {
 async function Probe_Via_Hermes_Direct(options = {}) {
   const { baseUrl, target, Hermes, Morpheus, Hades, timeoutMs, etag, lastModified, v2Allowed, signal = null } = options;
   Throw_If_Aborted(signal);
-  const session = Read_Host_Session(baseUrl, Hermes);
-  const requestDirect = async (activeSession, useV2) => {
+  const fides = Read_Host_Fides(baseUrl, Hermes);
+  const requestDirect = async (activeFides, useV2) => {
     Throw_If_Aborted(signal);
-    const reqHeaders = Build_Request_Headers(useV2 ? { "Git-Protocol": "version=2", Accept: Accept_V2 } : {}, activeSession);
+    const reqHeaders = Build_Request_Headers(useV2 ? { "Git-Protocol": "version=2", Accept: Accept_V2 } : {}, activeFides);
     const reqOpts = { timeout: timeoutMs, buffer: true, retries: 0, etag, lastModified, headers: reqHeaders, signal };
-    if (activeSession?.cookieJar?.size > 0) reqOpts.cookieJar = activeSession.cookieJar;
+    if (activeFides?.cookieJar?.size > 0) reqOpts.cookieJar = activeFides.cookieJar;
     try {
       const result = await Hermes.request(target, reqOpts);
       Throw_If_Aborted(signal, result);
@@ -565,15 +736,15 @@ async function Probe_Via_Hermes_Direct(options = {}) {
     }
   };
 
-  let res = await requestDirect(session?.cookieJar?.size > 0 ? session : null, v2Allowed);
+  let res = await requestDirect(fides?.cookieJar?.size > 0 ? fides : null, v2Allowed);
   let status = Number(res?.status) || 0;
   let rawText = res?.body ? Decode_Response_Text(res.body) : "";
   if (res && isWafChallenge(status, rawText, res.headers) && Morpheus?.withPage) {
     Throw_If_Aborted(signal);
-    const solved = await Solve_Waf_Session({ targetUrl: baseUrl.replace(/\.git$/i, ""), Hermes, Morpheus, Hades });
+    const solved = await Solve_Waf_Fides({ targetUrl: baseUrl.replace(/\.git$/i, ""), Hermes, Morpheus, Hades });
     Throw_If_Aborted(signal);
-    if (solved.ok && solved.session?.cookieJar) {
-      res = await requestDirect(solved.session, v2Allowed);
+    if (solved.ok && solved.fides?.cookieJar) {
+      res = await requestDirect(solved.fides, v2Allowed);
       status = Number(res?.status) || 0;
       rawText = res?.body ? Decode_Response_Text(res.body) : "";
     }
@@ -588,7 +759,7 @@ async function Probe_Via_Hermes_Direct(options = {}) {
         lastModified: String(res?.headers?.["last-modified"] || lastModified || "").trim()
       },
       viaHermes: true,
-      session,
+      fides,
       status
     };
   }
@@ -603,7 +774,7 @@ async function Probe_Via_Hermes_Direct(options = {}) {
         lastModified: String(res?.headers?.["last-modified"] || lastModified || "").trim()
       },
       viaHermes: true,
-      session,
+      fides,
       status
     };
   }
@@ -612,7 +783,7 @@ async function Probe_Via_Hermes_Direct(options = {}) {
   return {
     responseObj: null,
     viaHermes: true,
-    session,
+    fides,
     status,
     error: status > 0 ? new Error(`HTTP_STATUS_${status}`) : new Error(res?.error?.message || "GIT_SENTINEL_ALL_NODES_UNREACHABLE")
   };
@@ -644,7 +815,7 @@ export async function Probe_Repo_Refs(repoUrl, options = {}) {
   let responseObj = null;
   let lastError = null;
   let viaHermes = false;
-  let directSession = null;
+  let directFides = null;
 
   if (!loopback && Hermes?.request) {
     Throw_If_Aborted(signal);
@@ -667,7 +838,7 @@ export async function Probe_Repo_Refs(repoUrl, options = {}) {
       if (directAttempt.responseObj) {
         responseObj = directAttempt.responseObj;
         viaHermes = true;
-        directSession = directAttempt.session;
+        directFides = directAttempt.fides;
       } else {
         lastError = directAttempt.error;
         if (!preferMirrors && isGithub && directAttempt.status !== 404) {
@@ -727,7 +898,7 @@ export async function Probe_Repo_Refs(repoUrl, options = {}) {
 
   if (v2Capable) {
     try {
-      parsed = await Fetch_Refs_V2(baseUrl, { timeoutMs, includePulls, Hermes: viaHermes ? Hermes : null, session: directSession, signal });
+      parsed = await Fetch_Refs_V2(baseUrl, { timeoutMs, includePulls, Hermes: viaHermes ? Hermes : null, fides: directFides, signal });
     } catch (err) {
       Throw_If_Aborted(signal, err);
     }
@@ -770,5 +941,6 @@ export default {
   Parse_Ls_Refs_Lines,
   Diff_Snapshot,
   Serialize_Snapshot,
-  Probe_Repo_Refs
+  Probe_Repo_Refs,
+  Fetch_Commit_Objects
 };

@@ -2,7 +2,7 @@ const Country_Spec_List = [
   { code: "CN", zhName: "中国", aliases: ["中国", "中华人民共和国", "china", "prc", "cn"], capital: "北京", capitalEn: "Beijing" },
   { code: "HK", zhName: "香港", aliases: ["香港", "中国香港", "hong kong", "hongkong", "hk"], capital: "香港", capitalEn: "Hong Kong" },
   { code: "MO", zhName: "澳门", aliases: ["澳门", "中国澳门", "macau", "macao", "mo"], capital: "澳门", capitalEn: "Macau" },
-  { code: "TW", zhName: "台湾", aliases: ["台湾", "中国台湾", "臺灣", "taiwan", "tw"], capital: "台北", capitalEn: "Taipei" },
+  { code: "TW", zhName: "台湾", aliases: ["台湾", "中国台湾", "中國台灣", "臺灣", "台灣", "台湾省", "臺灣省", "台灣省", "taiwan", "tw"], capital: "台北", capitalEn: "Taipei" },
   { code: "KR", zhName: "韩国", aliases: ["韩国", "南韩", "大韩民国", "south korea", "korea", "republic of korea", "kr"], capital: "首尔", capitalEn: "Seoul" },
   { code: "KP", zhName: "朝鲜", aliases: ["朝鲜", "北韩", "north korea", "kp"], capital: "平壤", capitalEn: "Pyongyang" },
   { code: "JP", zhName: "日本", aliases: ["日本", "japan", "jp"], capital: "东京", capitalEn: "Tokyo" },
@@ -167,7 +167,7 @@ const Cn_Province_Seed = [
   { name: "陕西", suffixes: ["省"], examples: ["西安", "咸阳"] },
   { name: "甘肃", suffixes: ["省"], examples: ["兰州", "天水"] },
   { name: "青海", suffixes: ["省"], examples: ["西宁", "格尔木"] },
-  { name: "台湾", suffixes: ["省"], aliases: ["臺灣", "臺灣省"], examples: ["台北", "高雄"] },
+  { name: "台湾", suffixes: ["省"], aliases: ["臺灣", "臺灣省", "台灣", "台灣省", "台湾省"], examples: ["台北", "高雄"], countryCode: "TW" },
   { name: "内蒙古", suffixes: ["自治区"], examples: ["呼和浩特", "包头"] },
   { name: "广西", suffixes: ["自治区", "壮族自治区"], examples: ["南宁", "桂林"] },
   { name: "西藏", suffixes: ["自治区"], examples: ["拉萨", "日喀则"] },
@@ -201,7 +201,7 @@ for (const item of Cn_Province_Seed) {
   const entry = {
     name: item.name,
     kindLabel: "省级行政区",
-    countryCode: "CN",
+    countryCode: item.countryCode || "CN",
     capital: item.examples[0],
     examples: item.examples
   };
@@ -229,295 +229,310 @@ for (const item of Foreign_Region_Seed) {
 }
 
 const City_Abbrev_Map = new Map(Object.entries({
-  nyc: { displayName: "纽约", englishPlace: "New York", countryCode: "US", qualifier: "美国" },
-  la: { displayName: "洛杉矶", englishPlace: "Los Angeles", countryCode: "US", qualifier: "美国" },
-  sf: { displayName: "旧金山", englishPlace: "San Francisco", countryCode: "US", qualifier: "美国" },
-  dc: { displayName: "华盛顿", englishPlace: "Washington", countryCode: "US", qualifier: "美国" },
-  chi: { displayName: "芝加哥", englishPlace: "Chicago", countryCode: "US", qualifier: "美国" },
-  ord: { displayName: "芝加哥", englishPlace: "Chicago", countryCode: "US", qualifier: "美国" },
-  sea: { displayName: "西雅图", englishPlace: "Seattle", countryCode: "US", qualifier: "美国" },
-  bos: { displayName: "波士顿", englishPlace: "Boston", countryCode: "US", qualifier: "美国" },
-  syd: { displayName: "悉尼", englishPlace: "Sydney", countryCode: "AU", qualifier: "澳大利亚" },
-  mel: { displayName: "墨尔本", englishPlace: "Melbourne", countryCode: "AU", qualifier: "澳大利亚" },
-  bne: { displayName: "布里斯班", englishPlace: "Brisbane", countryCode: "AU", qualifier: "澳大利亚" },
-  per: { displayName: "珀斯", englishPlace: "Perth", countryCode: "AU", qualifier: "澳大利亚" },
-  adl: { displayName: "阿德莱德", englishPlace: "Adelaide", countryCode: "AU", qualifier: "澳大利亚" },
-  akl: { displayName: "奥克兰", englishPlace: "Auckland", countryCode: "NZ", qualifier: "新西兰" },
-  ldn: { displayName: "伦敦", englishPlace: "London", countryCode: "GB", qualifier: "英国" },
-  lon: { displayName: "伦敦", englishPlace: "London", countryCode: "GB", qualifier: "英国" },
-  par: { displayName: "巴黎", englishPlace: "Paris", countryCode: "FR", qualifier: "法国" },
-  ber: { displayName: "柏林", englishPlace: "Berlin", countryCode: "DE", qualifier: "德国" },
-  fra: { displayName: "法兰克福", englishPlace: "Frankfurt", countryCode: "DE", qualifier: "德国" },
-  muc: { displayName: "慕尼黑", englishPlace: "Munich", countryCode: "DE", qualifier: "德国" },
-  rom: { displayName: "罗马", englishPlace: "Rome", countryCode: "IT", qualifier: "意大利" },
-  mil: { displayName: "米兰", englishPlace: "Milan", countryCode: "IT", qualifier: "意大利" },
-  mad: { displayName: "马德里", englishPlace: "Madrid", countryCode: "ES", qualifier: "西班牙" },
-  bcn: { displayName: "巴塞罗那", englishPlace: "Barcelona", countryCode: "ES", qualifier: "西班牙" },
-  ams: { displayName: "阿姆斯特丹", englishPlace: "Amsterdam", countryCode: "NL", qualifier: "荷兰" },
-  zrh: { displayName: "苏黎世", englishPlace: "Zurich", countryCode: "CH", qualifier: "瑞士" },
-  tyo: { displayName: "东京", englishPlace: "Tokyo", countryCode: "JP", qualifier: "日本" },
-  osa: { displayName: "大阪", englishPlace: "Osaka", countryCode: "JP", qualifier: "日本" },
-  kyo: { displayName: "京都", englishPlace: "Kyoto", countryCode: "JP", qualifier: "日本" },
-  ngo: { displayName: "名古屋", englishPlace: "Nagoya", countryCode: "JP", qualifier: "日本" },
-  fuk: { displayName: "福冈", englishPlace: "Fukuoka", countryCode: "JP", qualifier: "日本" },
-  cts: { displayName: "札幌", englishPlace: "Sapporo", countryCode: "JP", qualifier: "日本" },
-  sel: { displayName: "首尔", englishPlace: "Seoul", countryCode: "KR", qualifier: "韩国" },
-  icn: { displayName: "仁川", englishPlace: "Incheon", countryCode: "KR", qualifier: "韩国" },
-  pus: { displayName: "釜山", englishPlace: "Busan", countryCode: "KR", qualifier: "韩国" },
-  cju: { displayName: "济州", englishPlace: "Jeju", countryCode: "KR", qualifier: "韩国" },
-  sin: { displayName: "新加坡", englishPlace: "Singapore", countryCode: "SG", qualifier: "新加坡" },
-  bkk: { displayName: "曼谷", englishPlace: "Bangkok", countryCode: "TH", qualifier: "泰国" },
-  kul: { displayName: "吉隆坡", englishPlace: "Kuala Lumpur", countryCode: "MY", qualifier: "马来西亚" },
-  dxb: { displayName: "迪拜", englishPlace: "Dubai", countryCode: "AE", qualifier: "阿联酋" },
-  yyz: { displayName: "多伦多", englishPlace: "Toronto", countryCode: "CA", qualifier: "加拿大" },
-  yvr: { displayName: "温哥华", englishPlace: "Vancouver", countryCode: "CA", qualifier: "加拿大" },
-  yul: { displayName: "蒙特利尔", englishPlace: "Montreal", countryCode: "CA", qualifier: "加拿大" },
-  hk: { displayName: "香港", englishPlace: "Hong Kong", countryCode: "HK", qualifier: "中国" },
-  hkg: { displayName: "香港", englishPlace: "Hong Kong", countryCode: "HK", qualifier: "中国" },
-  mo: { displayName: "澳门", englishPlace: "Macau", countryCode: "MO", qualifier: "中国" },
-  mfm: { displayName: "澳门", englishPlace: "Macau", countryCode: "MO", qualifier: "中国" },
-  tpe: { displayName: "台北", englishPlace: "Taipei", countryCode: "TW", qualifier: "台湾" },
-  khh: { displayName: "高雄", englishPlace: "Kaohsiung", countryCode: "TW", qualifier: "台湾" },
-  bj: { displayName: "北京", englishPlace: "Beijing", countryCode: "CN", qualifier: "中国" },
-  pek: { displayName: "北京", englishPlace: "Beijing", countryCode: "CN", qualifier: "中国" },
-  sh: { displayName: "上海", englishPlace: "Shanghai", countryCode: "CN", qualifier: "中国" },
-  sha: { displayName: "上海", englishPlace: "Shanghai", countryCode: "CN", qualifier: "中国" },
-  gz: { displayName: "广州", englishPlace: "Guangzhou", countryCode: "CN", qualifier: "中国" },
-  can: { displayName: "广州", englishPlace: "Guangzhou", countryCode: "CN", qualifier: "中国" },
-  sz: { displayName: "深圳", englishPlace: "Shenzhen", countryCode: "CN", qualifier: "中国" },
-  szx: { displayName: "深圳", englishPlace: "Shenzhen", countryCode: "CN", qualifier: "中国" },
-  cd: { displayName: "成都", englishPlace: "Chengdu", countryCode: "CN", qualifier: "中国" },
-  ctu: { displayName: "成都", englishPlace: "Chengdu", countryCode: "CN", qualifier: "中国" },
-  hz: { displayName: "杭州", englishPlace: "Hangzhou", countryCode: "CN", qualifier: "中国" },
-  hgh: { displayName: "杭州", englishPlace: "Hangzhou", countryCode: "CN", qualifier: "中国" },
-  nj: { displayName: "南京", englishPlace: "Nanjing", countryCode: "CN", qualifier: "中国" },
-  nkg: { displayName: "南京", englishPlace: "Nanjing", countryCode: "CN", qualifier: "中国" },
-  wh: { displayName: "武汉", englishPlace: "Wuhan", countryCode: "CN", qualifier: "中国" },
-  wuh: { displayName: "武汉", englishPlace: "Wuhan", countryCode: "CN", qualifier: "中国" },
-  xa: { displayName: "西安", englishPlace: "Xi'an", countryCode: "CN", qualifier: "中国" },
-  xiy: { displayName: "西安", englishPlace: "Xi'an", countryCode: "CN", qualifier: "中国" },
-  cq: { displayName: "重庆", englishPlace: "Chongqing", countryCode: "CN", qualifier: "中国" },
-  ckg: { displayName: "重庆", englishPlace: "Chongqing", countryCode: "CN", qualifier: "中国" },
-  tj: { displayName: "天津", englishPlace: "Tianjin", countryCode: "CN", qualifier: "中国" },
-  tsn: { displayName: "天津", englishPlace: "Tianjin", countryCode: "CN", qualifier: "中国" },
-  cs: { displayName: "长沙", englishPlace: "Changsha", countryCode: "CN", qualifier: "中国" },
-  csx: { displayName: "长沙", englishPlace: "Changsha", countryCode: "CN", qualifier: "中国" },
-  xm: { displayName: "厦门", englishPlace: "Xiamen", countryCode: "CN", qualifier: "中国" },
-  xmn: { displayName: "厦门", englishPlace: "Xiamen", countryCode: "CN", qualifier: "中国" },
-  fz: { displayName: "福州", englishPlace: "Fuzhou", countryCode: "CN", qualifier: "中国" },
-  foc: { displayName: "福州", englishPlace: "Fuzhou", countryCode: "CN", qualifier: "中国" }
+  nyc: { displayName: "纽约", placeEn: "New York", countryCode: "US", qualifier: "美国" },
+  la: { displayName: "洛杉矶", placeEn: "Los Angeles", countryCode: "US", qualifier: "美国" },
+  sf: { displayName: "旧金山", placeEn: "San Francisco", countryCode: "US", qualifier: "美国" },
+  dc: { displayName: "华盛顿", placeEn: "Washington", countryCode: "US", qualifier: "美国" },
+  chi: { displayName: "芝加哥", placeEn: "Chicago", countryCode: "US", qualifier: "美国" },
+  ord: { displayName: "芝加哥", placeEn: "Chicago", countryCode: "US", qualifier: "美国" },
+  sea: { displayName: "西雅图", placeEn: "Seattle", countryCode: "US", qualifier: "美国" },
+  bos: { displayName: "波士顿", placeEn: "Boston", countryCode: "US", qualifier: "美国" },
+  syd: { displayName: "悉尼", placeEn: "Sydney", countryCode: "AU", qualifier: "澳大利亚" },
+  mel: { displayName: "墨尔本", placeEn: "Melbourne", countryCode: "AU", qualifier: "澳大利亚" },
+  bne: { displayName: "布里斯班", placeEn: "Brisbane", countryCode: "AU", qualifier: "澳大利亚" },
+  per: { displayName: "珀斯", placeEn: "Perth", countryCode: "AU", qualifier: "澳大利亚" },
+  adl: { displayName: "阿德莱德", placeEn: "Adelaide", countryCode: "AU", qualifier: "澳大利亚" },
+  akl: { displayName: "奥克兰", placeEn: "Auckland", countryCode: "NZ", qualifier: "新西兰" },
+  ldn: { displayName: "伦敦", placeEn: "London", countryCode: "GB", qualifier: "英国" },
+  lon: { displayName: "伦敦", placeEn: "London", countryCode: "GB", qualifier: "英国" },
+  par: { displayName: "巴黎", placeEn: "Paris", countryCode: "FR", qualifier: "法国" },
+  ber: { displayName: "柏林", placeEn: "Berlin", countryCode: "DE", qualifier: "德国" },
+  fra: { displayName: "法兰克福", placeEn: "Frankfurt", countryCode: "DE", qualifier: "德国" },
+  muc: { displayName: "慕尼黑", placeEn: "Munich", countryCode: "DE", qualifier: "德国" },
+  rom: { displayName: "罗马", placeEn: "Rome", countryCode: "IT", qualifier: "意大利" },
+  mil: { displayName: "米兰", placeEn: "Milan", countryCode: "IT", qualifier: "意大利" },
+  mad: { displayName: "马德里", placeEn: "Madrid", countryCode: "ES", qualifier: "西班牙" },
+  bcn: { displayName: "巴塞罗那", placeEn: "Barcelona", countryCode: "ES", qualifier: "西班牙" },
+  ams: { displayName: "阿姆斯特丹", placeEn: "Amsterdam", countryCode: "NL", qualifier: "荷兰" },
+  zrh: { displayName: "苏黎世", placeEn: "Zurich", countryCode: "CH", qualifier: "瑞士" },
+  tyo: { displayName: "东京", placeEn: "Tokyo", countryCode: "JP", qualifier: "日本" },
+  osa: { displayName: "大阪", placeEn: "Osaka", countryCode: "JP", qualifier: "日本" },
+  kyo: { displayName: "京都", placeEn: "Kyoto", countryCode: "JP", qualifier: "日本" },
+  ngo: { displayName: "名古屋", placeEn: "Nagoya", countryCode: "JP", qualifier: "日本" },
+  fuk: { displayName: "福冈", placeEn: "Fukuoka", countryCode: "JP", qualifier: "日本" },
+  cts: { displayName: "札幌", placeEn: "Sapporo", countryCode: "JP", qualifier: "日本" },
+  sel: { displayName: "首尔", placeEn: "Seoul", countryCode: "KR", qualifier: "韩国" },
+  icn: { displayName: "仁川", placeEn: "Incheon", countryCode: "KR", qualifier: "韩国" },
+  pus: { displayName: "釜山", placeEn: "Busan", countryCode: "KR", qualifier: "韩国" },
+  cju: { displayName: "济州", placeEn: "Jeju", countryCode: "KR", qualifier: "韩国" },
+  sin: { displayName: "新加坡", placeEn: "Singapore", countryCode: "SG", qualifier: "新加坡" },
+  bkk: { displayName: "曼谷", placeEn: "Bangkok", countryCode: "TH", qualifier: "泰国" },
+  kul: { displayName: "吉隆坡", placeEn: "Kuala Lumpur", countryCode: "MY", qualifier: "马来西亚" },
+  dxb: { displayName: "迪拜", placeEn: "Dubai", countryCode: "AE", qualifier: "阿联酋" },
+  yyz: { displayName: "多伦多", placeEn: "Toronto", countryCode: "CA", qualifier: "加拿大" },
+  yvr: { displayName: "温哥华", placeEn: "Vancouver", countryCode: "CA", qualifier: "加拿大" },
+  yul: { displayName: "蒙特利尔", placeEn: "Montreal", countryCode: "CA", qualifier: "加拿大" },
+  hk: { displayName: "香港", placeEn: "Hong Kong", countryCode: "HK", qualifier: "中国" },
+  hkg: { displayName: "香港", placeEn: "Hong Kong", countryCode: "HK", qualifier: "中国" },
+  mo: { displayName: "澳门", placeEn: "Macau", countryCode: "MO", qualifier: "中国" },
+  mfm: { displayName: "澳门", placeEn: "Macau", countryCode: "MO", qualifier: "中国" },
+  tpe: { displayName: "台北", placeEn: "Taipei", countryCode: "TW", qualifier: "台湾" },
+  khh: { displayName: "高雄", placeEn: "Kaohsiung", countryCode: "TW", qualifier: "台湾" },
+  bj: { displayName: "北京", placeEn: "Beijing", countryCode: "CN", qualifier: "中国" },
+  pek: { displayName: "北京", placeEn: "Beijing", countryCode: "CN", qualifier: "中国" },
+  sh: { displayName: "上海", placeEn: "Shanghai", countryCode: "CN", qualifier: "中国" },
+  sha: { displayName: "上海", placeEn: "Shanghai", countryCode: "CN", qualifier: "中国" },
+  gz: { displayName: "广州", placeEn: "Guangzhou", countryCode: "CN", qualifier: "中国" },
+  can: { displayName: "广州", placeEn: "Guangzhou", countryCode: "CN", qualifier: "中国" },
+  sz: { displayName: "深圳", placeEn: "Shenzhen", countryCode: "CN", qualifier: "中国" },
+  szx: { displayName: "深圳", placeEn: "Shenzhen", countryCode: "CN", qualifier: "中国" },
+  cd: { displayName: "成都", placeEn: "Chengdu", countryCode: "CN", qualifier: "中国" },
+  ctu: { displayName: "成都", placeEn: "Chengdu", countryCode: "CN", qualifier: "中国" },
+  hz: { displayName: "杭州", placeEn: "Hangzhou", countryCode: "CN", qualifier: "中国" },
+  hgh: { displayName: "杭州", placeEn: "Hangzhou", countryCode: "CN", qualifier: "中国" },
+  nj: { displayName: "南京", placeEn: "Nanjing", countryCode: "CN", qualifier: "中国" },
+  nkg: { displayName: "南京", placeEn: "Nanjing", countryCode: "CN", qualifier: "中国" },
+  wh: { displayName: "武汉", placeEn: "Wuhan", countryCode: "CN", qualifier: "中国" },
+  wuh: { displayName: "武汉", placeEn: "Wuhan", countryCode: "CN", qualifier: "中国" },
+  xa: { displayName: "西安", placeEn: "Xi'an", countryCode: "CN", qualifier: "中国" },
+  xiy: { displayName: "西安", placeEn: "Xi'an", countryCode: "CN", qualifier: "中国" },
+  cq: { displayName: "重庆", placeEn: "Chongqing", countryCode: "CN", qualifier: "中国" },
+  ckg: { displayName: "重庆", placeEn: "Chongqing", countryCode: "CN", qualifier: "中国" },
+  tj: { displayName: "天津", placeEn: "Tianjin", countryCode: "CN", qualifier: "中国" },
+  tsn: { displayName: "天津", placeEn: "Tianjin", countryCode: "CN", qualifier: "中国" },
+  cs: { displayName: "长沙", placeEn: "Changsha", countryCode: "CN", qualifier: "中国" },
+  csx: { displayName: "长沙", placeEn: "Changsha", countryCode: "CN", qualifier: "中国" },
+  xm: { displayName: "厦门", placeEn: "Xiamen", countryCode: "CN", qualifier: "中国" },
+  xmn: { displayName: "厦门", placeEn: "Xiamen", countryCode: "CN", qualifier: "中国" },
+  fz: { displayName: "福州", placeEn: "Fuzhou", countryCode: "CN", qualifier: "中国" },
+  foc: { displayName: "福州", placeEn: "Fuzhou", countryCode: "CN", qualifier: "中国" }
 }));
 
+const Cn_City_En_Seed = [
+  ["北京", "Beijing"], ["上海", "Shanghai"], ["广州", "Guangzhou"], ["深圳", "Shenzhen"],
+  ["成都", "Chengdu"], ["杭州", "Hangzhou"], ["西安", "Xi'an"], ["重庆", "Chongqing"],
+  ["武汉", "Wuhan"], ["南京", "Nanjing"], ["哈尔滨", "Harbin"], ["乌鲁木齐", "Urumqi"],
+  ["拉萨", "Lhasa"], ["三亚", "Sanya"], ["厦门", "Xiamen"], ["朝阳", "Chaoyang"],
+  ["吉林", "Jilin"], ["青岛", "Qingdao"], ["大连", "Dalian"], ["苏州", "Suzhou"], ["昆明", "Kunming"]
+];
+const Cn_City_En_Map = new Map(Cn_City_En_Seed);
+
+function Resolve_Cn_City_En(text = "") {
+  const key = String(text ?? "").trim();
+  if (!key) return "";
+  return Cn_City_En_Map.get(key) || Cn_City_En_Map.get(Strip_Cn_Admin_Tail(key)) || "";
+}
+
 const Overseas_Exonym_Map = new Map(Object.entries({
-  仁川: { displayName: "仁川", englishPlace: "Incheon", countryCode: "KR" },
-  仁川广域市: { displayName: "仁川", englishPlace: "Incheon", countryCode: "KR" },
-  首尔: { displayName: "首尔", englishPlace: "Seoul", countryCode: "KR" },
-  首尔特别市: { displayName: "首尔", englishPlace: "Seoul", countryCode: "KR" },
-  汉城: { displayName: "首尔", englishPlace: "Seoul", countryCode: "KR" },
-  釜山: { displayName: "釜山", englishPlace: "Busan", countryCode: "KR" },
-  釜山广域市: { displayName: "釜山", englishPlace: "Busan", countryCode: "KR" },
-  济州: { displayName: "济州", englishPlace: "Jeju", countryCode: "KR" },
-  济州市: { displayName: "济州", englishPlace: "Jeju", countryCode: "KR" },
-  大邱: { displayName: "大邱", englishPlace: "Daegu", countryCode: "KR" },
-  大田: { displayName: "大田", englishPlace: "Daejeon", countryCode: "KR" },
-  光州: { displayName: "光州", englishPlace: "Gwangju", countryCode: "KR" },
-  水原: { displayName: "水原", englishPlace: "Suwon", countryCode: "KR" },
-  蔚山: { displayName: "蔚山", englishPlace: "Ulsan", countryCode: "KR" },
-  春川: { displayName: "春川", englishPlace: "Chuncheon", countryCode: "KR" },
-  庆州: { displayName: "庆州", englishPlace: "Gyeongju", countryCode: "KR" },
-  清州: { displayName: "清州", englishPlace: "Cheongju", countryCode: "KR" },
-  江陵: { displayName: "江陵", englishPlace: "Gangneung", countryCode: "KR" },
-  横滨: { displayName: "横滨", englishPlace: "Yokohama", countryCode: "JP" },
-  神户: { displayName: "神户", englishPlace: "Kobe", countryCode: "JP" },
-  仙台: { displayName: "仙台", englishPlace: "Sendai", countryCode: "JP" },
-  广岛: { displayName: "广岛", englishPlace: "Hiroshima", countryCode: "JP" },
-  长崎: { displayName: "长崎", englishPlace: "Nagasaki", countryCode: "JP" },
-  那霸: { displayName: "那霸", englishPlace: "Naha", countryCode: "JP" },
-  普吉: { displayName: "普吉", englishPlace: "Phuket", countryCode: "TH" },
-  普吉岛: { displayName: "普吉", englishPlace: "Phuket", countryCode: "TH" },
-  清迈: { displayName: "清迈", englishPlace: "Chiang Mai", countryCode: "TH" },
-  芭提雅: { displayName: "芭提雅", englishPlace: "Pattaya", countryCode: "TH" },
-  槟城: { displayName: "槟城", englishPlace: "George Town", countryCode: "MY" },
-  新山: { displayName: "新山", englishPlace: "Johor Bahru", countryCode: "MY" },
-  胡志明: { displayName: "胡志明市", englishPlace: "Ho Chi Minh City", countryCode: "VN" },
-  胡志明市: { displayName: "胡志明市", englishPlace: "Ho Chi Minh City", countryCode: "VN" },
-  河内: { displayName: "河内", englishPlace: "Hanoi", countryCode: "VN" },
-  岘港: { displayName: "岘港", englishPlace: "Da Nang", countryCode: "VN" },
-  芽庄: { displayName: "芽庄", englishPlace: "Nha Trang", countryCode: "VN" },
-  巴厘岛: { displayName: "巴厘岛", englishPlace: "Denpasar", countryCode: "ID" }
+  仁川: { displayName: "仁川", placeEn: "Incheon", countryCode: "KR" },
+  仁川广域市: { displayName: "仁川", placeEn: "Incheon", countryCode: "KR" },
+  首尔: { displayName: "首尔", placeEn: "Seoul", countryCode: "KR" },
+  首尔特别市: { displayName: "首尔", placeEn: "Seoul", countryCode: "KR" },
+  汉城: { displayName: "首尔", placeEn: "Seoul", countryCode: "KR" },
+  釜山: { displayName: "釜山", placeEn: "Busan", countryCode: "KR" },
+  釜山广域市: { displayName: "釜山", placeEn: "Busan", countryCode: "KR" },
+  济州: { displayName: "济州", placeEn: "Jeju", countryCode: "KR" },
+  济州市: { displayName: "济州", placeEn: "Jeju", countryCode: "KR" },
+  大邱: { displayName: "大邱", placeEn: "Daegu", countryCode: "KR" },
+  大田: { displayName: "大田", placeEn: "Daejeon", countryCode: "KR" },
+  光州: { displayName: "光州", placeEn: "Gwangju", countryCode: "KR" },
+  水原: { displayName: "水原", placeEn: "Suwon", countryCode: "KR" },
+  蔚山: { displayName: "蔚山", placeEn: "Ulsan", countryCode: "KR" },
+  春川: { displayName: "春川", placeEn: "Chuncheon", countryCode: "KR" },
+  庆州: { displayName: "庆州", placeEn: "Gyeongju", countryCode: "KR" },
+  清州: { displayName: "清州", placeEn: "Cheongju", countryCode: "KR" },
+  江陵: { displayName: "江陵", placeEn: "Gangneung", countryCode: "KR" },
+  横滨: { displayName: "横滨", placeEn: "Yokohama", countryCode: "JP" },
+  神户: { displayName: "神户", placeEn: "Kobe", countryCode: "JP" },
+  仙台: { displayName: "仙台", placeEn: "Sendai", countryCode: "JP" },
+  广岛: { displayName: "广岛", placeEn: "Hiroshima", countryCode: "JP" },
+  长崎: { displayName: "长崎", placeEn: "Nagasaki", countryCode: "JP" },
+  那霸: { displayName: "那霸", placeEn: "Naha", countryCode: "JP" },
+  普吉: { displayName: "普吉", placeEn: "Phuket", countryCode: "TH" },
+  普吉岛: { displayName: "普吉", placeEn: "Phuket", countryCode: "TH" },
+  清迈: { displayName: "清迈", placeEn: "Chiang Mai", countryCode: "TH" },
+  芭提雅: { displayName: "芭提雅", placeEn: "Pattaya", countryCode: "TH" },
+  槟城: { displayName: "槟城", placeEn: "George Town", countryCode: "MY" },
+  新山: { displayName: "新山", placeEn: "Johor Bahru", countryCode: "MY" },
+  胡志明: { displayName: "胡志明市", placeEn: "Ho Chi Minh City", countryCode: "VN" },
+  胡志明市: { displayName: "胡志明市", placeEn: "Ho Chi Minh City", countryCode: "VN" },
+  河内: { displayName: "河内", placeEn: "Hanoi", countryCode: "VN" },
+  岘港: { displayName: "岘港", placeEn: "Da Nang", countryCode: "VN" },
+  芽庄: { displayName: "芽庄", placeEn: "Nha Trang", countryCode: "VN" },
+  巴厘岛: { displayName: "巴厘岛", placeEn: "Denpasar", countryCode: "ID" }
 }));
 
 const City_Seed = [
-  { name: "马尼拉", englishPlace: "Manila", countryCode: "PH" },
-  { name: "宿务", englishPlace: "Cebu City", countryCode: "PH" },
-  { name: "宿务市", displayName: "宿务", englishPlace: "Cebu City", countryCode: "PH" },
-  { name: "达沃", englishPlace: "Davao", countryCode: "PH" },
-  { name: "雅加达", englishPlace: "Jakarta", countryCode: "ID" },
-  { name: "泗水", englishPlace: "Surabaya", countryCode: "ID" },
-  { name: "万隆", englishPlace: "Bandung", countryCode: "ID" },
-  { name: "日惹", englishPlace: "Yogyakarta", countryCode: "ID" },
-  { name: "登巴萨", englishPlace: "Denpasar", countryCode: "ID" },
-  { name: "吉隆坡", englishPlace: "Kuala Lumpur", countryCode: "MY" },
-  { name: "古晋", englishPlace: "Kuching", countryCode: "MY" },
-  { name: "亚庇", englishPlace: "Kota Kinabalu", countryCode: "MY" },
-  { name: "曼谷", englishPlace: "Bangkok", countryCode: "TH" },
-  { name: "合艾", englishPlace: "Hat Yai", countryCode: "TH" },
-  { name: "金边", englishPlace: "Phnom Penh", countryCode: "KH" },
-  { name: "暹粒", englishPlace: "Siem Reap", countryCode: "KH" },
-  { name: "万象", englishPlace: "Vientiane", countryCode: "LA" },
-  { name: "琅勃拉邦", englishPlace: "Luang Prabang", countryCode: "LA" },
-  { name: "仰光", englishPlace: "Yangon", countryCode: "MM" },
-  { name: "内比都", englishPlace: "Naypyidaw", countryCode: "MM" },
-  { name: "曼德勒", englishPlace: "Mandalay", countryCode: "MM" },
-  { name: "科伦坡", englishPlace: "Colombo", countryCode: "LK" },
-  { name: "加德满都", englishPlace: "Kathmandu", countryCode: "NP" },
-  { name: "达卡", englishPlace: "Dhaka", countryCode: "BD" },
-  { name: "孟买", englishPlace: "Mumbai", countryCode: "IN" },
-  { name: "新德里", englishPlace: "New Delhi", countryCode: "IN" },
-  { name: "德里", englishPlace: "Delhi", countryCode: "IN" },
-  { name: "班加罗尔", englishPlace: "Bengaluru", countryCode: "IN" },
-  { name: "加尔各答", englishPlace: "Kolkata", countryCode: "IN" },
-  { name: "金奈", englishPlace: "Chennai", countryCode: "IN" },
-  { name: "卡拉奇", englishPlace: "Karachi", countryCode: "PK" },
-  { name: "拉合尔", englishPlace: "Lahore", countryCode: "PK" },
-  { name: "伊斯兰堡", englishPlace: "Islamabad", countryCode: "PK" },
-  { name: "开罗", englishPlace: "Cairo", countryCode: "EG" },
-  { name: "亚历山大港", englishPlace: "Alexandria", countryCode: "EG" },
-  { name: "德黑兰", englishPlace: "Tehran", countryCode: "IR" },
-  { name: "迪拜", englishPlace: "Dubai", countryCode: "AE" },
-  { name: "阿布扎比", englishPlace: "Abu Dhabi", countryCode: "AE" },
-  { name: "多哈", englishPlace: "Doha", countryCode: "QA" },
-  { name: "利雅得", englishPlace: "Riyadh", countryCode: "SA" },
-  { name: "吉达", englishPlace: "Jeddah", countryCode: "SA" },
-  { name: "特拉维夫", englishPlace: "Tel Aviv", countryCode: "IL" },
-  { name: "耶路撒冷", englishPlace: "Jerusalem", countryCode: "IL" },
-  { name: "伊斯坦布尔", englishPlace: "Istanbul", countryCode: "TR" },
-  { name: "安卡拉", englishPlace: "Ankara", countryCode: "TR" },
-  { name: "巴格达", englishPlace: "Baghdad", countryCode: "IQ" },
-  { name: "莫斯科", englishPlace: "Moscow", countryCode: "RU" },
-  { name: "圣彼得堡", englishPlace: "Saint Petersburg", countryCode: "RU" },
-  { name: "基辅", englishPlace: "Kyiv", countryCode: "UA" },
-  { name: "华沙", englishPlace: "Warsaw", countryCode: "PL" },
-  { name: "布拉格", englishPlace: "Prague", countryCode: "CZ" },
-  { name: "布达佩斯", englishPlace: "Budapest", countryCode: "HU" },
-  { name: "维也纳", englishPlace: "Vienna", countryCode: "AT" },
-  { name: "柏林", englishPlace: "Berlin", countryCode: "DE" },
-  { name: "慕尼黑", englishPlace: "Munich", countryCode: "DE" },
-  { name: "汉堡", englishPlace: "Hamburg", countryCode: "DE" },
-  { name: "法兰克福", englishPlace: "Frankfurt", countryCode: "DE" },
-  { name: "巴黎", englishPlace: "Paris", countryCode: "FR" },
-  { name: "马赛", englishPlace: "Marseille", countryCode: "FR" },
-  { name: "里昂", englishPlace: "Lyon", countryCode: "FR" },
-  { name: "伦敦", englishPlace: "London", countryCode: "GB" },
-  { name: "曼彻斯特", englishPlace: "Manchester", countryCode: "GB" },
-  { name: "爱丁堡", englishPlace: "Edinburgh", countryCode: "GB" },
-  { name: "都柏林", englishPlace: "Dublin", countryCode: "IE" },
-  { name: "阿姆斯特丹", englishPlace: "Amsterdam", countryCode: "NL" },
-  { name: "布鲁塞尔", englishPlace: "Brussels", countryCode: "BE" },
-  { name: "苏黎世", englishPlace: "Zurich", countryCode: "CH" },
-  { name: "日内瓦", englishPlace: "Geneva", countryCode: "CH" },
-  { name: "马德里", englishPlace: "Madrid", countryCode: "ES" },
-  { name: "巴塞罗那", englishPlace: "Barcelona", countryCode: "ES" },
-  { name: "里斯本", englishPlace: "Lisbon", countryCode: "PT" },
-  { name: "罗马", englishPlace: "Rome", countryCode: "IT" },
-  { name: "米兰", englishPlace: "Milan", countryCode: "IT" },
-  { name: "威尼斯", englishPlace: "Venice", countryCode: "IT" },
-  { name: "雅典", englishPlace: "Athens", countryCode: "GR" },
-  { name: "斯德哥尔摩", englishPlace: "Stockholm", countryCode: "SE" },
-  { name: "奥斯陆", englishPlace: "Oslo", countryCode: "NO" },
-  { name: "哥本哈根", englishPlace: "Copenhagen", countryCode: "DK" },
-  { name: "赫尔辛基", englishPlace: "Helsinki", countryCode: "FI" },
-  { name: "东京", englishPlace: "Tokyo", countryCode: "JP" },
-  { name: "东京都", displayName: "东京", englishPlace: "Tokyo", countryCode: "JP" },
-  { name: "大阪", englishPlace: "Osaka", countryCode: "JP" },
-  { name: "大阪府", displayName: "大阪", englishPlace: "Osaka", countryCode: "JP" },
-  { name: "京都", englishPlace: "Kyoto", countryCode: "JP" },
-  { name: "名古屋", englishPlace: "Nagoya", countryCode: "JP" },
-  { name: "福冈", englishPlace: "Fukuoka", countryCode: "JP" },
-  { name: "札幌", englishPlace: "Sapporo", countryCode: "JP" },
-  { name: "冲绳", displayName: "那霸", englishPlace: "Naha", countryCode: "JP" },
-  { name: "纽约", englishPlace: "New York", countryCode: "US" },
-  { name: "华盛顿", englishPlace: "Washington", countryCode: "US" },
-  { name: "波士顿", englishPlace: "Boston", countryCode: "US" },
-  { name: "芝加哥", englishPlace: "Chicago", countryCode: "US" },
-  { name: "西雅图", englishPlace: "Seattle", countryCode: "US" },
-  { name: "洛杉矶", englishPlace: "Los Angeles", countryCode: "US" },
-  { name: "旧金山", englishPlace: "San Francisco", countryCode: "US" },
-  { name: "拉斯维加斯", englishPlace: "Las Vegas", countryCode: "US" },
-  { name: "迈阿密", englishPlace: "Miami", countryCode: "US" },
-  { name: "休斯顿", englishPlace: "Houston", countryCode: "US" },
-  { name: "达拉斯", englishPlace: "Dallas", countryCode: "US" },
-  { name: "丹佛", englishPlace: "Denver", countryCode: "US" },
-  { name: "亚特兰大", englishPlace: "Atlanta", countryCode: "US" },
-  { name: "费城", englishPlace: "Philadelphia", countryCode: "US" },
-  { name: "底特律", englishPlace: "Detroit", countryCode: "US" },
-  { name: "檀香山", englishPlace: "Honolulu", countryCode: "US" },
-  { name: "温哥华", englishPlace: "Vancouver", countryCode: "CA" },
-  { name: "多伦多", englishPlace: "Toronto", countryCode: "CA" },
-  { name: "渥太华", englishPlace: "Ottawa", countryCode: "CA" },
-  { name: "蒙特利尔", englishPlace: "Montreal", countryCode: "CA" },
-  { name: "卡尔加里", englishPlace: "Calgary", countryCode: "CA" },
-  { name: "埃德蒙顿", englishPlace: "Edmonton", countryCode: "CA" },
-  { name: "悉尼", englishPlace: "Sydney", countryCode: "AU" },
-  { name: "墨尔本", englishPlace: "Melbourne", countryCode: "AU" },
-  { name: "布里斯班", englishPlace: "Brisbane", countryCode: "AU" },
-  { name: "珀斯", englishPlace: "Perth", countryCode: "AU" },
-  { name: "阿德莱德", englishPlace: "Adelaide", countryCode: "AU" },
-  { name: "奥克兰", englishPlace: "Auckland", countryCode: "NZ" },
-  { name: "惠灵顿", englishPlace: "Wellington", countryCode: "NZ" },
-  { name: "墨西哥城", englishPlace: "Mexico City", countryCode: "MX" },
-  { name: "圣保罗", englishPlace: "Sao Paulo", countryCode: "BR" },
-  { name: "里约热内卢", englishPlace: "Rio de Janeiro", countryCode: "BR" },
-  { name: "布宜诺斯艾利斯", englishPlace: "Buenos Aires", countryCode: "AR" },
-  { name: "圣地亚哥", englishPlace: "Santiago", countryCode: "CL" },
-  { name: "利马", englishPlace: "Lima", countryCode: "PE" },
-  { name: "波哥大", englishPlace: "Bogota", countryCode: "CO" },
-  { name: "内罗毕", englishPlace: "Nairobi", countryCode: "KE" },
-  { name: "约翰内斯堡", englishPlace: "Johannesburg", countryCode: "ZA" },
-  { name: "开普敦", englishPlace: "Cape Town", countryCode: "ZA" },
-  { name: "比勒陀利亚", englishPlace: "Pretoria", countryCode: "ZA" },
-  { name: "台北", englishPlace: "Taipei", countryCode: "TW" },
-  { name: "新北", englishPlace: "New Taipei", countryCode: "TW" },
-  { name: "台中", englishPlace: "Taichung", countryCode: "TW" },
-  { name: "台南", englishPlace: "Tainan", countryCode: "TW" },
-  { name: "高雄", englishPlace: "Kaohsiung", countryCode: "TW" },
-  { name: "基隆", englishPlace: "Keelung", countryCode: "TW" },
-  { name: "新竹", englishPlace: "Hsinchu", countryCode: "TW" },
-  { name: "嘉义", englishPlace: "Chiayi", countryCode: "TW" },
-  { name: "桃园", englishPlace: "Taoyuan", countryCode: "TW" },
-  { name: "花莲", englishPlace: "Hualien", countryCode: "TW" },
-  { name: "金门", englishPlace: "Jincheng", countryCode: "TW" },
-  { name: "金门县", displayName: "金门", englishPlace: "Jincheng", countryCode: "TW" },
-  { name: "金門縣", displayName: "金门", englishPlace: "Jincheng", countryCode: "TW" },
-  { name: "马祖", englishPlace: "Nangan", countryCode: "TW" },
-  { name: "大叻", englishPlace: "Da Lat", countryCode: "VN" },
-  { name: "顺化", englishPlace: "Hue", countryCode: "VN" },
-  { name: "芹苴", englishPlace: "Can Tho", countryCode: "VN" },
-  { name: "海防", englishPlace: "Haiphong", countryCode: "VN" },
-  { name: "平壤", englishPlace: "Pyongyang", countryCode: "KP" },
-  { name: "堪培拉", englishPlace: "Canberra", countryCode: "AU" },
-  { name: "巴西利亚", englishPlace: "Brasilia", countryCode: "BR" },
-  { name: "伯尔尼", englishPlace: "Bern", countryCode: "CH" },
-  { name: "阿斯塔纳", englishPlace: "Astana", countryCode: "KZ" },
-  { name: "塔什干", englishPlace: "Tashkent", countryCode: "UZ" },
-  { name: "乌兰巴托", englishPlace: "Ulan Bator", countryCode: "MN" },
-  { name: "阿布贾", englishPlace: "Abuja", countryCode: "NG" },
-  { name: "亚的斯亚贝巴", englishPlace: "Addis Ababa", countryCode: "ET" },
-  { name: "拉巴特", englishPlace: "Rabat", countryCode: "MA" },
-  { name: "阿尔及尔", englishPlace: "Algiers", countryCode: "DZ" },
-  { name: "突尼斯", englishPlace: "Tunis", countryCode: "TN" },
-  { name: "马斯喀特", englishPlace: "Muscat", countryCode: "OM" },
-  { name: "安曼", englishPlace: "Amman", countryCode: "JO" },
-  { name: "贝鲁特", englishPlace: "Beirut", countryCode: "LB" },
-  { name: "大马士革", englishPlace: "Damascus", countryCode: "SY" },
-  { name: "科威特城", englishPlace: "Kuwait City", countryCode: "KW" }
+  { name: "马尼拉", placeEn: "Manila", countryCode: "PH" },
+  { name: "宿务", placeEn: "Cebu City", countryCode: "PH" },
+  { name: "宿务市", displayName: "宿务", placeEn: "Cebu City", countryCode: "PH" },
+  { name: "达沃", placeEn: "Davao", countryCode: "PH" },
+  { name: "雅加达", placeEn: "Jakarta", countryCode: "ID" },
+  { name: "泗水", placeEn: "Surabaya", countryCode: "ID" },
+  { name: "万隆", placeEn: "Bandung", countryCode: "ID" },
+  { name: "日惹", placeEn: "Yogyakarta", countryCode: "ID" },
+  { name: "登巴萨", placeEn: "Denpasar", countryCode: "ID" },
+  { name: "吉隆坡", placeEn: "Kuala Lumpur", countryCode: "MY" },
+  { name: "古晋", placeEn: "Kuching", countryCode: "MY" },
+  { name: "亚庇", placeEn: "Kota Kinabalu", countryCode: "MY" },
+  { name: "曼谷", placeEn: "Bangkok", countryCode: "TH" },
+  { name: "合艾", placeEn: "Hat Yai", countryCode: "TH" },
+  { name: "金边", placeEn: "Phnom Penh", countryCode: "KH" },
+  { name: "暹粒", placeEn: "Siem Reap", countryCode: "KH" },
+  { name: "万象", placeEn: "Vientiane", countryCode: "LA" },
+  { name: "琅勃拉邦", placeEn: "Luang Prabang", countryCode: "LA" },
+  { name: "仰光", placeEn: "Yangon", countryCode: "MM" },
+  { name: "内比都", placeEn: "Naypyidaw", countryCode: "MM" },
+  { name: "曼德勒", placeEn: "Mandalay", countryCode: "MM" },
+  { name: "科伦坡", placeEn: "Colombo", countryCode: "LK" },
+  { name: "加德满都", placeEn: "Kathmandu", countryCode: "NP" },
+  { name: "达卡", placeEn: "Dhaka", countryCode: "BD" },
+  { name: "孟买", placeEn: "Mumbai", countryCode: "IN" },
+  { name: "新德里", placeEn: "New Delhi", countryCode: "IN" },
+  { name: "德里", placeEn: "Delhi", countryCode: "IN" },
+  { name: "班加罗尔", placeEn: "Bengaluru", countryCode: "IN" },
+  { name: "加尔各答", placeEn: "Kolkata", countryCode: "IN" },
+  { name: "金奈", placeEn: "Chennai", countryCode: "IN" },
+  { name: "卡拉奇", placeEn: "Karachi", countryCode: "PK" },
+  { name: "拉合尔", placeEn: "Lahore", countryCode: "PK" },
+  { name: "伊斯兰堡", placeEn: "Islamabad", countryCode: "PK" },
+  { name: "开罗", placeEn: "Cairo", countryCode: "EG" },
+  { name: "亚历山大港", placeEn: "Alexandria", countryCode: "EG" },
+  { name: "德黑兰", placeEn: "Tehran", countryCode: "IR" },
+  { name: "迪拜", placeEn: "Dubai", countryCode: "AE" },
+  { name: "阿布扎比", placeEn: "Abu Dhabi", countryCode: "AE" },
+  { name: "多哈", placeEn: "Doha", countryCode: "QA" },
+  { name: "利雅得", placeEn: "Riyadh", countryCode: "SA" },
+  { name: "吉达", placeEn: "Jeddah", countryCode: "SA" },
+  { name: "特拉维夫", placeEn: "Tel Aviv", countryCode: "IL" },
+  { name: "耶路撒冷", placeEn: "Jerusalem", countryCode: "IL" },
+  { name: "伊斯坦布尔", placeEn: "Istanbul", countryCode: "TR" },
+  { name: "安卡拉", placeEn: "Ankara", countryCode: "TR" },
+  { name: "巴格达", placeEn: "Baghdad", countryCode: "IQ" },
+  { name: "莫斯科", placeEn: "Moscow", countryCode: "RU" },
+  { name: "圣彼得堡", placeEn: "Saint Petersburg", countryCode: "RU" },
+  { name: "基辅", placeEn: "Kyiv", countryCode: "UA" },
+  { name: "华沙", placeEn: "Warsaw", countryCode: "PL" },
+  { name: "布拉格", placeEn: "Prague", countryCode: "CZ" },
+  { name: "布达佩斯", placeEn: "Budapest", countryCode: "HU" },
+  { name: "维也纳", placeEn: "Vienna", countryCode: "AT" },
+  { name: "柏林", placeEn: "Berlin", countryCode: "DE" },
+  { name: "慕尼黑", placeEn: "Munich", countryCode: "DE" },
+  { name: "汉堡", placeEn: "Hamburg", countryCode: "DE" },
+  { name: "法兰克福", placeEn: "Frankfurt", countryCode: "DE" },
+  { name: "巴黎", placeEn: "Paris", countryCode: "FR" },
+  { name: "马赛", placeEn: "Marseille", countryCode: "FR" },
+  { name: "里昂", placeEn: "Lyon", countryCode: "FR" },
+  { name: "伦敦", placeEn: "London", countryCode: "GB" },
+  { name: "曼彻斯特", placeEn: "Manchester", countryCode: "GB" },
+  { name: "爱丁堡", placeEn: "Edinburgh", countryCode: "GB" },
+  { name: "都柏林", placeEn: "Dublin", countryCode: "IE" },
+  { name: "阿姆斯特丹", placeEn: "Amsterdam", countryCode: "NL" },
+  { name: "布鲁塞尔", placeEn: "Brussels", countryCode: "BE" },
+  { name: "苏黎世", placeEn: "Zurich", countryCode: "CH" },
+  { name: "日内瓦", placeEn: "Geneva", countryCode: "CH" },
+  { name: "马德里", placeEn: "Madrid", countryCode: "ES" },
+  { name: "巴塞罗那", placeEn: "Barcelona", countryCode: "ES" },
+  { name: "里斯本", placeEn: "Lisbon", countryCode: "PT" },
+  { name: "罗马", placeEn: "Rome", countryCode: "IT" },
+  { name: "米兰", placeEn: "Milan", countryCode: "IT" },
+  { name: "威尼斯", placeEn: "Venice", countryCode: "IT" },
+  { name: "雅典", placeEn: "Athens", countryCode: "GR" },
+  { name: "斯德哥尔摩", placeEn: "Stockholm", countryCode: "SE" },
+  { name: "奥斯陆", placeEn: "Oslo", countryCode: "NO" },
+  { name: "哥本哈根", placeEn: "Copenhagen", countryCode: "DK" },
+  { name: "赫尔辛基", placeEn: "Helsinki", countryCode: "FI" },
+  { name: "东京", placeEn: "Tokyo", countryCode: "JP" },
+  { name: "东京都", displayName: "东京", placeEn: "Tokyo", countryCode: "JP" },
+  { name: "大阪", placeEn: "Osaka", countryCode: "JP" },
+  { name: "大阪府", displayName: "大阪", placeEn: "Osaka", countryCode: "JP" },
+  { name: "京都", placeEn: "Kyoto", countryCode: "JP" },
+  { name: "名古屋", placeEn: "Nagoya", countryCode: "JP" },
+  { name: "福冈", placeEn: "Fukuoka", countryCode: "JP" },
+  { name: "札幌", placeEn: "Sapporo", countryCode: "JP" },
+  { name: "冲绳", displayName: "那霸", placeEn: "Naha", countryCode: "JP" },
+  { name: "纽约", placeEn: "New York", countryCode: "US" },
+  { name: "华盛顿", placeEn: "Washington", countryCode: "US" },
+  { name: "波士顿", placeEn: "Boston", countryCode: "US" },
+  { name: "芝加哥", placeEn: "Chicago", countryCode: "US" },
+  { name: "西雅图", placeEn: "Seattle", countryCode: "US" },
+  { name: "洛杉矶", placeEn: "Los Angeles", countryCode: "US" },
+  { name: "旧金山", placeEn: "San Francisco", countryCode: "US" },
+  { name: "拉斯维加斯", placeEn: "Las Vegas", countryCode: "US" },
+  { name: "迈阿密", placeEn: "Miami", countryCode: "US" },
+  { name: "休斯顿", placeEn: "Houston", countryCode: "US" },
+  { name: "达拉斯", placeEn: "Dallas", countryCode: "US" },
+  { name: "丹佛", placeEn: "Denver", countryCode: "US" },
+  { name: "亚特兰大", placeEn: "Atlanta", countryCode: "US" },
+  { name: "费城", placeEn: "Philadelphia", countryCode: "US" },
+  { name: "底特律", placeEn: "Detroit", countryCode: "US" },
+  { name: "檀香山", placeEn: "Honolulu", countryCode: "US" },
+  { name: "温哥华", placeEn: "Vancouver", countryCode: "CA" },
+  { name: "多伦多", placeEn: "Toronto", countryCode: "CA" },
+  { name: "渥太华", placeEn: "Ottawa", countryCode: "CA" },
+  { name: "蒙特利尔", placeEn: "Montreal", countryCode: "CA" },
+  { name: "卡尔加里", placeEn: "Calgary", countryCode: "CA" },
+  { name: "埃德蒙顿", placeEn: "Edmonton", countryCode: "CA" },
+  { name: "悉尼", placeEn: "Sydney", countryCode: "AU" },
+  { name: "墨尔本", placeEn: "Melbourne", countryCode: "AU" },
+  { name: "布里斯班", placeEn: "Brisbane", countryCode: "AU" },
+  { name: "珀斯", placeEn: "Perth", countryCode: "AU" },
+  { name: "阿德莱德", placeEn: "Adelaide", countryCode: "AU" },
+  { name: "奥克兰", placeEn: "Auckland", countryCode: "NZ" },
+  { name: "惠灵顿", placeEn: "Wellington", countryCode: "NZ" },
+  { name: "墨西哥城", placeEn: "Mexico City", countryCode: "MX" },
+  { name: "圣保罗", placeEn: "Sao Paulo", countryCode: "BR" },
+  { name: "里约热内卢", placeEn: "Rio de Janeiro", countryCode: "BR" },
+  { name: "布宜诺斯艾利斯", placeEn: "Buenos Aires", countryCode: "AR" },
+  { name: "圣地亚哥", placeEn: "Santiago", countryCode: "CL" },
+  { name: "利马", placeEn: "Lima", countryCode: "PE" },
+  { name: "波哥大", placeEn: "Bogota", countryCode: "CO" },
+  { name: "内罗毕", placeEn: "Nairobi", countryCode: "KE" },
+  { name: "约翰内斯堡", placeEn: "Johannesburg", countryCode: "ZA" },
+  { name: "开普敦", placeEn: "Cape Town", countryCode: "ZA" },
+  { name: "比勒陀利亚", placeEn: "Pretoria", countryCode: "ZA" },
+  { name: "台北", placeEn: "Taipei", countryCode: "TW" },
+  { name: "新北", placeEn: "New Taipei", countryCode: "TW" },
+  { name: "台中", placeEn: "Taichung", countryCode: "TW" },
+  { name: "台南", placeEn: "Tainan", countryCode: "TW" },
+  { name: "高雄", placeEn: "Kaohsiung", countryCode: "TW" },
+  { name: "基隆", placeEn: "Keelung", countryCode: "TW" },
+  { name: "新竹", placeEn: "Hsinchu", countryCode: "TW" },
+  { name: "嘉义", placeEn: "Chiayi", countryCode: "TW" },
+  { name: "桃园", placeEn: "Taoyuan", countryCode: "TW" },
+  { name: "花莲", placeEn: "Hualien", countryCode: "TW" },
+  { name: "金门", placeEn: "Jincheng", countryCode: "TW" },
+  { name: "金门县", displayName: "金门", placeEn: "Jincheng", countryCode: "TW" },
+  { name: "金門縣", displayName: "金门", placeEn: "Jincheng", countryCode: "TW" },
+  { name: "马祖", placeEn: "Nangan", countryCode: "TW" },
+  { name: "大叻", placeEn: "Da Lat", countryCode: "VN" },
+  { name: "顺化", placeEn: "Hue", countryCode: "VN" },
+  { name: "芹苴", placeEn: "Can Tho", countryCode: "VN" },
+  { name: "海防", placeEn: "Haiphong", countryCode: "VN" },
+  { name: "平壤", placeEn: "Pyongyang", countryCode: "KP" },
+  { name: "堪培拉", placeEn: "Canberra", countryCode: "AU" },
+  { name: "巴西利亚", placeEn: "Brasilia", countryCode: "BR" },
+  { name: "伯尔尼", placeEn: "Bern", countryCode: "CH" },
+  { name: "阿斯塔纳", placeEn: "Astana", countryCode: "KZ" },
+  { name: "塔什干", placeEn: "Tashkent", countryCode: "UZ" },
+  { name: "乌兰巴托", placeEn: "Ulan Bator", countryCode: "MN" },
+  { name: "阿布贾", placeEn: "Abuja", countryCode: "NG" },
+  { name: "亚的斯亚贝巴", placeEn: "Addis Ababa", countryCode: "ET" },
+  { name: "拉巴特", placeEn: "Rabat", countryCode: "MA" },
+  { name: "阿尔及尔", placeEn: "Algiers", countryCode: "DZ" },
+  { name: "突尼斯", placeEn: "Tunis", countryCode: "TN" },
+  { name: "马斯喀特", placeEn: "Muscat", countryCode: "OM" },
+  { name: "安曼", placeEn: "Amman", countryCode: "JO" },
+  { name: "贝鲁特", placeEn: "Beirut", countryCode: "LB" },
+  { name: "大马士革", placeEn: "Damascus", countryCode: "SY" },
+  { name: "科威特城", placeEn: "Kuwait City", countryCode: "KW" }
 ];
 
 for (const item of City_Seed) {
   if (Overseas_Exonym_Map.has(item.name)) continue;
   Overseas_Exonym_Map.set(item.name, {
     displayName: item.displayName || item.name,
-    englishPlace: item.englishPlace,
+    placeEn: item.placeEn,
     countryCode: item.countryCode
   });
 }
@@ -1056,16 +1071,16 @@ const City_Extra = [
   ["麦纳麦", "Manama", "BH"]
 ];
 
-for (const [name, englishPlace, countryCode, displayName] of City_Extra) {
+for (const [name, placeEn, countryCode, displayName] of City_Extra) {
   if (Overseas_Exonym_Map.has(name)) continue;
-  Overseas_Exonym_Map.set(name, { displayName: displayName || name, englishPlace, countryCode });
+  Overseas_Exonym_Map.set(name, { displayName: displayName || name, placeEn, countryCode });
 }
 
 for (const spec of Country_Spec_List) {
   if (!spec.capital || Overseas_Exonym_Map.has(spec.capital)) continue;
   Overseas_Exonym_Map.set(spec.capital, {
     displayName: spec.capital,
-    englishPlace: spec.capitalEn || spec.capital,
+    placeEn: spec.capitalEn || spec.capital,
     countryCode: spec.code
   });
 }
@@ -1085,8 +1100,8 @@ const Foreign_Cn_City_Seed = [
 ];
 
 const Foreign_City_Name_Set = new Set();
-const Cn_English_Place_Set = new Set();
-const Foreign_English_Place_Set = new Set();
+const Cn_En_Place_Set = new Set();
+const Foreign_En_Place_Set = new Set();
 
 for (const city of Foreign_Cn_City_Seed) {
   Foreign_City_Name_Set.add(city);
@@ -1095,18 +1110,18 @@ for (const city of Foreign_Cn_City_Seed) {
 
 for (const entry of City_Abbrev_Map.values()) {
   if (Cn_Domain_Code_Set.has(entry.countryCode)) {
-    Cn_English_Place_Set.add(entry.englishPlace.toLowerCase());
+    Cn_En_Place_Set.add(entry.placeEn.toLowerCase());
     continue;
   }
   Foreign_City_Name_Set.add(entry.displayName);
   Foreign_City_Name_Set.add(Strip_Cn_Admin_Tail(entry.displayName));
-  Foreign_English_Place_Set.add(entry.englishPlace.toLowerCase());
+  Foreign_En_Place_Set.add(entry.placeEn.toLowerCase());
 }
 
 for (const entry of Overseas_Exonym_Map.values()) {
   Foreign_City_Name_Set.add(entry.displayName);
   Foreign_City_Name_Set.add(Strip_Cn_Admin_Tail(entry.displayName));
-  Foreign_English_Place_Set.add(entry.englishPlace.toLowerCase());
+  Foreign_En_Place_Set.add(entry.placeEn.toLowerCase());
 }
 
 for (const region of Foreign_Region_Seed) {
@@ -1114,6 +1129,24 @@ for (const region of Foreign_Region_Seed) {
     Foreign_City_Name_Set.add(city);
     Foreign_City_Name_Set.add(Strip_Cn_Admin_Tail(city));
   }
+}
+
+const En_Place_Display_Map = new Map();
+
+const Index_En_Place = (placeEn, displayName) => {
+  const key = String(placeEn ?? "").trim().toLowerCase();
+  const name = String(displayName ?? "").trim();
+  if (!key || !name || En_Place_Display_Map.has(key)) return;
+  En_Place_Display_Map.set(key, name);
+};
+
+for (const entry of City_Abbrev_Map.values()) Index_En_Place(entry.placeEn, entry.displayName);
+for (const entry of Overseas_Exonym_Map.values()) Index_En_Place(entry.placeEn, entry.displayName);
+
+export function Resolve_Place_Display_Name(raw = "") {
+  const key = String(raw ?? "").trim().toLowerCase();
+  if (!key) return "";
+  return En_Place_Display_Map.get(key) ?? "";
 }
 
 const Non_Settlement_Code_Set = new Set([
@@ -1142,12 +1175,22 @@ export function Normalize_City(text = "") {
   return Strip_Suffix(text).toLowerCase();
 }
 
+export function Normalize_Admin1_Label(value = "") {
+  const raw = String(value ?? "").trim();
+  if (!raw) return "";
+  const parts = raw.split(/\s+(?:or|and)\s+|\s*[\/|]\s*|\s*[,，、]\s*/i).map((item) => item.trim()).filter(Boolean);
+  const candidates = parts.length ? parts : [raw];
+  const tw = candidates.find((item) => /^(?:中国|中國)?(?:台湾|臺灣|台灣)(?:省)?$/.test(item) || item === "中国台北" || item === "中國台北");
+  if (tw) return "台湾省";
+  return candidates[0] || raw;
+}
+
 export function Format_Admin1_Label(admin1 = "", countryCode = "") {
-  const raw = String(admin1 ?? "").trim();
+  const raw = Normalize_Admin1_Label(admin1);
   if (!raw) return "";
   const code = String(countryCode || "").trim().toUpperCase();
   if (code && code !== "CN") return raw;
-  const formal = Cn_Province_Formal_Name.get(raw);
+  const formal = Cn_Province_Formal_Name.get(Strip_Cn_Admin_Tail(raw)) || Cn_Province_Formal_Name.get(raw);
   return formal || raw;
 }
 
@@ -1164,9 +1207,9 @@ function Resolve_Place_Region(classified = {}) {
   if (spec) return Cn_Domain_Code_Set.has(spec.code) ? "cn" : "global";
   const name = Strip_Cn_Admin_Tail(place);
   if (Foreign_City_Name_Set.has(name)) return "global";
-  const englishKey = place.toLowerCase();
-  if (Cn_English_Place_Set.has(englishKey)) return "cn";
-  if (Foreign_English_Place_Set.has(englishKey)) return "global";
+  const enKey = place.toLowerCase();
+  if (Cn_En_Place_Set.has(enKey)) return "cn";
+  if (Foreign_En_Place_Set.has(enKey)) return "global";
   if (/^[\u4e00-\u9fa5]{2,}$/.test(name)) return "cn";
   return "";
 }
@@ -1209,11 +1252,12 @@ export function Match_Blocked_Region(rawInput = "") {
   const text = Normalize_Space(raw);
   if (!text) return null;
   const direct = Blocked_Region_Map.get(text.toLowerCase());
-  if (direct) return direct;
+  if (direct) return direct.countryCode === "TW" ? null : direct;
   const prefixed = Strip_Country_Prefix(text);
   if (!prefixed) return null;
   const nested = Blocked_Region_Map.get(prefixed.rest.toLowerCase());
   if (!nested) return null;
+  if (nested.countryCode === "TW") return null;
   if (nested.countryCode && prefixed.spec.code && nested.countryCode !== prefixed.spec.code) return null;
   return nested;
 }
@@ -1254,7 +1298,7 @@ export function Parse_Place_Query(rawInput = "") {
     return {
       raw: Normalize_Space(rawInput.query ?? rawPlace),
       place: rawPlace,
-      englishPlace: Normalize_Space(rawInput.englishPlace || alias?.englishPlace || ""),
+      placeEn: Normalize_Space(rawInput.placeEn || alias?.placeEn || ""),
       displayName: Normalize_Space(rawInput.displayName || alias?.displayName || ""),
       qualifier: Normalize_Space(rawInput.qualifier || alias?.qualifier || countrySpec?.zhName || ""),
       countryCode: String(rawInput.countryCode || alias?.countryCode || countrySpec?.code || "").toUpperCase(),
@@ -1263,7 +1307,7 @@ export function Parse_Place_Query(rawInput = "") {
   }
   const text = Normalize_Space(rawInput);
   if (!text) {
-    return { raw: "", place: "", englishPlace: "", displayName: "", qualifier: "", countryCode: "", adminTokens: [] };
+    return { raw: "", place: "", placeEn: "", displayName: "", qualifier: "", countryCode: "", adminTokens: [] };
   }
   const directAlias = Resolve_Place_Alias(text);
   if (directAlias) {
@@ -1271,10 +1315,27 @@ export function Parse_Place_Query(rawInput = "") {
     return {
       raw: text,
       place: directAlias.displayName || text,
-      englishPlace: directAlias.englishPlace || "",
+      placeEn: directAlias.placeEn || "",
       displayName: directAlias.displayName || "",
       qualifier: directAlias.qualifier || aliasSpec?.zhName || "",
       countryCode: directAlias.countryCode || "",
+      adminTokens: []
+    };
+  }
+  const twMatch = /^(臺灣省|台灣省|台湾省|臺灣|台灣|台湾)(.*)$/.exec(text);
+  if (twMatch) {
+    const twRest = twMatch[2].replace(/^[\s,，、·・的]+/, "").trim();
+    if (!twRest) {
+      return { raw: text, place: "台北", placeEn: "Taipei", displayName: "台北", qualifier: "台湾", countryCode: "TW", adminTokens: [] };
+    }
+    const twAlias = Resolve_Place_Alias(twRest, "TW") || Resolve_Place_Alias(Strip_Cn_Admin_Tail(twRest), "TW");
+    return {
+      raw: text,
+      place: twRest,
+      placeEn: twAlias?.placeEn || "",
+      displayName: twAlias?.displayName || "",
+      qualifier: "台湾",
+      countryCode: "TW",
       adminTokens: []
     };
   }
@@ -1284,7 +1345,7 @@ export function Parse_Place_Query(rawInput = "") {
     return {
       raw: text,
       place: countrySpec.capital,
-      englishPlace: capitalAlias?.englishPlace || countrySpec.capitalEn || "",
+      placeEn: capitalAlias?.placeEn || countrySpec.capitalEn || "",
       displayName: capitalAlias?.displayName || countrySpec.capital,
       qualifier: countrySpec.zhName,
       countryCode: countrySpec.code,
@@ -1301,7 +1362,7 @@ export function Parse_Place_Query(rawInput = "") {
           return {
             raw: text,
             place: innerRest,
-            englishPlace: "",
+            placeEn: "",
             displayName: "",
             qualifier: prefixed.spec.zhName,
             countryCode: "CN",
@@ -1314,7 +1375,7 @@ export function Parse_Place_Query(rawInput = "") {
     return {
       raw: text,
       place: prefixed.rest,
-      englishPlace: restAlias?.englishPlace || "",
+      placeEn: restAlias?.placeEn || "",
       displayName: restAlias?.displayName || "",
       qualifier: prefixed.spec.zhName,
       countryCode: prefixed.spec.code,
@@ -1328,7 +1389,7 @@ export function Parse_Place_Query(rawInput = "") {
       return {
         raw: text,
         place: rest,
-        englishPlace: "",
+        placeEn: "",
         displayName: "",
         qualifier: entry.name,
         countryCode: "CN",
@@ -1336,10 +1397,11 @@ export function Parse_Place_Query(rawInput = "") {
       };
     }
   }
-  return { raw: text, place: text, englishPlace: "", displayName: "", qualifier: "", countryCode: "", adminTokens: [] };
+  const cnEn = Resolve_Cn_City_En(text);
+  return { raw: text, place: text, placeEn: cnEn || "", displayName: "", qualifier: "", countryCode: "", adminTokens: [] };
 }
 
-export function isValidGeoFeature(candidate = {}) {
+export function isPlaceFeature(candidate = {}) {
   const code = String(candidate.featureCode ?? candidate.feature_code ?? "").trim().toUpperCase();
   if (!code) return true;
   if (code.startsWith("PPL") || code === "STLMT") return true;
@@ -1370,29 +1432,42 @@ function Conflict_Specs(spec) {
   });
 }
 
+function Fold_Tw_Text(text = "") {
+  return String(text ?? "").replaceAll("臺", "台");
+}
+
 export function isLabelClash(label = "", countryCode = "", qualifier = "") {
-  const text = String(label || "").toLowerCase();
-  if (!text) return false;
+  const textRaw = String(label || "").toLowerCase();
+  if (!textRaw) return false;
   const code = String(countryCode || "").trim().toUpperCase();
   const spec = code ? Country_By_Code_Map.get(code) : Resolve_Country_Spec(qualifier);
   if (!spec) return false;
-  if (spec.aliases.some((alias) => alias.length >= 2 && text.includes(alias.toLowerCase()))) return false;
+  const text = spec.code === "TW" ? Fold_Tw_Text(textRaw) : textRaw;
+  const hasAlias = (alias, valueText, valueCode) => {
+    const folded = valueCode === "TW" || spec.code === "TW" ? Fold_Tw_Text(alias) : alias;
+    return folded.length >= 2 && valueText.includes(folded.toLowerCase());
+  };
+  if (spec.aliases.some((alias) => hasAlias(alias, text, spec.code))) return false;
   return Conflict_Specs(spec).some((other) =>
-    other.aliases.some((alias) => !/^[a-z]{2}$/i.test(alias) && alias.length >= 2 && text.includes(alias.toLowerCase()))
+    other.aliases.some((alias) => !/^[a-z]{2}$/i.test(alias) && alias.length >= 2 && hasAlias(alias, text, other.code))
   );
 }
 
 export function isLabelMatch(label = "", countryCode = "", qualifier = "") {
-  const text = String(label || "").toLowerCase();
-  if (!text) return false;
+  const textRaw = String(label || "").toLowerCase();
+  if (!textRaw) return false;
   const code = String(countryCode || "").trim().toUpperCase();
   const spec = code ? Country_By_Code_Map.get(code) : Resolve_Country_Spec(qualifier);
   if (spec) {
-    if (spec.aliases.some((alias) => alias.length >= 2 && text.includes(alias.toLowerCase()))) return true;
-    return !isLabelClash(text, code, qualifier);
+    const text = spec.code === "TW" ? Fold_Tw_Text(textRaw) : textRaw;
+    if (spec.aliases.some((alias) => {
+      const folded = spec.code === "TW" ? Fold_Tw_Text(alias) : alias;
+      return folded.length >= 2 && text.includes(folded.toLowerCase());
+    })) return true;
+    return !isLabelClash(textRaw, code, qualifier);
   }
   const q = Normalize_Space(qualifier).toLowerCase();
-  return q ? text.includes(q) : true;
+  return q ? textRaw.includes(q) : true;
 }
 
 export default {
@@ -1404,8 +1479,9 @@ export default {
   Format_Region_Blocked_Copy,
   Resolve_Region_Capital,
   Resolve_Place_Alias,
+  Resolve_Place_Display_Name,
   Parse_Place_Query,
-  isValidGeoFeature,
+  isPlaceFeature,
   isCountryMatch,
   isLabelClash,
   isLabelMatch,

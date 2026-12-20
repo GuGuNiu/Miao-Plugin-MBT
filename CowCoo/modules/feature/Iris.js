@@ -461,7 +461,7 @@ async function Bili_Locate(link) {
   throw err;
 }
 
-const Iris_Bili_Result_Ttl_Ms = 10 * 60 * 1000;
+const Iris_Bili_Result_TTL_Ms = 10 * 60 * 1000;
 const Iris_Bili_Result_Cache = new Map();
 const Iris_Bili_Inflight = new Map();
 
@@ -514,7 +514,7 @@ async function Bili_Resolve(link) {
   const located = await Bili_Locate(link);
   const cacheKey = `${located.bvid || located.aid}|${located.page}`;
   const cached = Iris_Bili_Result_Cache.get(cacheKey);
-  if (cached && Date.now() - cached.at < Iris_Bili_Result_Ttl_Ms) return cached.value;
+  if (cached && Date.now() - cached.at < Iris_Bili_Result_TTL_Ms) return cached.value;
   if (Iris_Bili_Inflight.has(cacheKey)) return Iris_Bili_Inflight.get(cacheKey);
   const job = Bili_Resolve_One(located)
     .then((value) => {
@@ -531,8 +531,8 @@ function Kuaishou_Id(link) {
   return /^[0-9A-Za-z_-]{8,}$/.test(raw) ? raw : "";
 }
 
-const Iris_Ks_Result_Ttl_Ms = 10 * 60 * 1000;
-const Iris_Ks_Link_Ttl_Ms = 30 * 60 * 1000;
+const Iris_Ks_Result_TTL_Ms = 10 * 60 * 1000;
+const Iris_Ks_Link_TTL_Ms = 30 * 60 * 1000;
 const Iris_Ks_Result_Cache = new Map();
 const Iris_Ks_Link_Cache = new Map();
 const Iris_Ks_Inflight = new Map();
@@ -625,7 +625,7 @@ async function Kuaishou_Resolve(link) {
   let photoId = Kuaishou_Id(link);
   if (!photoId) {
     const cachedLink = Iris_Ks_Link_Cache.get(link);
-    if (cachedLink && Date.now() - cachedLink.at < Iris_Ks_Link_Ttl_Ms) photoId = cachedLink.id;
+    if (cachedLink && Date.now() - cachedLink.at < Iris_Ks_Link_TTL_Ms) photoId = cachedLink.id;
   }
   if (!photoId) {
     photoId = await Kuaishou_Locate(link);
@@ -637,7 +637,7 @@ async function Kuaishou_Resolve(link) {
     throw err;
   }
   const cached = Iris_Ks_Result_Cache.get(photoId);
-  if (cached && Date.now() - cached.at < Iris_Ks_Result_Ttl_Ms) return cached.value;
+  if (cached && Date.now() - cached.at < Iris_Ks_Result_TTL_Ms) return cached.value;
   if (Iris_Ks_Inflight.has(photoId)) return Iris_Ks_Inflight.get(photoId);
   const job = Kuaishou_Race(photoId)
     .then((value) => {
@@ -728,8 +728,8 @@ function Iris_Cookie_Store() {
   };
 }
 
-const Iris_Dy_Cookie_Ttl_Ms = 30 * 60 * 1000;
-const Iris_Dy_Result_Ttl_Ms = 10 * 60 * 1000;
+const Iris_Dy_Cookie_TTL_Ms = 30 * 60 * 1000;
+const Iris_Dy_Result_TTL_Ms = 10 * 60 * 1000;
 const Iris_Dy_Fast_Timeout_Ms = 8000;
 const Iris_Dy_Shared_Store = Iris_Cookie_Store();
 let Iris_Dy_Cookie_At = 0;
@@ -739,7 +739,7 @@ const Iris_Dy_Inflight = new Map();
 
 async function Douyin_Warm(store) {
   if (!store) return false;
-  if (store === Iris_Dy_Shared_Store && store.header() && Date.now() - Iris_Dy_Cookie_At < Iris_Dy_Cookie_Ttl_Ms) return true;
+  if (store === Iris_Dy_Shared_Store && store.header() && Date.now() - Iris_Dy_Cookie_At < Iris_Dy_Cookie_TTL_Ms) return true;
   if (!Iris_Dy_Warm_Pending) {
     Iris_Dy_Warm_Pending = Iris_Ua_Pick("windows")
       .then((ua) => Fetch_Text(Iris_Dy_Home_Base, { ua, timeoutMs: Iris_Dy_Fast_Timeout_Ms }))
@@ -838,7 +838,7 @@ async function Douyin_Resolve(link) {
     throw err;
   }
   const cached = Iris_Dy_Result_Cache.get(itemId);
-  if (cached && Date.now() - cached.at < Iris_Dy_Result_Ttl_Ms) return cached.value;
+  if (cached && Date.now() - cached.at < Iris_Dy_Result_TTL_Ms) return cached.value;
   if (Iris_Dy_Inflight.has(itemId)) return Iris_Dy_Inflight.get(itemId);
   const job = Douyin_Race(itemId)
     .then((value) => {
@@ -1360,7 +1360,6 @@ export function Iris(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』视频解析",
-        dsc: "抖音快手B站链接自动解析（免登录）",
         event: "message",
         priority: 42,
         rule: Iris_Rules

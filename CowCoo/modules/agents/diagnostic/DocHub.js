@@ -63,7 +63,7 @@ function markdownToHtml(md) {
     return html;
 }
 
-const TIMELINE_STAGES = Object.freeze([
+const Timeline_Stages = Object.freeze([
     [/异常捕获/, 1],
     [/故障分类/, 2],
     [/指纹归组|调用栈解析/, 3],
@@ -72,7 +72,7 @@ const TIMELINE_STAGES = Object.freeze([
 ]);
 
 function _timelineStage(label) {
-    for (const [pattern, stage] of TIMELINE_STAGES) if (pattern.test(label)) return stage;
+    for (const [pattern, stage] of Timeline_Stages) if (pattern.test(label)) return stage;
     return 0;
 }
 
@@ -572,7 +572,7 @@ export function DocHub(ctx = {}) {
             const resUrl = resRoot ? pathToFileURL(resRoot).href + "/" : "";
             const mascotUrl = await _resolveMascotPath(resRoot);
             mark("资产快照", "主分支 " + snap.git.branch + " / " + activeRepoNums.size + " 个节点在线");
-            const tplResult = await Nomos.getTemplate('error_report.html');
+            const tplResult = await Morpheus.getTemplate('error_report.html');
             if (!tplResult.success) return null;
 
             const OpsName = (e?.msg?.startsWith('#') && !opName.startsWith('#')) ? "#" + opName : opName;

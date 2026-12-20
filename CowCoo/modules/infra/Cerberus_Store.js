@@ -81,7 +81,7 @@ export function CerberusStore(ctx = {}) {
     const dedupeKey = String(task.dedupeKey ?? "").trim();
     const maxAttempts = Math.max(1, Math.round(Number(task.maxAttempts ?? 3)));
     const nextRunAt = Number.isFinite(Number(task.nextRunAt)) ? Number(task.nextRunAt) : now;
-    const dedupeTtlMs = Math.max(1000, Number(task.dedupeTtlMs ?? Default_Dedupe_TTL_Ms) || Default_Dedupe_TTL_Ms);
+    const dedupeTTLMs = Math.max(1000, Number(task.dedupeTTLMs ?? Default_Dedupe_TTL_Ms) || Default_Dedupe_TTL_Ms);
     const generation = Math.max(0, Math.round(Number(task.generation ?? 0)));
 
     try {
@@ -104,7 +104,7 @@ export function CerberusStore(ctx = {}) {
         if (dedupeKey) {
           conn
             .prepare("INSERT INTO cb_dedupe(dedupe_key,task_id,state,expires_at) VALUES(?,?, 'active', ?) ON CONFLICT(dedupe_key) DO UPDATE SET task_id=excluded.task_id,state='active',expires_at=excluded.expires_at")
-            .run(dedupeKey, taskId, now + dedupeTtlMs);
+            .run(dedupeKey, taskId, now + dedupeTTLMs);
         }
         return { ok: true, taskId, fencingToken };
       });

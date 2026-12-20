@@ -2,7 +2,7 @@ const Settings_Intent_Max_Length = 48;
 const Settings_Intent_Body_Max_Length = 24;
 const Settings_Prefix_Reg = /^#咕咕牛\s*设\s*置/i;
 const Settings_Complexity_Reg = /[\r\n。！？!?，,；;]|https?:\/\/|www\./i;
-const Settings_Key_Reg = /ai|彩蛋|横屏|净化等级|渲染精度|sr18|原图拦截|官方立绘|图源|图库|接管更新|B站解析|快手解析|抖音解析|视频解析/gi;
+const Settings_Key_Reg = /ai|彩蛋|横屏|净化等级|渲染精度|sr18|原图拦截|官方立绘|图源|图库|接管更新|解码器|B站解析|快手解析|抖音解析|视频解析/gi;
 const Settings_Conflict_Value_Reg = /开启[\s\S]*关闭|关闭[\s\S]*开启/;
 
 const Settings_Candidate_Values = [
@@ -17,6 +17,7 @@ const Settings_Candidate_Values = [
   ["图源", ["M0", "M1", "M2", "M1+M0", "M2+M0"]],
   ["图库", ["M0", "M1", "M2"]],
   ["接管更新", ["开启", "关闭"]],
+  ["解码器", ["开启", "关闭"]],
   ["视频解析", ["开启", "关闭"]],
   ["B站解析", ["开启", "关闭"]],
   ["快手解析", ["开启", "关闭"]],
@@ -101,7 +102,7 @@ export function SettingsIntent(ctx = {}) {
         value: "set 时使用的原始设置值，panel/none 时为 null"
       },
       extraRequirements: [
-        "设置项仅允许 ai、彩蛋、横屏、净化等级、渲染精度、SR18、原图拦截、官方立绘、图源、图库、接管更新、视频解析、B站解析、快手解析、抖音解析。",
+        "设置项仅允许 ai、彩蛋、横屏、净化等级、渲染精度、SR18、原图拦截、官方立绘、图源、图库、接管更新、解码器、视频解析、B站解析、快手解析、抖音解析。",
         "开关值仅输出开启或关闭；净化等级为0到2；渲染精度为100到500；图源为M0、M1、M2、M1+M0或M2+M0。",
         "只纠正指令本身的轻微差异，不删除自然语言内容，不执行设置之外的请求。",
         "无法可靠对应唯一设置项和值时输出none，置信度不得超过0.5。"

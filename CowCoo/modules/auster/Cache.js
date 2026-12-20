@@ -13,12 +13,12 @@ export function Build_Weather_Cache_Key(parts = {}) {
   } else {
     locKey = locKey.toLowerCase().replace(/\s+/g, " ");
   }
-  return `auster:v3:${kind}:${locKey}:${units}:${lang}:${fields}`;
+  return `auster:v5:${kind}:${locKey}:${units}:${lang}:${fields}`;
 }
 
 export function Build_Geo_Cache_Key(query = "") {
   const normalized = String(query || "").trim().toLowerCase().replace(/\s+/g, " ");
-  return `auster:geo:v1:${normalized}`;
+  return `auster:geo:v2:${normalized}`;
 }
 
 export function Build_Snapshot_Key(parts = {}) {
@@ -27,13 +27,13 @@ export function Build_Snapshot_Key(parts = {}) {
   const units = String(parts.units || "metric").toLowerCase();
   const lang = String(parts.lang || "zh").toLowerCase();
   const fields = String(parts.fields || "basic").toLowerCase();
-  return `auster:v2:snapshot:${provider}:${locKey}:${units}:${lang}:${fields}`;
+  return `auster:v3:snapshot:${provider}:${locKey}:${units}:${lang}:${fields}`;
 }
 
 export function Build_Page_Location_Key(provider = "", locationKey = "") {
   const source = String(provider || "").trim().toLowerCase();
   const normalized = String(locationKey || "").trim().toLowerCase().replace(/\s+/g, " ");
-  return `auster:v2:pagegeo:${source}:${normalized}`;
+  return `auster:v3:pagegeo:${source}:${normalized}`;
 }
 
 export function Create_Cache(ctx = {}) {
@@ -77,7 +77,7 @@ export function Create_Cache(ctx = {}) {
     return Number(cfg.Weather_Gen);
   };
 
-  const isQueryGenerationCurrent = (cfg) => {
+  const isQueryCurrent = (cfg) => {
     const generation = Generation_Of(cfg);
     return queryGeneration === null || generation === null || generation === queryGeneration;
   };
@@ -140,7 +140,7 @@ export function Create_Cache(ctx = {}) {
   };
 
   const Cache_Set = async (key, value, ttlS, cfg, meta = {}) => {
-    if (!isQueryGenerationCurrent(cfg)) return false;
+    if (!isQueryCurrent(cfg)) return false;
     if (!key || !value) return false;
     const encoded = JSON.stringify(value);
     const maxBytes = Number(cfg?.Weather_Cache_Payload_Max_Bytes) || 131072;
@@ -187,7 +187,7 @@ export function Create_Cache(ctx = {}) {
   };
 
   const Save_Provider_State = async (entry, cfg) => {
-    if (!isQueryGenerationCurrent(cfg)) return false;
+    if (!isQueryCurrent(cfg)) return false;
     if (!Use_Db(cfg) || typeof store?.Au_Provider_Save !== "function") return false;
     try {
       return await store.Au_Provider_Save(entry);
@@ -201,11 +201,11 @@ export function Create_Cache(ctx = {}) {
     const running = inFlight.get(key);
     if (running) {
       if (running.generation === generation) {
-        return isQueryGenerationCurrent(cfg) ? running.task : { ok: false, reason: "stale_generation" };
+        return isQueryCurrent(cfg) ? running.task : { ok: false, reason: "stale_generation" };
       }
       return { ok: false, reason: "single_flight_busy" };
     }
-    if (!isQueryGenerationCurrent(cfg)) return { ok: false, reason: "stale_generation" };
+    if (!isQueryCurrent(cfg)) return { ok: false, reason: "stale_generation" };
     const record = {
       key,
       generation,
@@ -230,7 +230,7 @@ export function Create_Cache(ctx = {}) {
             heldClaims.set(key, record);
           }
         }
-        if (!isQueryGenerationCurrent(cfg)) return { ok: false, reason: "stale_generation" };
+        if (!isQueryCurrent(cfg)) return { ok: false, reason: "stale_generation" };
         return await worker();
       } finally {
         if (record.claimed && typeof record.store?.Au_Claim_Release === "function") {

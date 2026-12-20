@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { Unseal_Text } from "../infra/Calypso.js";
 import { Extract_Tag_Blocks, Find_Element_By_Class, Find_Tag_Openings, Has_Class, Strip_Tags } from "../aphrodite/Dom.js";
+import { Normalize_City, Resolve_Country_Spec } from "./GeoLexicon.js";
 import { Build_Weather_Payload, Parse_Wind_Direction, Wind_To_Mps } from "./Normalize.js";
-import { Build_Air_Quality_Url, Build_OpenMeteo_Url } from "./Providers.js";
 
 const QWeather_Weather_Prefix = Unseal_Text(["Se42oIQa3kyML3ZBf", "2ks1TqMFoJuuxSjJu", "8naj4zzmW7VPXw7w"]);
 const QWeather_Search_Prefix = Unseal_Text(["Se7aFznQgOfxXoj9d9A", "5rpuLzSgaj4EF6teRK2", "TR429MSXMh3nnhrbg"]);
@@ -61,6 +61,47 @@ function Class_Text(html, className, tagNames) {
 
 function Query_Name(queryMeta = {}) {
   return First_Text(queryMeta.place, queryMeta.query).replace(/\s*(?:天气预报|天气)\s*$/, "").trim();
+}
+
+function Place_Match_Score(query, label) {
+  const q = Normalize_City(query);
+  const l = Normalize_City(label);
+  if (!q || !l) return 0;
+  if (l === q) return 100;
+  if (l.startsWith(q) || q.startsWith(l)) return 60;
+  if (q.length >= 2 && l.includes(q)) return 30;
+  return 0;
+}
+
+function Place_Qualifier_Tokens(queryMeta = {}) {
+  const list = [queryMeta.qualifier, ...(Array.isArray(queryMeta.adminTokens) ? queryMeta.adminTokens : [])]
+    .map((item) => String(item ?? "").trim())
+    .filter((item) => item && !Resolve_Country_Spec(item))
+    .map((item) => Normalize_City(item.replace(/(?:特别行政区|自治区|壮族自治区|维吾尔自治区|回族自治区|省|市)$/g, "")))
+    .filter(Boolean);
+  return [...new Set(list)];
+}
+
+function Rank_Place_Candidates(entries = [], queryMeta = {}) {
+  const query = Query_Name(queryMeta);
+  const tokens = Place_Qualifier_Tokens(queryMeta);
+  const scored = [];
+  entries.forEach((item, index) => {
+    if (!item || !item.label) return;
+    let score = Place_Match_Score(query, item.label);
+    if (!score) return;
+    const hay = `${item.province || ""} ${item.matchText || item.label || ""}`;
+    const hayNorm = Normalize_City(hay);
+    if (tokens.length) {
+      const matched = tokens.some((token) => hay.toLowerCase().includes(token.toLowerCase()) || hayNorm.includes(token));
+      if (!matched) return;
+      score += 20;
+    }
+    if (item.isScenic) score -= 25;
+    scored.push({ ...item, index, score });
+  });
+  scored.sort((left, right) => right.score - left.score || left.index - right.index);
+  return scored;
 }
 
 function Matches_Query(query, label) {
@@ -299,7 +340,7 @@ function Location_Key(queryMeta = {}) {
   return lat !== null && lon !== null ? lat.toFixed(4) + "," + lon.toFixed(4) : "";
 }
 
-function Location_Ttl(cfg = {}) {
+function Location_TTL(cfg = {}) {
   const value = Finite_Number(cfg.Weather_Geocode_TTL_S);
   return value !== null && value > 0 ? Math.floor(value) : 86400;
 }
@@ -316,62 +357,10 @@ async function Read_Location(cache, provider, key, queryMeta, cfg) {
 async function Write_Location(cache, provider, key, value, queryMeta, cfg) {
   if (!key || typeof cache?.Set_Page_Location !== "function") return;
   try {
-    await cache.Set_Page_Location(provider, key, value, Location_Ttl(cfg), queryMeta.cacheConfig ?? cfg ?? {});
+    await cache.Set_Page_Location(provider, key, value, Location_TTL(cfg), queryMeta.cacheConfig ?? cfg ?? {});
   } catch {
     return;
   }
-}
-
-async function Fetch_Enrichment(transport, queryMeta, cfg, budget, signal) {
-  if (typeof transport?.Fetch_Json !== "function") return null;
-  const candidate = queryMeta.geoCandidate ?? {};
-  const lat = Finite_Number(candidate.lat ?? queryMeta.lat);
-  const lon = Finite_Number(candidate.lon ?? queryMeta.lon);
-  if (lat === null || lon === null || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
-  const remainingMs = budget.Remaining();
-  if (remainingMs <= 0) return null;
-  const requestOptions = () => ({ timeoutMs: Math.min(cfg.Weather_Request_Timeout_Ms ?? budget.Remaining(), Math.max(1, Math.floor(budget.Remaining()))), maxBodyBytes: 512 * 1024, signal });
-  const [weatherRes, airRes] = await Promise.all([
-    transport.Fetch_Json(Build_OpenMeteo_Url(lat, lon, "basic"), requestOptions()).catch(() => null),
-    transport.Fetch_Json(Build_Air_Quality_Url(lat, lon), { ...requestOptions(), maxBodyBytes: 256 * 1024 }).catch(() => null)
-  ]);
-  const weather = weatherRes?.ok && weatherRes.data?.current ? weatherRes.data : null;
-  const airCurrent = airRes?.ok ? airRes.data?.current : null;
-  if (!weather && !airCurrent) return null;
-  return {
-    current: weather?.current ?? {},
-    air: airCurrent
-      ? {
-          pm25: Finite_Number(airCurrent.pm2_5),
-          pm10: Finite_Number(airCurrent.pm10),
-          uvIndex: Finite_Number(airCurrent.uv_index),
-          aqi: Finite_Number(airCurrent.us_aqi)
-        }
-      : null
-  };
-}
-
-function Merge_Enrichment(payload, enrichment) {
-  if (!payload || !enrichment) return payload;
-  const current = enrichment.current ?? {};
-  const air = enrichment.air ?? null;
-  const amount = Finite_Number(current.precipitation) ?? Finite_Number(current.rain);
-  const base = payload.precipitation ?? {};
-  const next = {
-    ...payload,
-    feelsLikeC: payload.feelsLikeC ?? Finite_Number(current.apparent_temperature),
-    windSpeedMps: payload.windSpeedMps ?? Finite_Number(current.wind_speed_10m),
-    windDir: payload.windDir ?? Parse_Wind_Direction(current.wind_direction_10m).dir,
-    windDirNote: payload.windDirNote ?? Parse_Wind_Direction(current.wind_direction_10m).note,
-    uvIndex: payload.uvIndex ?? Finite_Number(current.uv_index) ?? air?.uvIndex ?? null,
-    pm25: payload.pm25 ?? air?.pm25 ?? null,
-    pm10: payload.pm10 ?? air?.pm10 ?? null,
-    aqi: payload.aqi ?? air?.aqi ?? null
-  };
-  if (base.amountMm === null || base.amountMm === undefined) {
-    next.precipitation = { ...base, amountMm: amount, state: amount === null ? "unknown" : amount > 0 ? "rain" : "none" };
-  }
-  return next;
 }
 
 function QWeather_Hid(value) {
@@ -424,6 +413,17 @@ export function Extract_QWeather_Weather(html = "", queryMeta = {}) {
   const humidity = Number_From_Text(humidityValues[0]);
   const precipitationMm = Number_From_Text(precipitationValues[0]);
   const windFields = Wind_Fields(wind[1]);
+  const firstNumber = (parts) => {
+    for (const part of parts || []) {
+      const num = Number_From_Text(part);
+      if (num !== null) return num;
+    }
+    return null;
+  };
+  const uvIndex = firstNumber(itemWithLabel("紫外线", -1));
+  const pm25Match = /class="value[^"]*"[^>]*>\s*(\d+(?:\.\d+)?)[\s\S]{0,240}?class="aqi-title[^"]*"[^>]*>\s*PM2\.5/i.exec(text);
+  const pm25 = pm25Match ? Number(pm25Match[1]) : null;
+  const aqi = firstNumber(itemWithLabel("空气质量", -1));
   return Build_Weather_Payload({
     location: Location_Fields(queryMeta, label, "qweather"),
     localTime: sourceTime,
@@ -437,6 +437,9 @@ export function Extract_QWeather_Weather(html = "", queryMeta = {}) {
     windDir: windFields.windDir,
     windDirNote: windFields.windDirNote,
     condition,
+    uvIndex,
+    pm25,
+    aqi,
     precipitation: {
       amountMm: precipitationMm,
       state: precipitationMm === null ? "unknown" : precipitationMm > 0 ? "rain" : "none",
@@ -461,6 +464,12 @@ function Weaoo_Current(html) {
   const proseMatch = prose ? /今天白天天气\s*([^,，]*)[,，]\s*晚间天气\s*([^,，]*)/.exec(prose) : null;
   const humidityMatch = /湿度\s*[：:]\s*(\d{1,3})\s*%/.exec(Clean_Html(html));
   const updateMatch = /天气更新于\s*(\d{4}-\d{1,2}-\d{1,2}\s+\d{1,2}:\d{2})/.exec(Clean_Html(html));
+  const flat = Clean_Html(html);
+  const uvMatch = /紫外线\s*[：:]\s*(?:指数\s*)?(?:最弱|弱|中等|强|很强|极强)?\s*(\d+(?:\.\d+)?)/.exec(flat);
+  const pm25Match = /PM2\.5\s*[：:]?\s*(\d+(?:\.\d+)?)/i.exec(flat);
+  const aqiMatch = /(?:AQI|空气质量指数)\s*[：:]?\s*(\d+)/i.exec(flat);
+  const precipProbMatch = /(?:降水概率|降雨概率)\s*[：:]?\s*(\d{1,3})\s*%/.exec(flat);
+  const precipAmountMatch = /(?:降水量|降雨量)\s*[：:]?\s*(\d+(?:\.\d+)?)\s*mm/i.exec(flat);
   return {
     tempC,
     condition,
@@ -470,9 +479,11 @@ function Weaoo_Current(html) {
     conditionNight: proseMatch?.[2] ?? null,
     humidity: humidityMatch ? Number(humidityMatch[1]) : null,
     sourceTime: updateMatch?.[1] ?? null,
-    uvIndex: null,
-    pm25: null,
-    aqi: null
+    uvIndex: uvMatch ? Number(uvMatch[1]) : null,
+    pm25: pm25Match ? Number(pm25Match[1]) : null,
+    aqi: aqiMatch ? Number(aqiMatch[1]) : null,
+    precipitationProbability: precipProbMatch ? Number(precipProbMatch[1]) : null,
+    precipitationMm: precipAmountMatch ? Number(precipAmountMatch[1]) : null
   };
 }
 
@@ -492,13 +503,14 @@ function Weaoo_Forecast_Days(html, queryMeta = {}) {
     const conditionText = conditionBlock ? Clean_Html(conditionBlock.innerHtml) : directTexts.find((value) => value && !/星期|周|度|°|℃|空气|优|良|污染|\d/.test(value));
     const temperatures = directTexts.filter((value) => /^-?\d+(?:\.\d+)?\s*(?:°|℃)$/.test(value)).map(Number_From_Text);
     const conditionFields = Split_Condition(conditionText);
+    const probabilityMatch = /(?:降水|降雨)概率\s*[：:]?\s*(\d{1,3})\s*%/.exec(Clean_Html(row.innerHtml));
     days.push({
       date,
       tempHighC: temperatures[0] ?? null,
       tempLowC: temperatures[1] ?? null,
       conditionDay: conditionFields.conditionDay,
       conditionNight: conditionFields.conditionNight,
-      precipitationProbability: null,
+      precipitationProbability: probabilityMatch ? Number(probabilityMatch[1]) : null,
       precipitationMm: null,
       windSpeedMps: null,
       windDir: null,
@@ -522,6 +534,8 @@ export function Extract_Weaoo_Weather(html = "", queryMeta = {}) {
   const label = First_Text(queryMeta.label, pageLabel ? Clean_Html(pageLabel.innerHtml) : "", queryMeta.place, queryMeta.query);
   if (!label || !Location_Matches(queryMeta, label)) return null;
   const location = Location_Fields(queryMeta, label, "weaoo");
+  const precipAmount = current.precipitationMm ?? null;
+  const precipProbability = current.precipitationProbability ?? null;
   return Build_Weather_Payload({
     location,
     localTime: current.sourceTime,
@@ -538,7 +552,13 @@ export function Extract_Weaoo_Weather(html = "", queryMeta = {}) {
     uvIndex: current.uvIndex,
     pm25: current.pm25,
     aqi: current.aqi,
-    precipitation: { amountMm: null, state: "unknown", intervalMin: null, intensityMmH: null, probability: null },
+    precipitation: {
+      amountMm: precipAmount,
+      state: precipAmount === null ? "unknown" : precipAmount > 0 ? "rain" : "none",
+      intervalMin: null,
+      intensityMmH: null,
+      probability: precipProbability
+    },
     days,
     attribution: ["Weather data via Weaoo"]
   });
@@ -637,6 +657,7 @@ export function Extract_Weathercn_Weather(html = "", queryMeta = {}) {
 function Weaoo_Link(value) {
   const link = Text_Value(value);
   if (!link || link.includes("\\") || link.includes("..") || link.includes("?") || link.includes("#")) return null;
+  if (/^\/[A-Za-z0-9-]+\.html$/.test(link)) return link;
   const marker = link.startsWith(Weaoo_Forecast_Marker) ? Weaoo_Forecast_Marker : link.startsWith(Weaoo_Basic_Marker) ? Weaoo_Basic_Marker : "";
   if (!marker) return null;
   const remainder = link.slice(marker.length);
@@ -646,6 +667,7 @@ function Weaoo_Link(value) {
 function Weaoo_Link_For_Fields(link, fields) {
   const normalized = Weaoo_Link(link);
   if (!normalized) return null;
+  if (/^\/[A-Za-z0-9-]+\.html$/.test(normalized)) return normalized;
   if (fields === "forecast") return normalized.startsWith(Weaoo_Forecast_Marker) ? normalized : Weaoo_Forecast_Marker + normalized.slice(Weaoo_Basic_Marker.length);
   return normalized.startsWith(Weaoo_Basic_Marker) ? normalized : Weaoo_Basic_Marker + normalized.slice(Weaoo_Forecast_Marker.length);
 }
@@ -718,9 +740,15 @@ function Weaoo_Search_Name(queryMeta = {}) {
 
 function Weaoo_Search_Result(data, queryMeta) {
   const entries = Array.isArray(data) ? data : [];
-  const valid = entries.map((entry) => ({ link: Weaoo_Link(entry?.link), text: Clean_Html(entry?.text) })).filter((entry) => entry.link);
-  if (valid.length === 0) return null;
-  return valid.find((entry) => Location_Matches(queryMeta, entry.text)) ?? null;
+  const valid = entries.map((entry, index) => {
+    const link = Weaoo_Link(entry?.link);
+    const text = Clean_Html(entry?.text);
+    const label = First_Text(text.split(/\s+-\s+/)[0], text);
+    return { link, text, label, matchText: text, province: "", isScenic: /(?:景点|风景区)$/.test(text), index };
+  }).filter((entry) => entry.link);
+  if (!valid.length) return null;
+  const ranked = Rank_Place_Candidates(valid, queryMeta);
+  return ranked[0] ?? null;
 }
 
 function Weathercn_Code(value) {
@@ -728,15 +756,64 @@ function Weathercn_Code(value) {
   return /^\d{5,12}$/.test(code) ? code : null;
 }
 
+function Geo_Candidate_High_Confidence(candidate) {
+  if (!candidate) return false;
+  const code = String(candidate.featureCode || "").toUpperCase();
+  const population = Number(candidate.population);
+  return code === "PPLC" || code === "PPLA" || (Number.isFinite(population) && population >= 1000000);
+}
+
 function Weathercn_Search_Result(data, queryMeta) {
   const entries = Array.isArray(data) ? data : [];
-  const candidates = entries.map((entry) => {
+  const candidates = entries.map((entry, index) => {
     const fields = Text_Value(entry?.ref).split("~");
-    return { code: Weathercn_Code(fields[0]), label: First_Text(fields[2], fields[1]), matchText: fields.join(" ") };
-  }).filter((entry) => entry.code);
-  if (candidates.length === 0) return null;
-  const query = Query_Name(queryMeta);
-  return candidates.find((entry) => Matches_Query(query, entry.matchText) && Location_Matches(queryMeta, entry.label, entry.matchText)) ?? null;
+    const code = Weathercn_Code(fields[0]);
+    if (!code) return null;
+    const label = First_Text(fields[2], fields[1]);
+    const enName = First_Text(fields[3], fields[5]);
+    const province = First_Text(fields[9], fields[10]);
+    const isScenic = /A$/i.test(code) || /(?:景区|景点|风景区|旅游区|公园|博物馆|植物园|动物园)$/.test(label);
+    return { code, label, enName, province, isScenic, matchText: fields.join(" "), index };
+  }).filter(Boolean);
+  if (!candidates.length) return null;
+  const ranked = Rank_Place_Candidates(candidates, queryMeta);
+  if (!ranked.length) return null;
+  const exact = ranked.filter((item) => Place_Match_Score(Query_Name(queryMeta), item.label) >= 100 && !item.isScenic);
+  const geoCandidate = queryMeta.geoCandidate;
+  let narrowed = exact;
+  if (Geo_Candidate_High_Confidence(geoCandidate)) {
+    const countryName = geoCandidate.countryCode ? Resolve_Country_Spec(geoCandidate.countryCode)?.zhName : "";
+    const geoKeys = [geoCandidate.admin1, geoCandidate.country, countryName].map((value) => Normalize_City(value)).filter(Boolean);
+    if (geoKeys.length) {
+      const matched = exact.filter((item) => {
+        const provinceKey = Normalize_City(item.province);
+        return provinceKey && geoKeys.some((key) => provinceKey.includes(key) || key.includes(provinceKey));
+      });
+      if (matched.length) narrowed = matched;
+    }
+  }
+  const top = narrowed[0] ?? ranked[0];
+  const tokens = Place_Qualifier_Tokens(queryMeta);
+  if (!tokens.length && narrowed.length > 1) {
+    const provinceKeys = new Set(narrowed.map((item) => item.province || item.enName || item.label).filter(Boolean));
+    if (provinceKeys.size > 1) {
+      const ambiguous = narrowed.slice(0, 5).map((item) => ({
+        name: item.label,
+        admin1: item.province,
+        admin2: "",
+        country: "中国",
+        countryCode: "CN",
+        qualifier: item.province,
+        adminTokens: item.province ? [item.province] : [],
+        placeEn: item.enName,
+        weathercnCode: item.code,
+        lat: null,
+        lon: null
+      }));
+      return { selected: null, ambiguous };
+    }
+  }
+  return { selected: { code: top.code, label: top.label }, ambiguous: null };
 }
 
 export function Create_Page_Providers(ctx = {}) {
@@ -807,7 +884,7 @@ export function Create_Page_Providers(ctx = {}) {
     }
     const data = Extract_Weaoo_Weather(page.text, extractionMeta);
     if (!data) return { ok: false, miss: true, status: page.status };
-    return { ok: true, data: Merge_Enrichment(data, await Fetch_Enrichment(transport, extractionMeta, cfg, budget, signal)) };
+    return { ok: true, data };
   };
 
   const Query_Weathercn = async (queryMeta = {}, cfg = {}, signal, remainingMs) => {
@@ -821,11 +898,14 @@ export function Create_Page_Providers(ctx = {}) {
     let code = Weathercn_Code(cached);
     let locationLabel = Text_Value(cached?.label);
     if (!code) {
-      const searchName = Query_Name(queryMeta);
+      const rawName = Query_Name(queryMeta);
+      const searchName = rawName.endsWith("市") && rawName.length >= 3 ? rawName.slice(0, -1) : rawName;
       if (!searchName) return { ok: false, miss: true };
       const search = await Request_Text(transport, Weathercn_Search_Prefix + encodeURIComponent(searchName), { maxBodyBytes: 128 * 1024, stealth: "chrome", stealthAccept: "document", profile: "browser-modern", cookieJar, headers: { Referer: Weathercn_Referer, "X-Requested-With": "XMLHttpRequest" } }, cfg, budget, signal);
       if (!search.ok || !search.text) return Response_Failure(search);
-      const selected = Weathercn_Search_Result(Parse_Json_Text(search.text), queryMeta);
+      const searchResult = Weathercn_Search_Result(Parse_Json_Text(search.text), queryMeta);
+      if (searchResult?.ambiguous?.length) return { ok: false, ambiguous: true, candidates: searchResult.ambiguous, status: search.status };
+      const selected = searchResult?.selected;
       if (!selected) return { ok: false, miss: true, status: search.status };
       code = selected.code;
       locationLabel = selected.label;
@@ -839,7 +919,7 @@ export function Create_Page_Providers(ctx = {}) {
     const extractionMeta = { ...queryMeta, label: First_Text(queryMeta.label, locationLabel) };
     const data = Extract_Weathercn_Weather(page.text + "\n" + observationText, extractionMeta);
     if (!data) return { ok: false, miss: true, status: page.status };
-    return { ok: true, data: Merge_Enrichment(data, await Fetch_Enrichment(transport, extractionMeta, cfg, budget, signal)) };
+    return { ok: true, data };
   };
 
   return { qweather: Query_QWeather, weaoo: Query_Weaoo, weathercn: Query_Weathercn };

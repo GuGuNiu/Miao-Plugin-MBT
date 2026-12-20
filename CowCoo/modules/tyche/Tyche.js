@@ -22,7 +22,6 @@ import { Hydrate_Avatar_Image } from "../gitnotice/MediaHydrator.js";
 
 const Avatar_Base_Url = Unseal_Text(["eN8cWD60n7pKPCW", "l_souDj9AcSg1Ce", "q7bzBZElvDZ4w"]);
 
-const Version_Label = "v5.0";
 const Alias_Pattern = /^#(?:股票大盘|华尔街之狼|大盘|港股|美股|dp(?![a-zA-Z]))\s*/i;
 const L3_Min_Confidence = 0.78;
 const Purge_Check_Interval_Ms = 30 * 60 * 1000;
@@ -120,6 +119,7 @@ export function Tyche(ctx = {}) {
   } = ctx;
 
   const Hades = Resolve_Hades(ctx);
+  const Host_Version = String(MiaoPluginMBT?.Version ?? "");
   const configOf = () => MiaoPluginMBT?.MBTConfig ?? {};
 
   const Read_Config = (key, fallback) => {
@@ -205,7 +205,7 @@ export function Tyche(ctx = {}) {
   const pushAttempts = new Map();
   const pushPrepared = new Map();
   const pushCompleted = new Map();
-  const Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Tyche.Runtime.v1");
+  const Tyche_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Tyche.Runtime.v1");
   let purgeTimer = null;
   let lastPurgeDay = "";
   let pushTimer = null;
@@ -364,7 +364,7 @@ export function Tyche(ctx = {}) {
     const width = Math.max(640, As_Number(Read_Config("Stock_Render_Width", Chart_Size_Default), Chart_Size_Default));
     const convention = market.conventionOf(marketId, Read_Config("Stock_Color_Convention", "auto"));
     const clampPct = market.clampOf(marketId, marketId === "us" ? Read_Config("Stock_Us_Clamp_Pct", 5) : marketId === "hk" ? Read_Config("Stock_Hk_Clamp_Pct", 20) : Read_Config("Stock_Clamp_Pct", 10));
-    return [Version_Label, width, convention, clampPct, Config_Bool("Stock_Show_Stopped", false), Config_Bool("Stock_Show_Unclassified", false), indexCode].join("|");
+    return [Host_Version, width, convention, clampPct, Config_Bool("Stock_Show_Stopped", false), Config_Bool("Stock_Show_Unclassified", false), indexCode].join("|");
   };
 
   const Load_Sector_News = async (marketId, sectorList, cacheRef) => {
@@ -430,7 +430,6 @@ export function Tyche(ctx = {}) {
       unitLabel: profile.unitLabel,
       source: loaded.source,
       disclaimer: Disclaimer_Text,
-      version: Version_Label,
       indexName: indexQuote?.name || profile.indexLabel,
       indexPct: indexQuote?.pct ?? tree.stat.indexPct,
       indexPrice: indexQuote?.price ?? tree.stat.indexPrice,
@@ -655,7 +654,6 @@ export function Tyche(ctx = {}) {
       clockText,
       timeText: dateText + " " + clockText,
       width: configuredWidth > 0 ? configuredWidth : defaultWidth,
-      version: Version_Label,
       disclaimer: Disclaimer_Text
     };
   };
@@ -753,7 +751,7 @@ export function Tyche(ctx = {}) {
     );
     try {
       const buffer = await Morpheus.shot("Stock-Watch", {
-        tplName: "tools/stock_watch.html",
+        tplName: "stock/stock_watch.html",
         data: viewProps,
         width: viewProps.width,
         logger: Hades,
@@ -776,7 +774,7 @@ export function Tyche(ctx = {}) {
     if (typeof Morpheus?.shot !== "function") return { ok: false, reason: "no_morpheus", market: built.market };
     try {
       const buffer = await Morpheus.shot("Stock-" + built.market, {
-        tplName: "tools/stock_market.html",
+        tplName: "stock/stock_market.html",
         data: built.viewProps,
         width: built.viewProps.width,
         logger: Hades,
@@ -837,13 +835,12 @@ export function Tyche(ctx = {}) {
       period: options.period,
       Cache: cache,
       width: As_Number(Read_Config("Stock_Detail_Width", Detail_Size_Default), Detail_Size_Default),
-      disclaimer: Disclaimer_Text,
-      version: Version_Label
+      disclaimer: Disclaimer_Text
     });
     if (!built.ok) return built;
     try {
       const buffer = await Morpheus.shot("Stock-Detail-" + built.symbol, {
-        tplName: "tools/stock_detail.html",
+        tplName: "stock/stock_detail.html",
         data: built.viewProps,
         width: built.viewProps.width,
         logger: Hades,
@@ -1524,7 +1521,7 @@ export function Tyche(ctx = {}) {
     currentGen = Moirai?.currentGen ?? currentGen;
     await store.Open();
     await deck.Ensure();
-    globalThis[Runtime_Symbol] = TycheSource;
+    globalThis[Tyche_Runtime_Symbol] = TycheSource;
     if (!warming) {
       warming = true;
 
@@ -1620,7 +1617,7 @@ export function Tyche(ctx = {}) {
 
   const commit = () => {
     if (disposed) return false;
-    globalThis[Runtime_Symbol] = TycheSource;
+    globalThis[Tyche_Runtime_Symbol] = TycheSource;
     return true;
   };
 
@@ -1634,8 +1631,8 @@ export function Tyche(ctx = {}) {
     atlas.Reset();
     sessionEngine.Reset();
     Cooldown_Store.clear();
-    if (globalThis[Runtime_Symbol] === TycheSource) {
-      delete globalThis[Runtime_Symbol];
+    if (globalThis[Tyche_Runtime_Symbol] === TycheSource) {
+      delete globalThis[Tyche_Runtime_Symbol];
     }
     if (ownsStore) {
       await store?.Close?.();
@@ -1649,7 +1646,6 @@ export function Tyche(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』坐吃山空之我是天才交易员",
-        dsc: "『咕咕牛』股票大盘",
         event: "message",
         priority: 44,
         rule: Tyche_Rule_List
@@ -1705,11 +1701,11 @@ export function Tyche(ctx = {}) {
     store,
     PluginClass: Controller,
     rules: Tyche_Rule_List,
-    version: Version_Label
+    version: Host_Version
   };
 
-  if (!globalThis[Runtime_Symbol]) {
-    globalThis[Runtime_Symbol] = TycheSource;
+  if (!globalThis[Tyche_Runtime_Symbol]) {
+    globalThis[Tyche_Runtime_Symbol] = TycheSource;
   }
 
   return TycheSource;

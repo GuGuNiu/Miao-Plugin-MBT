@@ -101,11 +101,11 @@ const Min_Window_Limit = 1;
 const Max_Window_Limit = 8;
 const Retry_After_Cap_Sec = 30;
 const Pool_Limit = 8;
-const Pool_Ttl = 10 * 60 * 1000;
+const Pool_TTL = 10 * 60 * 1000;
 const Agent_Opts = { keepAlive: true, keepAliveMsecs: 1000, maxSockets: 6, maxTotalSockets: 24, maxFreeSockets: 4, scheduling: "lifo", timeout: 30000 };
-const Profile_Ttl = 6 * 60 * 60 * 1000;
-const Dns_Ttl = 60 * 1000;
-const Ua_Ttl = 5 * 60 * 1000;
+const Profile_TTL = 6 * 60 * 60 * 1000;
+const Dns_TTL = 60 * 1000;
+const Ua_TTL = 5 * 60 * 1000;
 const Profile_Names = ["native", "browser-a", "browser-b", "browser-modern"];
 const Profile_Platform = { native: "windows", "browser-a": "macos", "browser-b": "linux" };
 const Cipher_List = tls.DEFAULT_CIPHERS.split(":");
@@ -631,7 +631,7 @@ export function HermesClient(ctx = {}) {
     const allowFakeIp = net.isIP(key.replace(/^\[|\]$/g, "")) === 0;
     const now = Date.now();
     const cached = dnsCache.get(key);
-    let list = cached && now - cached.at < Dns_Ttl ? cached.list : null;
+    let list = cached && now - cached.at < Dns_TTL ? cached.list : null;
     if (!list) {
       try {
         list = await Await_With_Signal(
@@ -739,7 +739,7 @@ export function HermesClient(ctx = {}) {
       }
       const now = Date.now();
       const host = target.hostname.toLowerCase();
-      const isHttps = target.protocol === "https:";
+      const isHTTPS = target.protocol === "https:";
       const reqPath = target.pathname || "/";
       const matched = [];
       for (const [key, item] of entries.entries()) {
@@ -747,7 +747,7 @@ export function HermesClient(ctx = {}) {
           entries.delete(key);
           continue;
         }
-        if (item.secure && !isHttps) continue;
+        if (item.secure && !isHTTPS) continue;
         const isDomainMatch = item.hostOnly ? host === item.domain : host === item.domain || host.endsWith(`.${item.domain}`);
         if (!isDomainMatch || !reqPath.startsWith(item.path)) continue;
         matched.push(`${item.name}=${item.value}`);
@@ -836,7 +836,7 @@ export function HermesClient(ctx = {}) {
     } catch {}
     if (typeof Hestia?.unregister === "function") {
       try {
-        Hestia.unregister(`HttpAgent:${key}`);
+        Hestia.unregister(`HTTP_Agent:${key}`);
       } catch {}
     }
   };
@@ -845,25 +845,25 @@ export function HermesClient(ctx = {}) {
     const now = Date.now();
     const entries = Array.from(pools.entries()).sort((left, right) => left[1].used - right[1].used);
     for (const [key, pool] of entries) {
-      if (now - pool.used > Pool_Ttl || pools.size > Pool_Limit) Release_Agent(key);
+      if (now - pool.used > Pool_TTL || pools.size > Pool_Limit) Release_Agent(key);
     }
   };
 
-  const Acquire_Agent = (isHttp, profile) => {
-    const key = `${isHttp ? "http" : "https"}|${profile}`;
+  const Acquire_Agent = (isHTTP, profile) => {
+    const key = `${isHTTP ? "http" : "https"}|${profile}`;
     const now = Date.now();
     const hit = pools.get(key);
-    if (hit && now - hit.born < Pool_Ttl) {
+    if (hit && now - hit.born < Pool_TTL) {
       hit.used = now;
       return hit.agent;
     }
     if (hit) Release_Agent(key);
     const recipe = Tls_Profiles[profile] || Tls_Profiles.native;
-    const agent = isHttp ? new http.Agent({ ...Agent_Opts }) : new https.Agent({ ...recipe, ...Agent_Opts });
+    const agent = isHTTP ? new http.Agent({ ...Agent_Opts }) : new https.Agent({ ...recipe, ...Agent_Opts });
     pools.set(key, { agent, born: now, used: now, profile });
-    const agentId = `HttpAgent:${key}`;
+    const agentId = `HTTP_Agent:${key}`;
     if (typeof Hestia?.register === "function") {
-      Hestia.register("HttpAgent", agentId, agent, () => {
+      Hestia.register("HTTP_Agent", agentId, agent, () => {
         try {
           agent.destroy();
         } catch {}
@@ -877,7 +877,7 @@ export function HermesClient(ctx = {}) {
     const key = String(platform || "").trim().toLowerCase() || "shared";
     const now = Date.now();
     const hit = uaCache.get(key);
-    if (hit?.value && now - hit.at < Ua_Ttl) return hit.value;
+    if (hit?.value && now - hit.at < Ua_TTL) return hit.value;
     if (hit?.pending) return hit.pending;
     const slot = hit || { value: null, at: 0, pending: null };
     slot.pending = (async () => {
@@ -914,7 +914,7 @@ export function HermesClient(ctx = {}) {
 
   const Resolve_Route = async (target, opts, isGitcode, budgetSignal = null) => {
     const family = Number(opts.family) > 0 ? Number(opts.family) : 0;
-    const slot = Math.floor(Date.now() / Profile_Ttl);
+    const slot = Math.floor(Date.now() / Profile_TTL);
     const profile = opts.profile && Tls_Profiles[opts.profile] ? opts.profile : Profile_Names[(Host_Hash(target.hostname) + slot) % Profile_Names.length];
     const direct = { useProxy: false, proxy: null, family, profile };
     if (opts.proxy && opts.proxy.host && Number.isFinite(Number(opts.proxy.port))) {
@@ -1545,7 +1545,7 @@ export function HermesClient(ctx = {}) {
     req.end(body);
   };
 
-  const Http_Via_Proxy = (url, opts, proxy, redirects) =>
+  const HTTP_Via_Proxy = (url, opts, proxy, redirects) =>
     new Promise((resolve) => {
       const target = new URL(url);
       const started = performance.now();
@@ -1619,7 +1619,7 @@ export function HermesClient(ctx = {}) {
       Write_Request_Body(req, opts, Host_Key(url));
     });
 
-  const Https_Via_Proxy = (url, opts, proxy, redirects) =>
+  const HTTPS_Via_Proxy = (url, opts, proxy, redirects) =>
     new Promise((resolve) => {
       const target = new URL(url);
       const started = performance.now();
@@ -1730,7 +1730,7 @@ export function HermesClient(ctx = {}) {
       connectReq.end();
     });
 
-  const Via_Socks = (url, opts, proxy, redirects, isHttp) =>
+  const Via_Socks = (url, opts, proxy, redirects, isHTTP) =>
     new Promise(async (resolve) => {
       const started = performance.now();
       const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
@@ -1762,12 +1762,12 @@ export function HermesClient(ctx = {}) {
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       try {
         const target = new URL(url);
-        const port = target.port ? Number(target.port) : isHttp ? 80 : 443;
+        const port = target.port ? Number(target.port) : isHTTP ? 80 : 443;
         const rawSocket = await Socks_Connect(target.hostname, port, proxy, opts.connectTimeout, opts.signal, opts.max_handshake_bytes);
         activeRaw = rawSocket;
         timings.connect = Math.round(performance.now() - started);
         let connSocket = rawSocket;
-        if (!isHttp) {
+        if (!isHTTP) {
           const tlsSocket = tls.connect({ socket: rawSocket, servername: target.hostname, ...(opts.tls || {}) });
           activeTls = tlsSocket;
           Tunnel_Watch(rawSocket, tlsSocket, opts);
@@ -1778,7 +1778,7 @@ export function HermesClient(ctx = {}) {
           tlsSocket.once("error", (err) => finish(From_Error(err, "tls", Is_External_Abort(opts))));
           connSocket = tlsSocket;
         }
-        const lib = isHttp ? http : https;
+        const lib = isHTTP ? http : https;
         const req = lib.request(
           {
             host: target.hostname,
@@ -1821,14 +1821,14 @@ export function HermesClient(ctx = {}) {
 
   const Proxy_Request = (url, opts, proxy, redirects) => {
     const scheme = String(proxy.scheme || "http").toLowerCase();
-    const isHttp = url.startsWith("http:");
-    if (scheme.startsWith("socks")) return Via_Socks(url, opts, proxy, redirects, isHttp);
-    return isHttp ? Http_Via_Proxy(url, opts, proxy, redirects) : Https_Via_Proxy(url, opts, proxy, redirects);
+    const isHTTP = url.startsWith("http:");
+    if (scheme.startsWith("socks")) return Via_Socks(url, opts, proxy, redirects, isHTTP);
+    return isHTTP ? HTTP_Via_Proxy(url, opts, proxy, redirects) : HTTPS_Via_Proxy(url, opts, proxy, redirects);
   };
 
   const Send_Direct = (url, target, opts, redirects, isGitcode) => {
-    const isHttp = target.protocol === "http:";
-    const lib = isHttp ? http : https;
+    const isHTTP = target.protocol === "http:";
+    const lib = isHTTP ? http : https;
     const started = performance.now();
     const timings = { connect: 0, tls: 0, firstByte: 0, total: 0 };
     return new Promise((resolve) => {
@@ -1865,7 +1865,7 @@ export function HermesClient(ctx = {}) {
         {
           protocol: target.protocol,
           hostname: target.hostname,
-          port: target.port || (isHttp ? 80 : 443),
+          port: target.port || (isHTTP ? 80 : 443),
           method: opts.method,
           path: `${target.pathname}${target.search}`,
           headers: opts.headers,
@@ -1902,7 +1902,7 @@ export function HermesClient(ctx = {}) {
           socket.once("connect", () => {
             timings.connect = Math.round(performance.now() - started);
           });
-          if (!isHttp) {
+          if (!isHTTP) {
             socket.once("secureConnect", () => {
               timings.tls = Math.round(performance.now() - started);
             });
@@ -1944,7 +1944,7 @@ export function HermesClient(ctx = {}) {
     if (target.protocol !== "http:" && target.protocol !== "https:") {
       return Build_Fail("E_Http_Protocol_Refused", `仅支持 http 与 https 地址，当前地址以 ${target.protocol} 开头`, "parse", false);
     }
-    const isHttp = target.protocol === "http:";
+    const isHTTP = target.protocol === "http:";
     const isGitcode = url.includes(Gitcode_Host);
     const controller = new AbortController();
     const signals = [controller.signal];
@@ -1976,7 +1976,7 @@ export function HermesClient(ctx = {}) {
         tls: Tls_Profiles[route.profile] || Tls_Profiles.native
       };
       if (route.useProxy) return await Proxy_Request(url, sendOpts, route.proxy, redirects);
-      sendOpts.agent = opts.agent || Acquire_Agent(isHttp, route.profile);
+      sendOpts.agent = opts.agent || Acquire_Agent(isHTTP, route.profile);
       return await Send_Direct(url, target, sendOpts, redirects, isGitcode);
     } catch (err) {
       return From_Error(err, "connect", Boolean(extSignal?.aborted || opts.opSignal?.aborted));
@@ -2266,7 +2266,28 @@ export function HermesClient(ctx = {}) {
     };
   };
 
-  const HermesClientSource = { request, createCookieJar, buildStealthHeaders, getTrafficSnapshot, cleanup };
+  const resolveRoute = async (url, options = {}) => {
+    let target = null;
+    try {
+      target = new URL(String(url || ""));
+    } catch {
+      return { useProxy: false, proxy: null, profile: "", family: 0 };
+    }
+    if (target.protocol !== "http:" && target.protocol !== "https:") return { useProxy: false, proxy: null, profile: "", family: 0 };
+    let route = null;
+    try {
+      route = await Resolve_Route(target, options || {}, false, options?.signal || null);
+    } catch {
+      route = null;
+    }
+    if (!route) return { useProxy: false, proxy: null, profile: "", family: 0 };
+    const proxy = route.useProxy && route.proxy
+      ? { scheme: String(route.proxy.scheme || "http").toLowerCase(), host: String(route.proxy.host || ""), port: Number(route.proxy.port) || 0, auth: route.proxy.auth ?? null }
+      : null;
+    return { useProxy: Boolean(route.useProxy && proxy), proxy, profile: route.profile || "", family: Number(route.family) || 0 };
+  };
+
+  const HermesClientSource = { request, createCookieJar, buildStealthHeaders, getTrafficSnapshot, resolveRoute, cleanup };
   return HermesClientSource;
 }
 

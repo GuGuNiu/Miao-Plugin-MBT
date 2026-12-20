@@ -149,7 +149,7 @@ const Tyche_Intent_Spec = {
   maxTokens: 256,
   temperature: 0,
   timeoutMs: 4500,
-  cacheTtlMs: 60_000
+  cacheTTLMs: 60_000
 };
 
 export { Tyche_Intent_Spec, Valid_Tyche_Intents, Write_Tyche_Intents, Validate_Tyche_Intent };

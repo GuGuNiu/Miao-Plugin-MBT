@@ -1,6 +1,64 @@
 const Max_Diff_Lines = 30;
 const Max_Diff_Hunks = 2;
 const Max_Diff_Line_Chars = 1200;
+const Max_Summary_Files = 30;
+
+export function Parse_Unified_Diff_Summary(diffText = "") {
+  const source = String(diffText ?? "").replace(/\r\n?/g, "\n");
+  const files = [];
+  let current = null;
+  let additions = 0;
+  let deletions = 0;
+  let filesTruncated = false;
+  const flush = () => {
+    if (!current) return;
+    if (files.length >= Max_Summary_Files) {
+      filesTruncated = true;
+      current = null;
+      return;
+    }
+    files.push(current);
+    current = null;
+  };
+  for (const line of source.split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      flush();
+      const matched = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
+      const pathText = matched ? matched[2] : "";
+      current = pathText ? { path: pathText, status: "modified", additions: 0, deletions: 0, patch: "" } : null;
+      continue;
+    }
+    if (!current) continue;
+    if (line.startsWith("new file mode")) {
+      current.status = "added";
+      continue;
+    }
+    if (line.startsWith("deleted file mode")) {
+      current.status = "removed";
+      continue;
+    }
+    if (line.startsWith("rename from")) {
+      current.status = "renamed";
+      continue;
+    }
+    if (line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@") || line.startsWith("\\")) continue;
+    if (line.startsWith("+")) {
+      current.additions += 1;
+      additions += 1;
+    } else if (line.startsWith("-")) {
+      current.deletions += 1;
+      deletions += 1;
+    }
+  }
+  flush();
+  return {
+    files,
+    additions,
+    deletions,
+    changedFiles: files.length,
+    filesTruncated
+  };
+}
 
 export function Parse_Diff_Preview(patchText = "") {
   const source = String(patchText ?? "").replace(/\r\n?/g, "\n");

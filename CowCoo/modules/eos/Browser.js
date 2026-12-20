@@ -177,7 +177,16 @@ export async function Signin_In_Browser(options = {}) {
   const signUrl = Join_Url(origin, Sign_Page_Path);
   const loginUrl = Join_Url(origin, Login_Action_Path);
   const captured = await Morpheus.withPage(
-    async (page) => await Run_Flow(page, { signUrl, loginUrl, origin, username, password, timeoutMs, signal }),
+    async (page) => {
+      const result = await Run_Flow(page, { signUrl, loginUrl, origin, username, password, timeoutMs, signal });
+      let userAgent = "";
+      try {
+        userAgent = String((await page.evaluate(() => navigator.userAgent)) || "").trim();
+      } catch {
+        userAgent = "";
+      }
+      return { ...result, userAgent };
+    },
     Hades,
     { kind: "eos_signin", priority: "P3", signal }
   );

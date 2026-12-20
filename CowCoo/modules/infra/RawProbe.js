@@ -4,7 +4,7 @@ export const Raw_Probe_Bytes = 4 * 1024 ** 2;
 export const Raw_Probe_Timeout_Ms = 60 * 1000;
 export const Raw_Probe_Ua = "Mozilla/5.0";
 export const Raw_Probe_Batch_Size = 4;
-export const Raw_Probe_Cache_Ttl_Ms = 5 * 60 * 1000;
+export const Raw_Probe_Cache_TTL_Ms = 5 * 60 * 1000;
 
 export function RawProbe(ctx = {}) {
   const { Hermes, DFC } = ctx;
@@ -21,14 +21,14 @@ export function RawProbe(ctx = {}) {
       probeUrl = null,
       rand = Math.random,
       batchSize = requestFn ? Infinity : Raw_Probe_Batch_Size,
-      cacheTtlMs = requestFn ? 0 : Raw_Probe_Cache_Ttl_Ms,
+      cacheTTLMs = requestFn ? 0 : Raw_Probe_Cache_TTL_Ms,
       forceRefresh = false,
       allow200 = false,
       minHealthy = requestFn ? 0 : 2
     } = options;
     const Hades = Resolve_Hades(ctx, logger);
 
-    if (!forceRefresh && cacheTtlMs > 0 && Array.isArray(cachedRows) && cachedRows.length > 0 && Date.now() - cachedAt < cacheTtlMs) {
+    if (!forceRefresh && cacheTTLMs > 0 && Array.isArray(cachedRows) && cachedRows.length > 0 && Date.now() - cachedAt < cacheTTLMs) {
       return cachedRows;
     }
 
@@ -95,7 +95,7 @@ export function RawProbe(ctx = {}) {
 
     rows.sort((a, b) => Number(b.rawOk) - Number(a.rawOk) || b.rawBps - a.rawBps || a.priority - b.priority);
 
-    if (cacheTtlMs > 0 && rows.some((r) => r.rawOk)) {
+    if (cacheTTLMs > 0 && rows.some((r) => r.rawOk)) {
       cachedRows = rows;
       cachedAt = Date.now();
     }

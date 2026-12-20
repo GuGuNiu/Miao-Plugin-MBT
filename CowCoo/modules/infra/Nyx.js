@@ -563,7 +563,7 @@ export function Nyx(ctx = {}) {
     }
 
     static async _ProbeProtocol(port, timeout = 700) {
-      const [socks, http] = await Promise.all([this._ProbeSocks5(port, timeout), this._ProbeHttp(port, timeout)])
+      const [socks, http] = await Promise.all([this._ProbeSocks5(port, timeout), this._ProbeHTTP(port, timeout)])
       if (!socks && !http) return null
       const protocols = []
       if (socks) protocols.push("socks5")
@@ -625,7 +625,7 @@ export function Nyx(ctx = {}) {
       })
     }
 
-    static _ProbeHttp(port, timeout = 700) {
+    static _ProbeHTTP(port, timeout = 700) {
       return new Promise((resolve) => {
         const socket = new net.Socket()
         let settled = false

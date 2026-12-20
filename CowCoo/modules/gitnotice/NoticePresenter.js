@@ -8,13 +8,15 @@ import { Resolve_Hades } from "../infra/Hades.js";
 
 const Max_Summary_Chars = 260;
 const Max_Timeline_Commits = 15;
-const Max_Commit_Files = 30;
+const Max_Commit_Files = 20;
 const Max_Diff_Preview_Files = 2;
 const Max_Branch_Label_Chars = 16;
-const Max_Stacked_Branch_Chars = 28;
+const Max_Stacked_Branch_Chars = 255;
 const Max_Timeline_Head_Chars = 28;
 const Max_Pr_Source_Chars = 32;
 const Max_File_Branch_Chars = 18;
+const Max_Path_Dir_Segments = 5;
+const Max_Actor_Stack = 6;
 const Max_Meta_Branch_Pills = 2;
 const Stacked_Branch_Threshold = 26;
 
@@ -363,6 +365,47 @@ function Render_Actor_Html(label, name, avatarImage) {
   return `<div class="actor-info"><img src="${avatarSource}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid #e2e8f0;background:#f8fafc;${pixelStyle}">${Escape_Html(label)}: <span class="actor-name">${Escape_Html(name)}</span></div>`;
 }
 
+function Collect_Card_Authors(groups = [], fallback = {}) {
+  const seen = new Map();
+  const orderedGroups = (Array.isArray(groups) ? groups.filter(Boolean) : []).slice().reverse();
+  for (const group of orderedGroups) {
+    const commits = Array.isArray(group.commits) && group.commits.length > 0
+      ? group.commits
+      : [{ author: group.author, avatarImage: group.avatarImage }];
+    for (let index = commits.length - 1; index >= 0; index -= 1) {
+      const commit = commits[index] || {};
+      const name = String(commit.author || "").trim();
+      if (!name || seen.has(name)) continue;
+      seen.set(name, commit.avatarImage?.base64 || Generate_Pixel_Avatar(name));
+    }
+  }
+  if (seen.size === 0) {
+    const name = String(fallback.author || "").trim();
+    if (name) seen.set(name, fallback.avatarImage?.base64 || Generate_Pixel_Avatar(name));
+  }
+  return [...seen.entries()];
+}
+
+function Render_Actor_Stack(entries = [], options = {}) {
+  const { multiCommit = false } = options;
+  const list = (Array.isArray(entries) ? entries : []).filter((entry) => Array.isArray(entry) && entry[0]);
+  if (list.length === 0) return "";
+  if (multiCommit && list.length === 1) return "";
+  const shown = list.slice(0, Max_Actor_Stack);
+  const rest = list.length - shown.length;
+  const avatars = shown
+    .map(([name, source], index) => {
+      const pixelStyle = String(source || "").startsWith("data:image/svg+xml") ? "image-rendering:pixelated;" : "";
+      return `<img class="actor-stack-avatar" src="${source}" alt="${Escape_Html(name)}" title="${Escape_Html(name)}" style="z-index:${shown.length - index};${pixelStyle}">`;
+    })
+    .join("");
+  const moreHtml = rest > 0 ? `<span class="actor-stack-more">+${rest}</span>` : "";
+  const namesHtml = list.length <= 2
+    ? `<span class="actor-stack-names">${list.map(([name]) => Escape_Html(name)).join(" and ")}</span>`
+    : "";
+  const tailLabel = list.length > 1 ? "参与提交" : "提交";
+  return `<div class="actor-stack-info"><span class="actor-stack-label">由</span><span class="actor-stack">${avatars}${moreHtml}</span>${namesHtml}<span class="actor-stack-label">${tailLabel}</span></div>`;
+}
 function Render_Status_Pill(kind, label, withDot = false) {
   const dotHtml = withDot ? `<i class="status-dot"></i>` : "";
   return `<span class="status-pill status-pill--${Escape_Html(kind)}">${dotHtml}${Escape_Html(label)}</span>`;
@@ -473,12 +516,10 @@ function Resolve_File_Op(status = "") {
 function Shorten_File_Path(pathText = "") {
   const text = String(pathText ?? "");
   const segments = text.split("/").filter(Boolean);
-  if (segments.length <= 2) {
+  if (segments.length <= Max_Path_Dir_Segments + 1) {
     return text;
   }
-  const leaf = segments[segments.length - 1];
-  const parent = segments[segments.length - 2];
-  return parent.length <= 24 ? `…/${parent}/${leaf}` : `…/${leaf}`;
+  return `.../${segments.slice(-(Max_Path_Dir_Segments + 1)).join("/")}`;
 }
 
 function Render_Shelf_Head(title = "", countText = "") {
@@ -627,7 +668,7 @@ function Build_Timeline_Rows(commits = [], groupSha = "") {
   if (list.length === 0) return [];
   const hasMergeNode = list.some((commit) => Array.isArray(commit.parents) && commit.parents.length > 1);
   if (!hasMergeNode) {
-    return list.map((commit) => ({ commit, isPrChild: false }));
+    return list.map((commit) => ({ commit, isPrChild: false })).reverse();
   }
 
   const shaKey = (value) => String(value || "").trim().toLowerCase();
@@ -663,7 +704,7 @@ function Build_Timeline_Rows(commits = [], groupSha = "") {
     const firstParent = Array.isArray(cursor.parents) ? cursor.parents[0] : "";
     cursor = Resolve_Commit(firstParent);
   }
-  const mainline = mainlineDesc.reverse();
+  const mainline = mainlineDesc;
   const assigned = new Set(mainline.map((commit) => shaKey(commit.sha)));
   const rows = [];
 
@@ -687,7 +728,7 @@ function Build_Timeline_Rows(commits = [], groupSha = "") {
       }
     }
     for (const key of queued) assigned.add(key);
-    collected.sort((left, right) => (indexBySha.get(shaKey(left.sha)) ?? 0) - (indexBySha.get(shaKey(right.sha)) ?? 0));
+    collected.sort((left, right) => (indexBySha.get(shaKey(right.sha)) ?? 0) - (indexBySha.get(shaKey(left.sha)) ?? 0));
     for (const childCommit of collected) {
       rows.push({ commit: childCommit, isPrChild: true });
     }
@@ -695,7 +736,7 @@ function Build_Timeline_Rows(commits = [], groupSha = "") {
 
   const unassigned = list.filter((commit) => !assigned.has(shaKey(commit.sha)));
   if (unassigned.length > 0) {
-    return [...unassigned.map((commit) => ({ commit, isPrChild: false })), ...rows];
+    return [...rows, ...unassigned.map((commit) => ({ commit, isPrChild: false })).reverse()];
   }
   return rows;
 }
@@ -716,20 +757,44 @@ function Render_Timeline_Diff(group = {}) {
   return `<span class="timeline-diff">${parts.join("")}</span>`;
 }
 
+function Is_Same_Sha(left = "", right = "") {
+  const a = String(left || "").trim().toLowerCase();
+  const b = String(right || "").trim().toLowerCase();
+  if (!a || !b) {
+    return false;
+  }
+  return a === b || a.startsWith(b) || b.startsWith(a);
+}
+
+function Resolve_Group_Head_Sha(group = {}) {
+  const commits = Array.isArray(group.commits) && group.commits.length > 0
+    ? group.commits
+    : [{ sha: group.sha || group.fullSha }];
+  const wanted = String(group.fullSha || group.sha || "");
+  const matched = commits.find((commit) => Is_Same_Sha(commit?.sha, wanted));
+  return String(matched?.sha || commits[commits.length - 1]?.sha || "");
+}
+
 function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions = false, countApproximate = false) {
   const list = Array.isArray(groups) ? groups.filter(Boolean) : [];
   if (list.length === 0) return "";
   const hasPrimary = list.some((group) => Is_Primary_Branch(group.branch));
   const multiGroup = list.length > 1;
-  const records = list.flatMap((group, groupIndex) => {
+  const displayList = list.slice().reverse();
+  const headShaByGroup = new Map(displayList.map((group, index) => [index, Resolve_Group_Head_Sha(group)]));
+  const records = displayList.flatMap((group, groupIndex) => {
     const commits = Array.isArray(group.commits) && group.commits.length > 0
       ? group.commits
       : [{ sha: group.sha || group.fullSha, title: group.title, content: group.content, author: group.author, committedAt: group.committedAt }];
     const orderedRows = Build_Timeline_Rows(commits, group.fullSha || group.sha);
     return orderedRows.map(({ commit, isPrChild }) => ({ group, groupIndex, commit, isPrChild }));
   });
-  const visible = records.slice(-Max_Timeline_Commits);
+  const visible = records.slice(0, Max_Timeline_Commits);
   const hiddenCount = Math.max(0, Number(totalCommits) - visible.length);
+  const rowHasPrLine = visible.map(({ group, commit }) => {
+    const rawTitle = String(commit.title || group.title || "代码更新提交");
+    return Boolean(Render_Pr_Pill(Parse_Merge_Commit_Meta(rawTitle, commit.content || "")));
+  });
   let previousGroupIndex = -1;
   const rows = visible.map(({ group, groupIndex, commit, isPrChild }, rowIndex) => {
     const startsGroup = groupIndex !== previousGroupIndex;
@@ -751,33 +816,48 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
     const stamp = Number(commit.committedAt) > 0 ? Format_Event_Stamp(commit.committedAt) : null;
     const authorName = String(commit.author || "").trim();
     const authorAvatar = authorName ? commit.avatarImage?.base64 || Generate_Pixel_Avatar(authorName) : "";
+    const roleHtml = mergeMeta.isPrMerge ? `<span class="timeline-author-role">合并人</span>` : "";
     const authorHtml = authorName
-      ? `<span class="timeline-author"><img class="timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") ? " is-pixel" : ""}" src="${authorAvatar}"><span>${Escape_Html(authorName)}</span></span>`
+      ? mergeMeta.isPrMerge
+        ? `<span class="timeline-author">${roleHtml}<img class="timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") ? " is-pixel" : ""}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(authorName)}</span></span>`
+        : `<span class="timeline-author"><span class="timeline-author-lead">由</span><img class="timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") ? " is-pixel" : ""}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(authorName)}</span><span class="timeline-author-tail">提交</span></span>`
       : "";
     const timeHtml = stamp ? `<span>${stamp.date} ${stamp.clock}</span>` : "";
     const body = showDescriptions ? Format_Plain_Body(mergeMeta.body) : "";
     const isLastRow = rowIndex === visible.length - 1;
+    const isHeadRow = Is_Same_Sha(commit.sha, headShaByGroup.get(groupIndex));
     const nodeClasses = [
       "timeline-node",
       child ? "timeline-node--child" : "",
       nested ? "timeline-node--nested" : "",
       branchHtml ? "timeline-node--has-head" : "",
-      mergeMeta.isPrMerge ? "timeline-node--pr" : ""
+      mergeMeta.isPrMerge ? "timeline-node--pr" : "",
+      prBadgeHtml ? "timeline-node--pr-line" : "",
+      rowHasPrLine[rowIndex + 1] === true ? "timeline-node--link-long" : ""
     ].filter(Boolean).join(" ");
-    const entryClass = mergeMeta.isPrMerge ? "timeline-entry timeline-entry--pr" : "timeline-entry";
+    const entryClasses = [
+      "timeline-entry",
+      mergeMeta.isPrMerge ? "timeline-entry--pr" : "",
+      isHeadRow ? "timeline-entry--head" : "timeline-entry--past",
+      prBadgeHtml ? "timeline-entry--pr-line" : ""
+    ].filter(Boolean).join(" ");
+    const prLineHtml = prBadgeHtml ? `<div class="timeline-pr-line">${prBadgeHtml}</div>` : "";
+    const latestHtml = isHeadRow ? `<span class="timeline-latest">最新</span>` : "";
     const spineHtml = isLastRow ? "" : `<i class="timeline-axis-link"></i>`;
     return `<div class="${nodeClasses}">
       ${spineHtml}
       ${branchHtml}
-      <div class="${entryClass}">
-        <div class="timeline-commit-title">${prBadgeHtml}${Render_Badge_Pair(parts.type, parts.scope)}<span>${Escape_Html(parts.message || mergeMeta.displayTitle)}</span></div>
+      <div class="${entryClasses}">
+        ${latestHtml}
+        ${prLineHtml}
+        <div class="timeline-commit-title">${Render_Badge_Pair(parts.type, parts.scope)}<span>${Escape_Html(parts.message || mergeMeta.displayTitle)}</span></div>
         <div class="timeline-commit-meta"><span class="commit-sha">${Escape_Html(String(commit.sha || group.sha || "HEAD").slice(0, 8))}</span>${authorHtml}${timeHtml}</div>
         ${body ? `<div class="timeline-commit-body">${Escape_Html(body)}</div>` : ""}
       </div>
     </div>`;
   }).join("");
   const isTruncated = countApproximate || list.some((group) => Boolean(group.commitsTruncated));
-  return `<div class="commit-timeline">${hiddenCount > 0 ? `<div class="timeline-overflow">${isTruncated ? "更多提交" : `还有 ${hiddenCount} 条提交`}</div>` : ""}${rows}</div>`;
+  return `<div class="commit-timeline">${rows}${hiddenCount > 0 ? `<div class="timeline-overflow">${isTruncated ? "更多提交" : `还有 ${hiddenCount} 条提交`}</div>` : ""}</div>`;
 }
 
 const Label_Palette_List = [
@@ -901,7 +981,7 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
         <div class="card-top-row">
           <div class="card-top-left">
             <span class="event-badge event-badge--${tone}">${theme.badgeLabel}</span>
-            <span class="tag-identifier">RUN #${Escape_Html(data.runId || data.sha?.slice(0, 6) || "0")}</span>
+            <span class="tag-identifier">运行任务编号 #${Escape_Html(data.runId || data.sha?.slice(0, 6) || "0")}</span>
           </div>
           <div class="card-top-right">
             ${Render_Status_Pill(failing ? "fail" : running ? "warn" : "pass", failing ? "失败" : running ? "运行中" : "通过", true)}
@@ -928,7 +1008,6 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
       .join("");
     const overflowCount = Math.max(0, Number(data.overflowCount) || 0);
     const overflowHtml = overflowCount > 0 ? `<div class="bot-digest-overflow">还有 ${overflowCount} 个合并请求</div>` : "";
-    const summaryHtml = summary ? `<div class="summary-box">${Escape_Html(summary)}</div>` : "";
     const authorList = [...new Set(items.map((item) => item?.author).filter(Boolean))];
     const actorHtml = Render_Actor_Trail(authorList.join("、") || "bot", null, "", null, "", false);
     return `
@@ -947,7 +1026,6 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
           <div class="pr-panel">
             <div class="headline-text">${Escape_Html(headline)}</div>
             <div class="commit-list bot-digest-list">${rowHtml}${overflowHtml}</div>
-            ${summaryHtml}
           </div>
         </div>
         ${actorHtml}
@@ -1027,22 +1105,18 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
           `<span class="ref-state-tag">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMITS</span>`
         ].filter(Boolean).join("");
     const timelineCountLabel = `${data.commitCountApproximate === true ? "约 " : ""}${commitCount} 条提交`;
-    const isCountHeadline = /^本次(?:共|约)\s*\d+\s*个提交$/.test(String(headline || "").trim());
-    const headlineHtml = isCountHeadline ? "" : `<div class="headline-text">${Escape_Html(headline)}</div>`;
     return `
       <section class="event-card event-card--push">
         <div class="card-top-row">
           <div class="card-top-left">
             <span class="event-badge event-badge--push">${theme.badgeLabel}</span>
-            <span class="tag-identifier">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMIT${commitCount > 1 ? "S" : ""}</span>
-            ${onlyGroup && data.sha ? `<span class="tag-identifier">SHA: ${Escape_Html(data.sha.slice(0, 8))}</span>` : ""}
+            ${onlyGroup && data.sha ? `<span class="tag-identifier">当前SHA: ${Escape_Html(data.sha.slice(0, 8))}</span>` : ""}
           </div>
           <div class="card-top-right">
             ${Render_Ci_Badge(data.ciBadge)}
-            ${Render_Actor_Html("提交人", data.author || "committer", data.avatarImage)}
+            ${Render_Actor_Stack(Collect_Card_Authors(groups, { author: data.author, avatarImage: data.avatarImage }), { multiCommit: commitCount > 1 })}
           </div>
         </div>
-        ${headlineHtml}
         <div class="shelf-section">
           ${Render_Shelf_Head("提交记录", timelineCountLabel)}
           ${Render_Commit_Timeline(groups, commitCount, data.showDescriptions === true, data.commitCountApproximate === true)}
@@ -1069,11 +1143,11 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
       <div class="card-top-row">
         <div class="card-top-left">
           <span class="event-badge event-badge--push">${theme.badgeLabel}</span>
-          <span class="tag-identifier">SHA: ${Escape_Html(data.sha ? data.sha.slice(0, 8) : "HEAD")}</span>
+          <span class="tag-identifier">当前SHA: ${Escape_Html(data.sha ? data.sha.slice(0, 8) : "HEAD")}</span>
         </div>
         <div class="card-top-right">
           ${Render_Ci_Badge(data.ciBadge)}
-          ${Render_Actor_Html("提交人", data.author || "committer", data.avatarImage)}
+          ${Render_Actor_Stack(Collect_Card_Authors([], { author: data.author || "committer", avatarImage: data.avatarImage }))}
         </div>
       </div>
       <div class="headline-text">${singlePrPill}${Render_Badge_Pair(commitParts.type, commitParts.scope)} ${Escape_Html(commitParts.message || singleMergeMeta.displayTitle)}</div>
@@ -1088,10 +1162,10 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
 
 function Locate_Template_Path(resourcesRoot) {
   const candidates = [
-    path.join(resourcesRoot, "resources/html/tools/git_notice.html"),
-    path.join(resourcesRoot, "CowCoo/resources/html/tools/git_notice.html"),
-    path.resolve(process.cwd(), "CowCoo/resources/html/tools/git_notice.html"),
-    path.resolve(process.cwd(), "resources/html/tools/git_notice.html")
+    path.join(resourcesRoot, "resources/html/push/git_notice.html"),
+    path.join(resourcesRoot, "CowCoo/resources/html/push/git_notice.html"),
+    path.resolve(process.cwd(), "CowCoo/resources/html/push/git_notice.html"),
+    path.resolve(process.cwd(), "resources/html/push/git_notice.html")
   ];
 
   for (const candidate of candidates) {
@@ -1221,7 +1295,7 @@ export async function Render_Event_Card(eventData = {}, options = {}) {
   const card = Build_Card_Template_Data(eventData, { resourcesRoot });
   try {
     let img = await Morpheus.shot("Git-Notice", {
-      tplName: "tools/git_notice.html",
+      tplName: "push/git_notice.html",
       data: card.data,
       width: 760,
       pageBoundingRect: { selector: "body" },
@@ -1318,7 +1392,7 @@ export async function Render_Event_Switch_Panel(options = {}) {
 
   try {
     return await Morpheus.shot("Git-Event-Switch", {
-      tplName: "tools/git_event_switch.html",
+      tplName: "push/git_event_switch.html",
       data: Build_Event_Switch_Data(options),
       width,
       pageBoundingRect: { selector: "body" },
@@ -1460,7 +1534,7 @@ export async function Render_Target_Board_Panel(options = {}) {
     const data = Build_Target_Board_Data(options);
     const width = options.width ?? (data.isCompactLayout ? 920 : 760);
     return await Morpheus.shot("Git-Push-List", {
-      tplName: "tools/git_push_list.html",
+      tplName: "push/git_push_list.html",
       data,
       width,
       pageBoundingRect: { selector: "body" },

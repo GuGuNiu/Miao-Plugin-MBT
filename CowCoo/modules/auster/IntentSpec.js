@@ -10,15 +10,15 @@ const Auster_System_Prompt = [
   "- none：无法判断，或与天气地点无关",
   "qualifier 只填国家或行政区名，不要带「的」「里」「那边」这类口头修饰。",
   "place 填被限定的城市或地点名，保留中文或原有常用写法。",
-  "englishPlace 仅在海外地名、英文缩写或中文地名可能需要英文检索时填写英文标准城市名（如 Incheon、Sydney、New York），否则留空字符串。",
+  "placeEn 仅在海外地名、英文缩写或中文地名可能需要英文检索时填写英文标准城市名（如 Incheon、Sydney、New York），否则留空字符串。",
   "countryCode 填 ISO 两位大写国家代码（如 KR、AU、US、CN），不确定则留空字符串。",
   "adminType：若输入只是省/州/自治区且没有具体城市则填 province，否则填 city。",
   "候选地点只用来判断限定词属于哪个行政区，不要据此改写 place。",
-  "返回格式：{\"intent\":\"...\",\"confidence\":0.0-1.0,\"qualifier\":\"\",\"place\":\"\",\"englishPlace\":\"\",\"countryCode\":\"\",\"adminType\":\"city\"}"
+  "返回格式：{\"intent\":\"...\",\"confidence\":0.0-1.0,\"qualifier\":\"\",\"place\":\"\",\"placeEn\":\"\",\"countryCode\":\"\",\"adminType\":\"city\"}"
 ].join("\n");
 
 const Clean_Geo_Token = (value) => String(value ?? "").trim().replace(/[\s「」『』《》"'“”‘’·・,，、。]+/g, "");
-const Clean_English_Token = (value) => String(value ?? "").trim().replace(/[^A-Za-z0-9\s'-]/g, "").replace(/\s+/g, " ").trim();
+const Clean_En_Token = (value) => String(value ?? "").trim().replace(/[^A-Za-z0-9\s'-]/g, "").replace(/\s+/g, " ").trim();
 
 const Validate_Auster_Intent = (raw = {}, payload = {}) => {
   const intent = String(raw?.intent ?? "").trim();
@@ -30,14 +30,14 @@ const Validate_Auster_Intent = (raw = {}, payload = {}) => {
     return { ok: false, reason: "invalid_confidence" };
   }
   if (intent === "none") {
-    return { ok: true, data: { intent: "none", confidence, qualifier: "", place: "", englishPlace: "", countryCode: "", adminType: "" } };
+    return { ok: true, data: { intent: "none", confidence, qualifier: "", place: "", placeEn: "", countryCode: "", adminType: "" } };
   }
   const place = Clean_Geo_Token(raw.place);
   if (!place || place.length > 64) {
     return { ok: false, reason: "invalid_place" };
   }
   const qualifier = Clean_Geo_Token(raw.qualifier);
-  const englishPlace = Clean_English_Token(raw.englishPlace).slice(0, 64);
+  const placeEn = Clean_En_Token(raw.placeEn).slice(0, 64);
   const rawCode = String(raw.countryCode ?? "").trim().toUpperCase();
   const countryCode = /^[A-Z]{2}$/.test(rawCode) ? rawCode : "";
   const rawAdminType = String(raw.adminType ?? "city").trim().toLowerCase();
@@ -46,11 +46,11 @@ const Validate_Auster_Intent = (raw = {}, payload = {}) => {
   return {
     ok: true,
     data: {
-      intent: qualified || englishPlace || countryCode ? (qualified ? "place_qualify" : intent) : "place_plain",
+      intent: qualified || placeEn || countryCode ? (qualified ? "place_qualify" : intent) : "place_plain",
       confidence,
       qualifier: qualified ? qualifier : "",
       place,
-      englishPlace,
+      placeEn,
       countryCode,
       adminType
     }
@@ -91,7 +91,7 @@ const Auster_Intent_Spec = {
   timeoutMs: 4500,
   timeoutCapMs: 6000,
   maxProviderAttempts: 2,
-  cacheTtlMs: 60_000
+  cacheTTLMs: 60_000
 };
 
 export { Auster_Intent_Spec, Valid_Auster_Intents, Auster_Command_Candidates, Validate_Auster_Intent, Auster_System_Prompt };

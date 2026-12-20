@@ -1,6 +1,16 @@
 import path from "node:path";
 import fs from "node:fs";
 
+const Resolve_Ci_Behavior = (workflowName = "") => {
+  const text = String(workflowName || "").toLowerCase();
+  if (/release|publish|deploy|ship/.test(text)) return "发布";
+  if (/build|compile|bundle|package/.test(text)) return "构建";
+  if (/test|spec|e2e/.test(text)) return "测试";
+  if (/check|verify|lint|scan|audit/.test(text)) return "检查";
+  if (/integrat/.test(text)) return "集成";
+  return "执行";
+};
+
 export const Event_Rule_Table = [
   {
     name: "release-rule",
@@ -22,7 +32,7 @@ export const Event_Rule_Table = [
     Resolve_Theme: () => ({
       badgeColor: "#0077ff",
       badgeShadow: "#0056b8",
-      badgeLabel: "CODE PUSH",
+      badgeLabel: "代码推送",
       cardBorder: "#d1e2f8",
       cardShadow: "#c2d7f3",
       cardBg: "linear-gradient(180deg,#ffffff 0%,#f3f7fd 100%)"
@@ -50,7 +60,7 @@ export const Event_Rule_Table = [
     Resolve_Theme: () => ({
       badgeColor: "#8b5cf6",
       badgeShadow: "#703ee8",
-      badgeLabel: "PULL REQUEST",
+      badgeLabel: "合并请求",
       cardBorder: "#e4d8fb",
       cardShadow: "#d4c2f6",
       cardBg: "linear-gradient(180deg,#ffffff 0%,#f9f6fe 100%)"
@@ -68,11 +78,11 @@ export const Event_Rule_Table = [
       const statusText = String(facts.data?.status || "").toLowerCase();
       const isFailed = statusText === "failing" || statusText === "failed" || statusText === "failure";
       const isRunning = statusText === "running" || statusText === "pending" || statusText === "in_progress" || statusText === "queued";
-      const kindPrefix = facts.eventType === "build" ? "BUILD" : "CI";
+      const behaviorLabel = Resolve_Ci_Behavior(facts.data?.workflowName);
       return {
         badgeColor: isFailed ? "#ef4444" : isRunning ? "#f59e0b" : "#10b981",
         badgeShadow: isFailed ? "#b91c1c" : isRunning ? "#b45309" : "#059669",
-        badgeLabel: isFailed ? `${kindPrefix} FAILED` : isRunning ? `${kindPrefix} RUNNING` : `${kindPrefix} PASSED`,
+        badgeLabel: facts.eventType === "build" ? "构建任务" : `CI ${behaviorLabel}`,
         cardBorder: isFailed ? "#fecaca" : isRunning ? "#fde68a" : "#cbeede",
         cardShadow: isFailed ? "#fca5a5" : isRunning ? "#fcd34d" : "#b3e4cb",
         cardBg: isFailed ? "linear-gradient(180deg,#ffffff 0%,#fff5f5 100%)" : isRunning ? "linear-gradient(180deg,#ffffff 0%,#fffbeb 100%)" : "linear-gradient(180deg,#ffffff 0%,#f3fcf7 100%)"

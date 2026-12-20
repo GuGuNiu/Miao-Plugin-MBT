@@ -39,7 +39,7 @@ export function Settings(ctx = {}) {
   const docReport = async (...args) => {
     const hub = docHubOf();
     if (!hub?.report) return;
-    await hub.report(...args);
+    await hub.report(...args).catch(() => {});
   };
 
   const refreshList = async (logger, errText, syncRepo = false) => {
@@ -150,10 +150,10 @@ export function Settings(ctx = {}) {
         try {
           if (enable) {
             await MiaoPluginMBT.SCD(logger);
-            const MODULES = ["zzz", "waves"];
+            const Game_Module_List = ["zzz", "waves"];
             const context = await Nomos.getContext();
             const repos = Nomos.ModuleRepoAC(MiaoPluginMBT.Paths, MiaoPluginMBT.MBTConfig, context);
-            for (const gameKey of MODULES) {
+            for (const gameKey of Game_Module_List) {
               const gameFolder = MiaoPluginMBT.Paths.SourceDir[gameKey];
               if (!gameFolder) continue;
               for (const repo of repos) {
@@ -161,8 +161,8 @@ export function Settings(ctx = {}) {
               }
             }
           } else {
-            const TARGETS = getCreTargets();
-            await Promise.all(TARGETS.map((dir) => Ananke.purge(dir, logger).catch(() => 0)));
+            const Cre_Target_List = getCreTargets();
+            await Promise.all(Cre_Target_List.map((dir) => Ananke.purge(dir, logger).catch(() => 0)));
             await Ananke.revokeSnapshot(logger).catch(() => false);
           }
         } catch (err) {
@@ -183,6 +183,14 @@ export function Settings(ctx = {}) {
       aliases: ["视频解析总开关"],
       cfgKey: "VideoParse_Ops",
       name: "视频解析总开关",
+      panel: "advanced",
+      parse: Setting_Parse_Bool,
+      sideEffect: null
+    },
+    {
+      key: "解码器",
+      cfgKey: "Argus_Solve_Enabled",
+      name: "解码器总开关",
       panel: "advanced",
       parse: Setting_Parse_Bool,
       sideEffect: null
@@ -269,7 +277,7 @@ export function Settings(ctx = {}) {
       };
 
       const imgBuffer = await Morpheus.shot("Settings", {
-        tplName: "tools/setpanel.html",
+        tplName: "settings/setpanel.html",
         data: ViewProps,
         logger: logger,
         pageBoundingRect: { selector: "body" },
@@ -310,11 +318,12 @@ export function Settings(ctx = {}) {
         videoParseStatus: mapToggle("VideoParse_Ops", DFC.VideoParse_Ops ?? true),
         videoBiliStatus: mapToggle("VideoParse_Bili", DFC.VideoParse_Bili ?? false),
         videoKuaishouStatus: mapToggle("VideoParse_Kuaishou", DFC.VideoParse_Kuaishou ?? true),
-        videoDouyinStatus: mapToggle("VideoParse_Douyin", DFC.VideoParse_Douyin ?? true)
+        videoDouyinStatus: mapToggle("VideoParse_Douyin", DFC.VideoParse_Douyin ?? true),
+        argusSolveStatus: mapToggle("Argus_Solve_Enabled", false)
       };
 
       const imgBuffer = await Morpheus.shot("AdvSettings", {
-        tplName: "tools/setpanel_advanced.html",
+        tplName: "settings/setpanel_advanced.html",
         data: ViewProps,
         logger: logger,
         pageBoundingRect: { selector: "body" },

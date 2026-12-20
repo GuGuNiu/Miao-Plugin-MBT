@@ -283,7 +283,7 @@ export function CerberusAdaptive(ctx = {}) {
     return state.gradient;
   };
 
-  const Note_Http_Response = (statusCode = 200, retryAfterHeader = null) => {
+  const Note_HTTP_Response = (statusCode = 200, retryAfterHeader = null) => {
     const now = Number(nowFn()) || Date.now();
     const delayMs = Parse_Retry_After(retryAfterHeader, now);
     if ((Number(statusCode) === 429 || Number(statusCode) === 503) && delayMs !== null) {
@@ -461,7 +461,7 @@ export function CerberusAdaptive(ctx = {}) {
     Probe_Signals,
     Evaluate_Step,
     Record_Latency,
-    Note_Http_Response,
+    Note_HTTP_Response,
     Subscribe,
     Snapshot
   };

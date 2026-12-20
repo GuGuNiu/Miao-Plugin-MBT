@@ -11,7 +11,7 @@ export const Iris_Max_Send_S = 600;
 export const Iris_Target_Ratio = 0.95;
 export const Iris_Audio_Bps = 96000;
 export const Iris_File_Prefix = "Iris-";
-const Iris_Ua_Ttl_Ms = 5 * 60 * 1000;
+const Iris_Ua_TTL_Ms = 5 * 60 * 1000;
 const Iris_Probe_Timeout_Ms = 20000;
 const Iris_Cut_Timeout_Ms = 120000;
 const Iris_Compress_Timeout_Ms = 600000;
@@ -638,7 +638,7 @@ export function IrisMedia(ctx = {}) {
   const uaSource = typeof ctx.UA_Pool === "function" ? ctx.UA_Pool : null;
 
   const Pick_Ua = async () => {
-    if (mediaUa && Date.now() - mediaUaAt < Iris_Ua_Ttl_Ms) return mediaUa;
+    if (mediaUa && Date.now() - mediaUaAt < Iris_Ua_TTL_Ms) return mediaUa;
     if (!uaSource) return "";
     try {
       const picked = await uaSource("windows");

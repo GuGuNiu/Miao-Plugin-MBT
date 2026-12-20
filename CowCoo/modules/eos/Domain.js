@@ -1,5 +1,5 @@
 import { Detect_Anti_Crawler, Has_Challenge_Marker } from "./Parser.js";
-import { Http_Session } from "./Session.js";
+import { HTTP_Fides } from "./Fides.js";
 import { Join_Url, Normalize_Domain, Space_Page_Path } from "./Site.js";
 
 export const Full_Score = 100;
@@ -57,18 +57,18 @@ export async function Probe_All(options = {}) {
   const worker = async () => {
     while (queue.length) {
       const domain = queue.shift();
-      const session = Http_Session({ Hermes, timeoutMs, signal });
+      const fides = HTTP_Fides({ Hermes, timeoutMs, signal });
       const startedMs = Date.now();
       let result = { domain, ok: false, status: 0, latencyMs: 0, error: "" };
       try {
-        const response = await session.get(Join_Url(domain, Space_Page_Path));
+        const response = await fides.get(Join_Url(domain, Space_Page_Path));
         const latencyMs = Date.now() - startedMs;
         const challenge = Has_Challenge_Marker(response.text);
         const ok = response.ok === true && (response.status < 400 || challenge);
         const anti = response.ok === true && !ok ? Detect_Anti_Crawler(response.status, response.text, response.headers) : { signals: [] };
         result = { domain, ok, status: response.status, latencyMs, error: ok ? "" : String(response.error?.message || (anti.signals.length ? "站点拦截" : "站点不可达")) };
       } finally {
-        session.close();
+        fides.close();
       }
       results.push(result);
     }

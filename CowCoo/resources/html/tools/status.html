@@ -1149,6 +1149,293 @@
       color: var(--text-primary);
     }
 
+    .magpie-unified {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .magpie-unified .engine-v-divider {
+      width: auto;
+      height: 2px;
+      margin: 0;
+      background: linear-gradient(90deg, transparent 0%, #bfdbfe 22%, #60a5fa 50%, #bfdbfe 78%, transparent 100%);
+    }
+
+    .magpie-status-list {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .magpie-status-list .task-time-content {
+      height: 42px;
+      border-radius: 13px;
+      border-width: 1.5px;
+    }
+
+    .magpie-status-list .task-main-info {
+      padding: 0 12px;
+    }
+
+    .magpie-status-list .task-time-label {
+      font-size: 12px;
+    }
+
+    .magpie-status-list .task-cron-compartment {
+      width: 122px;
+      padding-left: 14px;
+      padding-right: 8px;
+    }
+
+    .magpie-status-badge {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #ffffff;
+      padding: 3px 9px;
+      border-radius: 99px;
+      border: 1.5px solid #60a5fa;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(59, 130, 246, 0.08);
+    }
+
+    .magpie-cost-tag {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #ffffff;
+      border: 1.5px solid #bfdbfe;
+      border-radius: 99px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .magpie-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .magpie-metric-tile {
+      background: #ffffff;
+      border: 1.5px solid #dbe4f3;
+      border-radius: 10px;
+      padding: 6px 8px 5px;
+      box-shadow: 0 2px 0 #e6edf8;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .magpie-metric-label {
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 13px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .magpie-metric-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1e40af;
+      line-height: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .magpie-subline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #64748b;
+      white-space: nowrap;
+    }
+
+    .magpie-subline strong {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1e293b;
+      margin-left: 2px;
+    }
+
+    .magpie-bars {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      height: 46px;
+      padding-top: 2px;
+    }
+
+    .magpie-bar-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 3px;
+    }
+
+    .magpie-bar-track {
+      width: 100%;
+      max-width: 22px;
+      height: 32px;
+      display: flex;
+      align-items: flex-end;
+      border-radius: 5px 5px 3px 3px;
+      background: rgba(219, 234, 254, 0.45);
+      overflow: hidden;
+    }
+
+    .magpie-bar-fill {
+      width: 100%;
+      border-radius: 4px 4px 0 0;
+      background: linear-gradient(180deg, #60a5fa 0%, rgba(59, 130, 246, 0.45) 100%);
+    }
+
+    .magpie-bar-fill.is-today {
+      background: linear-gradient(180deg, #2563eb 0%, rgba(37, 99, 235, 0.5) 100%);
+    }
+
+    .magpie-bar-label {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 8.5px;
+      font-weight: 700;
+      color: #94a3b8;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .magpie-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 46px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.65);
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+    }
+
+    .magpie-top-panel {
+      margin-top: 10px;
+      padding: 10px 14px 8px;
+      border-radius: 16px;
+      border: 2px solid #dce6f5;
+      background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+      box-shadow: inset 0 1.5px 0 #ffffff, 0 3.5px 0 #dbe4f3;
+    }
+
+    .magpie-top-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .magpie-top-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--text-primary);
+    }
+
+    .magpie-top-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .magpie-top-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+    }
+
+    .magpie-top-row + .magpie-top-row {
+      border-top: 1px dashed #e2e8f5;
+    }
+
+    .magpie-rank {
+      width: 24px;
+      flex-shrink: 0;
+      text-align: center;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 900;
+      color: #1d4ed8;
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
+      border-radius: 7px;
+      line-height: 15px;
+      padding: 1px 0;
+    }
+
+    .magpie-top-name {
+      flex: 0 0 196px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .magpie-top-track {
+      flex: 1;
+      min-width: 0;
+      height: 7px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
+
+    .magpie-top-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #60a5fa 0%, #3b82f6 65%, #2563eb 100%);
+    }
+
+    .magpie-top-calls {
+      flex: 0 0 56px;
+      text-align: right;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 12.5px;
+      font-weight: 800;
+      line-height: 17px;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .magpie-top-tokens {
+      flex: 0 0 58px;
+      text-align: right;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 16px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
     .net-unified-card {
       position: relative;
       border-radius: 20px;
@@ -1461,13 +1748,7 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 7px;
-    }
-
-    .disk-metric-row {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      gap: 7.25px;
     }
 
     .disk-array-top {
@@ -1480,13 +1761,8 @@
     .disk-array-title {
       font-size: 12.5px;
       font-weight: 900;
+      line-height: 18px;
       color: var(--text-primary);
-    }
-
-    .disk-array-title.is-yz {
-      font-size: 11.5px;
-      font-weight: 800;
-      color: #5b21b6;
     }
 
     .disk-array-nums {
@@ -1496,6 +1772,7 @@
       font-family: 'Rajdhani', sans-serif;
       font-size: 12.5px;
       font-weight: 700;
+      line-height: 18px;
       color: var(--text-secondary);
     }
 
@@ -1513,7 +1790,7 @@
       border: 1.5px solid #93c5fd;
       padding: 2px 8px;
       border-radius: 99px;
-      line-height: 1.1;
+      line-height: 12.5px;
     }
 
     .disk-pct-pill.is-yz {
@@ -1525,6 +1802,7 @@
     .disk-bar-track {
       width: 100%;
       height: 8px;
+      display: flex;
       border-radius: 99px;
       background: #e2e8f0;
       border: 1px solid #cbd5e1;
@@ -1533,12 +1811,59 @@
 
     .disk-bar-fill {
       height: 100%;
-      border-radius: 99px;
+      flex-shrink: 0;
       background: linear-gradient(90deg, #60a5fa 0%, #3b82f6 65%, #2563eb 100%);
     }
 
     .disk-bar-fill.is-yz {
       background: linear-gradient(90deg, #c084fc 0%, #8b5cf6 65%, #7c3aed 100%);
+    }
+
+    .disk-merged-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .disk-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 16px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .disk-legend-item strong {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .disk-legend-item.is-yz strong {
+      color: #5b21b6;
+    }
+
+    .disk-legend-muted {
+      color: var(--text-muted);
+    }
+
+    .disk-legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+      flex-shrink: 0;
+    }
+
+    .disk-legend-dot.is-yz {
+      background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
     }
 
     .storage-fade-divider {
@@ -1555,7 +1880,7 @@
     .repo-table {
       width: 100%;
       display: grid;
-      grid-template-columns: 44px 1fr 68px 82px 72px;
+      grid-template-columns: 44px minmax(0, 1fr) 80px 100px 80px;
     }
 
     .repo-table-header,
@@ -1644,12 +1969,15 @@
       color: var(--text-muted);
       min-width: 0;
       max-width: 100%;
+      text-align: center;
+      line-height: 1;
+    }
+
+    .repo-table-row > .col-sha .col-sha-text {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      display: block;
-      text-align: center;
-      line-height: 16px;
     }
 
     .repo-table-row > .col-size-combo {
@@ -2520,6 +2848,126 @@
       </div>
 
       
+      <div class="section-block magpie-section">
+        <div class="category-title">
+          <div class="category-scene-icon">
+            <svg viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+              <path fill="#1e3a8a" fill-rule="evenodd" d="M1.5 5.5C1.3 5.7 1.2 6.5 1.2 6.9C1.2 6.9 1.2 7 1.2 7.1C1.1 7.4 1.3 8 1.4 8.3C1.4 8.4 1.5 8.5 1.5 8.7C1.5 8.9 1.7 9 1.8 9.3C2.2 9.9 2.2 10 2.3 10.1C2.4 10.2 2.5 10.3 2.6 10.5C2.8 10.8 3 11.1 3.2 11.3C3.3 11.3 3.4 11.6 3.6 11.8C3.8 12 4.1 12.4 4.2 12.5C4.7 13 5.2 13.7 5.4 13.9C6 14.5 6.5 15.1 6.7 15.3C6.7 15.4 6.9 15.5 6.9 15.7C7.3 15.9 7.7 16.5 7.9 16.8C7.9 16.8 8 16.9 8 16.9C8.1 16.9 8.2 17.2 8.2 17.3C8.2 17.3 8.1 17.2 8.1 17.1C7.9 16.9 7.9 16.9 7.6 16.6C7.5 16.5 7.4 16.5 7.4 16.3C7.2 16.2 6.7 15.7 6.3 15.2C6.1 15.1 6 14.9 6 14.9C5.9 14.8 5.7 14.7 5.7 14.6C5.6 14.5 5.4 14.3 5.3 14.2C5.1 14.1 4.9 13.8 4.7 13.5C4.5 13.3 4.2 13.1 4.1 12.9C4.1 12.9 3.8 12.7 3.8 12.5C3.5 12.3 3 11.8 2.8 11.4C1.8 10.5 0.9 9.6 0.7 9.6C0.6 9.7 0.6 9.8 0.5 10C0.5 10.1 0.6 10.2 0.5 10.3C0.5 10.4 0.6 10.5 0.6 10.6C0.5 10.7 0.5 10.9 0.6 11C0.5 11.1 0.6 11.4 0.6 11.5C0.9 12.9 1.3 13.8 2.8 14.9C2.9 15.1 3.3 15.3 3.4 15.4C3.4 15.5 3.6 15.6 3.7 15.7C4.2 16 6.4 17.8 7 18.4C7.4 18.8 7.4 18.8 7.5 18.9C7.6 19 7.7 19 7.7 19.1C7.7 19.2 7.8 19.2 7.9 19.2C7.9 19.3 8.1 19.4 8.1 19.5C8.2 19.6 8.2 19.7 8.3 19.7C8.3 19.7 8.3 19.7 8.2 19.7C8.2 19.6 8.1 19.6 8 19.6C7.9 19.5 7.9 19.4 7.8 19.4C7.7 19.3 7.6 19.2 7.6 19.2C7.6 19.1 7.5 19 7.3 18.9C7.2 18.9 6.9 18.6 6.7 18.4C6.1 17.8 4.5 16.6 3.5 16C3.4 15.8 3 15.6 2.9 15.5C2.6 15.3 1.5 14.6 0.9 14.3C0.7 14.1 0.6 14.1 0.6 14.2C0.5 14.5 0.8 15.9 0.9 16.1C0.9 16.2 1 16.2 0.9 16.3C1.2 16.8 1.9 17.6 2.7 18.3C2.8 18.5 4 19.2 4.7 19.5C6.2 20.5 6.6 20.7 7.4 21.5C8.2 22.2 8.7 22.7 9.3 23.6C9.5 24.1 9.9 24.4 10.3 25.3C10.4 25.5 10.5 25.8 10.5 25.8C10.7 25.8 10.8 25.7 11 25.4C11.6 25 11.9 24.6 12.3 24.3C12.8 24 13 23.8 13 23.7C13.1 23.7 13.1 23.8 13 24C12 24.8 11 26 10.2 26.9C10.1 27.1 9.9 27.5 9.7 27.7C9.5 27.8 9.4 28 9.4 28C9.4 28 9.3 28.3 9.1 28.5C8.6 29.2 7.7 30.8 7.7 30.9C7.7 31 7.8 31 8.3 30.8C9 30.4 9.5 30.2 10.4 30C11.7 29.6 12.5 29.6 11.6 30C10.5 30.2 9.7 30.6 9.2 31.2C8.8 31.7 8.8 31.7 9.3 31.7C10.1 31.8 10.9 31.9 11.6 32.2C12.8 32.7 13.5 33.1 15.5 34.8C16.4 35.5 17.3 36.2 17.8 36.4C17.9 36.5 18.1 36.7 18.2 36.8C19.1 37.3 21.2 38.1 22.3 38.3C22.4 38.3 22.7 38.3 22.8 38.3C22.8 38.5 23 38.5 23 38.5C23.1 38.5 23.2 38.5 23.3 38.5C23.6 38.6 25.9 38.6 26.1 38.5C26.2 38.5 26.3 38.5 26.4 38.5C26.5 38.5 26.6 38.5 26.7 38.3C26.7 38.3 27 38.3 27.1 38.3C28.3 38.1 30.2 37.3 31.4 36.7C31.5 36.7 31.7 36.4 31.8 36.4C32.2 36.2 33.2 35.4 33.4 35.2C34.2 34.5 35.5 33 35.8 32.6C35.8 32.5 36 32.2 36.1 32C36.4 31.8 36.6 31.4 36.6 31.2C36.7 31.1 36.8 30.9 36.9 30.8C37.2 30.4 37.5 29.6 37.7 29.2C37.7 29.1 37.8 28.7 37.9 28.7C38.1 28.5 38.4 27.1 38.5 26.8C39 25.2 39.1 23.7 39 22.4C39 22.2 38.9 21.9 38.9 21.8C38.9 21.7 38.9 21.6 38.9 21.4C38.6 20.5 38.5 19.9 38.2 19C37.9 18.5 37.5 17.5 37.3 17.2C37 16.8 36.8 15.8 36.8 15.2C36.8 13.8 37.7 12.7 39.6 12.2C40.1 12.1 41.3 11.8 42.1 11.7C43.5 11.5 43.5 11.5 43.4 11.3C42.9 10.7 40.9 9.9 39.2 9.7C37.9 9.5 38.1 9.5 37.6 9C37 8.6 36.4 8 36 7.9C36 7.8 35.8 7.8 35.7 7.7C35.1 7.3 34.2 7 33.1 6.9C32.6 6.7 31.6 6.9 31 7C29.6 7.3 28.3 8 27.3 9.2C26.7 9.8 26.2 10.8 25.7 11.7C25.5 12.1 24.8 13.4 24.7 13.7C24.6 13.9 24.5 14.1 24.1 14.7C23.5 15.7 22.1 16.9 20.6 17.8C20.5 18 20.3 18.2 20.1 18.3C19.7 18.5 19.4 18.8 19.1 19C18.9 19.1 18.7 19.3 18.5 19.4C18 19.8 17.2 20.3 17 20.5C16.9 20.5 16.8 20.6 16.7 20.7C16.3 20.8 16.1 20.9 16 20.9C15.5 20.8 14.9 20.5 14.2 20.2C13.7 19.8 12.7 18.9 12.4 18.6C12.3 18.5 12.2 18.4 12.1 18.2C11.9 18 11.2 17.1 11 16.6C10.9 16.5 10.8 16.4 10.7 16.3C10.7 16.2 10.6 16.1 10.6 15.9C10.5 15.9 10.4 15.7 10.4 15.6C10.3 15.5 10.2 15.2 10.1 15C10 14.8 9.8 14.4 9.7 14.2C9.6 14 9.5 13.7 9.4 13.6C9.4 13.4 9.3 13.2 9.2 13C9.2 12.8 9 12.6 9 12.5C8.9 12.3 8.7 12.1 8.7 12C8.7 12 8.5 11.7 8.5 11.7C8.3 11.2 8.2 10.9 7.5 10C6.4 8.3 4.2 6.4 2.7 5.8C2 5.5 1.6 5.4 1.5 5.5ZM28.4 16.7C29.2 16.9 29.7 17.2 29.9 17.7C30.1 18.2 30 18.9 29.6 19.4C29.2 19.9 28.2 20.9 27.6 21.2C26.8 21.7 25.3 22.4 24.2 22.7C23.9 22.8 23.6 22.9 23.5 22.9C22.8 23.2 20.7 23.7 19.6 24C19 24.2 18.4 24.3 18.1 24.4C17.9 24.4 16.1 24.9 15.3 25.1C14.6 25.2 14.7 25.1 15.7 23.6C16.4 22.7 18.5 20.6 19.4 19.9C20.8 18.8 21.4 18.4 23.2 17.6C23.8 17.4 25.6 16.8 25.9 16.8C25.9 16.8 26.3 16.8 26.6 16.7C26.8 16.7 28.2 16.7 28.4 16.7ZM30.4 20.2C30.5 20.3 30.6 20.6 30.6 20.7C31.7 23.1 33.4 24.6 35.6 25.3C36.1 25.5 36.7 25.7 37.2 25.8C37.7 25.8 37.8 25.9 37.8 26.1C37.7 26.2 37.7 26.3 37.7 26.5C37.7 26.6 37.7 26.8 37.6 27C37.4 28.5 36.8 29.9 36.1 31C36.1 31.2 35.9 31.4 35.9 31.6C35.7 31.9 35.2 32.6 34.7 33.3C32.6 35.6 29.7 37.3 26.6 37.8C26.5 37.8 26.3 37.9 26.2 37.9C25.8 37.9 23.7 37.9 23.3 37.9C23.2 37.9 23 37.8 22.9 37.8C21.1 37.6 19.3 36.8 18 35.7C17.7 35.4 17 34.7 16.8 34.5C16.3 33.8 16.1 33 16.3 32.5C16.5 31.8 16.8 31.6 17.9 31.1C19.1 30.5 19.4 30.4 20.2 30C21.4 29.4 23.2 28.4 23.9 27.9C23.9 27.8 24.2 27.7 24.5 27.6C26.3 26.3 28 24.6 28.9 22.9C29.5 22.2 29.7 21.6 29.9 20.7C30.1 20 30.2 19.9 30.4 20.2Z" />
+            </svg>
+          </div>
+          <span class="section-badge-title">Magpie 网关</span>
+          <div class="category-line"></div>
+          <div class="header-meta-pill {{ magpie.linked ? 'days-pill' : '' }}">{{ magpie.headerText }}</div>
+        </div>
+
+        <div class="render-engine-unified magpie-unified">
+          <div class="magpie-status-list">
+            <div class="task-time-content">
+              <div class="task-main-info">
+                <span class="task-time-label">连接时长</span>
+              </div>
+              <div class="task-cron-compartment">
+                <svg class="task-wave-divider" viewBox="0 0 18 50" preserveAspectRatio="none">
+                  <path class="wave-fill" d="M0 0 H9 C16 8, 2 17, 10 25 C18 33, 2 42, 10 50 H0 Z" />
+                  <path class="wave-stroke" d="M9 0 C16 8, 2 17, 10 25 C18 33, 2 42, 10 50" />
+                </svg>
+                <span class="magpie-status-badge">{{ magpie.connectedText }}</span>
+              </div>
+            </div>
+            <div class="task-time-content">
+              <div class="task-main-info">
+                <span class="task-time-label">可用模型</span>
+              </div>
+              <div class="task-cron-compartment">
+                <svg class="task-wave-divider" viewBox="0 0 18 50" preserveAspectRatio="none">
+                  <path class="wave-fill" d="M0 0 H9 C16 8, 2 17, 10 25 C18 33, 2 42, 10 50 H0 Z" />
+                  <path class="wave-stroke" d="M9 0 C16 8, 2 17, 10 25 C18 33, 2 42, 10 50" />
+                </svg>
+                <span class="magpie-status-badge">{{ magpie.linked ? (magpie.modelCount + ' 个') : '--' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="engine-v-divider"></div>
+
+          <div class="engine-pane">
+            <div class="engine-card-head">
+              <div class="engine-card-title-wrap">
+                <div class="engine-card-icon">
+                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="12" cy="12" r="8.5" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+                    <path d="M12 7.5V16.5M9.2 9.8H13.4C14.4 9.8 15.2 10.6 15.2 11.6C15.2 12.6 14.4 13.4 13.4 13.4H10.6C9.6 13.4 8.8 14.2 8.8 15.2" stroke="#1d4ed8" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="engine-card-name">Token 消耗</div>
+                  <div class="engine-card-sub">今日 / 近 7 日</div>
+                </div>
+              </div>
+              <span class="magpie-cost-tag">今日 {{ magpie.today.costText }}</span>
+            </div>
+
+            <div class="magpie-metrics">
+              <div class="magpie-metric-tile">
+                <span class="magpie-metric-label">今日 Tokens</span>
+                <span class="magpie-metric-value">{{ magpie.today.tokensText }}</span>
+              </div>
+              <div class="magpie-metric-tile">
+                <span class="magpie-metric-label">今日调用</span>
+                <span class="magpie-metric-value">{{ magpie.today.callsText }}</span>
+              </div>
+              <div class="magpie-metric-tile">
+                <span class="magpie-metric-label">近 7 日 Tokens</span>
+                <span class="magpie-metric-value">{{ magpie.week.tokensText }}</span>
+              </div>
+            </div>
+
+            <div class="magpie-subline">
+              <span>入 <strong>{{ magpie.today.inputText }}</strong></span>
+              <span>出 <strong>{{ magpie.today.outputText }}</strong></span>
+              <span>缓存读 <strong>{{ magpie.today.cacheReadText }}</strong></span>
+            </div>
+
+            {{ if magpie.hasWeek }}
+            <div class="magpie-bars">
+              {{ each magpie.bars bar }}
+              <div class="magpie-bar-col">
+                <div class="magpie-bar-track">
+                  <div class="magpie-bar-fill {{ bar.isToday ? 'is-today' : '' }}" style="height: {{ bar.heightPct }}%;"></div>
+                </div>
+                <span class="magpie-bar-label">{{ bar.label }}</span>
+              </div>
+              {{ /each }}
+            </div>
+            {{ else }}
+            <div class="magpie-empty">暂无用量记录</div>
+            {{ /if }}
+          </div>
+        </div>
+
+        {{ if magpie.topModels.length }}
+        <div class="magpie-top-panel">
+          <div class="magpie-top-head">
+            <span class="magpie-top-title">模型调用 TOP 3</span>
+            <span class="magpie-top-sub">近 7 日 · 按调用次数</span>
+          </div>
+          <div class="magpie-top-list">
+            {{ each magpie.topModels model }}
+            <div class="magpie-top-row">
+              <span class="magpie-rank">{{ model.rank }}</span>
+              <span class="magpie-top-name">{{ model.name }}</span>
+              <div class="magpie-top-track">
+                <div class="magpie-top-fill" style="width: {{ model.barPct }}%;"></div>
+              </div>
+              <span class="magpie-top-calls">{{ model.callsText }} 次</span>
+              <span class="magpie-top-tokens">{{ model.tokensText }}</span>
+            </div>
+            {{ /each }}
+          </div>
+        </div>
+        {{ /if }}
+      </div>
+
       <div class="section-block" style="margin-bottom: 18px;">
         <div class="category-title">
           <div class="category-scene-icon">
@@ -2555,29 +3003,28 @@
               </svg>
             </div>
             <div class="disk-array-info">
-              <div class="disk-metric-row">
-                <div class="disk-array-top">
-                  <span class="disk-array-title">所在硬盘资源</span>
-                  <span class="disk-array-nums">
-                    <span><strong>{{ diskChartData.usedSizeFormatted }}</strong> / {{ diskChartData.sizeFormatted }}</span>
-                    <span class="disk-pct-pill">{{ diskChartData.usedPercentage }}%</span>
-                  </span>
-                </div>
-                <div class="disk-bar-track">
-                  <div class="disk-bar-fill" style="width: {{ diskChartData.usedPercentage || 0 }}%;"></div>
-                </div>
+              <div class="disk-array-top">
+                <span class="disk-array-title">所在硬盘资源</span>
+                <span class="disk-array-nums">
+                  <span><strong>{{ diskChartData.usedSizeFormatted }}</strong> / {{ diskChartData.sizeFormatted }}</span>
+                  <span class="disk-pct-pill">{{ diskChartData.usedPercentage }}%</span>
+                </span>
               </div>
-              <div class="disk-metric-row">
-                <div class="disk-array-top">
-                  <span class="disk-array-title is-yz">Yunzai 占用硬盘</span>
-                  <span class="disk-array-nums">
-                    <span><strong>{{ robotChartData.sizeFormatted }}</strong> / {{ diskChartData.usedSizeFormatted }}</span>
-                    <span class="disk-pct-pill is-yz">{{ robotChartData.diskPercentage || '0.00' }}%</span>
-                  </span>
-                </div>
-                <div class="disk-bar-track">
-                  <div class="disk-bar-fill is-yz" style="width: {{ robotChartData.diskBarWidth || '0' }}%;"></div>
-                </div>
+              <div class="disk-bar-track">
+                <div class="disk-bar-fill is-yz" style="width: {{ diskChartData.yunzaiWidth || '0' }}%;"></div>
+                <div class="disk-bar-fill" style="width: {{ diskChartData.otherUsedWidth || '0' }}%;"></div>
+              </div>
+              <div class="disk-merged-legend">
+                <span class="disk-legend-item is-yz">
+                  <span class="disk-legend-dot is-yz"></span>
+                  <span>Yunzai 占用 <strong>{{ robotChartData.sizeFormatted }}</strong></span>
+                  <span class="disk-legend-muted">占已用</span>
+                  <span class="disk-pct-pill is-yz">{{ robotChartData.diskPercentage || '0.00' }}%</span>
+                </span>
+                <span class="disk-legend-item">
+                  <span class="disk-legend-dot"></span>
+                  <span>剩余 <strong>{{ diskChartData.freeSizeFormatted }}</strong></span>
+                </span>
               </div>
             </div>
           </div>
@@ -2610,7 +3057,7 @@
                 </span>
                 <span class="col-size-combo">{{ stats.repos['1'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['1'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['1'].sizeFormatted || 'N/A' }}</strong></span>
                 <span class="col-source">{{ stats.repos['1'].nodeName || '未知' }}</span>
-                <span class="col-sha">#{{ (stats.repos['1'].sha || '').slice(0, 8) }}</span>
+                <span class="col-sha"><span class="col-sha-text">#{{ (stats.repos['1'].sha || '').slice(0, 8) }}</span></span>
                 <span class="col-updated">{{ stats.repos['1'].lastUpdated || '--' }}</span>
               </div>
               {{ /if }}
@@ -2631,7 +3078,7 @@
                 </span>
                 <span class="col-size-combo">{{ stats.repos['2'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['2'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['2'].sizeFormatted || 'N/A' }}</strong></span>
                 <span class="col-source">{{ stats.repos['2'].nodeName || '未知' }}</span>
-                <span class="col-sha">#{{ (stats.repos['2'].sha || '').slice(0, 8) }}</span>
+                <span class="col-sha"><span class="col-sha-text">#{{ (stats.repos['2'].sha || '').slice(0, 8) }}</span></span>
                 <span class="col-updated">{{ stats.repos['2'].lastUpdated || '--' }}</span>
               </div>
               {{ /if }}
@@ -2652,7 +3099,7 @@
                 </span>
                 <span class="col-size-combo">{{ stats.repos['3'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['3'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['3'].sizeFormatted || 'N/A' }}</strong></span>
                 <span class="col-source">{{ stats.repos['3'].nodeName || '未知' }}</span>
-                <span class="col-sha">#{{ (stats.repos['3'].sha || '').slice(0, 8) }}</span>
+                <span class="col-sha"><span class="col-sha-text">#{{ (stats.repos['3'].sha || '').slice(0, 8) }}</span></span>
                 <span class="col-updated">{{ stats.repos['3'].lastUpdated || '--' }}</span>
               </div>
               {{ /if }}
@@ -2673,7 +3120,7 @@
                 </span>
                 <span class="col-size-combo">{{ stats.repos['4'].filesSizeFormatted || 'N/A' }} / {{ stats.repos['4'].gitSizeFormatted || 'N/A' }} / <strong>{{ stats.repos['4'].sizeFormatted || 'N/A' }}</strong></span>
                 <span class="col-source">{{ stats.repos['4'].nodeName || '未知' }}</span>
-                <span class="col-sha">#{{ (stats.repos['4'].sha || '').slice(0, 8) }}</span>
+                <span class="col-sha"><span class="col-sha-text">#{{ (stats.repos['4'].sha || '').slice(0, 8) }}</span></span>
                 <span class="col-updated">{{ stats.repos['4'].lastUpdated || '--' }}</span>
               </div>
               {{ /if }}
@@ -2777,7 +3224,7 @@
           <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
           <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#334155" />
         </svg>
-        <span>Github库: Miao-Plugin-MBT & CowCoo 面板图库 © 2026</span>
+        <span>Github库: Miao-Plugin-MBT & 咕咕牛面板图库 © 2026</span>
       </footer>
     </main>
   </div>

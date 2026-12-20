@@ -16,7 +16,6 @@ export function Commands(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』CowStudio",
-        dsc: "CowStudio 运行管理",
         event: "message",
         priority: 41,
         rule: CommandsRules

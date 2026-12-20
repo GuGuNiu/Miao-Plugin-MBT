@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>咕咕牛 - 基金排行</title>
+    <style>
+      @font-face {
+        font-family: "Noto Sans SC";
+        font-style: normal;
+        font-weight: 400;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Orbitron";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2") format("woff2");
+      }
+      @font-face {
+        font-family: "Rajdhani";
+        font-style: normal;
+        font-weight: 700;
+        font-display: swap;
+        src: url("{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2") format("woff2");
+      }
+      :root {
+        --bg-container: #fcfdff;
+        --ink: #1e293b;
+        --sub: #64748b;
+        --muted: #94a3b8;
+        --tone: #7eb3f7;
+        --tone-lip: #cbe0fa;
+        --tone-ink: #1e3a8a;
+        --up: #dc2626;
+        --down: #16a34a;
+        --line: #e2e8f5;
+        --card-border: #dce6f5;
+        --card-lip: #e6edf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      h1,
+      h2,
+      p,
+      span,
+      small {
+        margin: 0;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+      }
+      body {
+        width: max-content;
+        min-width: 1048px;
+        color: var(--ink);
+        font-family: "Noto Sans SC", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .main-wrapper {
+        position: relative;
+        width: var(--panel-width, 1048px);
+        padding: 5px;
+        overflow: hidden;
+        border: 2.5px solid #c5d5ef;
+        border-radius: 32px;
+        background: repeating-linear-gradient(-45deg, #dde5f6 0 8px, #eef2fc 8px 16px);
+        box-shadow:
+          0 8px 0 #dbe4f3,
+          inset 0 1px 0 #ffffff;
+      }
+      .container {
+        position: relative;
+        z-index: 1;
+        overflow: hidden;
+        border: 2px solid #ffffff;
+        border-radius: 26px;
+        background-color: var(--bg-container);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='1' opacity='.38'%3E%3Cpath d='M18 24h10M23 19v10M101 94l5 5M106 94l-5 5'/%3E%3Ccircle cx='112' cy='31' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: 140px 140px;
+        box-shadow: inset 0 0 0 1.5px #e8eef9;
+      }
+      .header {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        min-height: 128px;
+        padding: 22px 30px 30px;
+        overflow: hidden;
+        background: linear-gradient(135deg, #e8f1ff 0%, #f1f6ff 52%, #fafcff 100%);
+      }
+      .header-bg-scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0.75;
+        pointer-events: none;
+      }
+      .header::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 22px;
+        background: linear-gradient(180deg, rgba(252, 253, 255, 0) 0%, #fcfdff 100%);
+        pointer-events: none;
+        z-index: 1;
+      }
+      .header-wave-mist {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 15px;
+        pointer-events: none;
+        z-index: 2;
+        display: block;
+      }
+      .header-main {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .header-info h1 {
+        color: var(--tone-ink);
+        font-size: 27px;
+        font-weight: 900;
+        line-height: 1.2;
+        letter-spacing: 1.5px;
+        text-shadow: 0 2px 0 #ffffff;
+      }
+      .header-subtitle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 7px;
+      }
+      .nameplate {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 9px;
+        border-radius: 6px 10px 10px 2px;
+        background: linear-gradient(90deg, #dbeafe 0 50%, #e6ecff 50% 100%);
+        border: 1.5px solid #c7d9f5;
+        box-shadow: 2px 2px 0 #bfdbfe;
+        font-family: "Orbitron", sans-serif;
+        font-size: 9px;
+        font-weight: 700;
+        color: #1d4ed8;
+        letter-spacing: 0.7px;
+      }
+      .vercap {
+        --version-accent: #3b82f6;
+        --version-deep: #1e40af;
+        --version-soft: #eff6ff;
+        display: inline-flex;
+        align-items: stretch;
+        height: 20px;
+        padding: 0 9px 0 0;
+        overflow: hidden;
+        border: 1.5px solid var(--version-deep);
+        border-radius: 99px;
+        background: var(--version-soft);
+        box-shadow: 2px 2px 0 var(--version-soft);
+        color: var(--version-deep);
+        font-family: "Orbitron", sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        line-height: 17px;
+        white-space: nowrap;
+      }
+      .vercap::before {
+        content: "VER";
+        display: inline-flex;
+        align-items: center;
+        align-self: stretch;
+        margin-right: 7px;
+        padding: 0 6px 0 7px;
+        background: var(--version-accent);
+        color: #ffffff;
+        font-size: 7px;
+        font-weight: 900;
+        letter-spacing: 0.4px;
+        line-height: 1;
+        text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
+      }
+      .sub-chip {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 8px;
+        border-radius: 7px;
+        background: #ffffff;
+        border: 1.5px solid var(--card-border);
+        color: var(--sub);
+        font-size: 10.5px;
+        font-weight: 700;
+        box-shadow: 0 2px 0 #eef3fb;
+        white-space: nowrap;
+      }
+      .header-side {
+        position: relative;
+        z-index: 3;
+        flex: none;
+      }
+      .time-telemetry {
+        display: flex;
+        flex-direction: column;
+        min-width: 190px;
+        border-radius: 15px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.84) 100%);
+        border: 1.5px solid #ffffff;
+        box-shadow:
+          0 3px 0 #cbe0fa,
+          inset 0 2px 0 #ffffff;
+        overflow: hidden;
+      }
+      .telemetry-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 10px 6px 8px;
+        background: rgba(255, 255, 255, 0.42);
+        border-bottom: 1.5px dashed #cfe0f7;
+      }
+      .telemetry-verb {
+        display: inline-flex;
+        align-items: center;
+        height: 21px;
+        padding: 0 10px;
+        border-radius: 9px 4px 9px 4px;
+        background: #e0edff;
+        color: #2563eb;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .telemetry-scope {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--sub);
+      }
+      .telemetry-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #7eb3f7;
+        box-shadow: 0 0 0 3px rgba(126, 179, 247, 0.2);
+      }
+      .telemetry-body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 7px 10px 6px;
+      }
+      .telemetry-date,
+      .telemetry-clock {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+        color: #334155;
+        line-height: 1;
+      }
+      .telemetry-sep {
+        width: 1px;
+        height: 12px;
+        background: #cbd5e1;
+      }
+      .body {
+        padding: 16px 24px 12px;
+      }
+      .shelf-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px 2px;
+      }
+      .shelf-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--tone);
+        box-shadow: 0 0 0 3px rgba(126, 179, 247, 0.18);
+      }
+      .shelf-title {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink);
+        letter-spacing: 0.5px;
+      }
+      .shelf-count {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--sub);
+        padding: 1px 7px;
+        border-radius: 99px;
+        background: #eef4ff;
+        border: 1px solid var(--card-border);
+      }
+      .shelf-rail {
+        flex: 1;
+        height: 2px;
+        background: repeating-linear-gradient(90deg, #e2e8f0 0 6px, transparent 6px 12px);
+      }
+      .shelf-slash {
+        font-family: "Orbitron", sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        line-height: 1;
+      }
+      .shelf-card {
+        border: 1.5px solid var(--card-border);
+        border-radius: 16px;
+        background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+        box-shadow:
+          0 3px 0 var(--card-lip),
+          inset 0 1.5px 0 #ffffff;
+        overflow: hidden;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 9px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      th {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: var(--sub);
+        letter-spacing: 0.5px;
+        background: rgba(239, 246, 255, 0.6);
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .rank-pill {
+        display: inline-flex;
+        align-items: stretch;
+        height: 20px;
+        overflow: hidden;
+        border: 1.5px solid #cfe0f7;
+        border-radius: 7px;
+        background: #ffffff;
+        box-shadow: 0 1.5px 0 #e6edf8;
+      }
+      .rank-pill i {
+        display: inline-flex;
+        align-items: center;
+        padding: 0 5px 0 6px;
+        font-family: "Orbitron", sans-serif;
+        font-size: 7px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        color: #ffffff;
+        background: #9cc2f5;
+        clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+      }
+      .rank-pill b {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px 0 6px;
+        font-family: "Orbitron", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--tone-ink);
+      }
+      .rank-pill.is-top {
+        border-color: #bfd7fb;
+      }
+      .rank-pill.is-top i {
+        background: #7eb3f7;
+      }
+      .fund-name {
+        font-weight: 800;
+        color: var(--ink);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .fund-code {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 1px;
+        margin-top: 2px;
+      }
+      .num {
+        font-family: "Rajdhani", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        color: #334155;
+      }
+      .up {
+        color: var(--up);
+      }
+      .down {
+        color: var(--down);
+      }
+      .flat {
+        color: var(--sub);
+      }
+      .pct-cell {
+        text-align: right;
+      }
+      .empty {
+        padding: 38px 16px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 24px 14px;
+        margin-top: 12px;
+        border-top: 1px solid #e8eef7;
+        font-size: 10.5px;
+        color: var(--muted);
+      }
+      .footer-right {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .footer-right svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+      }
+    </style>
+  </head>
+  <body style="--panel-width:{{width}}px; {{RenderMatrix}}">
+    <main class="main-wrapper">
+      <div class="container">
+        <header class="header">
+          <svg class="header-bg-scene" viewBox="0 0 1048 130" preserveAspectRatio="none" fill="none" aria-hidden="true">
+            <circle cx="812" cy="24" r="58" fill="#dbeafe" opacity="0.58" />
+            <circle cx="922" cy="94" r="44" fill="#e6ecff" opacity="0.62" />
+            <path
+              d="M636 92h64c8.5 0 15.5-6.9 15.5-15.5 0-7.6-5.5-13.9-12.7-15.2-2.2-10.7-11.6-18.8-23-18.8-10.6 0-19.5 6.9-22.6 16.5-1.3-.4-2.8-.7-4.3-.7-7.9 0-14.5 6.4-14.5 14.3V92z"
+              fill="#ffffff"
+              opacity="0.78"
+            />
+            <path d="M516 24l2.4 6 6 2.4-6 2.4-2.4 6-2.4-6-6-2.4 6-2.4z" fill="#93c5fd" opacity="0.7" />
+            <path d="M760 96l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" fill="#bfd7fb" opacity="0.75" />
+          </svg>
+          <div class="header-main">
+            <div class="header-info">
+              <h1>基金排行</h1>
+              <div class="header-subtitle">
+                <span class="nameplate">/FUND RANK/</span><span class="vercap">{{ Version }}</span><span class="sub-chip">{{periodLabel}} · 区间涨幅</span>
+              </div>
+            </div>
+          </div>
+          <div class="header-side">
+            <div class="time-telemetry">
+              <div class="telemetry-top">
+                <span class="telemetry-verb">{{periodLabel}}</span><span class="telemetry-scope"><i class="telemetry-dot"></i><span>前 {{rows.length}} 名</span></span>
+              </div>
+              <div class="telemetry-body"><span class="telemetry-date">RANK</span><span class="telemetry-sep"></span><span class="telemetry-clock">TOP {{rows.length}}</span></div>
+            </div>
+          </div>
+          <svg class="header-wave-mist" viewBox="0 0 1048 15" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 7 C130 0, 260 14, 390 7 C520 0, 650 14, 780 7 C900 1, 980 10, 1048 5 V15 H0 Z" fill="#fcfdff" opacity="0.72" />
+            <path d="M0 10 C165 3, 330 15, 495 10 C660 4, 850 14, 1048 8 V15 H0 Z" fill="#fcfdff" />
+          </svg>
+        </header>
+        <div class="body">
+          <div class="shelf-head">
+            <span class="shelf-dot"></span><span class="shelf-title">区间排行</span><span class="shelf-count">{{periodLabel}}</span><span class="shelf-rail"></span
+            ><span class="shelf-slash">/</span>
+          </div>
+          {{ if empty }}
+          <div class="shelf-card"><div class="empty">排行数据暂时取不到，稍后再试。</div></div>
+          {{ else }}
+          <div class="shelf-card">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 11%">名次</th>
+                  <th style="width: 44%">基金</th>
+                  <th style="width: 20%">单位净值</th>
+                  <th class="pct-cell">区间涨幅</th>
+                </tr>
+              </thead>
+              <tbody>
+                {{ each rows row }}
+                <tr>
+                  <td>
+                    <span class="rank-pill{{ if row.rank <= 3 }} is-top{{ /if }}"><i>NO</i><b>{{row.rank}}</b></span>
+                  </td>
+                  <td>
+                    <div class="fund-name">{{row.name}}</div>
+                    <div class="fund-code">{{row.code}}</div>
+                  </td>
+                  <td class="num">{{row.navText}}</td>
+                  <td class="num pct-cell {{row.yearClass}}">{{row.yearPctText}}</td>
+                </tr>
+                {{ /each }}
+              </tbody>
+            </table>
+          </div>
+          {{ /if }}
+        </div>
+        <div class="footer">
+          <span>{{disclaimer}}</span>
+          <span class="footer-right"
+            ><svg viewBox="0 0 16 16" fill="currentColor">
+              <path
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+              /></svg
+            ><span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span></span
+          >
+        </div>
+      </div>
+    </main>
+    <script>
+      window.addEventListener("load", function () {
+        document.fonts.ready.then(function () {
+          requestAnimationFrame(function () {
+            console.log("CowCoo:Morpheus-Ready");
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

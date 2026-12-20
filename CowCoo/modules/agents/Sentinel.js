@@ -701,7 +701,6 @@ export function Sentinel(ctx = {}) {
         constructor() {
             super({
                 name: '『咕咕牛』哨兵',
-                dsc: '全域诊断监控',
                 event: 'message',
                 priority: 200,
                 rule: [

@@ -1,10 +1,8 @@
-class CommunityTaskError extends Error {
-  constructor(message, code) {
-    super(message);
-    this.name = "CommunityTaskError";
-    this.code = code;
-  }
-}
+const Make_Queue_Error = (message, code) => {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+};
 
 class CommunityTaskQueue {
   constructor(name, mutex, options = {}, Pheme = null) {
@@ -22,7 +20,7 @@ class CommunityTaskQueue {
   }
 
   _Termination_Error() {
-    return new CommunityTaskError("图库任务已停止，这次不再执行", "Queue_Terminated");
+    return Make_Queue_Error("图库任务已停止，这次不再执行", "Queue_Terminated");
   }
 
   async _Acquire_Ticket(id, controller) {
@@ -81,7 +79,7 @@ class CommunityTaskQueue {
 
     if (this._Terminated) throw this._Termination_Error();
     if (this._pendingCount >= this._maxQueueSize) {
-      throw new CommunityTaskError(
+      throw Make_Queue_Error(
         `排队任务有点多（上限 ${this._maxQueueSize} 个），稍后再发一次`,
         "Queue_Full"
       );
@@ -184,7 +182,7 @@ class CommunityTaskQueue {
       return await taskFn(controller.signal, ctx);
     } catch (err) {
       if (controller.signal.aborted && controller.signal.reason === "TTL_Expired") {
-        throw new CommunityTaskError(`任务等待超时（${ttl}ms）`, "TTL_Expired");
+        throw Make_Queue_Error(`任务等待超时（${ttl}ms）`, "TTL_Expired");
       }
       if (this._Terminated || controller.signal.reason === "Queue_Terminated") throw this._Termination_Error();
       throw err;
@@ -228,5 +226,5 @@ class CommunityTaskQueue {
   }
 }
 
-export { CommunityTaskQueue, CommunityTaskError };
+export { CommunityTaskQueue };
 export default CommunityTaskQueue;

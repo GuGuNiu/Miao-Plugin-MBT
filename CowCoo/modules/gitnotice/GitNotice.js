@@ -27,7 +27,7 @@ const Poll_Jitter_Max_Ms = 300;
 const Tag_Merge_Limit = 3;
 const Cold_Start_Jitter_Max_Ms = 120000;
 const Dispatch_Throttle_Ms = 500;
-const Config_Lock_Ttl_Ms = 5000;
+const Config_Lock_TTL_Ms = 5000;
 const Ci_Badge_Provider_List = ["cnb", "gitlab", "gitea"];
 const GitNotice_Lock_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.Lock.v1");
 const GitNotice_Config_Lock_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.ConfigLock.v1");
@@ -242,7 +242,7 @@ export function GitNotice(ctx = {}) {
   const Run_Config_Lock = async (taskFn) => {
     if (!configLock) return taskFn();
     try {
-      return await configLock.run(taskFn, { id: "config", ttl: Config_Lock_Ttl_Ms });
+      return await configLock.run(taskFn, { id: "config", ttl: Config_Lock_TTL_Ms });
     } catch (err) {
       if (err?.name === "MetisError") return undefined;
       throw err;
@@ -1362,7 +1362,6 @@ export function GitNotice(ctx = {}) {
     constructor() {
       super({
         name: "『咕咕牛』仓库推送",
-        dsc: "『咕咕牛』",
         event: "message",
         priority: 42,
         rule: GitNotice_Rule_List

@@ -817,7 +817,6 @@ export async function Build_Detail_View(options = {}) {
     sourceText: Detail_Us_Source_Text,
     klineText: isUs ? Detail_Us_KLine_Text : isHk ? Detail_Hk_KLine_Text : Detail_Cn_KLine_Text,
     disclaimer: String(options.disclaimer || Detail_Disclaimer_Text),
-    version: String(options.version || ""),
     width,
     currentRenderWidth: width,
     range: Build_Range_Props(extended, profile.convention),

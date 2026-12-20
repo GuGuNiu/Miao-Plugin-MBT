@@ -142,8 +142,18 @@ const noticeOf = (session) => {
 };
 
 export function Takeover(ctx = {}) {
-  const { MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, Cerberus = null } = ctx;
+  const { MiaoPluginMBT, DFC, MBTPipeControl, PoseidonSpear, YzPath, Cerberus = null, DocHub = null } = ctx;
   const Hades = Resolve_Hades(ctx);
+
+  const Diagnose_Advice = (opName, err, contextInfo = "") => {
+    try {
+      const diagnosis = DocHub?._diagnose?.(opName, err, contextInfo);
+      const listed = Array.isArray(diagnosis?.suggestionList) ? diagnosis.suggestionList[0] : "";
+      return String(listed || "").trim();
+    } catch {
+      return "";
+    }
+  };
 
   const Config_Value = (key) => MiaoPluginMBT?.MBTConfig?.[key] ?? DFC?.[key];
   const Enabled = () => Config_Value("Takeover_Ops") === true;
@@ -439,6 +449,11 @@ export function Takeover(ctx = {}) {
           return { error: null, stdout: outcome.stdout, stderr: "", raw: { stdout: outcome.stdout, stderr: "" } };
         }
         session.reason = fault.reason || "打不开目标仓库";
+        const relayError = ret.error instanceof Error ? ret.error : new Error(String(ret.error?.message ?? session.reason));
+        const advice = Diagnose_Advice("更新接管", relayError, `插件：${session.plugin || pluginName} | 已尝试节点：${Number(session.tried) || 0}`);
+        const safeError = new Error(sanitize(relayError.message || String(relayError)));
+        safeError.code = relayError.code;
+        Hades?.E?.(`更新接管失败${advice ? `，可尝试 ${advice}` : ""}:`, safeError);
         armInstance(instance, session);
         return ret;
       };

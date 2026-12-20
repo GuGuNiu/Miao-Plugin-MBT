@@ -1,6 +1,6 @@
 import { Aphrodite_Limits } from "./Config.js";
 import { Query_Download_Eligibility } from "./Eligibility.js";
-import { Canonical_Host, Rotate_Domain_Execution, Sync_Browser_Session } from "./Health.js";
+import { Canonical_Host, Rotate_Domain_Execution, Sync_Browser_Fides } from "./Health.js";
 import {
   Build_Article_Page_Url,
   Build_Listing_Url,
@@ -13,6 +13,29 @@ import {
   Resolve_Url
 } from "./Parser.js";
 import { Detect_Waf, Should_Fallback_Browser } from "./Waf.js";
+import { Argus } from "../argus/Argus.js";
+
+const Resolve_Argus = (argus, Hermes, Morpheus, Hades) => (argus && typeof argus.Ensure_Clearance === "function" ? argus : Argus({ Hermes, Morpheus, Hades }));
+
+const Apply_Fides_User_Agent = (fides, userAgent) => {
+  if (!fides || typeof fides !== "object" || !userAgent) return;
+  const descriptor = Object.getOwnPropertyDescriptor(fides, "userAgent");
+  if (descriptor && !descriptor.writable && !descriptor.set) return;
+  fides.userAgent = userAgent;
+};
+
+const Page_Proxy_Option = async (Hermes, url) => {
+  if (typeof Hermes?.resolveRoute !== "function" || !url) return undefined;
+  try {
+    const route = await Hermes.resolveRoute(url);
+    if (route?.useProxy && route.proxy?.host && Number(route.proxy.port) > 0) {
+      return { scheme: String(route.proxy.scheme || "http").toLowerCase(), host: String(route.proxy.host), port: Number(route.proxy.port), auth: route.proxy.auth ?? null };
+    }
+    return { direct: true };
+  } catch {
+    return undefined;
+  }
+};
 
 const Polite_Pause = (minMs, maxMs) => {
   const span = Math.max(0, maxMs - minMs);
@@ -35,7 +58,7 @@ function Resolve_Page_Media(parsed, domain, baseUrl) {
   };
 }
 
-function Merge_Gallery_Pages(pageResults, canonicalUrl, usedDomain, mode, config, session = null) {
+function Merge_Gallery_Pages(pageResults, canonicalUrl, usedDomain, mode, config, fides = null) {
   const first = pageResults[0];
   const allImages = [];
   const imgSeen = new Set();
@@ -84,11 +107,11 @@ function Merge_Gallery_Pages(pageResults, canonicalUrl, usedDomain, mode, config
     images: allImages,
     videos: allVideos,
     archive: first.archive,
-    session
+    fides
   };
 }
 
-async function Fetch_Html_Across_Mirrors({ domains, preferredUrl = "", buildUrl, Hermes, health, pool = null, cookieJar, userAgent = "", referer = "", config }) {
+async function Fetch_Html_Across_Mirrors({ domains, preferredUrl = "", buildUrl, Hermes, health, pool = null, cookieJar, userAgent = "", referer = "", config, argus = null, Morpheus = null, Hades = null, allowClearance = false }) {
   const hit = await Rotate_Domain_Execution({
     domains,
     preferredUrl,
@@ -98,24 +121,45 @@ async function Fetch_Html_Across_Mirrors({ domains, preferredUrl = "", buildUrl,
     defaultReason: "全部镜像线路都未能取得有效响应",
     attempt: async (domain) => {
       const targetUrl = buildUrl(domain);
-      const headers = userAgent ? { "User-Agent": userAgent } : {};
-      const res = await Hermes.request(targetUrl, {
+      const hostFides = argus?.Access_Fides ? argus.Access_Fides(domain) : null;
+      const effectiveUa = userAgent || hostFides?.userAgent || "";
+      const baseHeaders = effectiveUa ? { "User-Agent": effectiveUa } : {};
+      const activeJar = cookieJar || hostFides?.cookieJar || null;
+      const requestOptions = {
         timeout: config.Request_Timeout_Ms,
+        connectTimeout: Math.min(3000, config.Request_Timeout_Ms),
         stealth: "chrome",
         stealthAccept: "document",
         profile: "browser-modern",
-        cookieJar,
         referer: referer || `${domain.replace(/\/+$/, "")}/`,
-        headers,
         retries: 0,
+        skipGate: true,
         maxBodyBytes: config.Max_Html_Bytes
-      });
+      };
+      const Send = async (jar, headers) => await Hermes.request(targetUrl, { ...requestOptions, cookieJar: jar, headers });
+      const headers = argus?.Bind_Request ? argus.Bind_Request(targetUrl, baseHeaders) : baseHeaders;
+      let res = await Send(activeJar, headers);
       if (!res?.success) {
         return { ok: false, reason: res?.error?.message || "目标线路不可达" };
       }
-      const waf = Detect_Waf(res.status, res.body, res.headers);
+      let waf = Detect_Waf(res.status, res.body, res.headers);
       if (waf.blocked) {
-        return { ok: false, rateLimited: res.status === 403 || res.status === 429, reason: waf.reason };
+        argus?.Note_Challenge?.(targetUrl, waf.provider || "waf");
+        if (allowClearance && config.allowBrowserFallback !== false && typeof argus?.Ensure_Clearance === "function" && typeof Morpheus?.withPage === "function") {
+          const solved = await argus.Ensure_Clearance({ url: targetUrl, Hermes, Morpheus, Hades, priority: "P3", kind: "aphrodite" });
+          if (solved.ok) {
+            const retryHeaders = argus.Bind_Request(targetUrl, baseHeaders);
+            const retryJar = solved.fides?.cookieJar || activeJar;
+            res = await Send(retryJar, retryHeaders);
+            if (res?.success) {
+              waf = Detect_Waf(res.status, res.body, res.headers);
+              if (!waf.blocked && res.status < 400) {
+                return { ok: true, html: String(res.body || ""), url: res.finalUrl || targetUrl };
+              }
+            }
+          }
+        }
+        return { ok: false, rateLimited: res?.status === 403 || res?.status === 429, reason: waf.reason };
       }
       if (res.status >= 400) {
         return { ok: false, reason: `目标站点返回状态 ${res.status}` };
@@ -126,7 +170,7 @@ async function Fetch_Html_Across_Mirrors({ domains, preferredUrl = "", buildUrl,
   return hit.ok ? hit : { ok: false, html: "", domain: "", url: "", reason: hit.reason };
 }
 
-async function Hydrate_Archive_Eligibility({ page1, activeDomain, activeDomains, firstUrl, Hermes, health, pool, session, config }) {
+async function Hydrate_Archive_Eligibility({ page1, activeDomain, activeDomains, firstUrl, Hermes, health, pool, fides, config, argus = null, Morpheus = null, Hades = null }) {
   if (!page1?.archive?.pageId || page1.archive.downloadUrl || page1.archive.ouoUrl || typeof Hermes?.request !== "function") {
     return { activeDomain, activeDomains };
   }
@@ -139,11 +183,14 @@ async function Hydrate_Archive_Eligibility({ page1, activeDomain, activeDomains,
       eligibilityEndpoint: page1.archive.eligibilityEndpoint,
       nextUrl: page1.archive.nextUrl,
       pageUrl: firstUrl,
-      cookieJar: session?.cookieJar || null,
-      userAgent: session?.userAgent || "",
+      cookieJar: fides?.cookieJar || null,
+      userAgent: fides?.userAgent || "",
       health,
       pool,
-      config
+      config,
+      argus,
+      Morpheus,
+      Hades
     });
     if (eligibility.resolvedLinks.length > 0) page1.archive.downloadUrl = eligibility.primaryUrl;
     if (eligibility.ouoUrl && !page1.archive.ouoUrl) page1.archive.ouoUrl = eligibility.ouoUrl;
@@ -160,7 +207,7 @@ async function Hydrate_Archive_Eligibility({ page1, activeDomain, activeDomains,
   return { activeDomain, activeDomains };
 }
 
-async function Crawl_Remaining_Pages_Http({
+async function Crawl_Remaining_Pages_HTTP({
   startPage = 2,
   totalPages = 1,
   articleId,
@@ -170,44 +217,88 @@ async function Crawl_Remaining_Pages_Http({
   Hermes,
   health,
   pool,
-  session,
+  fides,
   config,
-  pauseFn
+  pauseFn,
+  argus = null,
+  Morpheus = null,
+  Hades = null
 }) {
   const pages = [];
   let currentDomain = activeDomain;
   let currentDomains = activeDomains;
   let stoppedAtPage = totalPages + 1;
+  if (startPage > totalPages) {
+    return { pages, activeDomain: currentDomain, activeDomains: currentDomains, stoppedAtPage };
+  }
 
-  for (let pageNo = startPage; pageNo <= totalPages; pageNo++) {
-    await pauseFn(config.Http_Page_Delay_Min_Ms, config.Http_Page_Delay_Max_Ms);
-    const pageHit = await Fetch_Html_Across_Mirrors({
+  const Fetch_Page = async (pageNo) =>
+    await Fetch_Html_Across_Mirrors({
       domains: currentDomains,
       preferredUrl: currentDomain,
       buildUrl: (domain) => Build_Article_Page_Url(domain, articleId, pageNo),
       Hermes,
       health,
       pool,
-      cookieJar: session?.cookieJar || null,
-      userAgent: session?.userAgent || "",
+      cookieJar: fides?.cookieJar || null,
+      userAgent: fides?.userAgent || "",
       referer: firstUrl,
-      config
+      config,
+      argus,
+      Morpheus,
+      Hades,
+      allowClearance: true
     });
-    if (!pageHit.ok) {
-      stoppedAtPage = pageNo;
-      break;
-    }
+
+  const Adopt_Domain = async (pageHit) => {
     if (Canonical_Host(pageHit.domain) !== Canonical_Host(currentDomain)) {
       currentDomain = pageHit.domain;
       currentDomains = health.Promote_Domain(pool ? await pool.Get_Domains(Hermes) : currentDomains, currentDomain);
     }
-    pages.push(Resolve_Page_Media(Parse_Gallery_Page(pageHit.html, pageNo, config), pageHit.domain, config.baseUrl));
+  };
+
+  await pauseFn(config.HTTP_Page_Delay_Min_Ms, config.HTTP_Page_Delay_Max_Ms);
+  const probeHit = await Fetch_Page(startPage);
+  if (!probeHit.ok) {
+    stoppedAtPage = startPage;
+    return { pages, activeDomain: currentDomain, activeDomains: currentDomains, stoppedAtPage };
+  }
+  await Adopt_Domain(probeHit);
+  pages.push(Resolve_Page_Media(Parse_Gallery_Page(probeHit.html, startPage, config), probeHit.domain, config.baseUrl));
+
+  const concurrency = Math.max(1, Number(config.HTTP_Page_Concurrency) || 3);
+  for (let waveStart = startPage + 1; waveStart <= totalPages; waveStart += concurrency) {
+    await pauseFn(config.HTTP_Page_Delay_Min_Ms, config.HTTP_Page_Delay_Max_Ms);
+    const waveEnd = Math.min(totalPages, waveStart + concurrency - 1);
+    const wave = [];
+    for (let pageNo = waveStart; pageNo <= waveEnd; pageNo++) {
+      wave.push(
+        Fetch_Page(pageNo).then(
+          (pageHit) => ({ pageNo, ok: pageHit.ok, pageHit }),
+          () => ({ pageNo, ok: false, pageHit: null })
+        )
+      );
+    }
+    const results = await Promise.all(wave);
+    let failedAt = 0;
+    for (const item of results) {
+      if (!item.ok && (!failedAt || item.pageNo < failedAt)) failedAt = item.pageNo;
+    }
+    for (const item of results) {
+      if (!item.ok || (failedAt && item.pageNo >= failedAt)) continue;
+      await Adopt_Domain(item.pageHit);
+      pages.push(Resolve_Page_Media(Parse_Gallery_Page(item.pageHit.html, item.pageNo, config), item.pageHit.domain, config.baseUrl));
+    }
+    if (failedAt) {
+      stoppedAtPage = failedAt;
+      break;
+    }
   }
 
   return { pages, activeDomain: currentDomain, activeDomains: currentDomains, stoppedAtPage };
 }
 
-async function Scrape_Gallery_Http({ articleId, candidateDomains, preferredUrl = "", Hermes, health, pool, session, config, pauseFn }) {
+async function Scrape_Gallery_HTTP({ articleId, candidateDomains, preferredUrl = "", Hermes, health, pool, fides, config, pauseFn, argus = null, Morpheus = null, Hades = null }) {
   const firstHit = await Fetch_Html_Across_Mirrors({
     domains: candidateDomains,
     preferredUrl,
@@ -215,9 +306,12 @@ async function Scrape_Gallery_Http({ articleId, candidateDomains, preferredUrl =
     Hermes,
     health,
     pool,
-    cookieJar: session?.cookieJar || null,
-    userAgent: session?.userAgent || "",
-    config
+    cookieJar: fides?.cookieJar || null,
+    userAgent: fides?.userAgent || "",
+    config,
+    argus,
+    Morpheus,
+    Hades
   });
   if (!firstHit.ok) {
     return { ok: false, reason: firstHit.reason, partial: null };
@@ -236,11 +330,14 @@ async function Scrape_Gallery_Http({ articleId, candidateDomains, preferredUrl =
     Hermes,
     health,
     pool,
-    session,
-    config
+    fides,
+    config,
+    argus,
+    Morpheus,
+    Hades
   }));
 
-  const rest = await Crawl_Remaining_Pages_Http({
+  const rest = await Crawl_Remaining_Pages_HTTP({
     startPage: 2,
     totalPages,
     articleId,
@@ -250,12 +347,15 @@ async function Scrape_Gallery_Http({ articleId, candidateDomains, preferredUrl =
     Hermes,
     health,
     pool,
-    session,
+    fides,
     config,
-    pauseFn
+    pauseFn,
+    argus,
+    Morpheus,
+    Hades
   });
 
-  const merged = Merge_Gallery_Pages([page1, ...rest.pages], firstHit.url, rest.activeDomain, "http", config, session);
+  const merged = Merge_Gallery_Pages([page1, ...rest.pages], firstHit.url, rest.activeDomain, "http", config, fides);
   return { ok: true, result: merged };
 }
 
@@ -283,12 +383,13 @@ async function Navigate_Browser_Page(page, targetUrl, pollMaxMs = 0, pollStepMs 
   return { ok: true, html, url: page.url() || targetUrl };
 }
 
-async function Scrape_Gallery_Page1_Browser({ articleId, candidateDomains, preferredUrl = "", Hermes = null, Morpheus, health, pool = null, session, config, Hades }) {
+async function Scrape_Gallery_Page1_Browser({ articleId, candidateDomains, preferredUrl = "", Hermes = null, Morpheus, health, pool = null, fides, config, Hades, argus = null }) {
   if (typeof Morpheus?.withPage !== "function") {
     return { ok: false, reason: "无可用渲染浏览器上下文" };
   }
   const pollMaxMs = Number(config.Eligibility_Poll_Timeout_Ms) || Aphrodite_Limits.Eligibility_Poll_Timeout_Ms;
   const pollStepMs = Number(config.Eligibility_Poll_Step_Ms) || Aphrodite_Limits.Eligibility_Poll_Step_Ms;
+  const pageProxy = await Page_Proxy_Option(Hermes, preferredUrl || (candidateDomains[0] ? Build_Article_Page_Url(candidateDomains[0], articleId, 1) : ""));
 
   return await Morpheus.withPage(async (page) => {
     page.setDefaultNavigationTimeout(25000);
@@ -303,17 +404,17 @@ async function Scrape_Gallery_Page1_Browser({ articleId, candidateDomains, prefe
     });
     if (!page1Hit.ok) return { ok: false, reason: page1Hit.reason };
 
-    const synced = await Sync_Browser_Session(page, page1Hit.url, session?.cookieJar || null);
-    if (session && synced.userAgent) session.userAgent = synced.userAgent;
+    const synced = await Sync_Browser_Fides(page, page1Hit.url, fides?.cookieJar || null, argus);
+    Apply_Fides_User_Agent(fides, synced.userAgent);
 
     return {
       ok: true,
       domain: page1Hit.domain,
       url: page1Hit.url,
       html: page1Hit.html,
-      sessionSynced: synced.importedCount > 0 || Boolean(synced.userAgent)
+      fidesSynced: synced.importedCount > 0 || Boolean(synced.userAgent)
     };
-  }, Hades, { deadlineMs: 45000 });
+  }, Hades, { deadlineMs: 45000, proxy: pageProxy });
 }
 
 async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId, activeDomains, activeDomain, Hermes = null, Morpheus, health, pool = null, config, Hades, pauseFn }) {
@@ -321,6 +422,7 @@ async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId
     return { pages: [], activeDomain };
   }
   const pollStepMs = Number(config.Eligibility_Poll_Step_Ms) || Aphrodite_Limits.Eligibility_Poll_Step_Ms;
+  const pageProxy = await Page_Proxy_Option(Hermes, activeDomain || "");
 
   return await Morpheus.withPage(async (page) => {
     page.setDefaultNavigationTimeout(25000);
@@ -347,7 +449,7 @@ async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId
     }
 
     return { pages, activeDomain: currentDomain };
-  }, Hades, { deadlineMs: 45000 });
+  }, Hades, { deadlineMs: 45000, proxy: pageProxy });
 }
 
 async function Scrape_Gallery_Browser_Handoff({
@@ -358,10 +460,11 @@ async function Scrape_Gallery_Browser_Handoff({
   Morpheus,
   health,
   pool = null,
-  session,
+  fides,
   config,
   Hades,
-  pauseFn
+  pauseFn,
+  argus = null
 }) {
   const page1Hit = await Scrape_Gallery_Page1_Browser({
     articleId,
@@ -371,9 +474,10 @@ async function Scrape_Gallery_Browser_Handoff({
     Morpheus,
     health,
     pool,
-    session,
+    fides,
     config,
-    Hades
+    Hades,
+    argus
   });
   if (!page1Hit.ok) return { ok: false, reason: page1Hit.reason };
 
@@ -391,15 +495,18 @@ async function Scrape_Gallery_Browser_Handoff({
     Hermes,
     health,
     pool,
-    session,
-    config
+    fides,
+    config,
+    argus,
+    Morpheus,
+    Hades
   }));
 
-  let usedHttpHandoff = false;
+  let usedHTTPHandoff = false;
   let nextPage = 2;
 
   if (totalPages >= 2 && typeof Hermes?.request === "function") {
-    const httpRest = await Crawl_Remaining_Pages_Http({
+    const httpRest = await Crawl_Remaining_Pages_HTTP({
       startPage: 2,
       totalPages,
       articleId,
@@ -409,12 +516,15 @@ async function Scrape_Gallery_Browser_Handoff({
       Hermes,
       health,
       pool,
-      session,
+      fides,
       config,
-      pauseFn
+      pauseFn,
+      argus,
+      Morpheus,
+      Hades
     });
     if (httpRest.pages.length > 0) {
-      usedHttpHandoff = true;
+      usedHTTPHandoff = true;
       pages.push(...httpRest.pages);
       activeDomain = httpRest.activeDomain;
       activeDomains = httpRest.activeDomains;
@@ -443,8 +553,8 @@ async function Scrape_Gallery_Browser_Handoff({
     }
   }
 
-  const finalMode = usedHttpHandoff && nextPage > totalPages ? "browser-handoff" : "browser";
-  return { ok: true, result: Merge_Gallery_Pages(pages, page1Hit.url, activeDomain, finalMode, config, session) };
+  const finalMode = usedHTTPHandoff && nextPage > totalPages ? "browser-handoff" : "browser";
+  return { ok: true, result: Merge_Gallery_Pages(pages, page1Hit.url, activeDomain, finalMode, config, fides) };
 }
 
 export async function Scrape_Gallery({
@@ -454,31 +564,36 @@ export async function Scrape_Gallery({
   pool,
   health,
   config,
-  session = null,
+  fides = null,
   Hades = null,
-  pauseFn = Polite_Pause
+  pauseFn = Polite_Pause,
+  argus = null
 }) {
   const articleId = Extract_Article_Id(urlOrId);
   if (!articleId) {
     return { ok: false, blocked: false, reason: "没有识别出有效的作品编号或链接" };
   }
-  const activeSession =
-    session && typeof session === "object"
-      ? session
-      : { cookieJar: typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null, userAgent: "" };
+  const activeArgus = Resolve_Argus(argus, Hermes, Morpheus, Hades);
+  const activeFides =
+    fides && typeof fides === "object"
+      ? fides
+      : activeArgus.Access_Fides("");
   const domains = await pool.Get_Domains(Hermes);
   const preferredUrl = /^https?:\/\//i.test(String(urlOrId || "")) ? String(urlOrId) : "";
 
-  const httpAttempt = await Scrape_Gallery_Http({
+  const httpAttempt = await Scrape_Gallery_HTTP({
     articleId,
     candidateDomains: domains,
     preferredUrl,
     Hermes,
     health,
     pool,
-    session: activeSession,
+    fides: activeFides,
     config,
-    pauseFn
+    pauseFn,
+    argus: activeArgus,
+    Morpheus,
+    Hades
   });
 
   let finalResult = httpAttempt.ok ? httpAttempt.result : null;
@@ -494,10 +609,11 @@ export async function Scrape_Gallery({
       Morpheus,
       health,
       pool,
-      session: activeSession,
+      fides: activeFides,
       config,
       Hades,
-      pauseFn
+      pauseFn,
+      argus: activeArgus
     });
     if (browserAttempt.ok && (!finalResult || browserAttempt.result.images.length >= finalResult.images.length)) {
       finalResult = browserAttempt.result;
@@ -535,18 +651,20 @@ export async function Search_Gallery({
   pool,
   health,
   config,
-  session = null,
-  Hades = null
+  fides = null,
+  Hades = null,
+  argus = null
 }) {
   const cleanKw = String(keyword || "").trim();
   if (cleanKw.length < (config.Min_Keyword_Len || Aphrodite_Limits.Min_Keyword_Len)) {
     return { ok: false, results: [], reason: "搜索关键词至少需要 2 个字" };
   }
   const pageNo = Math.max(1, Number(page) || 1);
-  const activeSession =
-    session && typeof session === "object"
-      ? session
-      : { cookieJar: typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null, userAgent: "" };
+  const activeArgus = Resolve_Argus(argus, Hermes, Morpheus, Hades);
+  const activeFides =
+    fides && typeof fides === "object"
+      ? fides
+      : activeArgus.Access_Fides("");
   const domains = await pool.Get_Domains(Hermes);
 
   const hit = await Fetch_Html_Across_Mirrors({
@@ -555,9 +673,12 @@ export async function Search_Gallery({
     Hermes,
     health,
     pool,
-    cookieJar: activeSession.cookieJar,
-    userAgent: activeSession.userAgent,
-    config
+    cookieJar: activeFides.cookieJar,
+    userAgent: activeFides.userAgent,
+    config,
+    argus: activeArgus,
+    Morpheus,
+    Hades
   });
 
   if (hit.ok) {
@@ -570,6 +691,7 @@ export async function Search_Gallery({
   if (config.allowBrowserFallback !== false && typeof Morpheus?.withPage === "function") {
     try {
       const latestDomains = await pool.Get_Domains(Hermes);
+      const pageProxy = await Page_Proxy_Option(Hermes, latestDomains[0] ? Build_Search_Url(latestDomains[0], cleanKw, pageNo) : "");
       const browserRes = await Morpheus.withPage(async (browserPage) => {
         browserPage.setDefaultNavigationTimeout(25000);
         const navHit = await Rotate_Domain_Execution({
@@ -580,13 +702,13 @@ export async function Search_Gallery({
           attempt: (domain) => Navigate_Browser_Page(browserPage, Build_Search_Url(domain, cleanKw, pageNo), 0, 300)
         });
         if (!navHit.ok) return null;
-        const synced = await Sync_Browser_Session(browserPage, navHit.url, activeSession.cookieJar);
-        if (synced.userAgent) activeSession.userAgent = synced.userAgent;
+        const synced = await Sync_Browser_Fides(browserPage, navHit.url, activeFides.cookieJar, activeArgus);
+        Apply_Fides_User_Agent(activeFides, synced.userAgent);
         const results = Parse_Search_Results(navHit.html, navHit.domain, config).filter(
           (item) => !Check_Blocked({ title: item.title, categories: item.category ? [item.category] : [] }, config).blocked
         );
         return { ok: true, keyword: cleanKw, page: pageNo, usedDomain: navHit.domain, mode: "browser", results };
-      }, Hades, { deadlineMs: 45000 });
+      }, Hades, { deadlineMs: 45000, proxy: pageProxy });
       if (browserRes?.ok) return browserRes;
     } catch {}
   }
@@ -600,14 +722,16 @@ export async function Search_Random_Gallery({
   pool,
   health,
   config,
-  session = null,
+  fides = null,
   Hades = null,
-  pauseFn = Polite_Pause
+  pauseFn = Polite_Pause,
+  argus = null
 }) {
-  const activeSession =
-    session && typeof session === "object"
-      ? session
-      : { cookieJar: typeof Hermes?.createCookieJar === "function" ? Hermes.createCookieJar() : null, userAgent: "" };
+  const activeArgus = Resolve_Argus(argus, Hermes, Morpheus, Hades);
+  const activeFides =
+    fides && typeof fides === "object"
+      ? fides
+      : activeArgus.Access_Fides("");
   const domains = await pool.Get_Domains(Hermes);
   const listingPaths = Array.isArray(config?.randomListingPaths) ? config.randomListingPaths.filter(Boolean) : [];
   const maxPage = Math.max(1, Number(config?.Random_Listing_Max_Page) || 1);
@@ -637,19 +761,23 @@ export async function Search_Random_Gallery({
         Hermes,
         health,
         pool,
-        cookieJar: activeSession.cookieJar,
-        userAgent: activeSession.userAgent,
-        config
+        cookieJar: activeFides.cookieJar,
+        userAgent: activeFides.userAgent,
+        config,
+        argus: activeArgus,
+        Morpheus,
+        Hades
       });
       if (!hit.ok) break;
       Collect_Candidates(Parse_Search_Results(hit.html, hit.domain, config));
-      await pauseFn(config.Http_Page_Delay_Min_Ms, config.Http_Page_Delay_Max_Ms);
+      await pauseFn(config.HTTP_Page_Delay_Min_Ms, config.HTTP_Page_Delay_Max_Ms);
     }
     if (candidates.length >= maxCandidates) break;
   }
 
   if (!candidates.length && config.allowBrowserFallback !== false && typeof Morpheus?.withPage === "function") {
     try {
+      const pageProxy = await Page_Proxy_Option(Hermes, domains[0] ? Build_Listing_Url(domains[0], listingPaths[0] || "", 1) : "");
       const browserRes = await Morpheus.withPage(async (browserPage) => {
         browserPage.setDefaultNavigationTimeout(25000);
         for (const listingPath of listingPaths) {
@@ -661,13 +789,13 @@ export async function Search_Random_Gallery({
             attempt: (domain) => Navigate_Browser_Page(browserPage, Build_Listing_Url(domain, listingPath, 1), 0, 300)
           });
           if (!navHit.ok) continue;
-          const synced = await Sync_Browser_Session(browserPage, navHit.url, activeSession.cookieJar);
-          if (synced.userAgent) activeSession.userAgent = synced.userAgent;
+          const synced = await Sync_Browser_Fides(browserPage, navHit.url, activeFides.cookieJar, activeArgus);
+          Apply_Fides_User_Agent(activeFides, synced.userAgent);
           Collect_Candidates(Parse_Search_Results(navHit.html, navHit.domain, config));
           if (candidates.length) break;
         }
         return candidates.length ? { ok: true } : null;
-      }, Hades, { deadlineMs: 45000 });
+      }, Hades, { deadlineMs: 45000, proxy: pageProxy });
       if (!browserRes?.ok) return { ok: false, blocked: false, reason: "这次没有找到可以展示的图包" };
     } catch {}
   }
@@ -686,9 +814,10 @@ export async function Search_Random_Gallery({
       pool,
       health,
       config,
-      session: activeSession,
+      fides: activeFides,
       Hades,
-      pauseFn
+      pauseFn,
+      argus: activeArgus
     });
     if (outcome.ok) {
       return { ok: true, blocked: false, result: outcome.result, candidate: { id: picked.id, title: picked.title, category: picked.category } };

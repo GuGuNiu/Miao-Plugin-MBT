@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>咕咕牛 - 网关列表</title>
+  <style>
+    @font-face {
+      font-family: 'Noto Sans SC';
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
+    }
+
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-SemiBold.woff2') format('woff2');
+    }
+
+    :root {
+      --bg-container: #fcfdff;
+      --container-border: #dbe4f3;
+      --card-border: #dce6f5;
+      --text-primary: #1e293b;
+      --text-secondary: #64748b;
+      --text-muted: #94a3b8;
+      --blue: #7eb3f7;
+      --blue-deep: #1e3a8a;
+      --green: #6ee7b7;
+      --green-deep: #059669;
+      --amber: #f3c862;
+      --amber-deep: #92400e;
+      --rose: #fda4af;
+      --rose-deep: #be123c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 640px;
+      margin: 0 auto;
+      padding: 8px 11px 18px;
+      background: transparent !important;
+      color: var(--text-primary);
+      font-family: 'Noto Sans SC', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .main-wrapper {
+      position: relative;
+      padding: 5px;
+      border-radius: 32px;
+      background: repeating-linear-gradient(-45deg, #dde5f6 0px, #dde5f6 8px, #eef2fc 8px, #eef2fc 16px);
+      border: 2.5px solid #c5d5ef;
+      box-shadow: 0 8px 0 #dbe4f3, inset 0 1px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      background: var(--bg-container);
+      border-radius: 26px;
+      border: 2px solid #ffffff;
+      box-shadow: inset 0 0 0 1.5px #e8eef9;
+      overflow: hidden;
+    }
+
+    .header {
+      position: relative;
+      padding: 28px 32px 34px;
+      background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 55%, #fdf4ff 100%);
+      overflow: hidden;
+    }
+
+    .header-bg-scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+
+    .header-wave {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      width: 100%;
+      height: 34px;
+      pointer-events: none;
+    }
+
+    .header-inner {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .header-info {
+      min-width: 0;
+    }
+
+    .header-title-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .header-info h1 {
+      font-size: 27px;
+      font-weight: 900;
+      line-height: 1.1;
+      color: var(--blue-deep);
+      letter-spacing: -0.5px;
+      text-shadow: 0 2px 0 #ffffff;
+    }
+
+    .header-subtitle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    .header-subtitle::after {
+      content: '/';
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+      color: #94a3b8;
+      margin-left: 2px;
+    }
+
+    .function-nameplate {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 6px 10px 10px 2px;
+      background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%);
+      border: 1.5px solid #bfdbfe;
+      box-shadow: 2px 2px 0 #bfdbfe;
+      color: #1d4ed8;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+    }
+
+    .version-capsule {
+      display: inline-flex;
+      align-items: center;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1.5px solid #bbf7d0;
+      box-shadow: 0 2px 0 #dcfce7;
+      color: #16a34a;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .header-telemetry {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .telemetry-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .telemetry-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 4px 9px 2px 8px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.86) 100%);
+      border: 1.5px solid #dbe4f3;
+      box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+      color: #475569;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .telemetry-pill strong {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+
+    .telemetry-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #6ee7b7;
+      box-shadow: 0 0 0 2px #d1fae5;
+      margin-top: -2px;
+    }
+
+    .content {
+      position: relative;
+      padding: 22px 26px 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23cbd5e1' stroke-width='1' opacity='0.38'%3E%3Cpath d='M20 20h8M24 16v8M110 46h6M113 43v6M48 104h6M51 101v6M118 112h8M122 108v8'/%3E%3Ccircle cx='76' cy='28' r='1.4' fill='%23cbd5e1'/%3E%3Ccircle cx='34' cy='76' r='1.4' fill='%23cbd5e1'/%3E%3Ccircle cx='94' cy='88' r='1.4' fill='%23cbd5e1'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 140px 140px;
+    }
+
+    .category-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .category-icon {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%);
+      border: 1.5px solid #dbe4f3;
+      box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+    }
+
+    .category-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .category-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .category-count {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 3px 8px 1px;
+      border-radius: 99px;
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      color: #1d4ed8;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .category-line {
+      flex: 1;
+      height: 2px;
+      margin-left: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      background: repeating-linear-gradient(90deg, #e2e8f0 0, #e2e8f0 6px, transparent 6px, transparent 12px);
+    }
+
+    .category-line::after {
+      content: '/';
+      padding-left: 6px;
+      color: #94a3b8;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .gateway-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 8px;
+    }
+
+    .gateway-card {
+      position: relative;
+      min-height: 116px;
+      padding: 14px 16px 13px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
+      border: 1.5px solid var(--card-border);
+      box-shadow: 0 3px 0 #e6edf8, inset 0 1.5px 0 #ffffff;
+      overflow: hidden;
+    }
+
+    .gateway-card.is-default {
+      background: linear-gradient(180deg, #ffffff 0%, #f1f7ff 100%);
+      border-color: #93c5fd;
+      box-shadow: 0 4px 0 #cbe0fa, inset 0 1.5px 0 #ffffff;
+    }
+
+    .gateway-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .gateway-address {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .scheme-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 21px;
+      padding: 3px 7px 1px;
+      border-radius: 7px;
+      background: #eff6ff;
+      border: 1.5px solid #bfdbfe;
+      color: #1d4ed8;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 8.5px;
+      font-weight: 700;
+      line-height: 1;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+
+    .address-text {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+      word-break: break-all;
+    }
+
+    .port-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 3px 8px 1px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1.5px solid #e2e8f0;
+      color: #334155;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .gateway-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .default-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 23px;
+      padding: 3px 8px 1px 7px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+      border: 1.5px solid #93c5fd;
+      box-shadow: 0 2px 0 #bfdbfe;
+      color: #1d4ed8;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .default-badge::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #3b82f6;
+      margin-top: -1px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 23px;
+      padding: 3px 8px 1px;
+      border-radius: 99px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .status-pill::before {
+      content: '';
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #94a3b8;
+      margin-top: -1px;
+    }
+
+    .status-pill.is-ready {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #047857;
+    }
+
+    .status-pill.is-ready::before {
+      background: #10b981;
+    }
+
+    .status-pill.is-warn {
+      background: #fffbeb;
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+
+    .status-pill.is-warn::before {
+      background: #f59e0b;
+    }
+
+    .status-pill.is-err {
+      background: #fff1f2;
+      border-color: #fda4af;
+      color: #be123c;
+    }
+
+    .status-pill.is-err::before {
+      background: #e11d48;
+    }
+
+    .gateway-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 9px;
+      color: var(--text-secondary);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+
+    .meta-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .key-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 9px;
+      border-top: 1.5px dashed #e2e8f0;
+    }
+
+    .key-label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+
+    .key-label svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    .key-info {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .key-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 3px 8px 1px;
+      border-radius: 7px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .key-pill.is-ready {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #047857;
+    }
+
+    .key-pill.is-warn {
+      background: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .key-pill.is-err {
+      background: #fff1f2;
+      border-color: #fecdd3;
+      color: #be123c;
+    }
+
+    .key-mask {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #475569;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .empty-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 26px 22px 24px;
+      margin-bottom: 12px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      border: 1.5px dashed #cbd5e1;
+      box-shadow: inset 0 1.5px 0 #ffffff;
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef5ff 100%);
+      border: 1.5px solid #dbe4f3;
+      box-shadow: 0 3px 0 #e2e8f0, inset 0 1.5px 0 #ffffff;
+    }
+
+    .empty-icon svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 900;
+      color: #1e293b;
+    }
+
+    .empty-desc {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1.6;
+    }
+
+    .command-example {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      padding: 8px 12px 7px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid #dbe4f0;
+      box-shadow: 0 2px 0 #e2e8f0, inset 0 1px 0 #ffffff;
+      color: #1e3a8a;
+      font-family: 'Consolas', 'Menlo', monospace;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      word-break: break-all;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 18px 0 22px;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .footer svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="main-wrapper">
+    <div class="container">
+      <header class="header">
+        <svg class="header-bg-scene" viewBox="0 0 640 180" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="84" cy="42" r="26" fill="#ffffff" opacity="0.55" />
+          <circle cx="108" cy="38" r="18" fill="#ffffff" opacity="0.5" />
+          <circle cx="66" cy="48" r="16" fill="#ffffff" opacity="0.45" />
+          <circle cx="468" cy="48" r="20" fill="#ffffff" opacity="0.42" />
+          <circle cx="488" cy="42" r="14" fill="#ffffff" opacity="0.38" />
+          <path d="M320 28l3 8 8 3-8 3-3 8-3-8-8-3 8-3 3-8Z" fill="#93c5fd" opacity="0.6" />
+          <path d="M566 82l2.5 6.5 6.5 2.5-6.5 2.5-2.5 6.5-2.5-6.5-6.5-2.5 6.5-2.5 2.5-6.5Z" fill="#c4b5fd" opacity="0.55" />
+          <circle cx="390" cy="84" r="2.2" fill="#93c5fd" opacity="0.65" />
+          <circle cx="248" cy="56" r="1.8" fill="#c4b5fd" opacity="0.65" />
+          <circle cx="596" cy="42" r="1.8" fill="#93c5fd" opacity="0.65" />
+          <path d="M22 122c26-16 48-16 72 0s46 16 70 0 46-16 70 0 46 16 70 0 46-16 70 0 46 16 70 0 46-16 70 0 46 16 70 0" stroke="#ffffff" stroke-width="2" opacity="0.5" />
+        </svg>
+        <div class="header-inner">
+          <div class="header-info">
+            <div class="header-title-row">
+              <h1>网关列表</h1>
+            </div>
+            <div class="header-subtitle">
+              <span class="function-nameplate">/GATEWAY LIST/</span>
+              <span class="version-capsule">{{ Version }}</span>
+            </div>
+          </div>
+          <div class="header-telemetry">
+            <div class="telemetry-row">
+              <span class="telemetry-pill"><span class="telemetry-dot"></span><strong>{{platformLabel}}</strong></span>
+              <span class="telemetry-pill">网关 <strong>{{countText}}</strong></span>
+            </div>
+            <div class="telemetry-row">
+              <span class="telemetry-pill">TIME <strong>{{timeText}}</strong></span>
+            </div>
+          </div>
+        </div>
+        <svg class="header-wave" viewBox="0 0 640 34" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M0 18c70-12 132 10 202 4 70-6 118-16 188-6 70 10 112 14 182 2 30-5 50-4 68-2v18H0V18Z" fill="#ffffff" opacity="0.95" />
+          <path d="M0 24c76-8 140 8 210 2 74-6 120-12 190-3 64 8 118 10 180 0 26-4 44-4 60-2v13H0V24Z" fill="#dbeafe" opacity="0.65" />
+        </svg>
+      </header>
+
+      <main class="content">
+        <div class="category-title">
+          <span class="category-icon">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="4" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.8" />
+              <path d="M7 10h10M7 14h4" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="16.5" cy="14" r="1.5" fill="#6ee7b7" stroke="#1e3a8a" stroke-width="1.2" />
+            </svg>
+          </span>
+          <span class="category-name">已配置网关</span>
+          <span class="category-count">{{countText}} 个</span>
+          <span class="category-line"></span>
+        </div>
+
+        {{if hasGateways}}
+        <div class="gateway-list">
+          {{each gateways item}}
+          <section class="gateway-card {{if item.isDefault}}is-default{{/if}}">
+            <div class="gateway-top">
+              <div class="gateway-address">
+                <span class="scheme-pill">{{item.scheme}}</span>
+                <span class="address-text">{{item.host}}</span>
+                <span class="port-pill">{{item.port}}</span>
+              </div>
+              <div class="gateway-badges">
+                {{if item.isDefault}}<span class="default-badge">当前使用</span>{{/if}}
+                <span class="status-pill {{item.statusClass}}">{{item.statusText}}</span>
+              </div>
+            </div>
+            <div class="gateway-meta">
+              <span class="meta-dot"></span>
+              <span>{{item.metaText}}</span>
+            </div>
+            <div class="key-row">
+              <span class="key-label">
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <circle cx="8" cy="12" r="4" stroke="#64748b" stroke-width="1.8" />
+                  <path d="M12 12h8M17 12v3M20 12v2" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                KEY
+              </span>
+              <div class="key-info">
+                <span class="key-pill {{item.keyClass}}">{{item.keyStatusText}}</span>
+                {{if item.keyMasked}}<span class="key-mask">{{item.keyMasked}}</span>{{/if}}
+              </div>
+            </div>
+          </section>
+          {{/each}}
+        </div>
+        {{else}}
+        <div class="empty-card">
+          <span class="empty-icon">
+            <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="24" cy="24" r="18" fill="#eff6ff" />
+              <rect x="10" y="15" width="28" height="20" rx="6" fill="#ffffff" stroke="#1e3a8a" stroke-width="2.2" />
+              <path d="M16 22h16M16 28h7" stroke="#7eb3f7" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="32" cy="28" r="2.2" fill="#fda4af" stroke="#1e3a8a" stroke-width="1.6" />
+              <path d="M36 12l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4Z" fill="#c4b5fd" opacity="0.8" />
+            </svg>
+          </span>
+          <div class="empty-title">还没有配置网关</div>
+          <div class="empty-desc">发送下面的指令添加一个网关，添加后会自动设为当前使用。</div>
+          <span class="command-example">{{commandExample}}</span>
+        </div>
+        {{/if}}
+      </main>
+
+      <footer class="footer">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#475569" stroke-width="1.6" />
+          <path d="M8.5 9.5c1-2.4 3.2-3.6 5.8-3.2 2.1.3 3.6 1.6 4.2 3.5.5 1.6.2 3.4-.8 4.8-1.1 1.5-2.8 2.4-4.7 2.4-2.1 0-3.9-.8-5-2.3-1-1.4-1.2-3.3-.5-5.2Z" fill="#ffffff" stroke="#334155" stroke-width="1.4" />
+          <circle cx="10.2" cy="10.8" r="1" fill="#334155" />
+          <circle cx="14.2" cy="10.8" r="1" fill="#334155" />
+          <path d="M10.2 14.2c1.2.9 2.8.9 4 0" stroke="#334155" stroke-width="1.4" stroke-linecap="round" />
+        </svg>
+        <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+      </footer>
+    </div>
+  </div>
+  <script>
+    window.addEventListener('load', function () {
+      Promise.resolve(document.fonts && document.fonts.ready).then(function () {
+        requestAnimationFrame(function () {
+          console.log('CowCoo:Morpheus-Ready');
+        });
+      });
+    });
+  </script>
+</body>
+
+</html>

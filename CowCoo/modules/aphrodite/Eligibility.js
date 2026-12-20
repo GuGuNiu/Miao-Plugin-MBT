@@ -2,6 +2,7 @@ import { Aphrodite_Limits, Aphrodite_Site_Config } from "./Config.js";
 import { Rotate_Domain_Execution } from "./Health.js";
 import { Extract_Ouo_Url } from "./Parser.js";
 import { Detect_Waf } from "./Waf.js";
+import { Detect_Challenge } from "../argus/Detect.js";
 import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
 
 const Esc_Host = (host) => String(host).replace(/\./g, "\\.");
@@ -28,7 +29,10 @@ async function Request_Eligibility_On_Domain({
   nextUrl,
   pageUrl,
   cookieJar,
-  userAgent = ""
+  userAgent = "",
+  argus = null,
+  Morpheus = null,
+  Hades = null
 }) {
   const cleanDomain = String(domain || "").replace(/\/+$/, "");
   const fallbackEndpoint = Aphrodite_Site_Config.eligibilityEndpoint;
@@ -38,22 +42,36 @@ async function Request_Eligibility_On_Domain({
   const effectiveNext = String(nextUrl || `${Aphrodite_Site_Config.articleSegment}${pageId}/`).trim();
   const targetUrl = `${cleanDomain}${cleanEndpoint}?page_id=${encodeURIComponent(String(pageId))}&next=${encodeURIComponent(effectiveNext)}`;
   const referer = pageUrl && pageUrl.startsWith(cleanDomain) ? pageUrl : `${cleanDomain}${Aphrodite_Site_Config.articleSegment}${pageId}/`;
-  const headers = {
+  const baseHeaders = {
     "X-Requested-With": "XMLHttpRequest",
     Accept: "application/json, text/plain, */*"
   };
-  if (userAgent) headers["User-Agent"] = userAgent;
+  if (userAgent) baseHeaders["User-Agent"] = userAgent;
+  const Send = async (activeJar, requestHeaders) =>
+    await Hermes.request(targetUrl, {
+      timeout: Aphrodite_Limits.Request_Timeout_Ms,
+      stealth: "chrome",
+      stealthAccept: "api",
+      referer,
+      cookieJar: activeJar,
+      profile: "browser-modern",
+      retries: 0,
+      skipGate: true,
+      headers: requestHeaders
+    });
 
-  const res = await Hermes.request(targetUrl, {
-    timeout: Aphrodite_Limits.Request_Timeout_Ms,
-    stealth: "chrome",
-    stealthAccept: "api",
-    referer,
-    cookieJar,
-    profile: "browser-modern",
-    retries: 0,
-    headers
-  });
+  let res = await Send(cookieJar, argus?.Bind_Request ? argus.Bind_Request(targetUrl, baseHeaders) : baseHeaders);
+  const hostFides = argus?.Access_Fides?.(targetUrl) || null;
+  const isClearanceHost = Boolean(hostFides && Number(hostFides.clearanceExpiresAt) > Date.now());
+  if (isClearanceHost && res?.success && Detect_Challenge(res.status, res.body, res.headers).challenge === true && typeof Morpheus?.withPage === "function" && typeof argus?.Ensure_Clearance === "function") {
+    argus.Note_Challenge?.(targetUrl, "aphrodite_eligibility");
+    const solved = await argus.Ensure_Clearance({ url: targetUrl, Hermes, Morpheus, Hades, priority: "P3", kind: "aphrodite_eligibility" });
+    if (solved.ok) {
+      const retryHeaders = argus.Bind_Request(targetUrl, baseHeaders);
+      const retried = await Send(solved.fides?.cookieJar || cookieJar, retryHeaders);
+      if (retried?.success) res = retried;
+    }
+  }
 
   if (!res?.success) {
     return {
@@ -79,7 +97,7 @@ async function Request_Eligibility_On_Domain({
     payload = typeof res.body === "string" ? JSON.parse(rawBody) : res.body;
   } catch {
     if (rawBody && Detect_Waf(res.status, rawBody, res.headers).blocked) {
-      return { ok: false, rateLimited: true, status: res.status, reason: "资格接口触发站点挑战" };
+      return { ok: false, rateLimited: true, status: res.status, reason: "资格接口触发站点风控" };
     }
     return { ok: false, status: res.status, reason: "下载资格接口未返回有效 JSON" };
   }
@@ -103,7 +121,10 @@ export async function Query_Download_Eligibility({
   userAgent = "",
   health = null,
   pool = null,
-  config = Aphrodite_Site_Config
+  config = Aphrodite_Site_Config,
+  argus = null,
+  Morpheus = null,
+  Hades = null
 }) {
   if (!Hermes || typeof Hermes.request !== "function" || !pageId) {
     return { canDownload: false, resolvedLinks: [], ouoUrl: "", requiresLogin: false, requiresEmail: false, reason: "缺少站点会话或作品标识" };
@@ -131,7 +152,10 @@ export async function Query_Download_Eligibility({
         nextUrl,
         pageUrl,
         cookieJar,
-        userAgent
+        userAgent,
+        argus,
+        Morpheus,
+        Hades
       })
   });
 
@@ -191,7 +215,7 @@ export async function Resolve_Ouo_Shortlink(ouoUrl, { Morpheus, Hades, timeoutMs
         }).catch(() => false);
         await new Promise((resolve) => setTimeout(resolve, clicked ? 1600 : 1200));
       }
-      return { ok: false, url: page.url(), reason: "短链挑战等待超时" };
+      return { ok: false, url: page.url(), reason: "短链跳转等待超时" };
     }, Hades, { deadlineMs: timeoutMs + 5000 });
   } catch (err) {
     return { ok: false, url: "", reason: err?.message || "短链跳转没有完成" };

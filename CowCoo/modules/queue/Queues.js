@@ -78,7 +78,6 @@ export function Fetcher(ctx) {
     constructor() {
       super({
         name: "『咕咕牛』下载器",
-        dsc: "通用 Git 仓库下载器",
         event: "message",
         priority: 101,
         rule: FetchRules

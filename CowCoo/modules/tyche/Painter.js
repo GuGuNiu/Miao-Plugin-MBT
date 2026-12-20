@@ -133,7 +133,6 @@ export class Painter {
       sourceText = "",
       sectorText = "",
       disclaimer = "",
-      version = "",
       indexName = "",
       indexPct = 0,
       indexPrice = 0,
@@ -304,8 +303,7 @@ export class Painter {
       sourceText: sourceText || source || "",
       sectorText,
       sectorNewsList: [],
-      disclaimer,
-      version
+      disclaimer
     };
   }
 }

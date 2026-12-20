@@ -1,7 +1,7 @@
 import { Unseal_Text } from "../infra/Calypso.js";
 
 const Quota_State_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.QuotaLedger.v1");
-const Cache_Ttl_Ms = 5 * 60 * 1000;
+const Cache_TTL_Ms = 5 * 60 * 1000;
 const Cooldown_Ms = 10 * 60 * 1000;
 const Max_Inline_Wait_Ms = 3000;
 
@@ -98,7 +98,7 @@ export function Read_Cached_Payload(cacheKey = "") {
 
 export function Write_Cached_Payload(cacheKey = "", value = null) {
   if (!cacheKey) return;
-  Read_State().cache.set(cacheKey, { value, expireAt: Date.now() + Cache_Ttl_Ms });
+  Read_State().cache.set(cacheKey, { value, expireAt: Date.now() + Cache_TTL_Ms });
 }
 
 export async function Acquire_Request_Slot(targetUrl = "") {

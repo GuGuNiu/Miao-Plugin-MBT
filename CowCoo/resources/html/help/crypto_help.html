@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 数字加密货币指令手册</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype');
+        }
+
+        :root {
+            --bg-canvas: #fffefc;
+            --shell-stripe-a: #f8d8b0;
+            --shell-stripe-b: #fef0dc;
+            --shell-border: #e6a15c;
+            --shell-lip: #f3c892;
+            --text-main: #1e293b;
+            --text-sub: #475569;
+            --text-muted: #94a3b8;
+            --brand-deep: #7c2d12;
+            --brand-blue: #ea580c;
+            --brand-sky: #fb923c;
+            --line-soft: #f5d4b0;
+            --line-tint: #fff7ed;
+            --tone: #ea580c;
+            --tone-soft: #fed7aa;
+            --tone-ink: #7c2d12;
+            --tone-lip: #fdba74;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        h1,
+        h2,
+        p,
+        span,
+        code,
+        small {
+            margin: 0;
+        }
+
+        body {
+            margin: 0 auto;
+            padding: 14px;
+            width: 920px;
+            overflow-x: hidden;
+            color: var(--text-main);
+            font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+            background: transparent !important;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .help-shell {
+            position: relative;
+            padding: 5px;
+            border: 2.5px solid var(--shell-border);
+            border-radius: 32px;
+            background-color: #ffffff;
+            background-image: repeating-linear-gradient(-45deg, var(--shell-stripe-a) 0 8px, var(--shell-stripe-b) 8px 16px);
+            box-shadow:
+                0 10px 24px rgba(234, 88, 12, 0.08),
+                0 8px 0 var(--shell-lip),
+                inset 0 1px 0 #ffffff;
+        }
+
+        .help-page {
+            position: relative;
+            z-index: 1;
+            padding: 24px 26px 20px;
+            border: 2px solid #ffffff;
+            border-radius: 27px;
+            background-color: var(--bg-canvas);
+            background-image:
+                radial-gradient(circle at 10% 3%, rgba(255, 237, 213, 0.45) 0%, transparent 32%),
+                radial-gradient(circle at 90% 4%, rgba(254, 243, 199, 0.35) 0%, transparent 32%),
+                url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23fed7aa' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23fb923c' opacity='0.35'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23fed7aa' stroke-width='1.2' opacity='0.35'/%3E%3Cpath d='M114 98L118 92' stroke='%23fed7aa' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23fcd34d' opacity='0.35'/%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 140px 140px;
+            box-shadow:
+                inset 0 0 0 1.5px var(--line-soft),
+                inset 0 4px 12px rgba(234, 88, 12, 0.05);
+            overflow: hidden;
+        }
+
+        .masthead {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 2px 2px 14px;
+            border-bottom: 1.5px dashed var(--line-soft);
+        }
+
+        .mast-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .mascot {
+            flex: 0 0 auto;
+            width: 44px;
+            height: 44px;
+            filter: drop-shadow(0 3px 0 var(--shell-lip));
+        }
+
+        .brand-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .brand-line {
+            font-size: 27px;
+            font-weight: 900;
+            line-height: 1.12;
+            letter-spacing: 0.5px;
+            color: var(--brand-deep);
+            text-shadow: 0 2px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .badge-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .nameplate {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 22px;
+            padding: 0 10px 0 11px;
+            line-height: 1;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 1.2px;
+            color: #ffffff;
+            background-image: linear-gradient(90deg, #ea580c 0%, #fb923c 100%);
+            border: 1.5px solid #7c2d12;
+            border-radius: 6px 10px 10px 2px;
+            box-shadow: 2px 2px 0 #fed7aa;
+        }
+
+        .nameplate::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
+        }
+
+        .vercap {
+            display: inline-flex;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--brand-deep);
+            border-radius: 99px;
+            background: #ffedd5;
+            box-shadow: 2px 2px 0 #ffedd5;
+            color: var(--brand-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            line-height: 19px;
+            white-space: nowrap;
+        }
+
+        .vercap::before {
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--brand-blue);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+        }
+
+        .rail-line {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 26px;
+            height: 0;
+            margin-left: 3px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .rail-line::after {
+            content: '/';
+            position: absolute;
+            right: -2px;
+            top: -8px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            color: var(--text-muted);
+        }
+
+        .mast-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+
+        .tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--brand-deep);
+            background: #ffffff;
+            border: 1.5px dashed #fed7aa;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #fff7ed;
+        }
+
+        .count-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            background: #ffffff;
+            border: 1.5px solid #fed7aa;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #fff7ed;
+        }
+
+        .banner {
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 180px;
+            margin: 16px 0 14px;
+            padding: 18px 24px;
+            border: 2.5px solid #fb923c;
+            border-radius: 24px;
+            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_stock.png');
+            background-size: 100% auto;
+            background-position: center 76%;
+            box-shadow:
+                0 6px 0 #fed7aa,
+                0 10px 24px rgba(234, 88, 12, 0.12);
+            overflow: hidden;
+        }
+
+        .banner-veil {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background-image: linear-gradient(112deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.72) 38%, rgba(255, 255, 255, 0) 62%);
+        }
+
+        .banner-caption-pill {
+            position: relative;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(124, 45, 18, 0.72);
+            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            padding: 4.5px 14px 4.5px 5px;
+            border-radius: 99px;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            box-shadow: 0 4px 12px rgba(124, 45, 18, 0.28);
+        }
+
+        .banner-caption-tag {
+            font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
+            font-size: 9.5px;
+            font-weight: 900;
+            color: #7c2d12;
+            background: linear-gradient(90deg, #fed7aa, #fb923c);
+            padding: 2px 9px;
+            border-radius: 99px;
+            letter-spacing: 0.5px;
+        }
+
+        .prefix-strip {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 14px;
+            padding: 9px 14px;
+            border: 1.5px dashed var(--line-soft);
+            border-radius: 14px;
+            background: #fffaf3;
+        }
+
+        .prefix-label {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--brand-deep);
+        }
+
+        .prefix-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 10px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+            background: #ffffff;
+            border: 1.5px solid #fed7aa;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #fff7ed;
+        }
+
+        .prefix-note {
+            margin-left: auto;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .deck {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .group {
+            padding: 12px 14px 14px;
+            border: 2px solid #ffe4c4;
+            border-radius: 20px;
+            background: linear-gradient(180deg, #ffffff 0%, #fffaf3 100%);
+            box-shadow: 0 4px 0 #fde3c4, inset 0 2px 0 #ffffff;
+        }
+
+        .group-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .group-title {
+            font-size: 14px;
+            font-weight: 900;
+            color: var(--brand-deep);
+        }
+
+        .group-rail {
+            flex: 1 1 auto;
+            height: 0;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .group-tag {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 8.5px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: var(--text-muted);
+        }
+
+        .cmd-card {
+            padding: 10px 12px;
+            border: 1.5px solid var(--line-soft);
+            border-radius: 14px;
+            background: #ffffff;
+        }
+
+        .command-primary {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .command-caption {
+            display: inline-flex;
+            align-items: baseline;
+            gap: 5px;
+            padding: 2px 8px;
+            background: #fff7ed;
+            border: 1.5px solid #fed7aa;
+            border-radius: 8px;
+        }
+
+        .command-caption strong {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+        }
+
+        .command-caption small {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 800;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        code {
+            font-family: 'Orbitron', 'Noto Sans SC', monospace;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+        }
+
+        .command-note {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-sub);
+        }
+
+        .option-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .option-list.cols-4 {
+            grid-template-columns: repeat(4, 1fr);
+        }
+
+        .option-item {
+            padding: 8px 10px;
+            border: 1.5px solid #f5e3cb;
+            border-radius: 12px;
+            background: #fffdf9;
+        }
+
+        .option-label {
+            display: block;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+            margin-bottom: 3px;
+        }
+
+        .option-examples {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-sub);
+            line-height: 1.6;
+        }
+
+        .examples-section {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .examples-head {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+            margin-bottom: 6px;
+        }
+
+        .examples-head small {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .example-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border: 1.5px solid #f5e3cb;
+            border-radius: 10px;
+            background: #ffffff;
+        }
+
+        .example-label {
+            flex: 0 0 auto;
+            font-size: 9.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .example-code {
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--brand-deep);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .info-item {
+            padding: 9px 11px;
+            border: 1.5px solid #f5e3cb;
+            border-radius: 12px;
+            background: #fffdf9;
+        }
+
+        .info-item b {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--brand-deep);
+        }
+
+        .info-item span {
+            display: block;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: var(--text-sub);
+            line-height: 1.6;
+        }
+
+        .help-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1.5px dashed var(--line-soft);
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .foot-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .foot-brand svg {
+            width: 18px;
+            height: 18px;
+        }
+    </style>
+</head>
+
+<body style="width: {{ width }}px; {{ RenderMatrix }}">
+    <div class="help-shell">
+        <div class="help-page">
+
+            <div class="masthead">
+                <div class="mast-left">
+                    <svg class="mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#7c2d12" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#ffedd5" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#ffedd5" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#fb923c" />
+                        <circle cx="14" cy="20" r="2" fill="#7c2d12" />
+                        <circle cx="26" cy="20" r="2" fill="#7c2d12" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#fff7ed" stroke="#7c2d12" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#7c2d12" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#7c2d12" />
+                    </svg>
+                    <div class="brand-stack">
+                        <h1 class="brand-line">咕咕牛的秘密基地</h1>
+                        <div class="badge-row">
+                            <span class="nameplate">/CRYPTO GUIDE/</span>
+                            <span class="vercap">{{ Version }}</span>
+                            <span class="rail-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mast-right">
+                    <span class="tips">7×24 全天候数字资产行情速查</span>
+                    <span class="count-pill">自选上限 {{ watchCap }} 个</span>
+                </div>
+            </div>
+
+            <div class="banner">
+                <div class="banner-veil"></div>
+                <div class="banner-caption-pill">
+                    <span class="banner-caption-tag">注意 // RISK</span>
+                    <span>{{ disclaimer }}</span>
+                </div>
+            </div>
+
+            <div class="prefix-strip">
+                <span class="prefix-label">常用指令</span>
+                <span class="prefix-chip">#币圈</span>
+                <span class="prefix-chip">#加密货币</span>
+                <span class="prefix-chip">#币价</span>
+                <span class="prefix-chip">#crypto</span>
+                <span class="prefix-chip">#BTC行情</span>
+                <span class="prefix-chip">#ETH行情</span>
+                <span class="prefix-note">多个条件可连写或用空格分隔</span>
+            </div>
+
+            <div class="deck">
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">行情速览</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">MARKET // 01</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#币圈</code>
+                            <span class="command-note">默认展示全币种当日基本行情；可追加排序与数量，也可直接点名币种。</span>
+                        </div>
+                        <div class="option-list cols-4">
+                            <div class="option-item">
+                                <span class="option-label">排序</span>
+                                <span class="option-examples">市值 · 成交额<br>涨幅榜 · 跌幅榜</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">数量</span>
+                                <span class="option-examples">可填 1–200<br>不写时默认前 {{ topN }} 名</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">指定币种</span>
+                                <span class="option-examples">BTC · ETH · SOL<br>可一次写多个</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">单币速查</span>
+                                <span class="option-examples">#BTC行情<br>#ETH价格</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">默认盘面</span><code class="example-code">#币圈</code></div>
+                                <div class="example-item"><span class="example-label">涨幅榜</span><code class="example-code">#币圈 涨幅 20</code></div>
+                                <div class="example-item"><span class="example-label">按成交额</span><code class="example-code">#币圈 成交额 30</code></div>
+                                <div class="example-item"><span class="example-label">指定币种</span><code class="example-code">#币圈 BTC ETH SOL</code></div>
+                                <div class="example-item"><span class="example-label">单币速查</span><code class="example-code">#BTC行情</code></div>
+                                <div class="example-item"><span class="example-label">单币详情</span><code class="example-code">#币圈查看 BTC</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">自选清单</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">WATCH // 02</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#币圈 <span>&lt;自选操作&gt; [币种代码]</span></code>
+                            <span class="command-note">每人最多 {{ watchCap }} 个，单次最多添加 {{ addPerCall }} 个；添加与删除支持多个代码。</span>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">查看</span>
+                                <span class="option-examples">#币圈自选<br>#币圈我的自选列表</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">添加</span>
+                                <span class="option-examples">#币圈添加自选 BTC ETH<br>也支持加自选 / 新增自选</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">删除</span>
+                                <span class="option-examples">删除自选 · 删自选<br>移除自选 · 自选删除</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">查看自选</span><code class="example-code">#币圈自选</code></div>
+                                <div class="example-item"><span class="example-label">添加自选</span><code class="example-code">#币圈添加自选 BTC ETH SOL</code></div>
+                                <div class="example-item"><span class="example-label">删除自选</span><code class="example-code">#币圈删除自选 ETH</code></div>
+                                <div class="example-item"><span class="example-label">清空自选</span><code class="example-code">#币圈删除自选</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">群推送</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">PUSH // 03</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#币圈推送 <span>&lt;开 / 关 / 状态&gt;</span></code>
+                            <span class="command-note">仅群主或管理员可操作，设置只对当前群生效；每日定时推送全币种行情图。</span>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">开启</span>
+                                <span class="option-examples">推送 · 订阅 · 播报<br>后接“开”</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">关闭</span>
+                                <span class="option-examples">推送 · 订阅 · 播报<br>后接“关”</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">查询</span>
+                                <span class="option-examples">推送 · 订阅 · 播报<br>后接“状态”</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">开关本群</span><code class="example-code">#币圈推送 开 / 关</code></div>
+                                <div class="example-item"><span class="example-label">查询推送状态</span><code class="example-code">#币圈推送 状态</code></div>
+                                <div class="example-item"><span class="example-label">推送时段</span><code class="example-code">每天 {{ pushTimes && pushTimes.length ? pushTimes.join('、') : '10:00、17:00' }}</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">数据来源</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">SOURCE // 04</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="option-list cols-4">
+                            <div class="option-item">
+                                <span class="option-label">免 Key 容灾池</span>
+                                <span class="option-examples">{{ sources && sources.length ? sources.join(' · ') : 'Binance · OKX · CoinGecko · CoinCap' }}</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">降级顺序</span>
+                                <span class="option-examples">主源失败自动切换下一个可用源；连续失败会短暂冷却后再试。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">网络通道</span>
+                                <span class="option-examples">统一走项目网络核心，自带 UA 池与站点拦截识别，不直连外部。</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">缓存策略</span>
+                                <span class="option-examples">行情缓存约 120 秒；失败时优先展示库内快照并标记降级。</span>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">字段说明</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">FIELDS // 05</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="info-grid">
+                            <div class="info-item"><b>价格 / 24h 涨跌幅</b><span>以 USDT 计价的最新价与 24 小时涨跌百分比，红涨绿跌。</span></div>
+                            <div class="info-item"><b>24h 最高 / 最低 / 开盘</b><span>24 小时区间高低价与开盘价，用于观察当日波动区间。</span></div>
+                            <div class="info-item"><b>24h 成交量 / 成交额</b><span>24 小时成交量与折算成交额，部分数据源只提供成交额。</span></div>
+                            <div class="info-item"><b>市值 / 流通量</b><span>按最新价估算的总市值与流通供应量，部分数据源可能缺省为 --。</span></div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">刷新延迟与异常态</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">STATUS // 06</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="info-grid">
+                            <div class="info-item"><b>正常刷新</b><span>行情缓存约 120 秒，指令冷却 15 秒，避免高频请求堆积。</span></div>
+                            <div class="info-item"><b>延迟态</b><span>响应偏慢或请求排队时会顶部提示，并继续展示缓存行情。</span></div>
+                            <div class="info-item"><b>异常态</b><span>网络请求失败、被站点拦截、系统繁忙排队、刷新占用等会显示整卡状态页。</span></div>
+                            <div class="info-item"><b>空态</b><span>所有数据源都没返回可用币种时提示暂时没有行情，稍后再试。</span></div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">常见问题</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">FAQ // 07</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="info-grid">
+                            <div class="info-item"><b>为什么价格和交易所不一样？</b><span>不同数据源成交价略有差异，且行情有缓存与延迟，仅供参考。</span></div>
+                            <div class="info-item"><b>为什么有的币种没有市值？</b><span>部分交易所行情源不提供市值与流通量，这类字段会显示 --。</span></div>
+                            <div class="info-item"><b>为什么提示数据源被拦截？</b><span>部分网络环境会触发站点防火墙，已自动尝试备用源；持续失败请稍后再试。</span></div>
+                            <div class="info-item"><b>推送怎么开？</b><span>群主或管理员在本群发送 #币圈推送开，到点会自动推送全币种行情图。</span></div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group">
+                    <div class="group-head">
+                        <span class="group-title">风险提示</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">RISK // 08</span>
+                    </div>
+                    <article class="cmd-card">
+                        <div class="info-item">
+                            <b>数字资产价格波动剧烈，7×24 不间断交易</b>
+                            <span>本模块展示的行情数据来自公开接口，可能存在延迟、缺项或误差，仅供信息参考，不构成任何投资建议；请自行判断风险，谨慎决策。</span>
+                        </div>
+                    </article>
+                </section>
+
+            </div>
+
+            <div class="help-foot">
+                <span class="foot-brand">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                </span>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            requestAnimationFrame(function () {
+                console.log('CowCoo:Morpheus-Ready');
+            });
+        });
+    </script>
+</body>
+
+</html>

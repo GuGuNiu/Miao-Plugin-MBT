@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>咕咕牛 - 基金指令手册</title>
+    <style>
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-400.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 500;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-500.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-700.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 800;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-800.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Noto Sans SC';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/noto-sans/noto-sans-sc-900.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 700;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'Orbitron';
+            font-style: normal;
+            font-weight: 900;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Black.woff2') format('woff2');
+        }
+
+        @font-face {
+            font-family: 'ZCOOL KuaiLe';
+            font-style: normal;
+            font-weight: 400;
+            font-display: swap;
+            src: url('{{Cow_Res_Path}}fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf') format('truetype');
+        }
+
+        :root {
+            --bg-canvas: #fcfdff;
+            --shell-stripe-a: #d8ece5;
+            --shell-stripe-b: #edf8f4;
+            --shell-border: #bfe0d5;
+            --shell-lip: #d5ebe4;
+            --text-main: #1e293b;
+            --text-sub: #475569;
+            --text-muted: #94a3b8;
+            --brand-deep: #065f46;
+            --line-soft: #d5ebe3;
+            --line-tint: #f3fcf8;
+            --tone: #5ec9a4;
+            --tone-soft: #e6faf2;
+            --tone-ink: #065f46;
+            --tone-lip: #b8ecda;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        h1,
+        h2,
+        p,
+        span,
+        code,
+        small {
+            margin: 0;
+        }
+
+        body {
+            margin: 0 auto;
+            padding: 14px;
+            width: 920px;
+            overflow-x: hidden;
+            color: var(--text-main);
+            font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            font-size: 12px;
+            line-height: 1.5;
+            background: transparent !important;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .help-shell {
+            position: relative;
+            padding: 5px;
+            border: 2.5px solid var(--shell-border);
+            border-radius: 32px;
+            background-color: #ffffff;
+            background-image: repeating-linear-gradient(-45deg, var(--shell-stripe-a) 0 8px, var(--shell-stripe-b) 8px 16px);
+            box-shadow:
+                0 10px 24px rgba(94, 201, 164, 0.12),
+                0 8px 0 var(--shell-lip),
+                inset 0 1px 0 #ffffff;
+        }
+
+        .help-page {
+            position: relative;
+            z-index: 1;
+            padding: 24px 26px 20px;
+            border: 2px solid #ffffff;
+            border-radius: 27px;
+            background-color: var(--bg-canvas);
+            background-image:
+                radial-gradient(circle at 10% 3%, rgba(217, 245, 234, 0.5) 0%, transparent 32%),
+                radial-gradient(circle at 90% 4%, rgba(222, 247, 238, 0.45) 0%, transparent 32%),
+                url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23bfd7fb' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%237eb3f7' opacity='0.38'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23bfd7fb' stroke-width='1.2' opacity='0.4'/%3E%3Cpath d='M114 98L118 92' stroke='%23bfd7fb' stroke-width='1.2' stroke-linecap='round' opacity='0.4'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23c7d2fe' opacity='0.4'/%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 140px 140px;
+            box-shadow:
+                inset 0 0 0 1.5px #e8eef9,
+                inset 0 4px 12px rgba(94, 201, 164, 0.06);
+            overflow: hidden;
+        }
+
+        .masthead {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 2px 2px 14px;
+            border-bottom: 1.5px dashed var(--line-soft);
+        }
+
+        .mast-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .mascot {
+            flex: 0 0 auto;
+            width: 44px;
+            height: 44px;
+            filter: drop-shadow(0 3px 0 var(--shell-lip));
+        }
+
+        .brand-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .brand-line {
+            font-size: 27px;
+            font-weight: 900;
+            line-height: 1.12;
+            letter-spacing: 0.5px;
+            color: var(--brand-deep);
+            text-shadow: 0 2px 0 #ffffff;
+            white-space: nowrap;
+        }
+
+        .badge-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .nameplate {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 22px;
+            padding: 0 10px 0 11px;
+            line-height: 1;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9px;
+            font-weight: 900;
+            letter-spacing: 1.2px;
+            color: #ffffff;
+            background-image: linear-gradient(90deg, #3fb58e 0%, #5ec9a4 100%);
+            border: 1.5px solid #065f46;
+            border-radius: 6px 10px 10px 2px;
+            box-shadow: 2px 2px 0 #b8ecda;
+        }
+
+        .nameplate::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #fde047;
+            box-shadow: 0 0 4px #fde047;
+        }
+
+        .vercap {
+            --version-accent: #3fb58e;
+            --version-deep: #065f46;
+            --version-soft: #edfbf6;
+            display: inline-flex;
+            align-items: stretch;
+            height: 22px;
+            padding: 0 9px 0 0;
+            overflow: hidden;
+            border: 1.5px solid var(--version-deep);
+            border-radius: 99px;
+            background: var(--version-soft);
+            box-shadow: 2px 2px 0 var(--version-soft);
+            color: var(--version-deep);
+            font-family: 'Orbitron', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            line-height: 19px;
+            white-space: nowrap;
+        }
+
+        .vercap::before {
+            content: 'VER';
+            display: inline-flex;
+            align-items: center;
+            align-self: stretch;
+            margin-right: 7px;
+            padding: 0 6px 0 7px;
+            background: var(--version-accent);
+            color: #ffffff;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.4px;
+            line-height: 1;
+            text-shadow: 0 1px 0 color-mix(in srgb, var(--version-deep) 55%, transparent);
+        }
+
+        .rail-line {
+            position: relative;
+            flex: 1 1 auto;
+            min-width: 26px;
+            height: 0;
+            margin-left: 3px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .rail-line::after {
+            content: '/';
+            position: absolute;
+            right: -2px;
+            top: -8px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            color: var(--text-muted);
+        }
+
+        .mast-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+
+        .tips {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            color: var(--brand-deep);
+            background: #ffffff;
+            border: 1.5px dashed #b8ecda;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #edfbf6;
+        }
+
+        .tips svg {
+            width: 16px;
+            height: 11px;
+        }
+
+        .count-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: var(--text-main);
+            background: #ffffff;
+            border: 1.5px solid #b8ecda;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #edfbf6;
+        }
+
+        .count-pill::before {
+            content: 'WATCH';
+            margin-right: 7px;
+            padding: 2px 6px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 7px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #ffffff;
+            background: #3fb58e;
+            border-radius: 999px;
+        }
+
+        .banner {
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 198px;
+            margin: 16px 0 14px;
+            padding: 18px 24px;
+            border: 2.5px solid #b8ecda;
+            border-radius: 24px;
+            background-color: #f3fcf8;
+            background-image: linear-gradient(135deg, #ffffff 0%, #edfbf6 58%, #def7ee 100%);
+            box-shadow:
+                0 6px 0 #d5ebe4,
+                0 10px 24px rgba(94, 201, 164, 0.12);
+            overflow: hidden;
+        }
+
+        .banner-viewfinder {
+            position: absolute;
+            inset: 10px;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        .banner-viewfinder svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            filter: drop-shadow(0 1px 3px rgba(6, 95, 70, 0.35));
+        }
+
+        .banner-veil {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.78) 40%, rgba(255, 255, 255, 0) 66%);
+        }
+
+        .banner-scene {
+            position: absolute;
+            right: 16px;
+            bottom: 10px;
+            z-index: 2;
+            width: 330px;
+            height: 160px;
+        }
+
+        .banner-copy {
+            position: relative;
+            z-index: 4;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 420px;
+            margin-bottom: 34px;
+        }
+
+        .banner-kicker {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            color: #3fb58e;
+        }
+
+        .banner-title {
+            font-size: 21px;
+            font-weight: 900;
+            line-height: 1.25;
+            letter-spacing: 0.5px;
+            color: var(--brand-deep);
+            text-shadow: 0 2px 0 #ffffff;
+        }
+
+        .banner-desc {
+            max-width: 350px;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.7;
+            color: var(--text-sub);
+        }
+
+        .banner-caption {
+            position: absolute;
+            left: 22px;
+            bottom: 12px;
+            z-index: 4;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 4px 11px 4px 5px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1.5px dashed #b8ecda;
+            border-radius: 999px;
+            box-shadow: 0 2px 0 #edfbf6;
+        }
+
+        .caption-tag {
+            padding: 2px 8px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 8px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: #ffffff;
+            background-image: linear-gradient(90deg, #3fb58e, #5ec9a4);
+            border-radius: 999px;
+        }
+
+        .caption-text {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--brand-deep);
+        }
+
+        .prefix-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 7px;
+            margin: 0 0 14px;
+            padding: 8px 12px;
+            border: 1.5px solid var(--line-soft);
+            border-radius: 14px;
+            background: #ffffff;
+            box-shadow: 0 3px 0 #edfbf6;
+        }
+
+        .prefix-label {
+            margin-right: 2px;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        .prefix-chip {
+            padding: 2.5px 9px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--brand-deep);
+            background: #f3fcf8;
+            border: 1.5px solid #b8ecda;
+            border-radius: 999px;
+            box-shadow: 0 1.5px 0 #e2f7ef;
+        }
+
+        .prefix-note {
+            margin-left: auto;
+            font-size: 9.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .deck {
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+            padding-top: 8px;
+        }
+
+        .group {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+            padding: 20px 20px 22px;
+            border: 3px solid transparent;
+            border-radius: 24px;
+            background-color: #ffffff;
+            background-image:
+                url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cg stroke='%2364748b' stroke-width='0.6' stroke-linecap='round' opacity='0.065'%3E%3Cpath d='M3 5L5 4M14 3L16 5M20 11L22 10M7 13L9 15M15 18L17 17M4 20L6 21M11 8L12 10M20 20L21 22'/%3E%3C/g%3E%3Cg stroke='%23ffffff' stroke-width='0.8' stroke-linecap='round' opacity='0.7'%3E%3Cpath d='M4 5L6 4M15 3L17 5M8 13L10 15M16 18L18 17'/%3E%3C/g%3E%3C/svg%3E"),
+                linear-gradient(180deg, color-mix(in srgb, var(--tone) 5%, #ffffff) 0%, color-mix(in srgb, var(--tone) 9%, #f8fafc) 100%),
+                repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tone), transparent 58%) 0px, color-mix(in srgb, var(--tone), transparent 58%) 6px, color-mix(in srgb, var(--tone), transparent 80%) 6px, color-mix(in srgb, var(--tone), transparent 80%) 12px);
+            background-size: 24px 24px, 100% 100%, 100% 100%;
+            background-origin: padding-box, padding-box, border-box;
+            background-clip: padding-box, padding-box, border-box;
+            box-shadow:
+                inset 0 0 14px rgba(255, 255, 255, 0.95),
+                inset 0 2px 5px color-mix(in srgb, var(--tone) 15%, transparent),
+                inset 0 -3px 8px color-mix(in srgb, var(--tone) 12%, transparent),
+                0 5px 0 color-mix(in srgb, var(--tone) 28%, var(--line-soft)),
+                0 8px 20px rgba(15, 23, 42, 0.05);
+        }
+
+        .group::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border-radius: 19px;
+            border: 1.5px dashed color-mix(in srgb, var(--tone) 45%, var(--line-soft));
+            filter: drop-shadow(0 1px 0 #ffffff);
+            pointer-events: none;
+        }
+
+        .group-head {
+            position: relative;
+            z-index: 2;
+            grid-column: span 6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: -14px 0 4px;
+            padding: 0 4px;
+        }
+
+        .group-title {
+            position: relative;
+            z-index: 2;
+            padding: 5px 18px;
+            font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+            font-size: 19px;
+            font-weight: 400;
+            line-height: 1.05;
+            letter-spacing: 1px;
+            color: #ffffff;
+            white-space: nowrap;
+            background-color: var(--tone);
+            border: 2.5px solid #ffffff;
+            border-radius: 14px;
+            box-shadow:
+                0 3px 0 color-mix(in srgb, var(--tone) 72%, #000000),
+                0 5px 10px rgba(15, 23, 42, 0.12);
+            text-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+            margin: 0 4px;
+        }
+
+        .group-title::before,
+        .group-title::after {
+            content: '';
+            position: absolute;
+            top: -13px;
+            z-index: -1;
+            width: 7px;
+            height: 12px;
+            background: var(--tone);
+            clip-path: polygon(70% 0, 100% 0, 60% 50%, 90% 50%, 30% 100%, 0% 100%, 40% 50%, 10% 50%);
+        }
+
+        .group-title::before {
+            left: 12px;
+        }
+
+        .group-title::after {
+            right: 12px;
+            transform: scaleX(-1);
+        }
+
+        .group-rail {
+            flex: 1 1 auto;
+            height: 2px;
+            margin: 0 14px 0 10px;
+            background: repeating-linear-gradient(
+                90deg,
+                color-mix(in srgb, var(--tone) 42%, transparent) 0,
+                color-mix(in srgb, var(--tone) 42%, transparent) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .group-rail::after {
+            content: '/';
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            color: var(--tone);
+            padding-left: 6px;
+            opacity: 0.85;
+        }
+
+        .group-tag {
+            flex: 0 0 auto;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: color-mix(in srgb, var(--tone-ink) 85%, #1e293b);
+            background: #ffffff;
+            border: 1.5px solid color-mix(in srgb, var(--tone) 45%, #cbd5e1);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 18%, #e2e8f0);
+            padding: 2.5px 10px;
+            border-radius: 99px;
+        }
+
+        .cmd-card {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            grid-column: span 3;
+        }
+
+        .cmd-card.aggregate {
+            grid-column: span 6;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #ffffff;
+            border: 2px solid color-mix(in srgb, var(--tone) 40%, var(--line-soft));
+            border-radius: 18px;
+            padding: 14px 16px 14px;
+            box-shadow:
+                0 4px 0 color-mix(in srgb, var(--tone) 28%, var(--line-soft)),
+                0 6px 14px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+
+        .cmd-card.aggregate::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 8px;
+            height: 8px;
+            border-top: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-right: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-radius: 0 4px 0 0;
+            pointer-events: none;
+        }
+
+        .command-primary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-height: 40px;
+            padding: 2px 2px 6px;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            position: relative;
+        }
+
+        .command-primary.stack-note {
+            flex-wrap: wrap;
+            row-gap: 8px;
+        }
+
+        .command-primary.stack-note .command-note {
+            flex: 1 0 100%;
+            padding: 6px 2px 0;
+            border-left: none;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 24%, var(--line-soft));
+        }
+
+        .command-caption {
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            flex: 0 0 auto;
+            gap: 1px;
+            padding: 4px 11px 4px 9px;
+            border-radius: 6px 10px 10px 2px;
+            background: #ffffff;
+            border: 1.5px solid var(--tone);
+            box-shadow: 2px 2px 0 var(--tone-lip);
+        }
+
+        .command-caption strong {
+            font-size: 11px;
+            font-weight: 900;
+            line-height: 1.15;
+            letter-spacing: 0.5px;
+            color: var(--tone-ink);
+            white-space: nowrap;
+        }
+
+        .command-caption small {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 6.5px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 0.8px;
+            color: var(--tone);
+            white-space: nowrap;
+        }
+
+        .command-primary code {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: 7px;
+            row-gap: 4px;
+            padding: 4px 10px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            color: #0f172a;
+            background: color-mix(in srgb, var(--tone) 6%, #ffffff);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 24%, #cbd5e1);
+            border-radius: 8px;
+            box-shadow: 0 1.5px 0 color-mix(in srgb, var(--tone) 14%, #e2e8f0);
+            white-space: normal;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .command-primary .slot {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0;
+            color: color-mix(in srgb, var(--tone-ink) 80%, #475569);
+            background: color-mix(in srgb, var(--tone) 8%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 40%, #cbd5e1);
+            border-radius: 5px;
+            white-space: nowrap;
+        }
+
+        .command-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            flex: 1 1 auto;
+            margin: 0;
+            padding: 0 0 0 12px;
+            border-left: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.5;
+            color: var(--text-sub);
+        }
+
+        .command-note::before {
+            content: 'TIPS';
+            flex: 0 0 auto;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone) 75%, #64748b);
+            background: color-mix(in srgb, var(--tone) 10%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 38%, #cbd5e1);
+            padding: 1px 5px;
+            border-radius: 5px;
+            line-height: 1.2;
+        }
+
+        .option-list {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 9px 11px;
+            padding-top: 11px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 24%, var(--line-soft));
+        }
+
+        .option-list.cols-4 {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .option-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            padding: 9px 11px;
+            border-radius: 12px;
+            background: color-mix(in srgb, var(--tone) 4%, #f8fafc);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 8%, #f1f5f9);
+        }
+
+        .option-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: color-mix(in srgb, var(--tone-ink) 88%, #1e293b);
+        }
+
+        .option-label::before {
+            content: '';
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--tone);
+        }
+
+        .option-examples {
+            font-size: 10.5px;
+            font-weight: 500;
+            line-height: 1.65;
+            color: var(--text-sub);
+        }
+
+        .examples-section {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-top: 12px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 20%, var(--line-soft));
+        }
+
+        .examples-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone-ink) 85%, #1e293b);
+        }
+
+        .examples-head small {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: color-mix(in srgb, var(--tone) 40%, #94a3b8);
+        }
+
+        .examples-head::after {
+            content: '';
+            flex: 1 1 auto;
+            height: 0;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px 10px;
+        }
+
+        .example-item {
+            display: grid;
+            grid-template-columns: 78px minmax(0, 1fr);
+            gap: 8px;
+            align-items: baseline;
+            padding: 6px 10px;
+            border-radius: 9px;
+            background: color-mix(in srgb, var(--tone) 3.5%, #ffffff);
+            border: 1px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+        }
+
+        .example-item.wide,
+        .examples-grid > .example-item:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+
+        .example-label {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: color-mix(in srgb, var(--tone-ink) 78%, #475569);
+        }
+
+        .example-code {
+            min-width: 0;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .help-foot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1.5px dashed var(--line-soft);
+        }
+
+        .foot-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .foot-brand svg {
+            width: 13px;
+            height: 13px;
+        }
+
+        .tone-jade {
+            --tone: #5ec9a4;
+            --tone-soft: #e6faf2;
+            --tone-ink: #065f46;
+            --tone-lip: #b8ecda;
+        }
+
+        .tone-aqua {
+            --tone: #4fb8ae;
+            --tone-soft: #e2f7f4;
+            --tone-ink: #0f5e57;
+            --tone-lip: #b0e5df;
+        }
+
+        .tone-lime {
+            --tone: #86b85f;
+            --tone-soft: #f1f9e8;
+            --tone-ink: #365314;
+            --tone-lip: #d0e6b8;
+        }
+
+        .tone-fern {
+            --tone: #62b183;
+            --tone-soft: #e9f7ef;
+            --tone-ink: #14532d;
+            --tone-lip: #c0e4cf;
+        }
+    </style>
+</head>
+
+<body style="width: {{ width }}px; {{ RenderMatrix }}">
+    <div class="help-shell">
+        <div class="help-page">
+
+            <div class="masthead">
+                <div class="mast-left">
+                    <svg class="mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#065f46" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#d9f5ea" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#d9f5ea" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#5ec9a4" />
+                        <circle cx="14" cy="20" r="2" fill="#065f46" />
+                        <circle cx="26" cy="20" r="2" fill="#065f46" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#f3fcf8" stroke="#065f46" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#065f46" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#065f46" />
+                    </svg>
+                    <div class="brand-stack">
+                        <h1 class="brand-line">咕咕牛的秘密基地</h1>
+                        <div class="badge-row">
+                            <span class="nameplate">/FUND TERMINAL/</span>
+                            <span class="vercap">{{ Version }}</span>
+                            <span class="rail-line"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mast-right">
+                    <span class="tips">
+                        <svg viewBox="0 0 20 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 11h16" stroke="#3fb58e" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 11V7" stroke="#3fb58e" stroke-width="1.6" stroke-linecap="round" />
+                            <path d="M6 7h7" stroke="#3fb58e" stroke-width="1.6" stroke-linecap="round" />
+                            <circle cx="13.5" cy="5.5" r="1.8" fill="#3fb58e" />
+                            <path d="M17 4c1 1 1 4 0 5" stroke="#5ec9a4" stroke-width="1.2" stroke-linecap="round" />
+                        </svg>
+                        盘中估算{{ if estimateEnabled }}已启用{{ else }}已关闭{{ /if }}
+                    </span>
+                    <span class="count-pill">自选上限 {{ watchCap }} 只</span>
+                </div>
+            </div>
+
+            <div class="banner">
+                <div class="banner-veil"></div>
+                <svg class="banner-scene" viewBox="0 0 330 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="246" cy="52" r="46" fill="#d9f5ea" opacity="0.7" />
+                    <path d="M286 22l2.2 5.4 5.4 2.2-5.4 2.2-2.2 5.4-2.2-5.4-5.4-2.2 5.4-2.2z" fill="#b8ecda" />
+                    <path d="M96 30l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#bfe6d7" />
+                    <path d="M24 132h282" stroke="#065f46" stroke-width="2.2" stroke-linecap="round" />
+                    <rect x="44" y="104" width="24" height="28" rx="5" fill="#d9f5ea" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <rect x="86" y="88" width="24" height="44" rx="5" fill="#b8ecda" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <rect x="128" y="70" width="24" height="62" rx="5" fill="#8fe0c5" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <path d="M50 98L96 76L140 56L196 38L262 20" stroke="#065f46" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M262 20l-11 2 6 9z" fill="#065f46" stroke="#065f46" stroke-width="1.6" stroke-linejoin="round" />
+                    <circle cx="96" cy="76" r="4" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                    <circle cx="140" cy="56" r="4" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                    <circle cx="196" cy="38" r="4" fill="#ffffff" stroke="#065f46" stroke-width="2" />
+                    <ellipse cx="268" cy="120" rx="26" ry="9" fill="#fde68a" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <path d="M242 108v12c0 5 11.6 9 26 9s26-4 26-9v-12" fill="#fcd34d" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <ellipse cx="268" cy="108" rx="26" ry="9" fill="#fef3c7" stroke="#065f46" stroke-width="2.2" stroke-linejoin="round" />
+                    <path d="M252 107c4-2.2 9-3.2 14-3.4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.9" />
+                    <path d="M268 104v8M263 107h10" stroke="#065f46" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+                <div class="banner-viewfinder">
+                    <svg viewBox="0 0 810 164" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.95" />
+                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.95" />
+                        <path d="M2 142V159C2 160.657 3.34315 162 5 162H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.95" />
+                        <path d="M786 162H805C806.657 808 808 160.657 808 159V142" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.95" />
+                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#3fb58e" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+                        <path d="M365 162V157M380 162V159M395 162V157M410 162V154M425 162V157M440 162V159M455 162V157" stroke="#3fb58e" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />
+                        <rect x="736" y="10" width="56" height="20" rx="10" fill="rgba(6, 95, 70, 0.6)" />
+                        <circle cx="748" cy="20" r="4" fill="#f87171" />
+                        <text x="756" y="23.5" fill="#ffffff" font-family="Orbitron, monospace" font-size="9.5" font-weight="700" letter-spacing="1.2">REC</text>
+                    </svg>
+                </div>
+                <div class="banner-copy">
+                    <span class="banner-kicker">KAIROS // FUND</span>
+                    <div class="banner-title">净值 · 估算 · 走势 · 档案</div>
+                    <div class="banner-desc">一条 #基金 指令直达；行情、走势与档案同屏查看，估算仅作参考。</div>
+                </div>
+                <div class="banner-caption">
+                    <span class="caption-tag">注意 // FUND</span>
+                    <span class="caption-text">{{ disclaimer }}</span>
+                </div>
+            </div>
+
+            <div class="prefix-strip">
+                <span class="prefix-label">常用指令</span>
+                <span class="prefix-chip">#基金</span>
+                <span class="prefix-chip">#基金 搜索</span>
+                <span class="prefix-chip">#基金 排行</span>
+                <span class="prefix-chip">#基金 自选</span>
+                <span class="prefix-chip">#基金 推送</span>
+                <span class="prefix-note">子指令与参数之间用空格分隔</span>
+            </div>
+
+            <div class="deck">
+
+                <section class="group tone-jade">
+                    <div class="group-head">
+                        <span class="group-title">净值速览</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">QUOTE // 01</span>
+                    </div>
+
+                    <article class="cmd-card aggregate">
+                        <div class="command-primary stack-note">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#基金 <span class="slot">&lt;代码 | 名称 | 简拼&gt; [周期]</span></code>
+                            <span class="command-note">一条指令返回净值行情、盘中估算、区间走势与基金档案；周期不填默认近一年，旧子指令「走势」「档案」仍可直达同一面板。</span>
+                        </div>
+                        <div class="option-list cols-4">
+                            <div class="option-item">
+                                <span class="option-label">查询目标</span>
+                                <span class="option-examples">161725 · 招商中证白酒<br>白酒 · 简拼<br>名称模糊匹配</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">面板内容</span>
+                                <span class="option-examples">净值速览 · 盘中估算<br>区间走势 · 基金档案<br>业绩排名 · 持仓持有人</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">周期</span>
+                                <span class="option-examples">1m · 3m · 6m<br>1y · 3y · all<br>中文周期同样可用</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">找代码（搜索）</span>
+                                <span class="option-examples">#基金 搜索 白酒<br>关键词或公司名<br>最多返回 10 条</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">按代码</span><code class="example-code">#基金 161725</code></div>
+                                <div class="example-item"><span class="example-label">指定周期</span><code class="example-code">#基金 161725 近三月</code></div>
+                                <div class="example-item"><span class="example-label">按名称</span><code class="example-code">#基金 招商中证白酒指数</code></div>
+                                <div class="example-item"><span class="example-label">搜索找代码</span><code class="example-code">#基金 搜索 白酒</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group tone-aqua">
+                    <div class="group-head">
+                        <span class="group-title">区间排行</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">RANK // 02</span>
+                    </div>
+
+                    <article class="cmd-card aggregate">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#基金 排行 <span class="slot">[周期]</span></code>
+                            <span class="command-note">取区间涨幅前 20 名；排行刚查过要等 10 秒再看。</span>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">周期</span>
+                                <span class="option-examples">1m · 3m · 6m<br>1y · 3y</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">默认</span>
+                                <span class="option-examples">不填按近一年<br>中文周期同样可用</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">别名</span>
+                                <span class="option-examples">排行 · 榜单 · rank</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">默认周期</span><code class="example-code">#基金 排行</code></div>
+                                <div class="example-item"><span class="example-label">指定周期</span><code class="example-code">#基金 排行 近一月</code></div>
+                                <div class="example-item"><span class="example-label">别名</span><code class="example-code">#基金 榜单 3y</code></div>
+                                <div class="example-item"><span class="example-label">英文别名</span><code class="example-code">#基金 rank 6m</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group tone-lime">
+                    <div class="group-head">
+                        <span class="group-title">自选清单</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">WATCH // 03</span>
+                    </div>
+
+                    <article class="cmd-card aggregate">
+                        <div class="command-primary">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#基金 自选 <span class="slot">[添加 | 删除] [代码]</span></code>
+                            <span class="command-note">每人最多 {{ watchCap }} 只；添加与删除支持一次写多只代码。</span>
+                        </div>
+                        <div class="option-list">
+                            <div class="option-item">
+                                <span class="option-label">查看</span>
+                                <span class="option-examples">#基金 自选<br>面板列出净值、日涨跌与盘中估值</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">添加</span>
+                                <span class="option-examples">#基金 自选 添加 161725<br>加自选 · add · 新增</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">删除</span>
+                                <span class="option-examples">#基金 自选 删除 161725<br>删自选 · remove · 移除<br>写「全部」清空</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">查看自选</span><code class="example-code">#基金 自选</code></div>
+                                <div class="example-item"><span class="example-label">添加多只</span><code class="example-code">#基金 自选 添加 161725 000001</code></div>
+                                <div class="example-item"><span class="example-label">删除一只</span><code class="example-code">#基金 自选 删除 161725</code></div>
+                                <div class="example-item"><span class="example-label">清空自选</span><code class="example-code">#基金 自选 删除 全部</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="group tone-fern">
+                    <div class="group-head">
+                        <span class="group-title">推送与维护</span>
+                        <span class="group-rail"></span>
+                        <span class="group-tag">PUSH // 04</span>
+                    </div>
+
+                    <article class="cmd-card aggregate">
+                        <div class="command-primary stack-note">
+                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
+                            <code>#基金 推送 <span class="slot">&lt;开启 | 关闭 | 列表&gt;</span></code>
+                            <span class="command-note">群管理员或主人可开关净值推送，设置只对当前群生效；主人可用维护指令排查数据源。</span>
+                        </div>
+                        <div class="option-list cols-4">
+                            <div class="option-item">
+                                <span class="option-label">开启</span>
+                                <span class="option-examples">开启 · 打开 · 开<br>订阅 · open</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">关闭</span>
+                                <span class="option-examples">关闭 · 取消 · 退订<br>close</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">列表</span>
+                                <span class="option-examples">#基金 推送 列表<br>查看当前订阅</span>
+                            </div>
+                            <div class="option-item">
+                                <span class="option-label">主人维护</span>
+                                <span class="option-examples">#基金 数据源 · 巡检<br>#基金 审计<br>#基金 刷新 161725</span>
+                            </div>
+                        </div>
+                        <div class="examples-section">
+                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
+                            <div class="examples-grid">
+                                <div class="example-item"><span class="example-label">开启本群</span><code class="example-code">#基金 推送 开启</code></div>
+                                <div class="example-item"><span class="example-label">关闭本群</span><code class="example-code">#基金 推送 关闭</code></div>
+                                <div class="example-item"><span class="example-label">查看订阅</span><code class="example-code">#基金 推送 列表</code></div>
+                                <div class="example-item"><span class="example-label">主人巡检</span><code class="example-code">#基金 巡检</code></div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+            </div>
+
+            <div class="help-foot">
+                <span class="foot-brand">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
+                    </svg>
+                    <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                </span>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', function () {
+            document.fonts.ready.then(function () {
+                requestAnimationFrame(function () {
+                    console.log('CowCoo:Morpheus-Ready');
+                });
+            });
+        });
+    </script>
+</body>
+
+</html>

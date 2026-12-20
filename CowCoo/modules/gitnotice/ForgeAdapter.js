@@ -1,7 +1,7 @@
 import { Acquire_Request_Slot, Note_Request_Outcome, Read_Cached_Payload, Write_Cached_Payload } from "./QuotaLedger.js";
 import { Header_Lookup_Of, Require_Hermes } from "../infra/Hermes_Gate.js";
 import { Resolve_Hades } from "../infra/Hades.js";
-import { Build_Request_Headers, Read_Host_Session, Solve_Waf_Session, isLoopbackHost, isWafChallenge } from "./MirrorRouter.js";
+import { Build_Request_Headers, Read_Host_Fides, Solve_Waf_Fides, isLoopbackHost, isWafChallenge } from "./MirrorRouter.js";
 
 const Request_Timeout_Ms = 8000;
 const Max_Asset_Count = 8;
@@ -75,6 +75,9 @@ const Commit_Diff_Endpoint_Builder = {
 
 const To_Timestamp = (value) => (value ? new Date(value).getTime() || 0 : 0);
 
+const Gitee_Placeholder_Avatar = Unseal_Text(["a8wMvk5dEj60z2mBGEt", "UAPbjoI5fAkFwOiI_0u", "IQxzG5A9RBgJUS-b1M"]);
+const Is_Gitee_Placeholder_Avatar = (avatarUrl = "") => Boolean(avatarUrl) && String(avatarUrl).trim().startsWith(Gitee_Placeholder_Avatar);
+
 export function Resolve_Host(repoUrl = "") {
   try {
     const parsed = new URL(repoUrl.startsWith("http") ? repoUrl : `https://${repoUrl}`);
@@ -99,18 +102,18 @@ async function Request_Json(targetUrl, options = {}) {
 
   try {
     const hermes = Require_Hermes(Hermes, Hades);
-    const session = isLoopbackHost(targetUrl) ? null : Read_Host_Session(targetUrl, hermes);
-    const isCookieReady = Boolean(session?.cookieJar?.size > 0);
-    const sendOnce = async (activeSession) => {
-      const reqHeaders = activeSession?.cookieJar?.size > 0
-        ? Build_Request_Headers({ Accept: "application/json", ...headers }, activeSession)
+    const fides = isLoopbackHost(targetUrl) ? null : Read_Host_Fides(targetUrl, hermes);
+    const isCookieReady = Boolean(fides?.cookieJar?.size > 0);
+    const sendOnce = async (activeFides) => {
+      const reqHeaders = activeFides?.cookieJar?.size > 0
+        ? Build_Request_Headers({ Accept: "application/json", ...headers }, activeFides)
         : { Accept: "application/json", ...headers };
       const reqOpts = { headers: reqHeaders, timeout: timeoutMs, buffer: false, retries: 0 };
-      if (activeSession?.cookieJar?.size > 0) reqOpts.cookieJar = activeSession.cookieJar;
+      if (activeFides?.cookieJar?.size > 0) reqOpts.cookieJar = activeFides.cookieJar;
       return hermes.request(targetUrl, reqOpts);
     };
 
-    let res = await sendOnce(isCookieReady ? session : null);
+    let res = await sendOnce(isCookieReady ? fides : null);
     let status = Number(res?.status) || 0;
     const isWafBlocked = (!res?.success || status < 200 || status >= 300) && isWafChallenge(status, res?.body, res?.headers);
     if (isWafBlocked && Morpheus?.withPage && !isLoopbackHost(targetUrl)) {
@@ -118,9 +121,9 @@ async function Request_Json(targetUrl, options = {}) {
       try {
         originUrl = repoUrl ? repoUrl.replace(/\.git$/i, "") : new URL(targetUrl).origin;
       } catch {}
-      const solved = await Solve_Waf_Session({ targetUrl: originUrl, Hermes: hermes, Morpheus, Hades });
-      if (solved.ok && solved.session?.cookieJar) {
-        res = await sendOnce(solved.session);
+      const solved = await Solve_Waf_Fides({ targetUrl: originUrl, Hermes: hermes, Morpheus, Hades });
+      if (solved.ok && solved.fides?.cookieJar) {
+        res = await sendOnce(solved.fides);
         status = Number(res?.status) || 0;
       }
     }
@@ -237,7 +240,7 @@ function Normalize_Compare_Commit(item = {}) {
     title: String(item?.title || message).split("\n")[0].trim(),
     body: message,
     author: item?.commit?.author?.name || item?.author?.login || item?.author?.name || item?.author_name || "",
-    avatarUrl: item?.author?.avatar_url ?? "",
+    avatarUrl: Is_Gitee_Placeholder_Avatar(item?.author?.avatar_url) ? "" : item?.author?.avatar_url ?? "",
     committedAt: To_Timestamp(item?.commit?.author?.date || item?.commit?.committer?.date || item?.authored_date || item?.committed_date)
   };
 }
@@ -266,7 +269,7 @@ const Release_Shape_Table = {
     title: raw.name || raw.tag_name || "",
     body: raw.body ?? "",
     author: raw.author?.name || raw.author?.login || "",
-    avatarUrl: raw.author?.avatar_url ?? "",
+    avatarUrl: Is_Gitee_Placeholder_Avatar(raw.author?.avatar_url) ? "" : raw.author?.avatar_url ?? "",
     publishedAt: To_Timestamp(raw.created_at),
     assets: Normalize_Assets(raw.assets)
   }),
@@ -304,19 +307,24 @@ const Commit_Shape_Table = {
     apiFilesCapped: Array.isArray(raw.files) && raw.files.length >= 300,
     files: Normalize_Commit_Files(raw.files)
   }),
-  gitee: (raw) => ({
-    sha: raw.sha ?? "",
-    title: String(raw.commit?.message ?? "").split("\n")[0].trim(),
-    body: String(raw.commit?.message ?? ""),
-    author: raw.commit?.author?.name || raw.author?.login || "",
-    avatarUrl: raw.author?.avatar_url ?? "",
-    committedAt: To_Timestamp(raw.commit?.committer?.date || raw.commit?.author?.date),
-    additions: Number(raw.stats?.additions) || 0,
-    deletions: Number(raw.stats?.deletions) || 0,
-    changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
-    filesTruncated: false,
-    files: Normalize_Commit_Files(raw.files)
-  }),
+  gitee: (raw) => {
+    const truncated = raw.truncated === true;
+    const avatarUrl = raw.author?.avatar_url ?? "";
+    return {
+      sha: raw.sha ?? "",
+      title: String(raw.commit?.message ?? "").split("\n")[0].trim(),
+      body: String(raw.commit?.message ?? ""),
+      author: raw.commit?.author?.name || raw.author?.login || "",
+      avatarUrl: Is_Gitee_Placeholder_Avatar(avatarUrl) ? "" : avatarUrl,
+      committedAt: To_Timestamp(raw.commit?.committer?.date || raw.commit?.author?.date),
+      additions: Number(raw.stats?.additions) || 0,
+      deletions: Number(raw.stats?.deletions) || 0,
+      changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+      apiFilesCapped: truncated,
+      filesTruncated: truncated,
+      files: Normalize_Commit_Files(raw.files)
+    };
+  },
   gitea: (raw) => ({
     sha: raw.sha ?? "",
     title: String(raw.commit?.message ?? "").split("\n")[0].trim(),
@@ -396,7 +404,7 @@ const Pull_Shape_Table = {
   gitee: (raw) => ({
     title: raw.title || "",
     author: raw.user?.login || raw.user?.name || "",
-    avatarUrl: raw.user?.avatar_url ?? "",
+    avatarUrl: Is_Gitee_Placeholder_Avatar(raw.user?.avatar_url) ? "" : raw.user?.avatar_url ?? "",
     labels: Normalize_Labels(raw.labels),
     merged: Boolean(raw.merged_at),
     additions: Number(raw.additions) || 0,
@@ -405,7 +413,7 @@ const Pull_Shape_Table = {
     sourceBranch: raw.head?.ref ?? "",
     targetBranch: raw.base?.ref ?? "",
     merger: raw.merged_by?.login || raw.merged_by?.name || "",
-    mergerAvatarUrl: raw.merged_by?.avatar_url ?? "",
+    mergerAvatarUrl: Is_Gitee_Placeholder_Avatar(raw.merged_by?.avatar_url) ? "" : raw.merged_by?.avatar_url ?? "",
     mergedAt: To_Timestamp(raw.merged_at),
     updatedAt: To_Timestamp(raw.updated_at || raw.created_at),
     state: raw.state || ""
@@ -483,8 +491,9 @@ const Compare_Shape_Table = {
     };
   },
   gitee: (raw) => {
-    const commits = (Array.isArray(raw.commits) ? raw.commits : []).map(Normalize_Compare_Commit);
+    const commits = (Array.isArray(raw.commits) ? raw.commits : []).slice().reverse().map(Normalize_Compare_Commit);
     const totalCommits = Number(raw.total_commits) || commits.length;
+    const truncated = raw.truncated === true;
     return {
       compareStatus: "",
       totalCommits,
@@ -493,7 +502,8 @@ const Compare_Shape_Table = {
       additions: Sum_File_Stats(raw.files, "additions"),
       deletions: Sum_File_Stats(raw.files, "deletions"),
       changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
-      filesTruncated: false,
+      apiFilesCapped: truncated,
+      filesTruncated: truncated,
       files: Normalize_Commit_Files(raw.files)
     };
   },

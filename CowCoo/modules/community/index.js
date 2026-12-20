@@ -135,7 +135,6 @@ export function Community(ctx) {
     constructor() {
       super({
         name: "『咕咕牛』社区图库管理器",
-        dsc: "管理社区图库资源",
         event: "message",
         priority: 101,
         rule: rules
@@ -614,8 +613,8 @@ export function Community(ctx) {
           };
         }
       }
-      const HttpResultMap = await MiaoPluginMBT.TestCaVoice(Hades);
-      let validNodes = HttpResultMap.filter((r) => r.speed !== Infinity).sort((a, b) => a.speed - b.speed);
+      const httpResultMap = await MiaoPluginMBT.TestCaVoice(Hades);
+      let validNodes = httpResultMap.filter((r) => r.speed !== Infinity).sort((a, b) => a.speed - b.speed);
       if (validNodes.length === 0) {
         validNodes = [{ name: "GitHub", ClonePrefix: Gh_Origin_Prefix, protocol: "HTTPS", speed: Infinity }];
       }

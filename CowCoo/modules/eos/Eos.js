@@ -8,7 +8,7 @@ import { Default_Domain_List } from "./Site.js";
 import { EosStore } from "./Store.js";
 import { InstanceLock } from "../gitnotice/InstanceLock.js";
 
-const Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Eos.Runtime.v1");
+const Eos_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Eos.Runtime.v1");
 const Tick_Interval_Ms = 30000;
 const Domain_Pause_Base_Ms = 300;
 const Domain_Pause_Step_Ms = 200;
@@ -83,6 +83,17 @@ const Summarize = (outcome = {}) => ({
 export function Eos(ctx = {}) {
   const { MiaoPluginMBT = null, Hermes = null, Morpheus = null, Cerberus = null, Moirai = null, Metis = null, DocHub = null } = ctx;
   const Hades = resolveHades(ctx);
+  const argusOf = () => (typeof ctx.getArgus === "function" ? ctx.getArgus() : null) || ctx.Argus || null;
+
+  const Diagnose_Advice = (opName, err, contextInfo = "") => {
+    try {
+      const diagnosis = DocHub?._diagnose?.(opName, err, contextInfo);
+      const listed = Array.isArray(diagnosis?.suggestionList) ? diagnosis.suggestionList[0] : "";
+      return String(listed || "").trim();
+    } catch {
+      return "";
+    }
+  };
 
   const state = {
     gen: 0,
@@ -170,6 +181,10 @@ export function Eos(ctx = {}) {
       return null;
     }
     if (jar && captured.cookies && typeof captured.cookies === "object") jar.load(captured.cookies);
+    const argus = argusOf();
+    if (argus && typeof argus.Adopt_Cookies === "function" && captured.cookies && typeof captured.cookies === "object") {
+      await argus.Adopt_Cookies(origin, captured.cookies, captured.userAgent || "").catch(() => false);
+    }
     return captured;
   };
 
@@ -194,7 +209,9 @@ export function Eos(ctx = {}) {
       if (signal?.aborted) break;
       const origin = domains[index];
       if (!origin) break;
-      const result = await Checkin_On_Domain({ Hermes, jar, origin, username, password, timeoutMs: Timeout_Of(), signal });
+      const argus = argusOf();
+      const userAgent = argus?.Access_Fides?.(origin)?.userAgent || "";
+      const result = await Checkin_On_Domain({ Hermes, jar, origin, username, password, timeoutMs: Timeout_Of(), signal, userAgent, argus, Morpheus, Hades });
       if (result.success === true) {
         outcome = result;
         await Mark_Domain(origin, true, result);
@@ -281,8 +298,10 @@ export function Eos(ctx = {}) {
         return { runId, status, success, already, failed, durationMs };
       } catch (error) {
         if (Is_Abort(error)) return null;
-        await state.store.finishRun(runId, { status: "failed", error: String(error?.message || ""), finishedAt: Clock_Stamp() }).catch(() => false);
-        Hades.E("司机社签到批次失败:", Error_Of(error));
+        const failure = Error_Of(error);
+        await state.store.finishRun(runId, { status: "failed", error: String(failure.message || ""), finishedAt: Clock_Stamp() }).catch(() => false);
+        const advice = Diagnose_Advice("司机社签到", failure, "定时签到批次");
+        Hades.E(`司机社签到批次失败${advice ? `，可尝试 ${advice}` : ""}:`, failure);
         return null;
       } finally {
         if (holder) {
@@ -365,7 +384,7 @@ export function Eos(ctx = {}) {
 
   const Start = async () => {
     if (state.started === true || state.stopping === true) return EosSource;
-    const existing = globalThis[Runtime_Symbol];
+    const existing = globalThis[Eos_Runtime_Symbol];
     if (existing && existing !== EosSource) {
       try {
         await existing.stop?.();
@@ -385,7 +404,7 @@ export function Eos(ctx = {}) {
     state.started = true;
     state.browserWarned = false;
     Mount_Timer();
-    globalThis[Runtime_Symbol] = EosSource;
+    globalThis[Eos_Runtime_Symbol] = EosSource;
     Schedule_Catch_Up();
     return EosSource;
   };
@@ -404,7 +423,7 @@ export function Eos(ctx = {}) {
       }
       const pending = state.runPromise;
       if (pending) await Promise.race([pending.catch(() => false), sleep(Stop_Wait_Ms)]);
-      if (globalThis[Runtime_Symbol] === EosSource) delete globalThis[Runtime_Symbol];
+      if (globalThis[Eos_Runtime_Symbol] === EosSource) delete globalThis[Eos_Runtime_Symbol];
       await state.lock?.Release?.().catch(() => false);
       state.lock = null;
       await state.store?.close?.().catch(() => false);

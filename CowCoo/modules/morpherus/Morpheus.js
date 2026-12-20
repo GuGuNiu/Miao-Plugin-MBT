@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { Resolve_Hades } from "../infra/Hades.js";
+import { Resolve_Template_Path, Get_Template } from "./TemplateRoutes.js";
 
 const Morpheus_Engine_Specifiers = ["shotium", "@pixel.js/shotium"];
 
@@ -37,6 +38,33 @@ const Get_Docker = () => Morpheus_Context.getDocker?.();
 const Get_Pool = () => Morpheus_Context.getPool?.();
 const Set_Pool = (value) => Morpheus_Context.setPool?.(value);
 const Get_Redis = () => Morpheus_Context.getRedis?.();
+const Template_Ctx = () => ({
+  Ananke,
+  Nomos,
+  mainDirname: Morpheus_Context.mainDirname || "",
+  opsPath: Get_MBT()?.Paths?.OpsPath || ""
+});
+
+const Normalize_Page_Proxy = (proxy = null) => {
+  if (!proxy || typeof proxy !== "object") return null;
+  if (proxy.direct === true) return { server: "direct://", credentials: null };
+  const host = String(proxy.host || "").trim();
+  const port = Number(proxy.port);
+  if (!host || !Number.isFinite(port) || port <= 0) return null;
+  const scheme = String(proxy.scheme || "http").toLowerCase();
+  const server = `${scheme}://${host}:${port}`;
+  let credentials = null;
+  if (proxy.auth && typeof proxy.auth === "object") {
+    const username = String(proxy.auth.username || "");
+    const secret = String(proxy.auth["password"] || proxy.auth.pass || "");
+    if (username || secret) credentials = { username, password: secret };
+  } else if (proxy.auth !== null && proxy.auth !== undefined && String(proxy.auth) !== "") {
+    const raw = String(proxy.auth);
+    const splitAt = raw.indexOf(":");
+    credentials = splitAt >= 0 ? { username: raw.slice(0, splitAt), password: raw.slice(splitAt + 1) } : { username: raw, password: "" };
+  }
+  return { server, credentials };
+};
 
 class Morpheus {
   static configure(ctx = {}) {
@@ -112,7 +140,7 @@ class Morpheus {
   static #renderFlights = new Map();
   static #renderCache = new Map();
   static #renderCacheBytes = 0;
-  static #S_Businesses = new Set(["Settings", "AdvSettings", "Status", "Git-Event-Switch", "Git-Push-List", "Comm-List"]);
+  static #S_Businesses = new Set(["Settings", "AdvSettings", "Status", "Git-Event-Switch", "Comm-List"]);
   static #H_Businesses = new Set(["Help", "Stock-Help", "Git-Push-Help", "AphroditeHelp"]);
   static #P2_Businesses = new Set(["Git-Notice", "Update", "Comm-Ops", "Stock-Watch", "Stock-Detail", "auster-weather", "AphroditeGallery"]);
   static #P3_Businesses = new Set(["Stock-CN", "Stock-US", "Stock-ALL"]);
@@ -236,33 +264,80 @@ class Morpheus {
   static #composeDeadlineSignal(deadlineAt, externalSignal = null) {
     const controller = new AbortController();
     const remaining = Math.max(0, deadlineAt - Date.now());
-    const timer = setTimeout(() => {
+    let timer = setTimeout(() => {
+      timer = null;
       const err = new Error("渲染超过总时限");
       err.name = "AbortError";
       err.code = "E_Deadline_Exceeded";
       controller.abort(err);
     }, remaining);
-    timer.unref?.();
-    const signal = externalSignal && typeof AbortSignal.any === "function" ? AbortSignal.any([externalSignal, controller.signal]) : controller.signal;
-    return { signal, clear: () => clearTimeout(timer) };
+    let externalListener = null;
+    if (externalSignal) {
+      if (typeof AbortSignal.any === "function") {
+        const signal = AbortSignal.any([externalSignal, controller.signal]);
+        return {
+          signal,
+          clear: () => {
+            if (timer) clearTimeout(timer);
+            timer = null;
+          }
+        };
+      }
+      if (externalSignal.aborted) {
+        controller.abort(externalSignal.reason);
+      } else {
+        externalListener = () => controller.abort(externalSignal.reason);
+        externalSignal.addEventListener("abort", externalListener, { once: true });
+      }
+    }
+    return {
+      signal: controller.signal,
+      clear: () => {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        if (externalSignal && externalListener) externalSignal.removeEventListener("abort", externalListener);
+        externalListener = null;
+      }
+    };
   }
 
   static #hashText(text) {
-    return crypto.createHash("sha1").update(String(text)).digest("hex");
+    return crypto.createHash("sha1").update(Buffer.isBuffer(text) ? text : String(text)).digest("hex");
   }
 
-  static #stableValue(value, seen = new WeakSet()) {
-    if (value === null || typeof value !== "object") return value;
-    if (Buffer.isBuffer(value)) return { buffer: this.#hashText(value) };
-    if (seen.has(value)) return "[Circular]";
-    seen.add(value);
-    if (Array.isArray(value)) return value.map((item) => this.#stableValue(item, seen));
-    const out = {};
-    for (const key of Object.keys(value).sort()) {
-      if (key === "sysTimestamp" || key === "headerImg") continue;
-      out[key] = this.#stableValue(value[key], seen);
+  static #stableValue(value, stack = new WeakSet()) {
+    if (value === null || typeof value !== "object") {
+      if (typeof value === "bigint") return { bigint: String(value) };
+      if (typeof value === "number" && !Number.isFinite(value)) return { number: String(value) };
+      if (typeof value === "undefined") return { undefined: true };
+      if (typeof value === "function" || typeof value === "symbol") return { [typeof value]: String(value) };
+      return value;
     }
-    return out;
+    if (Buffer.isBuffer(value)) return { buffer: this.#hashText(value) };
+    if (value instanceof Date) return { date: Number.isFinite(value.getTime()) ? value.toISOString() : "invalid" };
+    if (stack.has(value)) return "[Circular]";
+    stack.add(value);
+    try {
+      if (Array.isArray(value)) return value.map((item) => this.#stableValue(item, stack));
+      if (value instanceof Map) {
+        const entries = Array.from(value.entries()).map(([entryKey, entryValue]) => [this.#stableValue(entryKey, stack), this.#stableValue(entryValue, stack)]);
+        entries.sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+        return { map: entries };
+      }
+      if (value instanceof Set) {
+        const entries = Array.from(value.values()).map((item) => this.#stableValue(item, stack));
+        entries.sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+        return { set: entries };
+      }
+      const out = {};
+      for (const key of Object.keys(value).sort()) {
+        if (key === "sysTimestamp" || key === "headerImg") continue;
+        out[key] = this.#stableValue(value[key], stack);
+      }
+      return out;
+    } finally {
+      stack.delete(value);
+    }
   }
 
   static #dataHash(data) {
@@ -273,18 +348,62 @@ class Morpheus {
     }
   }
 
-  static #templateIdentity(options) {
+  static #navConfig(navOpts = null) {
+    const cfg = this.#rendererConfig();
+    const raw = navOpts && typeof navOpts === "object" ? navOpts : {};
+    const requestedWaitUntil = String(raw.waitUntil ?? cfg.waitUntil).trim() || "load";
+    const timeoutValue = Number(raw.timeout);
+    const timeout = Number.isFinite(timeoutValue) && timeoutValue > 0 ? Math.floor(timeoutValue) : cfg.timeout;
+    const supported = { load: "load", networkidle: "networkidle", networkidle0: "networkidle", networkidle1: "networkidle", networkidle2: "networkidle" };
+    const waitUntil = supported[requestedWaitUntil] ?? "load";
+    return {
+      requestedWaitUntil,
+      waitUntil,
+      timeout,
+      normalizedFrom: supported[requestedWaitUntil] && requestedWaitUntil !== waitUntil ? requestedWaitUntil : null
+    };
+  }
+
+  static async #templateIdentity(options) {
     if (options.htmlContent) return `html:${this.#hashText(options.htmlContent)}`;
-    if (options.tplFile) return `file:${options.tplFile}`;
-    if (options.tplName) return `tpl:${options.tplName}`;
+    if (options.tplFile) {
+      let revision = "";
+      try {
+        const stats = await fsPromises.stat(options.tplFile);
+        revision = `:${stats.mtimeMs}:${stats.size}`;
+      } catch {}
+      return `file:${options.tplFile}${revision}`;
+    }
+    if (options.tplName) {
+      let revision = "";
+      try {
+        const resolved = await Resolve_Template_Path(options.tplName, Template_Ctx());
+        if (resolved?.success) revision = `:${this.#hashText(resolved.data)}`;
+      } catch {}
+      return `tpl:${options.tplName}${revision}`;
+    }
     return "none";
   }
 
-  static #flightKey(businessName, options, profile) {
+  static async #flightKey(businessName, options, profile) {
     if (profile.group === "S") return `S:${businessName}`;
-    const scale = this.#fallbackScale();
-    const base = [businessName, Version, this.#templateIdentity(options), options.width ?? "", scale, options.imgType ?? "png", options.Transparent_Background ? 1 : 0].join("|");
-    return `${profile.group}:${base}|${this.#dataHash(options.data ?? {})}`;
+    const nav = this.#navConfig(options.navOpts);
+    const descriptor = {
+      businessName,
+      version: Version,
+      template: await this.#templateIdentity(options),
+      width: options.width ?? "",
+      scale: this.#fallbackScale(),
+      imgType: options.imgType ?? "png",
+      transparent: options.Transparent_Background === true,
+      padding: Number(options.padding) || 0,
+      pageBoundingRect: options.pageBoundingRect ?? { selector: "body" },
+      backend: this.#resolveBackend(options),
+      navOpts: { waitUntil: nav.requestedWaitUntil, timeout: nav.timeout },
+      MorpheusSignal: options.MorpheusSignal === false ? false : options.MorpheusSignal ?? false,
+      renderMatrix: Get_MBT()?.RenderMatrix?.() ?? null
+    };
+    return `${profile.group}:${this.#hashText(JSON.stringify(this.#stableValue(descriptor)))}|${this.#dataHash(options.data ?? {})}`;
   }
 
   static #cacheGet(key) {
@@ -292,7 +411,7 @@ class Morpheus {
     if (cfg.helpCacheMaxBytes <= 0) return null;
     const entry = this.#renderCache.get(key);
     if (!entry) return null;
-    if (Date.now() - entry.at > cfg.helpCacheTtlMs) {
+    if (Date.now() - entry.at > cfg.helpCacheTTLMs) {
       this.#renderCache.delete(key);
       this.#renderCacheBytes = Math.max(0, this.#renderCacheBytes - entry.buffer.length);
       return null;
@@ -317,26 +436,111 @@ class Morpheus {
     }
   }
 
-  static async #awaitDeadline(promise, deadlineAt, trace) {
+  static #abortError(message, code = "ABORT_ERR", name = "AbortError") {
+    const err = new Error(message);
+    err.name = name;
+    err.code = code;
+    return err;
+  }
+
+  static #awaitDeadline(promise, deadlineAt, trace, signal = null) {
+    if (signal?.aborted) {
+      return Promise.reject(this.#abortError(`渲染等待期间收到取消：${String(signal.reason || "Abort")}`));
+    }
     const remaining = deadlineAt - Date.now();
     if (remaining <= 0) {
       trace.deadlineStage = trace.deadlineStage || "entry";
-      return null;
+      return Promise.resolve(null);
     }
-    let timer = null;
-    try {
-      const result = await Promise.race([
-        promise,
-        new Promise((resolve) => {
-          timer = setTimeout(() => resolve(null), remaining);
-          timer.unref?.();
-        })
-      ]);
-      if (result === null && Date.now() >= deadlineAt) trace.deadlineStage = trace.deadlineStage || "entry";
-      return result;
-    } finally {
-      if (timer) clearTimeout(timer);
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timer = null;
+      let onAbort = null;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+        fn(value);
+      };
+      Promise.resolve(promise).then(
+        (result) => finish(resolve, result),
+        (err) => finish(reject, err)
+      );
+      timer = setTimeout(() => {
+        trace.deadlineStage = trace.deadlineStage || "entry";
+        finish(resolve, null);
+      }, remaining);
+      if (signal) {
+        onAbort = () => finish(reject, this.#abortError(`渲染等待期间收到取消：${String(signal.reason || "Abort")}`));
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    });
+  }
+
+  static #awaitStep(promise, deadlineAt = 0, signal = null) {
+    if (signal?.aborted) {
+      return Promise.reject(this.#abortError(`浏览器任务收到取消：${String(signal.reason || "Abort")}`));
     }
+    const remaining = deadlineAt > 0 ? deadlineAt - Date.now() : Infinity;
+    if (deadlineAt > 0 && remaining <= 0) {
+      return Promise.reject(this.#abortError("浏览器任务超过总时限", "E_Deadline_Exceeded"));
+    }
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timer = null;
+      let onAbort = null;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+        fn(value);
+      };
+      Promise.resolve(promise).then(
+        (result) => finish(resolve, result),
+        (err) => finish(reject, err)
+      );
+      if (deadlineAt > 0) {
+        timer = setTimeout(() => finish(reject, this.#abortError("浏览器任务超过总时限", "E_Deadline_Exceeded")), remaining);
+      }
+      if (signal) {
+        onAbort = () => {
+          const reason = signal.reason;
+          finish(reject, reason instanceof Error ? reason : this.#abortError(`浏览器任务收到取消：${String(reason || "Abort")}`));
+        };
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    });
+  }
+
+  static #awaitClose(task, timeoutMs) {
+    const limitMs = Math.max(0, Number(timeoutMs) || 0);
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer = setTimeout(() => {
+        timer = null;
+        if (settled) return;
+        settled = true;
+        resolve({ ok: false, timeout: true });
+      }, limitMs);
+      Promise.resolve()
+        .then(task)
+        .then(
+          () => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve({ ok: true, timeout: false });
+          },
+          (err) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve({ ok: false, timeout: false, error: err });
+          }
+        );
+    });
   }
 
   static #makePending(options) {
@@ -347,17 +551,21 @@ class Morpheus {
       rejectRef = reject;
     });
     promise.catch(() => {});
-    return { options, promise, resolve: resolveRef, reject: rejectRef, waiters: 0 };
+    return { options, promise, resolve: resolveRef, reject: rejectRef, waiters: 0, clearDeadline: null };
   }
 
-  static #launchFlight(businessName, options, record) {
+  static #launchFlight(businessName, options, record, clearDeadline = null) {
+    record.activeClearDeadline = clearDeadline;
     const promise = this.shot(businessName, options);
     const wrapped = promise.finally(() => {
       if (record.active !== wrapped) return;
+      record.activeClearDeadline?.();
+      record.activeClearDeadline = null;
       if (record.pending) {
         const pending = record.pending;
         record.pending = null;
-        const next = this.#launchFlight(businessName, pending.options, record);
+        const next = this.#launchFlight(businessName, pending.options, record, pending.clearDeadline);
+        pending.clearDeadline = null;
         record.active = next;
         next.then(pending.resolve, pending.reject);
         return;
@@ -369,25 +577,36 @@ class Morpheus {
     return wrapped;
   }
 
-  static async #runLatestWins(businessName, options, deadlineAt, trace) {
+  static async #runLatestWins(businessName, options, deadlineAt, trace, requestSignal = null) {
+    if (requestSignal?.aborted) {
+      return Promise.reject(this.#abortError(`渲染开始前收到取消：${String(requestSignal.reason || "Abort")}`));
+    }
     trace.latestWins = true;
     const key = `S:${businessName}`;
     let record = this.#renderFlights.get(key);
     if (!record) {
-      record = { active: null, pending: null };
+      record = { active: null, pending: null, activeClearDeadline: null };
       this.#renderFlights.set(key, record);
     }
+    const flightDeadline = this.#composeDeadlineSignal(deadlineAt, null);
+    const flightOptions = { ...options, signal: flightDeadline.signal };
     let target;
     if (!record.active) {
-      target = this.#launchFlight(businessName, options, record);
+      target = this.#launchFlight(businessName, flightOptions, record, flightDeadline.clear);
     } else {
-      if (!record.pending) record.pending = this.#makePending(options);
-      else record.pending.options = options;
+      if (!record.pending) {
+        record.pending = this.#makePending(flightOptions);
+        record.pending.clearDeadline = flightDeadline.clear;
+      } else {
+        record.pending.clearDeadline?.();
+        record.pending.options = flightOptions;
+        record.pending.clearDeadline = flightDeadline.clear;
+      }
       record.pending.waiters += 1;
       target = record.pending.promise;
       trace.flightJoiners = record.pending.waiters;
     }
-    return this.#awaitDeadline(target, deadlineAt, trace);
+    return this.#awaitDeadline(target, deadlineAt, trace, requestSignal);
   }
 
   static async #runFlightV2(businessName, options, trace) {
@@ -395,48 +614,56 @@ class Morpheus {
     const profile = this.#renderProfile(businessName);
     const deadlineAt = Date.now() + profile.deadlineMs;
     const engineDeadlineAt = Math.min(deadlineAt, this.#engineDeadlineAt(profile));
-    const deadline = this.#composeDeadlineSignal(deadlineAt, options.signal || null);
-    const leaderOptions = {
+    const requestSignal = options.signal || null;
+    const makeLeader = (signal) => ({
       ...options,
-      signal: deadline.signal,
+      signal,
       __v2Core: true,
       __trace: trace,
       __deadlineAt: deadlineAt,
       __engineDeadlineAt: engineDeadlineAt,
       __profile: profile,
       __priority: profile.priority
-    };
+    });
     trace.deadlineAt = deadlineAt;
     trace.engineDeadlineAt = engineDeadlineAt;
-    try {
-      if (profile.group === "E" || !cfg.flightEnabled) return await this.shot(businessName, leaderOptions);
-      const key = this.#flightKey(businessName, options, profile);
-      trace.flightKey = key;
-      if (profile.group === "S" && cfg.latestWinsEnabled) return await this.#runLatestWins(businessName, leaderOptions, deadlineAt, trace);
-      if (profile.group === "H") {
-        const cached = this.#cacheGet(key);
-        if (cached) {
-          trace.cacheHit = true;
-          return cached;
-        }
+    if (profile.group === "E" || !cfg.flightEnabled) {
+      const deadline = this.#composeDeadlineSignal(deadlineAt, requestSignal);
+      try {
+        return await this.shot(businessName, makeLeader(deadline.signal));
+      } finally {
+        deadline.clear();
       }
-      const existing = this.#renderFlights.get(key);
-      if (existing) {
-        existing.joiners += 1;
-        trace.flightJoiners = existing.joiners;
-        return await this.#awaitDeadline(existing.promise, deadlineAt, trace);
-      }
-      const record = { joiners: 0, promise: null, key };
-      record.promise = this.shot(businessName, leaderOptions).finally(() => {
-        if (this.#renderFlights.get(key) === record) this.#renderFlights.delete(key);
-      });
-      record.promise.then((result) => {
-        if (profile.group === "H" && result) this.#cacheSet(key, result);
-      }, () => {});
-      this.#renderFlights.set(key, record);
-      return await this.#awaitDeadline(record.promise, deadlineAt, trace);
-    } finally {
     }
+    const key = await this.#flightKey(businessName, options, profile);
+    trace.flightKey = key;
+    if (profile.group === "S" && cfg.latestWinsEnabled) {
+      return await this.#runLatestWins(businessName, makeLeader(null), deadlineAt, trace, requestSignal);
+    }
+    if (profile.group === "H") {
+      const cached = this.#cacheGet(key);
+      if (cached) {
+        trace.cacheHit = true;
+        return cached;
+      }
+    }
+    const existing = this.#renderFlights.get(key);
+    if (existing) {
+      existing.joiners += 1;
+      trace.flightJoiners = existing.joiners;
+      return await this.#awaitDeadline(existing.promise, deadlineAt, trace, requestSignal);
+    }
+    const flightDeadline = this.#composeDeadlineSignal(deadlineAt, null);
+    const record = { joiners: 0, promise: null, key };
+    record.promise = this.shot(businessName, makeLeader(flightDeadline.signal)).finally(() => {
+      flightDeadline.clear();
+      if (this.#renderFlights.get(key) === record) this.#renderFlights.delete(key);
+    });
+    record.promise.then((result) => {
+      if (profile.group === "H" && result) this.#cacheSet(key, result);
+    }, () => {});
+    this.#renderFlights.set(key, record);
+    return await this.#awaitDeadline(record.promise, deadlineAt, trace, requestSignal);
   }
 
   static #createTrace(businessName) {
@@ -454,6 +681,8 @@ class Morpheus {
       prepareMs: null,
       engineMs: null,
       engineOutsideCaptureMs: null,
+      resourceFailed: 0,
+      navNormalized: null,
       deadlineAt: null,
       engineDeadlineAt: null,
       deadlineStage: null,
@@ -562,9 +791,9 @@ class Morpheus {
     this.#finishTrace(trace);
   }
 
-  static #finishTrace(trace) {
+  static #finishTrace(trace, force = false) {
     this.#startTrace(trace);
-    if (!trace.enabled || trace.finished) return;
+    if (!trace.enabled || (trace.finished && !force)) return;
     trace.finished = true;
     this.#writeTrace(trace);
   }
@@ -577,6 +806,14 @@ class Morpheus {
 
   static diagnostics() {
     return structuredClone(this.#shotiumTraces);
+  }
+
+  static async resolveTemplatePath(tplName) {
+    return await Resolve_Template_Path(tplName, Template_Ctx());
+  }
+
+  static async getTemplate(filename) {
+    return await Get_Template(filename, Template_Ctx());
   }
 
   static async measureDelivery(input, task, logger = null) {
@@ -599,6 +836,7 @@ class Morpheus {
       trace.deliveryMs = this.#roundMs(performance.now() - startedPerf);
       trace.totalMs = this.#roundMs(performance.now() - trace.startedPerf);
       trace.deliveryCompletedAt = Date.now();
+      await this.#writeTrace(trace);
       Hades.D(`${this.#traceLabel(trace, Hades)} 消息投递: [${trace.businessName}] (结果 ${trace.deliverySuccess ? "成功" : "失败"}, 投递 ${this.#formatMs(trace.deliveryMs)}, 全流程 ${this.#formatMs(trace.totalMs)})`);
     }
   }
@@ -831,7 +1069,7 @@ class Morpheus {
       flightEnabled: cfg.MorpheusFlight_Enabled !== false,
       latestWinsEnabled: cfg.MorpheusLatestWins_Enabled !== false,
       helpCacheMaxBytes: Number.isFinite(Number(cfg.MorpheusHelpCache_Max_Bytes)) && Number(cfg.MorpheusHelpCache_Max_Bytes) >= 0 ? Math.floor(Number(cfg.MorpheusHelpCache_Max_Bytes)) : 16777216,
-      helpCacheTtlMs: positive(cfg.MorpheusHelpCache_TTL_Ms, 600000),
+      helpCacheTTLMs: positive(cfg.MorpheusHelpCache_TTL_Ms, 600000),
       poolEnabled: cfg.Morpheus_Render_Pool_Enabled === true,
       poolMax: positive(cfg.RenderWorker_Pool_Max, 4)
     };
@@ -883,13 +1121,17 @@ class Morpheus {
           return null;
         }
         const cfg = this.#rendererConfig();
-        const cacheDir = cfg.cacheDir || path.join(Get_MBT().Paths.TempNiuPath, "shotium-cache");
+        const cacheDir = cfg.cacheDir || "temp/shotium";
         try {
           await Ananke.mkdirs(cacheDir);
           await Promise.resolve(engine.start({ cacheDir, cacheMaxBytes: 256 * 1024 * 1024 }));
-        } catch (err) {
-          this.#shotiumUnavailable = true;
-          return null;
+        } catch {
+          try {
+            await Promise.resolve(engine.start());
+          } catch {
+            this.#shotiumUnavailable = true;
+            return null;
+          }
         }
         if (this.#shotiumClosing || this.#closing) {
           try {
@@ -908,7 +1150,7 @@ class Morpheus {
   }
 
   static async #shotiumShot(businessName, htmlPath, options) {
-    const { imgType, Transparent_Background, pageBoundingRect, width, Hades, signal } = options;
+    const { imgType, Transparent_Background, pageBoundingRect, width, Hades, signal, navOpts } = options;
     const trace = options.trace ?? this.#createTrace(businessName);
     this.#startTrace(trace);
     trace.engineGateActive = this.#shotiumActiveShots;
@@ -954,12 +1196,16 @@ class Morpheus {
     }
     const cfg = this.#rendererConfig();
     const type = imgType === "jpeg" ? "jpeg" : imgType === "webp" ? "webp" : "png";
+    const deadlineAt = Number(options.deadlineAt) > 0 ? Number(options.deadlineAt) : 0;
+    const nav = this.#navConfig(navOpts);
+    const remainingNavBudget = deadlineAt > 0 ? Math.max(1, deadlineAt - Date.now()) : nav.timeout;
+    trace.navNormalized = nav.normalizedFrom;
     const shotOptions = {
       file: toFileUrl(htmlPath),
       type,
       viewport: Number(width) > 0 ? { width: Number(width), height: 1000 } : { width: 800, height: 600 },
       scale: 1,
-      pageGotoParams: { waitUntil: cfg.waitUntil, timeout: cfg.timeout },
+      pageGotoParams: { waitUntil: nav.waitUntil, timeout: Math.max(1, Math.min(nav.timeout, remainingNavBudget)) },
       allowFileAccess: true
     };
     if (type !== "png") shotOptions.quality = type === "webp" ? 90 : 80;
@@ -969,14 +1215,48 @@ class Morpheus {
     this.#startTrace(trace);
     const engineStartedPerf = performance.now();
     let settled = false;
+    let abandoned = false;
+    let released = false;
     let wedgeTimer = null;
+    const releaseShotium = () => {
+      if (released) return;
+      released = true;
+      this.#leaveShotium();
+      if (this.#shotiumWedged) {
+        this.#shotiumWedged = false;
+        this.#shotiumWedgedAt = 0;
+        this.#shotiumWedgedReason = "";
+      }
+    };
+    const settleAbandoned = () => {
+      abandoned = true;
+      trace.deadlineStage = "engine";
+      if (trace.completedAt) return;
+      const failure = this.#abortError("Shotium 捕获超过总时限", "E_Deadline_Exceeded");
+      trace.status = "aborted";
+      trace.error = {
+        name: failure.name,
+        code: failure.code,
+        message: failure.message
+      };
+      trace.engineMs = this.#roundMs(performance.now() - engineStartedPerf);
+      trace.after = this.#sampleTrace(engine);
+      trace.completedAt = Date.now();
+      trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
+      this.#finishTrace(trace);
+    };
     const finish = (buffer, failure) => {
       settled = true;
       if (wedgeTimer) clearTimeout(wedgeTimer);
+      if (abandoned) {
+        releaseShotium();
+        return;
+      }
       if (failure) trace.errorStats = failure?.stats ? { ...failure.stats } : null;
       trace.engineMs = this.#roundMs(performance.now() - engineStartedPerf);
       const captureStats = trace.stats ?? trace.errorStats;
-      const nativeTotal = Number(captureStats?.total);
+      const nativeTotal = Number(captureStats?.timing?.total ?? captureStats?.total);
+      trace.resourceFailed = Math.max(0, Number(captureStats?.failed) || 0);
       trace.engineOutsideCaptureMs = trace.engineMs !== null && Number.isFinite(nativeTotal) ? this.#roundMs(Math.max(0, trace.engineMs - nativeTotal)) : null;
       trace.after = this.#sampleTrace(engine);
       trace.completedAt = Date.now();
@@ -992,13 +1272,13 @@ class Morpheus {
       }
       this.#finishTrace(trace);
       if (buffer) this.#shotiumTraceImages.set(buffer, trace);
-      this.#leaveShotium();
-      if (this.#shotiumWedged) {
-        this.#shotiumWedged = false;
-        this.#shotiumWedgedAt = 0;
-        this.#shotiumWedgedReason = "";
-      }
+      releaseShotium();
     };
+    if (deadlineAt && deadlineAt - Date.now() <= 0) {
+      settleAbandoned();
+      releaseShotium();
+      return null;
+    }
     const native = (async () => {
       if (pageBoundingRect?.selector) return await engine.screenshot({ ...shotOptions, selector: pageBoundingRect.selector });
       if (pageBoundingRect) return await engine.screenshot({ ...shotOptions, clip: pageBoundingRect });
@@ -1006,10 +1286,10 @@ class Morpheus {
     })();
     const tracked = native.then(
       (result) => {
-        trace.stats = result?.stats ? { ...result.stats } : null;
+        if (!abandoned) trace.stats = result?.stats ? { ...result.stats } : null;
         const image = result?.image;
         const buffer = image ? (Buffer.isBuffer(image) ? image : Buffer.from(image)) : null;
-        if (buffer) {
+        if (buffer && !abandoned) {
           this.#shotiumSinceRelease += 1;
           if (cfg.releaseEvery > 0 && this.#shotiumSinceRelease >= cfg.releaseEvery && Date.now() - this.#shotiumLastReleaseAt >= cfg.releaseMinIntervalMs) {
             this.#shotiumReleasePending = true;
@@ -1029,18 +1309,13 @@ class Morpheus {
       this.#shotiumWedged = true;
       this.#shotiumWedgedAt = Date.now();
       this.#shotiumWedgedReason = "capture";
-      trace.wedged = true;
+      if (!abandoned) trace.wedged = true;
       Hades.W(`Shotium 捕获超过 ${cfg.wedgeMs}ms，已切换备用渲染`);
       void this.#poolRef()?.replaceWedged?.().catch?.(() => {});
     }, cfg.wedgeMs);
     wedgeTimer.unref?.();
-    const deadlineAt = Number(options.deadlineAt) > 0 ? Number(options.deadlineAt) : 0;
     if (deadlineAt) {
       const remaining = deadlineAt - Date.now();
-      if (remaining <= 0) {
-        trace.deadlineStage = "engine";
-        return null;
-      }
       let timer = null;
       try {
         const winner = await Promise.race([
@@ -1049,7 +1324,10 @@ class Morpheus {
             timer = setTimeout(() => resolve(null), remaining);
           })
         ]);
-        if (winner === null) trace.deadlineStage = "engine";
+        if (winner === null) {
+          settleAbandoned();
+          return null;
+        }
         return winner;
       } finally {
         if (timer) clearTimeout(timer);
@@ -1103,8 +1381,8 @@ class Morpheus {
           registryCleared: true
         });
       }
-      try {
-        await Promise.resolve(engine.stop());
+      const stopResult = await this.#awaitClose(() => engine.stop(), timeoutMs);
+      if (stopResult.ok) {
         this.#shotiumEngine = null;
         if (this.#poolRef()?.engine === engine) Set_Pool(null);
         this.#shotiumUnavailable = false;
@@ -1119,16 +1397,15 @@ class Morpheus {
           closed: true,
           registryCleared: true
         });
-      } catch (err) {
-        this.#shotiumCloseFailed = true;
-        return Build_Settlement_Receipt({
-          resource: "shotium",
-          stopped: false,
-          closed: false,
-          registryCleared: false,
-          failed: [String(err?.message ?? err)]
-        });
       }
+      this.#shotiumCloseFailed = true;
+      return Build_Settlement_Receipt({
+        resource: "shotium",
+        stopped: false,
+        closed: false,
+        registryCleared: false,
+        failed: [stopResult.timeout ? `shotium.stop_timeout:${timeoutMs}` : String(stopResult.error?.message ?? stopResult.error)]
+      });
     })().finally(() => {
       if (this.#shotiumClosing === op) this.#shotiumClosing = null;
     });
@@ -1217,8 +1494,6 @@ class Morpheus {
       this.#cleanupBindings.add({ event: evt, fn: cleanup });
     };
     register("exit");
-    register("SIGINT");
-    register("SIGTERM");
     this.#regToken = `Morpheus:Browser:${Date.now()}`;
     Hestia.register("Puppeteer", this.#regToken, this.#browserInstance, () => this.reset());
     this.#hasBoundExit = true;
@@ -1428,25 +1703,20 @@ class Morpheus {
     };
   }
 
-  static async #closePageSafe(page, context) {
+  static async #closePageSafe(page, context, options = {}) {
+    const { counted = true, closeTimeoutMs = 5000 } = options;
     const failed = [];
     try {
       if (page) {
-        try {
-          await page.close();
-        } catch (err) {
-          failed.push(`page.close:${err?.message ?? err}`);
-        }
+        const result = await this.#awaitClose(() => page.close(), closeTimeoutMs);
+        if (!result.ok) failed.push(result.timeout ? `page.close_timeout:${closeTimeoutMs}` : `page.close:${result.error?.message ?? result.error}`);
       }
       if (context) {
-        try {
-          await context.close();
-        } catch (err) {
-          failed.push(`context.close:${err?.message ?? err}`);
-        }
+        const result = await this.#awaitClose(() => context.close(), closeTimeoutMs);
+        if (!result.ok) failed.push(result.timeout ? `context.close_timeout:${closeTimeoutMs}` : `context.close:${result.error?.message ?? result.error}`);
       }
     } finally {
-      this.#activePages = Math.max(0, this.#activePages - 1);
+      if (counted) this.#activePages = Math.max(0, this.#activePages - 1);
       if (failed.length > 0) {
         this.#closeFailed = true;
         this.#pageCloseDegraded = true;
@@ -1489,20 +1759,32 @@ class Morpheus {
       const releaseLease = await this.#acquireBrowserLease(Hades, effSignal);
       let context = null;
       let page = null;
+      let pageCounted = false;
       try {
         const browser = await this.#getBrowser(Hades, { signal: effSignal, initTimeoutMs: options?.initTimeoutMs });
         if (!browser) throw new Error("浏览器实例尚未就绪");
+        const pageProxy = Normalize_Page_Proxy(options?.proxy);
         if (typeof browser.createBrowserContext === "function") {
-          context = await browser.createBrowserContext();
+          context = await browser.createBrowserContext(pageProxy ? { proxyServer: pageProxy.server } : undefined);
           page = await context.newPage();
+          if (pageProxy?.credentials && typeof page.authenticate === "function") {
+            await page.authenticate(pageProxy.credentials).catch(() => {});
+          }
         } else {
+          if (pageProxy) {
+            const proxyErr = new Error("当前浏览器上下文不支持按任务指定代理");
+            proxyErr.code = "E_Morpheus_Proxy_Unsupported";
+            throw proxyErr;
+          }
           page = await browser.newPage();
         }
         this.#activePages += 1;
-        return await task(page, effSignal);
+        pageCounted = true;
+        return await this.#awaitStep(Promise.resolve().then(() => task(page, effSignal)), deadlineAt, effSignal);
       } finally {
         if (page || context) {
-          await this.#closePageSafe(page, context);
+          const closeTimeoutMs = deadlineAt > 0 ? Math.max(50, Math.min(5000, deadlineAt - Date.now())) : 5000;
+          await this.#closePageSafe(page, context, { counted: pageCounted, closeTimeoutMs });
         }
         releaseLease();
       }
@@ -1666,7 +1948,7 @@ class Morpheus {
         tplSource = (await Ananke.readFile(tplFile, "utf-8")) || "";
         if (!tplSource) throw new Error(`没读到模板文件，确认这个路径对不对，例如 ${tplFile}`);
       } else if (tplName) {
-        const tplResolved = await Nomos.resolveTemplatePath(tplName);
+        const tplResolved = await Resolve_Template_Path(tplName, Template_Ctx());
         if (!tplResolved.success) throw new Error(tplResolved.error.message);
         tplSource = tplResolved.data;
       } else {
@@ -1693,6 +1975,7 @@ class Morpheus {
 
     trace.prepareMs = this.#roundMs(performance.now() - prepareStartedPerf);
     const renderCfg = this.#rendererConfig();
+    let fallbackStartedPerf = null;
     try {
       if (this.#resolveBackend(options) === "shotium") {
         const remainingBeforeEngine = options.__deadlineAt ? options.__deadlineAt - Date.now() : Infinity;
@@ -1705,6 +1988,7 @@ class Morpheus {
             width,
             Hades,
             signal,
+            navOpts: options.navOpts,
             deadlineAt: options.__engineDeadlineAt ?? options.__deadlineAt ?? null
           });
           if (shotiumBuffer) return shotiumBuffer;
@@ -1723,110 +2007,135 @@ class Morpheus {
         trace.overflow = true;
       }
 
-      const fallbackStartedPerf = trace.enabled && trace.completedAt ? performance.now() : null;
+      fallbackStartedPerf = trace.enabled && trace.completedAt ? performance.now() : null;
+      const deadlineAt = Number(options.__deadlineAt) > 0 ? Number(options.__deadlineAt) : 0;
       const releaseLease = await this.#acquireBrowserLease(Hades, signal);
       let context = null;
       let page = null;
+      let pageCounted = false;
+      let signalCleanup = null;
       try {
-        const browser = await this.#getBrowser(Hades, { signal });
+        const browser = await this.#awaitStep(this.#getBrowser(Hades, { signal }), deadlineAt, signal);
         if (!browser) throw new Error("浏览器实例尚未就绪");
         if (typeof browser.createBrowserContext === "function") {
-          context = await browser.createBrowserContext();
-          page = await context.newPage();
+          context = await this.#awaitStep(browser.createBrowserContext(), deadlineAt, signal);
+          page = await this.#awaitStep(context.newPage(), deadlineAt, signal);
         } else {
-          page = await browser.newPage();
+          page = await this.#awaitStep(browser.newPage(), deadlineAt, signal);
         }
         this.#activePages += 1;
-
-        let signalPromise = null;
-        if (MorpheusSignal) {
-          const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
-          signalPromise = new Promise((resolve) => {
+        pageCounted = true;
+        const attempt = (async () => {
+          let signalPromise = null;
+          if (MorpheusSignal) {
+            const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
+            let signalResolve;
+            signalPromise = new Promise((resolve) => {
+              signalResolve = resolve;
+            });
             const Console_SignalListener = (msg) => {
               const text = msg.text();
               if (text && text.includes(signalName)) {
-                page.off("console", Console_SignalListener);
-                resolve(true);
+                signalCleanup?.();
+                signalCleanup = null;
+                signalResolve(true);
               }
             };
             page.on("console", Console_SignalListener);
-          });
-        }
+            signalCleanup = () => page.off("console", Console_SignalListener);
+          }
 
-        if (width) {
-          await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
-        }
+          if (width) {
+            await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
+          }
 
-        if (Need_Disk) {
-          await page.goto(toFileUrl(htmlPath), { waitUntil: "load", timeout: 30000, ...navOpts });
-        } else {
-          await page.setContent(renderHtml, { waitUntil: "load", timeout: 30000, ...navOpts });
-        }
+          const requestedNavOpts = navOpts && typeof navOpts === "object" ? navOpts : { waitUntil: "load", timeout: 30000 };
+          const requestedTimeout = Number(requestedNavOpts.timeout) > 0 ? Number(requestedNavOpts.timeout) : 30000;
+          const remainingBudget = deadlineAt > 0 ? Math.max(1, deadlineAt - Date.now()) : requestedTimeout;
+          const navigationOptions = {
+            waitUntil: "load",
+            ...requestedNavOpts,
+            timeout: Math.max(1, Math.min(requestedTimeout, remainingBudget))
+          };
+          if (Need_Disk) {
+            await page.goto(toFileUrl(htmlPath), navigationOptions);
+          } else {
+            await page.setContent(renderHtml, navigationOptions);
+          }
 
-        if (MorpheusSignal && signalPromise) {
-          let waitTimer = null;
-          await new Promise((resolve) => {
-            signalPromise.then(() => {
-              if (waitTimer) clearTimeout(waitTimer);
-              resolve(true);
+          if (MorpheusSignal && signalPromise) {
+            const waitMs = Math.max(1, Math.min(60000, deadlineAt > 0 ? deadlineAt - Date.now() : 60000));
+            await new Promise((resolve) => {
+              let waitTimer = null;
+              const done = () => {
+                if (waitTimer) clearTimeout(waitTimer);
+                signalCleanup?.();
+                signalCleanup = null;
+                resolve(true);
+              };
+              signalPromise.then(done);
+              waitTimer = setTimeout(done, waitMs);
             });
-            waitTimer = setTimeout(() => resolve(false), 60000);
-          });
-        } else {
-          await Promise.allSettled([
-            page
-              .waitForFunction(
-                () => {
-                  const images = Array.from(document.images);
-                  if (images.length === 0) return true;
-                  return images.every((img) => img.complete && img.naturalHeight > 0);
-                },
-                { timeout: 3000 }
-              )
-              .catch(() => false),
-            (() => {
-              let fontTimer = null;
-              return Promise.race([
-                page.evaluate(() => document.fonts.ready),
-                new Promise((_, reject) => {
-                  fontTimer = setTimeout(() => reject(new Error("font wait timeout")), 3000);
-                })
-              ]).finally(() => {
-                if (fontTimer) clearTimeout(fontTimer);
-              });
-            })().catch(() => {})
-          ]);
-        }
+          } else {
+            const waitBudget = deadlineAt > 0 ? Math.max(1, Math.min(3000, deadlineAt - Date.now())) : 3000;
+            await Promise.allSettled([
+              page
+                .waitForFunction(
+                  () => {
+                    const images = Array.from(document.images);
+                    if (images.length === 0) return true;
+                    return images.every((img) => img.complete && img.naturalHeight > 0);
+                  },
+                  { timeout: waitBudget }
+                )
+                .catch(() => false),
+              (() => {
+                let fontTimer = null;
+                return Promise.race([
+                  page.evaluate(() => document.fonts.ready),
+                  new Promise((_, reject) => {
+                    fontTimer = setTimeout(() => reject(new Error("font wait timeout")), waitBudget);
+                  })
+                ]).finally(() => {
+                  if (fontTimer) clearTimeout(fontTimer);
+                });
+              })().catch(() => {})
+            ]);
+          }
 
-        if (Transparent_Background) {
-          await page.evaluate(() => {
-            document.documentElement.style.background = "transparent";
-            document.body.style.background = "transparent";
-          });
-        }
+          if (Transparent_Background) {
+            await page.evaluate(() => {
+              document.documentElement.style.background = "transparent";
+              document.body.style.background = "transparent";
+            });
+          }
 
-        const screenshotConfig = {
-          type: imgType,
-          encoding: "binary",
-          fullPage: !pageBoundingRect,
-          omitBackground: Transparent_Background,
-          optimizeForSpeed: true,
-          ...(imgType === "webp" ? { quality: 90 } : {}),
-          ...(imgType === "jpeg" ? { quality: 80 } : {})
-        };
-        if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
+          const qualityOptions = {
+            ...(imgType === "webp" ? { quality: 90 } : {}),
+            ...(imgType === "jpeg" ? { quality: 80 } : {})
+          };
+          const screenshotConfig = {
+            type: imgType,
+            encoding: "binary",
+            fullPage: !pageBoundingRect,
+            omitBackground: Transparent_Background,
+            optimizeForSpeed: true,
+            ...qualityOptions
+          };
+          if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
 
-        let imgBuffer;
-        if (pageBoundingRect && pageBoundingRect.selector) {
-          const element = await page.$(pageBoundingRect.selector);
-          if (element) {
-            const box = await element.boundingBox();
+          let imgBuffer;
+          let selectorMissing = false;
+          if (pageBoundingRect && pageBoundingRect.selector) {
+            const element = await page.$(pageBoundingRect.selector);
+            const box = element ? await element.boundingBox() : null;
             if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
               imgBuffer = await page.screenshot({
                 type: imgType,
                 encoding: "binary",
                 omitBackground: Transparent_Background,
                 optimizeForSpeed: true,
+                ...qualityOptions,
                 clip: {
                   x: Math.max(0, box.x - padding),
                   y: Math.max(0, box.y - padding),
@@ -1834,39 +2143,65 @@ class Morpheus {
                   height: box.height + padding * 2
                 }
               });
+            } else {
+              selectorMissing = true;
             }
           }
-        }
 
-        if (!imgBuffer) {
-          imgBuffer = await page.screenshot(screenshotConfig);
-        }
+          if (!imgBuffer) {
+            if (selectorMissing) throw new Error(`渲染区域不存在: ${pageBoundingRect.selector}`);
+            imgBuffer = await page.screenshot(screenshotConfig);
+          }
+          return imgBuffer;
+        })();
+        const imgBuffer = await this.#awaitStep(attempt, deadlineAt, signal);
         this.#shotCount += 1;
         if (this.#shotCount >= this.#threshold()) {
           this.#shotCount = 0;
           this.#recyclePending = true;
           this.#pendingCloseReason = "threshold";
         }
-        if (fallbackStartedPerf !== null) {
-          trace.fallback = true;
-          trace.fallbackMs = this.#roundMs(performance.now() - fallbackStartedPerf);
-          trace.status = "fallback";
+        if (trace.enabled) {
+          const isFallback = fallbackStartedPerf !== null;
+          trace.fallback = isFallback || trace.fallback;
+          if (isFallback) trace.fallbackMs = this.#roundMs(performance.now() - fallbackStartedPerf);
+          trace.status = isFallback ? "fallback" : "success";
           trace.bufferBytes = imgBuffer?.length ?? 0;
+          trace.error = null;
           trace.after = this.#sampleTrace(null);
           trace.completedAt = Date.now();
           trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
+          this.#finishTrace(trace, true);
           if (imgBuffer) this.#shotiumTraceImages.set(imgBuffer, trace);
-          Hades.D(`${this.#traceLabel(trace, Hades)} 渲染回退: [${trace.businessName}] (结果 成功, 回退 ${this.#formatMs(trace.fallbackMs)}, 全流程 ${this.#formatMs(trace.captureMs)})`);
+          if (isFallback) Hades.D(`${this.#traceLabel(trace, Hades)} 渲染回退: [${trace.businessName}] (结果 成功, 回退 ${this.#formatMs(trace.fallbackMs)}, 全流程 ${this.#formatMs(trace.captureMs)})`);
         }
         return imgBuffer;
       } finally {
+        signalCleanup?.();
         if (page || context) {
-          await this.#closePageSafe(page, context);
+          const closeTimeoutMs = deadlineAt > 0 ? Math.max(50, Math.min(5000, deadlineAt - Date.now())) : 5000;
+          await this.#closePageSafe(page, context, { counted: pageCounted, closeTimeoutMs });
         }
         releaseLease();
       }
     } catch (err) {
       Hades.E(`渲染器截图失败 [${businessName}]:`, err);
+      if (trace.enabled) {
+        const isFallback = fallbackStartedPerf !== null;
+        trace.status = "failure";
+        trace.fallback = isFallback || trace.fallback;
+        if (isFallback) trace.fallbackMs = this.#roundMs(performance.now() - fallbackStartedPerf);
+        trace.bufferBytes = 0;
+        trace.error = {
+          name: String(err?.name ?? "Error"),
+          code: err?.code ?? null,
+          message: String(err?.message ?? err).replace(/\s+/g, " ").slice(0, 240)
+        };
+        trace.after = this.#sampleTrace(null);
+        trace.completedAt = Date.now();
+        trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
+        this.#finishTrace(trace, true);
+      }
       return null;
     } finally {
       if (Need_Disk) fsPromises.unlink(htmlPath).catch(() => {});
@@ -2076,8 +2411,8 @@ class Morpheus {
       }
       if (!isOwned) {
         const failed = [];
-        try {
-          await target.disconnect?.();
+        const disconnectResult = await this.#awaitClose(() => target.disconnect?.(), timeoutMs);
+        if (disconnectResult.ok) {
           if (this.#browserInstance === target) {
             this.#browserInstance = null;
             this.#browserOwned = false;
@@ -2087,9 +2422,9 @@ class Morpheus {
           this.#closeFailed = false;
           this.#recyclePending = false;
           this.#pendingCloseReason = null;
-        } catch (err) {
+        } else {
           this.#closeFailed = true;
-          failed.push(`disconnect:${err?.message ?? err}`);
+          failed.push(disconnectResult.timeout ? `disconnect_timeout:${timeoutMs}` : `disconnect:${disconnectResult.error?.message ?? disconnectResult.error}`);
         }
         return Build_Settlement_Receipt({
           resource: "morpheus",
@@ -2108,8 +2443,8 @@ class Morpheus {
       let exited = false;
       let closed = false;
       let descendantsDone = "notApplicable";
-      try {
-        await target.close();
+      const closeResult = await this.#awaitClose(() => target.close(), timeoutMs);
+      if (closeResult.ok) {
         closed = true;
         exited = true;
         if (this.#browserInstance === target) {
@@ -2118,8 +2453,8 @@ class Morpheus {
           this.#instanceId = null;
         }
         if (typeof Get_Redis() !== "undefined") Get_Redis().del(this.#redisKey()).catch(() => {});
-      } catch (closeErr) {
-        failed.push(`browser.close:${closeErr?.message ?? closeErr}`);
+      } else {
+        failed.push(closeResult.timeout ? `browser.close_timeout:${timeoutMs}` : `browser.close:${closeResult.error?.message ?? closeResult.error}`);
         let proc = null;
         try {
           proc = target.process?.();

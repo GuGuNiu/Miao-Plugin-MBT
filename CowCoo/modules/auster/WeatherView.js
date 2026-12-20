@@ -1,5 +1,5 @@
 import { Scene } from "./Scene.js";
-import { Format_Admin1_Label, Normalize_City, Strip_Suffix } from "./GeoLexicon.js";
+import { Format_Admin1_Label, Match_Blocked_Region, Normalize_City, Parse_Place_Query, Resolve_Country_Spec, Resolve_Place_Display_Name, Strip_Suffix } from "./GeoLexicon.js";
 
 export const Weather_Image_Width = 540;
 export const Weather_Image_Height = 1020;
@@ -93,20 +93,115 @@ const Build_Pm_Segments = (level) => Pm_Colors.map((color, index) => ({
   opacity: level < 0 ? 0.22 : index === level ? 1 : 0.32
 }));
 
+const Segment_Split_Pat = /\s*[·•]\s*|\s+[-–—]\s+|\s*,\s*|\s*，\s*/;
+const Coord_Segment_Pat = /^-?\d+(?:\.\d+)?$/;
+const Cjk_Pat = /[\u4e00-\u9fa5]/;
+const Non_Place_Query_Pat = /^[\s\d.,+\-°NSEW]+$/i;
+
+const Segment_Role = (part) => {
+  const text = String(part ?? "").trim();
+  if (!text) return "empty";
+  if (Resolve_Country_Spec(text)) return "country";
+  if (Match_Blocked_Region(text)) return "region";
+  return "place";
+};
+
+const Segment_Roles = (parts) => {
+  const base = parts.map(Segment_Role);
+  const countryIndex = base.indexOf("country");
+  if (parts.length < 2 || countryIndex < 0) return base;
+  const rest = parts.map((_, index) => index).filter((index) => index !== countryIndex);
+  if (!rest.length) return base;
+  const placeIndex = countryIndex === 0 ? rest[rest.length - 1] : rest[0];
+  return base.map((role, index) => {
+    if (index === countryIndex) return "country";
+    return index === placeIndex ? "place" : "region";
+  });
+};
+
+const Display_Region_Part = (part) => {
+  const text = String(part ?? "").trim();
+  if (!text) return "";
+  const country = Resolve_Country_Spec(text);
+  return country?.zhName || Format_Admin1_Label(text);
+};
+
+const Query_Place = (query) => {
+  const text = String(query ?? "").trim();
+  if (!text || Non_Place_Query_Pat.test(text)) return "";
+  const parsed = Parse_Place_Query(text);
+  if (!parsed?.place) return "";
+  const place = Strip_Suffix(parsed.place);
+  return Resolve_Place_Display_Name(place) || place;
+};
+
+const Resolve_Place_Label = (label = "", query = "") => {
+  const parts = String(label || "").split(Segment_Split_Pat).map((part) => part.trim()).filter(Boolean);
+  const usable = parts.length && parts.every((part) => Coord_Segment_Pat.test(part)) ? [] : parts;
+  if (usable.length === 1 && Cjk_Pat.test(usable[0])) {
+    const parsedLabel = Parse_Place_Query(usable[0]);
+    if (parsedLabel?.place && parsedLabel.place !== usable[0] && parsedLabel.qualifier) {
+      return { labelCity: parsedLabel.place, regionParts: [parsedLabel.qualifier, ...(parsedLabel.adminTokens ?? [])], preferQuery: true };
+    }
+  }
+  const roles = Segment_Roles(usable);
+  const queryText = String(query ?? "").trim();
+  const queryKey = queryText && !Non_Place_Query_Pat.test(queryText) ? Normalize_City(queryText) : "";
+  const placeIndexes = usable.map((_, index) => index).filter((index) => roles[index] === "place");
+  let cityIndex = -1;
+  let preferQuery = false;
+  if (queryKey) {
+    cityIndex = placeIndexes.find((index) => Normalize_City(usable[index]) === queryKey) ?? -1;
+    if (cityIndex < 0 && queryText.length >= 2) {
+      cityIndex = placeIndexes.find((index) => usable[index].includes(queryText) || queryText.includes(usable[index])) ?? -1;
+    }
+    if (cityIndex < 0) {
+      const adminHit = usable.some((part, index) => roles[index] !== "place" && Normalize_City(part) === queryKey);
+      cityIndex = placeIndexes[0] ?? -1;
+      preferQuery = !adminHit;
+    }
+  } else {
+    cityIndex = placeIndexes[0] ?? usable.length - 1;
+  }
+  if (cityIndex < 0) {
+    cityIndex = usable.length - 1;
+    preferQuery = Boolean(queryKey);
+  }
+  return {
+    labelCity: cityIndex >= 0 ? usable[cityIndex] : "",
+    regionParts: usable.filter((_, index) => index !== cityIndex),
+    preferQuery
+  };
+};
+
+const Dedup_Region_Parts = (parts, cityKey) => {
+  const seen = new Set();
+  const out = [];
+  for (const part of parts) {
+    const text = String(part ?? "").trim();
+    const key = Normalize_City(text);
+    if (!text || (cityKey && key === cityKey) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out;
+};
+
 const Location_View = (location = {}) => {
   const label = String(location.label || location.query || "当前地区").trim();
-  const parts = label.split(/\s*[·•]\s*|\s+[-–—]\s+|\s*,\s*|\s*，\s*/).map((part) => part.trim()).filter(Boolean);
-  const query = Normalize_City(location.query);
-  const cityIndex = query ? parts.findIndex((part) => Normalize_City(part) === query) : -1;
-  const resolvedCityIndex = cityIndex >= 0 ? cityIndex : parts.length - 1;
-  const city = Strip_Suffix(parts[resolvedCityIndex]) || "当前地区";
-  let regionParts = parts.length > 1
-    ? parts.filter((part, index) => index !== resolvedCityIndex).map((part) => Format_Admin1_Label(part))
-    : [];
+  const { labelCity, regionParts: labelRegions, preferQuery } = Resolve_Place_Label(label, location.query);
+  const queryPlace = Query_Place(location.query);
+  const labelCityText = Resolve_Place_Display_Name(labelCity) || Strip_Suffix(labelCity);
+  const city = (preferQuery && queryPlace)
+    || labelCityText
+    || queryPlace
+    || Display_Region_Part(location.admin1)
+    || Display_Region_Part(location.country)
+    || "当前地区";
   const cityKey = Normalize_City(city);
-  if (cityKey) regionParts = regionParts.filter((part) => Normalize_City(part) !== cityKey);
+  let regionParts = Dedup_Region_Parts(labelRegions.map(Display_Region_Part), cityKey);
   if (regionParts.length === 0) {
-    regionParts = [location.country, location.admin1].filter(Boolean).map((part) => Format_Admin1_Label(part));
+    regionParts = Dedup_Region_Parts([location.country, location.admin1].map(Display_Region_Part), cityKey);
   }
   const regionText = regionParts.length ? regionParts.join(" ") : "地区暂缺";
   const lat = Finite(location.lat ?? location.latitude);
@@ -222,6 +317,9 @@ export function Build_Weather_View(data, options = {}) {
   const precipitation = data.precipitation || {};
   const amount = Finite(precipitation.amountMm);
   const probability = Clamp_Percent(precipitation.probability);
+  const precipInterval = Finite(precipitation.intervalMin);
+  const precipLabel = precipInterval !== null && precipInterval > 0 ? `最近 ${Math.round(precipInterval)} 分钟累计` : "观测降水量";
+  const precipShortLabel = precipInterval !== null && precipInterval > 0 ? `${Math.round(precipInterval)}分钟` : "降水量";
   const today = (data.days || []).find((day) => Date_Parts(day?.date).date === anchorDate) || data.days?.[0] || null;
   const sourceKey = String(data.source || "").toLowerCase();
   const feelsNote = currentTemp === null || feels === null
@@ -244,6 +342,9 @@ export function Build_Weather_View(data, options = {}) {
   const pmLevel = pmValue === null ? -1 : Pm_Level_Of(pmValue);
   const pmLevelText = pmLevel < 0 ? "" : Pm_Level_Texts[pmLevel];
   const pmSegments = Build_Pm_Segments(pmLevel);
+  const isUvReady = uvIndex !== null;
+  const isPmReady = pmValue !== null;
+  const isPrecipColumn = trend.length > 0;
   const hasLocalClock = Boolean(local.date && local.clock);
 
   return {
@@ -279,14 +380,21 @@ export function Build_Weather_View(data, options = {}) {
     pmNote,
     pmLevelText,
     pmSegments,
+    isUvReady,
+    isPmReady,
+    isPrecipColumn,
     humidityText: humidity === null ? Unknown : `${Math.round(humidity)}%`,
     humidityNote: humidity === null ? "暂无湿度数据" : humidity < 30 ? "空气偏干" : humidity > 80 ? "空气潮湿" : "湿度较舒适",
     windText: windSpeed === null ? Unknown : `${Number_Text(windSpeed)} m/s`,
     windNote: Wind_Direction(data),
-    precipText: amount !== null ? `${Number_Text(amount)} mm` : probability !== null ? `${probability}%` : Unknown,
-    precipNote: amount !== null
-      ? precipitation.intervalMin ? `最近 ${Math.round(precipitation.intervalMin)} 分钟累计` : "观测降水量"
-      : probability !== null ? "降水概率" : "暂无降水数据",
+    precipText: probability !== null ? `${probability}%` : amount !== null ? `${Number_Text(amount)} mm` : Unknown,
+    precipNote: probability !== null
+      ? amount !== null
+        ? `${precipShortLabel} ${Number_Text(amount)} mm`
+        : "降水概率"
+      : amount !== null
+        ? precipLabel
+        : "暂无降水数据",
     chart: { tMin: Number(tMin.toFixed(1)), tMax: Number(tMax.toFixed(1)) },
     days: trend,
     attribution: Array.isArray(data.attribution) ? data.attribution.join(" · ") : "",
