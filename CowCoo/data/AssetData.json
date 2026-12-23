@@ -23493,5 +23493,77 @@
       "url": "https://www.pixiv.net/artworks/136922428",
       "pixivPid": "136922428"
     }
+  },
+  {
+    "gid": "1927186153",
+    "path": "gs-character/安娜丝塔夏/安娜丝塔夏Gu1.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "安娜丝塔夏",
+    "attributes": {
+      "filename": "安娜丝塔夏Gu1.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "76442899a1316563818fb7f2a37bce76",
+      "phash": "cd662c4e4a534a4a",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2026-12-23T08:10:53.837Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/151272762",
+      "pixivPid": "151272762"
+    }
+  },
+  {
+    "gid": "2643167606",
+    "path": "gs-character/安娜丝塔夏/安娜丝塔夏Gu2.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "安娜丝塔夏",
+    "attributes": {
+      "filename": "安娜丝塔夏Gu2.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "bed02d5cbcdeacc30bdeefed71a3776d",
+      "phash": "d9f5864a721da402",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2026-12-23T08:11:15.151Z",
+    "source": {
+      "platform": "x",
+      "url": "https://x.com/taya_oco/status/2070736643749990536",
+      "xAccountId": "@taya_oco"
+    }
+  },
+  {
+    "gid": "4861129627",
+    "path": "gs-character/安娜丝塔夏/安娜丝塔夏Gu3.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "安娜丝塔夏",
+    "attributes": {
+      "filename": "安娜丝塔夏Gu3.webp",
+      "rated": "p18",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "56348e773973fc5918cfd56c2a76c26f",
+      "phash": "c975364a625526aa",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2026-12-23T08:11:24.153Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/152028398",
+      "pixivPid": "152028398"
+    }
   }
 ]
