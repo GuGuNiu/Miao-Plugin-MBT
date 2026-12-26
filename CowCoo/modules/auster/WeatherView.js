@@ -1,4 +1,5 @@
 import { Scene } from "./Scene.js";
+import { Unseal_Text } from "../infra/Calypso.js";
 import { Format_Admin1_Label, Match_Blocked_Region, Normalize_City, Parse_Place_Query, Resolve_Country_Spec, Resolve_Place_Display_Name, Strip_Suffix } from "./GeoLexicon.js";
 
 export const Weather_Image_Width = 540;
@@ -9,7 +10,7 @@ const Trend_Day_Limit = 5;
 const Source_Names = Object.freeze({
   openmeteo: "Open-Meteo",
   metno: "MET Norway",
-  wttr: "wttr.in",
+  wttr: Unseal_Text(["XfoCj3", "mAA6Si"]),
   bing: "Bing 天气",
   baidu: "百度天气",
   qweather: "和风天气",
@@ -90,7 +91,8 @@ const Pm_Level_Of = (value) => {
 const Build_Pm_Segments = (level) => Pm_Colors.map((color, index) => ({
   x: index * 30,
   color,
-  opacity: level < 0 ? 0.22 : index === level ? 1 : 0.32
+  opacity: level < 0 ? 0.22 : index === level ? 1 : 0.32,
+  active: index === level
 }));
 
 const Segment_Split_Pat = /\s*[·•]\s*|\s+[-–—]\s+|\s*,\s*|\s*，\s*/;
@@ -358,8 +360,7 @@ export function Build_Weather_View(data, options = {}) {
     metricLuma: scene.metricLuma || scene.luma,
     axisLuma: scene.axisLuma || scene.luma,
     footLuma: scene.footLuma || scene.luma,
-    sceneSvg: scene.svg,
-    fxSvg: scene.fxSvg,
+    sceneDataUri: scene.dataUri,
     sourceName: Source_Names[sourceKey] || String(data.source || "综合气象数据"),
     telemetryVerb: hasLocalClock ? "实况" : "更新",
     updateDate: (cityClock?.date || (hasLocalClock ? local.date : local.date || Format_Host_Date(renderDate))).replaceAll("-", "."),
@@ -380,6 +381,7 @@ export function Build_Weather_View(data, options = {}) {
     pmNote,
     pmLevelText,
     pmSegments,
+    pmColor: pmLevel < 0 ? "#94a3b8" : Pm_Colors[pmLevel],
     isUvReady,
     isPmReady,
     isPrecipColumn,

@@ -7,35 +7,32 @@
   <title>咕咕牛 - 城市天气</title>
   <style>
     @font-face {
-      font-family: 'Orbitron';
-      font-style: normal;
-      font-weight: 700;
-      font-display: swap;
-      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
-    }
-
-    @font-face {
-      font-family: 'Orbitron';
-      font-style: normal;
-      font-weight: 500;
-      font-display: swap;
-      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Medium.woff2') format('woff2');
-    }
-
-    @font-face {
-      font-family: 'Rajdhani';
-      font-style: normal;
-      font-weight: 500;
-      font-display: swap;
-      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Medium.woff2') format('woff2');
-    }
-
-    @font-face {
       font-family: 'Noto Sans SC';
       font-style: normal;
       font-weight: 400;
       font-display: swap;
       src: url('{{Cow_Res_Path}}fonts/noto-sans/NotoSansSC-Regular.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-SemiBold.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Rajdhani';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/rajdhani/Rajdhani-Bold.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Orbitron';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('{{Cow_Res_Path}}fonts/orbitron/Orbitron-Bold.woff2') format('woff2');
     }
 
     :root {
@@ -67,7 +64,7 @@
       font-family: 'Noto Sans SC', sans-serif;
       color: var(--text-primary);
       width: 540px;
-      height: 1020px;
+      height: 1044px;
       position: relative;
       margin: 0;
       padding: 20px 22px 16px 22px;
@@ -213,7 +210,7 @@
     }
 
     .telemetry-date {
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 15px;
       font-weight: 500;
       color: var(--text-primary);
@@ -221,7 +218,7 @@
     }
 
     .telemetry-clock {
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 14px;
       font-weight: 700;
       color: #1e3a8a;
@@ -288,10 +285,7 @@
     }
 
     .hero-plate {
-      position: absolute;
-      inset: -44px -40px;
-      z-index: -1;
-      pointer-events: none;
+      display: none;
     }
 
     .plate-blob {
@@ -344,7 +338,7 @@
     .temp-range {
       flex: 0 0 auto;
       padding: 2px 0 0 0;
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 20px;
       font-weight: 500;
       color: var(--text-primary);
@@ -363,12 +357,7 @@
     }
 
     .temp-num {
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-      font-size: 88px;
-      font-weight: 700;
       color: #1e3a8a;
-      line-height: 0.9;
-      letter-spacing: -1px;
       text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
     }
 
@@ -389,12 +378,18 @@
       text-shadow: var(--text-halo);
     }
 
+    .feels-sign {
+      display: inline-block;
+      margin-right: 2px;
+    }
+
     .temp-feels {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 2px;
       white-space: nowrap;
+      transform: translateY(-10px);
     }
 
     .feels-key {
@@ -406,7 +401,7 @@
 
     .feels-val {
       padding: 2px 0 0 0;
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 18px;
       font-weight: 500;
       color: var(--text-primary);
@@ -437,7 +432,7 @@
 
     .uv-mark {
       padding: 1px 0 0 1.5px;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 15px;
       font-weight: 700;
       letter-spacing: 1.5px;
@@ -456,7 +451,7 @@
 
     .uv-val {
       padding: 2px 0 0 0;
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 16px;
       font-weight: 500;
       color: var(--text-primary);
@@ -477,8 +472,18 @@
     .pm-bar {
       flex: 0 0 auto;
       width: 150px;
-      height: 10px;
+      height: 18px;
       display: block;
+      overflow: visible;
+    }
+
+    .pm-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: 1px;
     }
 
     .pm-key {
@@ -492,7 +497,7 @@
     .pm-val {
       flex: 0 0 auto;
       padding: 2px 0 0 0;
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 15px;
       font-weight: 500;
       color: var(--text-primary);
@@ -503,7 +508,7 @@
       flex: 0 0 auto;
       font-size: 11px;
       font-weight: 700;
-      color: var(--text-secondary);
+      color: var(--text-primary);
       line-height: 1;
     }
 
@@ -561,7 +566,7 @@
 
     .metric-value {
       max-width: 100%;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 16px;
       font-weight: 700;
       color: var(--text-primary);
@@ -612,13 +617,8 @@
       z-index: -1;
       border-radius: calc(var(--radius-main) + 2px);
       pointer-events: none;
-      background: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.10) 55%, rgba(255, 255, 255, 0.16) 100%);
-      -webkit-backdrop-filter: blur(16px) saturate(155%) brightness(1.03);
-      backdrop-filter: blur(16px) saturate(155%) brightness(1.03);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.72) 10%, black 20%, black 80%, rgba(0, 0, 0, 0.72) 90%, transparent 100%), linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.72) 8%, black 16%, black 84%, rgba(0, 0, 0, 0.72) 92%, transparent 100%);
-      -webkit-mask-composite: source-in;
-      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.72) 10%, black 20%, black 80%, rgba(0, 0, 0, 0.72) 90%, transparent 100%), linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.72) 8%, black 16%, black 84%, rgba(0, 0, 0, 0.72) 92%, transparent 100%);
-      mask-composite: intersect;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.56);
     }
 
     .chart-head {
@@ -670,7 +670,7 @@
     .range-pill .pill-min,
     .range-pill .pill-max {
       padding: 2px 0 0 0;
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 15px;
       font-weight: 500;
       line-height: 1;
@@ -739,7 +739,7 @@
     }
 
     .trend-date {
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 10.5px;
       font-weight: 700;
       color: #475569;
@@ -786,7 +786,7 @@
       justify-content: flex-end;
       gap: 4px;
       padding-right: 24px;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 11.5px;
       font-weight: 700;
       color: #047857;
@@ -795,6 +795,8 @@
     }
 
     .precip-label {
+      position: relative;
+      top: -1px;
       flex: 0 0 22px;
       font-family: 'Noto Sans SC', sans-serif;
       font-size: 11px;
@@ -823,8 +825,10 @@
     }
 
     .precip-pct {
+      position: relative;
+      top: 0.5px;
       flex: 0 0 36px;
-      text-align: right;
+      text-align: left;
       font-variant-numeric: tabular-nums;
     }
 
@@ -839,9 +843,9 @@
     .trend-temps {
       display: flex;
       align-items: baseline;
-      justify-content: flex-end;
+      justify-content: center;
       gap: 5px;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 14px;
       font-weight: 700;
       line-height: 1;
@@ -853,7 +857,7 @@
     }
 
     .trend-sep {
-      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 13px;
       font-weight: 500;
       color: #64748b;
@@ -880,7 +884,7 @@
       justify-content: center;
       gap: 7px;
       margin-top: 18px;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-family: 'Noto Sans SC', sans-serif;
       font-size: 10.5px;
       font-weight: 700;
       letter-spacing: 0.4px;
@@ -905,21 +909,13 @@
       fill: #0f172a;
     }
 
-    .wx-scene,
-    .wx-fx {
+    .wx-scene {
       position: absolute;
       left: 0;
       top: 0;
       width: 100%;
       height: 100%;
       display: block;
-    }
-
-    .wx-scene {
-      z-index: -1;
-    }
-
-    .wx-fx {
       z-index: -1;
       pointer-events: none;
     }
@@ -1054,9 +1050,8 @@
     }
 
     body[data-luma="dark"] .chart-card::before {
-      background: linear-gradient(155deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.16) 55%, rgba(15, 23, 42, 0.24) 100%);
-      -webkit-backdrop-filter: blur(16px) saturate(145%);
-      backdrop-filter: blur(16px) saturate(145%);
+      background: rgba(15, 23, 42, 0.32);
+      border-color: rgba(148, 163, 184, 0.26);
     }
 
     body[data-luma="dark"] .range-pill {
@@ -1152,18 +1147,266 @@
       color: #f8fafc;
       text-shadow: 0 1px 3px rgba(2, 6, 23, 0.75);
     }
+        body .chart-card {
+        border: 1.5px solid transparent;
+        border-radius: calc(var(--radius-main) + 4px);
+        backdrop-filter: blur(10px) saturate(1.15);
+        -webkit-backdrop-filter: blur(10px) saturate(1.15);
+      }
+      body .chart-card::before {
+        display: none;
+      }
+      body[data-foot-luma="light"] .chart-card {
+        background: rgba(255, 255, 255, 0.34);
+        border-color: rgba(255, 255, 255, 0.68);
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+      }
+      body[data-foot-luma="dark"] .chart-card {
+        background: rgba(15, 23, 42, 0.26);
+        border-color: rgba(255, 255, 255, 0.24);
+        box-shadow: 0 4px 20px rgba(2, 6, 23, 0.16);
+      }
+      body[data-foot-luma="light"] .chart-card .category-title {
+        color: #1e293b;
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+      }
+      body[data-foot-luma="light"] .chart-card .range-pill {
+        background: rgba(255, 255, 255, 0.52);
+        border-color: rgba(255, 255, 255, 0.7);
+      }
+      body[data-foot-luma="light"] .chart-card .range-pill .pill-key,
+      body[data-foot-luma="light"] .chart-card .range-pill .pill-min,
+      body[data-foot-luma="light"] .chart-card .range-pill .pill-max {
+        color: #334155;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-row {
+        background: rgba(255, 255, 255, 0.28);
+        border-color: rgba(255, 255, 255, 0.52);
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+      }
+      body[data-foot-luma="light"] .chart-card .trend-row.is-today {
+        background: rgba(255, 255, 255, 0.5);
+        border-color: rgba(147, 197, 253, 0.8);
+      }
+      body[data-foot-luma="light"] .chart-card .trend-week {
+        color: #1e293b;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-row.is-today .trend-week {
+        color: #1d4ed8;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-cond {
+        color: #1e3a8a;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-date {
+        color: #475569;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-precip {
+        color: #047857;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-precip.is-empty {
+        color: #64748b;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-min {
+        color: #1d4ed8;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-max {
+        color: #b45309;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-sep {
+        color: #64748b;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-icon {
+        color: #1e3a8a;
+      }
+      body[data-foot-luma="dark"] .chart-card .category-title {
+        color: #f8fafc;
+        text-shadow: 0 1px 4px rgba(2, 6, 23, 0.5);
+      }
+      body[data-foot-luma="dark"] .chart-card .range-pill {
+        background: rgba(15, 23, 42, 0.34);
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+      body[data-foot-luma="dark"] .chart-card .range-pill .pill-key,
+      body[data-foot-luma="dark"] .chart-card .range-pill .pill-min,
+      body[data-foot-luma="dark"] .chart-card .range-pill .pill-max {
+        color: #e2e8f0;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-row {
+        background: rgba(255, 255, 255, 0.09);
+        border-color: rgba(255, 255, 255, 0.16);
+        text-shadow: 0 1px 4px rgba(2, 6, 23, 0.62);
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-row.is-today {
+        background: rgba(59, 130, 246, 0.28);
+        border-color: rgba(147, 197, 253, 0.48);
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-week {
+        color: #ffffff;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-row.is-today .trend-week,
+      body[data-foot-luma="dark"] .chart-card .trend-row.is-today .trend-cond {
+        color: #fde68a;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-cond {
+        color: #f1f5f9;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-date {
+        color: #e2e8f0;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-precip {
+        color: #6ee7b7;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-precip.is-empty {
+        color: #cbd5e1;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-min {
+        color: #93c5fd;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-max {
+        color: #fdba74;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-sep {
+        color: #cbd5e1;
+      }
+      body[data-foot-luma="dark"] .chart-card .trend-icon {
+        color: #e2e8f0;
+      }
+          body[data-foot-luma="dark"] .chart-card .trend-precip .precip-label {
+        color: #e2e8f0;
+      }
+      body[data-foot-luma="light"] .chart-card .trend-precip .precip-label {
+        color: #475569;
+      }
+      body[data-head-luma="dark"] .telemetry-top {
+      background: rgba(6, 11, 26, 0.42);
+      border-color: rgba(148, 163, 184, 0.22);
+      box-shadow: none;
+    }
+
+    body[data-foot-luma="dark"] .chart-card {
+      background: rgba(6, 11, 26, 0.2);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: none;
+      backdrop-filter: blur(12px) saturate(1.1);
+      -webkit-backdrop-filter: blur(12px) saturate(1.1);
+    }
+
+    body[data-foot-luma="dark"] .chart-card .trend-row {
+      background: rgba(6, 11, 26, 0.18);
+      border-color: rgba(255, 255, 255, 0.13);
+    }
+
+    body[data-foot-luma="dark"] .chart-card .trend-row.is-today {
+      background: rgba(30, 64, 145, 0.28);
+      border-color: rgba(147, 197, 253, 0.38);
+    }
+
+    body[data-foot-luma="dark"] .chart-card .range-pill {
+      background: rgba(6, 11, 26, 0.24);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    body[data-luma="dark"] .range-pill {
+      background: rgba(6, 11, 26, 0.24);
+      border-color: rgba(226, 232, 240, 0.16);
+    }
+  
+      .telemetry-clock {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        padding-top: 2px;
+      }
+      .temp-num {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 98px;
+        font-weight: 700;
+        letter-spacing: -1px;
+        line-height: 0.92;
+      }
+      .temp-unit {
+        font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+        font-size: 32px;
+        font-weight: 700;
+      }
+      .temp-range {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 22px;
+        font-weight: 700;
+        padding-top: 3px;
+      }
+      .feels-val,
+      .uv-val {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        padding-top: 3px;
+      }
+      .pm-val {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        padding-top: 0;
+      }
+      .uv-mark {
+        font-family: 'Rajdhani', sans-serif;
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .metric-value {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.1;
+        padding-top: 2px;
+      }
+      .range-pill .pill-min,
+      .range-pill .pill-max {
+        font-family: 'Rajdhani', sans-serif;
+        font-size: 16px;
+        font-weight: 700;
+        padding-top: 2px;
+      }
+      .trend-date {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding-top: 1px;
+      }
+      .trend-precip {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding-top: 1px;
+      }
+      .trend-temps {
+        font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+        font-size: 16px;
+        font-weight: 700;
+        padding-top: 1px;
+      }
+      .footer {
+        font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+      }
+
+    body[data-luma] .chart-card,
+    body[data-foot-luma] .chart-card {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   </style>
 </head>
 
 <body data-luma="{{luma}}" data-head-luma="{{headLuma}}" data-hero-luma="{{heroLuma}}" data-metric-luma="{{metricLuma}}" data-axis-luma="{{axisLuma}}" data-foot-luma="{{footLuma}}" style="{{RenderMatrix}}">
-  {{ if sceneSvg }}{{@sceneSvg}}{{ /if }}
-  {{ if fxSvg }}
-    <svg class="wx-fx" viewBox="0 0 640 960" width="640" height="960" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{{@fxSvg}}</svg>
-  {{ /if }}
+  {{ if sceneDataUri }}<img class="wx-scene" src="{{sceneDataUri}}" width="540" height="1020" alt="" aria-hidden="true" />{{ /if }}
   <svg class="icon-sprite" aria-hidden="true" width="0" height="0">
     <symbol id="wx-sunny" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
         <path d="M24 14V10.5M24 36V39.5M13 25H9.5M35 25H38.5M31.8 17.2L34.3 14.7M16.2 17.2L13.7 14.7M31.8 32.8L34.3 35.3M16.2 32.8L13.7 35.3" />
       </g>
@@ -1171,8 +1414,6 @@
       <path d="M19.5 22.5a5.5 5.5 0 0 1 4.5-3.4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
     </symbol>
     <symbol id="wx-partly" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
       <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
         <path d="M31 8.5V6M22.5 17H20M39.5 17H42M25 11L23.2 9.2M36 11L38.8 9.2" />
       </g>
@@ -1181,8 +1422,6 @@
       <path d="M13 27.5C13.6 25 15.6 23.4 18 23.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
     </symbol>
     <symbol id="wx-cloudy" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
       <g transform="translate(4 -5)">
         <path d="M20 27C16.5 27 14.5 24.8 14.5 22C14.5 19.4 16.6 17.4 19.2 17.2C19.9 13.8 22.9 11.5 26.4 11.5C30.4 11.5 33.6 14.4 34 18.2C36.6 18.6 38.5 20.8 38.5 23.4C38.5 25.6 36.8 27 34.6 27Z" fill="#eaf2ff" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
       </g>
@@ -1190,8 +1429,6 @@
       <path d="M13 27.5C13.6 25 15.6 23.4 18 23.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
     </symbol>
     <symbol id="wx-rain" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <g transform="translate(0 -6)">
         <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
         <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
@@ -1201,8 +1438,6 @@
       </g>
     </symbol>
     <symbol id="wx-snow" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <g transform="translate(0 -6)">
         <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
         <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
@@ -1212,8 +1447,6 @@
       </g>
     </symbol>
     <symbol id="wx-storm" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <g transform="translate(0 -7)">
         <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
         <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
@@ -1221,8 +1454,6 @@
       <path d="M26 26L19 35H24L21 44L30 33H25L28 26Z" fill="#f3c862" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
     </symbol>
     <symbol id="wx-fog" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <g transform="translate(0 -7)">
         <path d="M15 33C10.5 33 8 30 8 26.5C8 23.2 10.6 20.8 13.8 20.6C14.6 16.4 18.4 13.5 22.8 13.5C27.8 13.5 31.8 17 32.4 21.6C35.6 22 38 24.6 38 27.8C38 30.8 35.6 33 32.6 33Z" fill="#ffffff" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
         <path d="M13 25.5C13.6 23 15.6 21.4 18 21.2" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
@@ -1232,14 +1463,10 @@
       </g>
     </symbol>
     <symbol id="wx-humid" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <path d="M24 11C24 11 14 22.5 14 29.5a10 10 0 0 0 20 0C34 22.5 24 11 24 11Z" fill="#7eb3f7" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
       <path d="M18.5 29.5a6 6 0 0 1 4-5.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
     </symbol>
     <symbol id="wx-wind" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="13" cy="34" r="1.1" fill="#ffffff" opacity="0.8" />
       <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
         <path d="M10 20h16a4.5 4.5 0 1 0-4.2-6" />
         <path d="M10 27h22a5 5 0 1 1-4.7 6.6" />
@@ -1248,8 +1475,6 @@
       <path d="M36 15c3-3 6-3 8-1-1 4-4 6-8 4z" fill="#6ee7b7" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
     </symbol>
     <symbol id="wx-precip" viewBox="0 0 48 48">
-      <path d="M11 13l1.1 2.4 2.4 1.1-2.4 1.1L11 20l-1.1-2.4L7.5 16.5l2.4-1.1z" fill="#ffffff" opacity="0.95" />
-      <circle cx="37" cy="14" r="1.4" fill="#ffffff" opacity="0.9" />
       <path d="M9 24a15 15 0 0 1 30 0z" fill="#7eb3f7" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
       <path d="M24 24v13a3.2 3.2 0 0 1-6.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
       <path d="M13.5 22.5a11 11 0 0 1 5.5-6.8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.85" />
@@ -1317,18 +1542,18 @@
                 <span class="temp-unit">°C</span>
                 <div class="temp-feels" title="{{feelsNote}}">
                   <span class="feels-key">体感</span>
-                  <span class="feels-val">{{feelsText}}</span>
+                  <span class="feels-val">{{ if feelsText && (feelsText.charAt(0) === '-' || feelsText.charAt(0) === '−') }}<span class="feels-sign">{{feelsText.charAt(0)}}</span>{{feelsText.slice(1)}}{{ else }}{{feelsText}}{{ /if }}</span>
                 </div>
               </div>
             </div>
           </div>
           {{ if isPmReady }}<div class="temp-pm" title="{{pmNote}}">
             <span class="pm-key">{{pmLabel}}</span>
-            <svg class="pm-bar" viewBox="0 0 180 12" aria-hidden="true">
-              {{ each pmSegments seg }}<rect x="{{seg.x}}" y="1" width="27" height="10" rx="3" fill="{{seg.color}}" opacity="{{seg.opacity}}" />{{ /each }}
+            <svg class="pm-bar" viewBox="-2 2.08 182 21.84" aria-hidden="true">
+              {{ each pmSegments seg }}<rect x="{{seg.x}}" y="8" width="27" height="10" rx="3" fill="{{seg.color}}" opacity="{{seg.opacity}}" />{{ if seg.active }}<rect x="{{seg.x - 1}}" y="7" width="29" height="12" rx="4" fill="none" stroke="#ffffff" stroke-width="1.6" /><path d="M{{seg.x + 13.5}} 5 L{{seg.x + 9.5}} 0 L{{seg.x + 17.5}} 0 Z" fill="{{seg.color}}" />{{ /if }}{{ /each }}
             </svg>
             <span class="pm-val">{{pmText}}</span>
-            {{ if pmLevelText }}<span class="pm-level">{{pmLevelText}}</span>{{ /if }}
+            {{ if pmLevelText }}<span class="pm-level"><i class="pm-dot" style="background:{{pmColor}}"></i>{{pmLevelText}}</span>{{ /if }}
           </div>{{ /if }}
         </div>
       </div>
@@ -1404,7 +1629,7 @@
       <circle cx="12" cy="12" r="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" />
       <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#0f172a" />
     </svg>
-    <span>Miao-Plugin-MBT v{{ Version }}</span>
+    <span>Miao-Plugin-MBT {{Version}}</span>
   </footer>
 
   <script>

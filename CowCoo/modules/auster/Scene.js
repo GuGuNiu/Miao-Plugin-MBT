@@ -1,49 +1,57 @@
 import { Resolve_Scene_Params, Scene_Key_Of } from "./SceneParams.js";
 import { Scene_Layout_Map } from "./SceneLayout.js";
-import { Build_Scene_Svg, Scene_Zone_Lumas } from "./SceneSvg.js";
-import { Build_Fx_Svg } from "./SceneFx.js";
+import { Scene_Zone_Lumas } from "./SceneLuma.js";
+import { Paint_Weather_Scene } from "./SceneRaster.js";
 
-const Scene_Cache_Max = 8;
+const Default_Cache_Max = 8;
 
-const Cache_Limit_Of = (cacheMax) => (typeof cacheMax === "number" && Number.isFinite(cacheMax) && cacheMax >= 0 ? Math.floor(cacheMax) : Scene_Cache_Max);
+const Positive_Limit = (value, fallback) => {
+  if (value === 0) return 0;
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.floor(num) : fallback;
+};
 
 export function Scene(ctx = {}) {
-  const { layout = Scene_Layout_Map } = ctx;
+  const layout = ctx.layout ?? Scene_Layout_Map;
+  const defaultMax = Positive_Limit(ctx.cacheMax, Default_Cache_Max);
   const cache = new Map();
-  const state = { hits: 0, misses: 0, evictions: 0, limit: Scene_Cache_Max, bytes: 0 };
+  const state = { limit: defaultMax, hits: 0, misses: 0, evictions: 0, bytes: 0 };
 
-  const resolveParams = (payload, options = {}) => Resolve_Scene_Params(payload, options);
+  const resolveParams = (weatherData = {}, options = {}) => Resolve_Scene_Params(weatherData, options);
 
-  const render = (payload, options = {}) => {
-    const { cacheMax = Scene_Cache_Max } = options ?? {};
+  const render = (weatherData = {}, options = {}) => {
     const startedAt = performance.now();
-    const limit = Cache_Limit_Of(cacheMax);
-    state.limit = limit;
-    const params = resolveParams(payload, options);
+    const limit = Positive_Limit(options.cacheMax, state.limit);
+    const params = Resolve_Scene_Params(weatherData, options);
     const key = Scene_Key_Of(params);
-    const hit = limit > 0 ? cache.get(key) : undefined;
-    if (hit !== undefined) {
-      cache.delete(key);
-      cache.set(key, hit);
+    const cacheKey = key + ":" + String(options.moonShape ?? "");
+    if (limit > 0 && cache.has(cacheKey)) {
+      const hit = cache.get(cacheKey);
+      cache.delete(cacheKey);
+      cache.set(cacheKey, hit);
       state.hits += 1;
       return { ...hit, cached: true, elapsedMs: performance.now() - startedAt };
     }
     state.misses += 1;
-    const back = Build_Fx_Svg(params, layout, "back");
-    const svg = Build_Scene_Svg(params, { layout, fxSvg: back });
-    const front = Build_Fx_Svg(params, layout, "front");
-    const zoneLumas = Scene_Zone_Lumas(params, { layout });
+    const painted = Paint_Weather_Scene(params, { layout, moonShape: options.moonShape });
+    const fallbackLumas = Scene_Zone_Lumas(params, { layout });
     const entry = {
-      svg,
-      fxSvg: front,
+      dataUri: painted.dataUri,
+      width: painted.width,
+      height: painted.height,
       luma: params.luma,
-      ...zoneLumas,
+      headLuma: painted.headLuma || fallbackLumas.headLuma,
+      heroLuma: painted.heroLuma || fallbackLumas.heroLuma,
+      metricLuma: painted.metricLuma || fallbackLumas.metricLuma,
+      axisLuma: painted.axisLuma || fallbackLumas.axisLuma,
+      footLuma: painted.footLuma || fallbackLumas.footLuma,
       tone: params.tone,
       key,
-      bytes: Buffer.byteLength(svg, "utf8") + Buffer.byteLength(front, "utf8")
+      bytes: painted.bytes
     };
     if (limit > 0) {
-      cache.set(key, entry);
+      state.limit = limit;
+      cache.set(cacheKey, entry);
       state.bytes += entry.bytes;
       while (cache.size > limit) {
         const oldestKey = cache.keys().next().value;
@@ -61,7 +69,7 @@ export function Scene(ctx = {}) {
     state.bytes = 0;
   };
 
-  const stats = () => ({ entries: cache.size, limit: state.limit, hits: state.hits, misses: state.misses, evictions: state.evictions, bytes: state.bytes, keys: [...cache.keys()] });
+  const stats = () => ({ entries: cache.size, limit: state.limit, hits: state.hits, misses: state.misses, evictions: state.evictions, bytes: state.bytes, keys: [...cache.values()].map((item) => item.key) });
 
   return { resolveParams, render, clear, stats };
 }

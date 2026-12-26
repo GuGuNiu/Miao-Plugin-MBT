@@ -1228,11 +1228,14 @@ export function Resolve_Scene_Params(payload, options = {}) {
   const atmosphere = Compute_Weather_Sky(diurnal.sky, state, { sunElevation, tempC, seasonKey, env: envInfo.env });
   const sky = atmosphere.sky;
   state.horizonGlow = atmosphere.horizonGlow;
-  const foliageNear = seasonState.foliage[0];
-  const foliageFar = seasonState.foliage[1] ?? Mix_Hex(seasonState.foliage[0], sky[1], Foliage_Haze_Mix);
+  const lawnDay = (baseKey === "sunny" || baseKey === "partly") && Day_Time_List.includes(timeKey);
+  const foliageNear = lawnDay ? "#52ad3f" : seasonState.foliage[0];
+  const foliageFar = lawnDay ? "#a2d697" : seasonState.foliage[1] ?? Mix_Hex(seasonState.foliage[0], sky[1], Foliage_Haze_Mix);
   const surfaceBrightness = Clamp_01(light * Surface_Light_Weight + ambient * Surface_Ambient_Weight);
   const dayFactor = Clamp_01(surfaceBrightness / 0.42);
-  const groundBase = seasonKey === "winter" ? Mix_Hex(foliageNear, "#798699", 0.35) : Mix_Hex(foliageNear, Soil_Hex, 0.38);
+  const groundBase = lawnDay
+    ? "#6fb853"
+    : seasonKey === "winter" ? Mix_Hex(foliageNear, "#798699", 0.35) : Mix_Hex(foliageNear, Soil_Hex, 0.38);
   const groundSnow = Mix_Hex(groundBase, Snow_Ground_Hex, Clamp_01(snowCover) * Ground_Snow_Mix);
   const groundWet = Mix_Hex(groundSnow, Wet_Ground_Hex, Clamp_01(wet) * Ground_Wet_Mix);
   const ground = Mix_Hex(Night_Shade_Hex, groundWet, dayFactor);
