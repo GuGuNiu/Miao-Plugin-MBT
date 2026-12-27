@@ -86,6 +86,9 @@ const Iris_Platform_Switch_Map = {
   douyin: { key: "VideoParse_Douyin", fallback: true }
 };
 const Iris_Fail_Text = "视频没解析出来，稍后再发一次";
+const Iris_Image_Fail_Text = "图文没发出去，稍后再发一次";
+const Iris_Image_Direct_Max = 2;
+const Iris_Caption_Limit = 100;
 const Iris_Queue_Full_Text = "排队处理视频的任务有点多，稍后再发一次";
 const Iris_Wait_Long_Text = "前面排队等待时间太长了，先不排了，稍后再试";
 const Iris_Wait_Timeout_Text = "视频排队等太久了，先跳过这次，稍后再试";
@@ -105,6 +108,7 @@ const Iris_Cold_Down_Bps = 4 * 1024 * 1024;
 const Iris_Cold_Up_Bps = 4 * 1024 * 1024;
 const Iris_Cold_Encode_Factor = 0.35;
 const Iris_Wait_Text = "视频太大，正在切片或压缩，稍等一会儿";
+const Iris_Process_Text = "视频正在处理，稍等一会儿";
 const Iris_No_Ffmpeg_Text = "视频太大，这台机器没装 ffmpeg，压缩不了";
 const Iris_Media_Fail_Text = "视频太大，切片或压缩没成功";
 const Iris_Ffmpeg_Candidates = ["ffmpeg", "ffprobe"];
@@ -201,6 +205,34 @@ function Normalize_Urls(value) {
   if (Array.isArray(value)) return value.flatMap((item) => Normalize_Urls(item));
   if (typeof value === "object") return Object.values(value).flatMap((item) => Normalize_Urls(item));
   return [];
+}
+
+function isPicUrl(value) {
+  const text = String(value ?? "").trim();
+  if (!/^https?:\/\//i.test(text)) return false;
+  if (/new-water|watermark|[-_/]water(?:[._/-]|$)/i.test(text)) return false;
+  return true;
+}
+
+function Pic_Url_Of(entry) {
+  if (typeof entry === "string") return isPicUrl(entry) ? entry.trim() : "";
+  if (!entry || typeof entry !== "object") return "";
+  const lists = [entry.url_list, entry.urlList, entry.urls, entry.url];
+  for (const value of lists) {
+    const candidates = Array.isArray(value) ? value : value ? [value] : [];
+    for (let i = candidates.length - 1; i >= 0; i -= 1) {
+      const text = String(candidates[i] ?? "").trim();
+      if (isPicUrl(text)) return text;
+    }
+  }
+  return "";
+}
+
+function Clip_Caption(value) {
+  const text = String(value ?? "").trim();
+  const chars = Array.from(text);
+  if (chars.length <= Iris_Caption_Limit) return text;
+  return `${chars.slice(0, Iris_Caption_Limit - 1).join("")}…`;
 }
 
 function Join_Reasons(reasons) {
@@ -571,10 +603,59 @@ function Kuaishou_Bytes(photo) {
   return 0;
 }
 
-function Kuaishou_Build(photo, photoId, albumCount) {
+function Kuaishou_Atlas_Host(atlas) {
+  if (!atlas || typeof atlas !== "object") return "";
+  const values = [];
+  if (Array.isArray(atlas.cdnList)) {
+    for (const item of atlas.cdnList) values.push(typeof item === "string" ? item : item?.cdn);
+  }
+  const cdn = atlas.cdn;
+  if (Array.isArray(cdn)) {
+    for (const item of cdn) values.push(typeof item === "string" ? item : item?.cdn);
+  } else {
+    values.push(typeof cdn === "string" ? cdn : cdn?.cdn);
+  }
+  for (const value of values) {
+    const host = String(value ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+    if (host && !/[\s/]/.test(host)) return host;
+  }
+  return "";
+}
+
+function Kuaishou_Atlas_Routes(list) {
+  if (!Array.isArray(list)) return [];
+  const routes = [];
+  for (const item of list) {
+    const value = typeof item === "string" ? item : item && typeof item === "object" ? item.url ?? item.path ?? item.src ?? item.route : "";
+    const route = String(value ?? "").trim();
+    if (route) routes.push(route);
+  }
+  return routes;
+}
+
+function Kuaishou_Atlas_Urls(photo, atlasNode) {
+  const layers = [atlasNode?.atlas, photo?.ext_params?.atlas];
+  for (const atlas of layers) {
+    if (!atlas || !Array.isArray(atlas.list) || atlas.list.length === 0) continue;
+    const host = Kuaishou_Atlas_Host(atlas);
+    const urls = [];
+    for (const route of Kuaishou_Atlas_Routes(atlas.list)) {
+      let url = "";
+      if (/^https?:\/\//i.test(route)) url = route;
+      else if (host) url = `https://${host}${route.startsWith("/") ? route : `/${route}`}`;
+      if (url && isPicUrl(url) && !urls.includes(url)) urls.push(url);
+    }
+    if (urls.length > 0) return urls;
+  }
+  return [];
+}
+
+function Kuaishou_Build(photo, photoId, atlasNode) {
   const videos = Normalize_Urls(photo.mainMvUrls ?? photo.manifest?.adaptationSet ?? photo.manifest);
   const cover = Normalize_Urls(photo.coverUrls)[0] ?? "";
   const address = videos[0] ?? "";
+  const caption = String(photo.caption ?? "").trim();
+  const images = address ? [] : Kuaishou_Atlas_Urls(photo, atlasNode);
   return {
     platform: "快手",
     title: photo.caption || `快手作品 ${photoId}`,
@@ -584,7 +665,9 @@ function Kuaishou_Build(photo, photoId, albumCount) {
     quality: "",
     bytes: Kuaishou_Bytes(photo),
     durationS: Math.round(Number(photo.duration) / 1000) || 0,
-    note: address ? "" : albumCount > 0 ? `这是图集作品，共 ${albumCount} 张图片，没有视频直链` : "这条作品没有给出视频直链"
+    images,
+    caption,
+    note: ""
   };
 }
 
@@ -610,7 +693,7 @@ async function Kuaishou_Race(photoId) {
       throw new Error("miss");
     }
     const atlasNode = Deep_Find(state, (node) => Array.isArray(node?.atlas?.list));
-    return Kuaishou_Build(photo, photoId, atlasNode?.atlas?.list?.length ?? 0);
+    return Kuaishou_Build(photo, photoId, atlasNode);
   });
   try {
     return await Hedge_Race(lanes);
@@ -678,13 +761,68 @@ function Douyin_Pick_Stream(video) {
   return cands[0] ?? null;
 }
 
+function Douyin_Images(item) {
+  const lists = [
+    item?.image_post_info?.images,
+    item?.image_post_info?.image_list,
+    item?.images,
+    item?.image_list,
+    item?.image_infos,
+    item?.original_images
+  ];
+  const entries = lists.find((value) => Array.isArray(value) && value.length > 0) ?? [];
+  const urls = [];
+  for (const entry of entries) {
+    const url = Pic_Url_Of(entry);
+    if (url) urls.push(url);
+  }
+  return urls;
+}
+
+function Douyin_Video_Url(raw) {
+  const url = String(raw ?? "").trim().replace(/playwm/g, "play");
+  if (!url) return "";
+  const lower = url.toLowerCase();
+  if (/\.mp3(?:[?#]|$)/.test(lower) || lower.includes("ies-music")) return "";
+  try {
+    const parsed = new URL(url);
+    if (parsed.pathname.toLowerCase().endsWith(".mp3")) return "";
+    for (const value of parsed.searchParams.values()) {
+      const param = String(value).toLowerCase();
+      if (param.endsWith(".mp3") || param.includes("ies-music")) return "";
+    }
+  } catch {}
+  return url;
+}
+
 function Douyin_Build(item, itemId) {
   const video = item.video ?? {};
+  const images = Douyin_Images(item);
+  const caption = String(item.desc ?? "").trim();
+  const cover = Normalize_Urls(video.cover?.url_list ?? video.origin_cover?.url_list)[0] ?? "";
+  const widthBase = Number(video.width || 0);
+  const heightBase = Number(video.height || 0);
+  if (images.length > 0) {
+    const short = widthBase > 0 && heightBase > 0 ? Math.min(widthBase, heightBase) : heightBase;
+    return {
+      awemeId: itemId,
+      bytes: 0,
+      platform: "抖音",
+      title: item.desc ?? `抖音作品 ${itemId}`,
+      author: item.author?.nickname ?? "",
+      cover,
+      videoUrl: "",
+      quality: short > 0 ? `${short}P` : "",
+      durationS: 0,
+      images,
+      caption,
+      note: ""
+    };
+  }
   const picked = Douyin_Pick_Stream(video);
   const address = video.play_addr ?? video.play_addr_h264 ?? video.download_addr ?? video.bit_rate?.[0]?.play_addr ?? {};
   const raw = picked?.url || (Normalize_Urls(address.url_list ?? address)[0] ?? "");
   const bytes = picked?.bytes || Number(address.data_size ?? 0) || 0;
-  const images = Normalize_Urls(item.images);
   const width = Number(picked?.width || video.width || 0);
   const height = Number(picked?.height || video.height || 0);
   const short = width > 0 && height > 0 ? Math.min(width, height) : height;
@@ -694,11 +832,13 @@ function Douyin_Build(item, itemId) {
     platform: "抖音",
     title: item.desc ?? `抖音作品 ${itemId}`,
     author: item.author?.nickname ?? "",
-    cover: Normalize_Urls(video.cover?.url_list ?? video.origin_cover?.url_list)[0] ?? "",
-    videoUrl: raw.replace(/playwm/g, "play"),
+    cover,
+    videoUrl: Douyin_Video_Url(raw),
     quality: short > 0 ? `${short}P` : "",
     durationS: Math.round(Number(video.duration) / 1000) || 0,
-    note: raw ? "" : images.length ? `这是图文作品，共 ${images.length} 张图片，没有视频直链` : ""
+    images: [],
+    caption,
+    note: ""
   };
 }
 
@@ -1055,6 +1195,11 @@ export function Iris(ctx = {}) {
     return typeof seg?.video === "function" ? seg.video(target) : null;
   };
 
+  const Build_Image_Segment = (target) => {
+    const seg = ctx.segment ?? globalThis.segment;
+    return typeof seg?.image === "function" ? seg.image(target) : null;
+  };
+
   const Deliver_To_Receivers = async (task, payloadTarget, deadlineAt, failReason = "") => {
     for (const recv of task.receivers) {
       if (disposed) break;
@@ -1131,7 +1276,8 @@ export function Iris(ctx = {}) {
         await fsPromises.mkdir(workDir, { recursive: true }).catch(() => {});
       }
       if (deliverWaitNotice) {
-        await Pheme?.quote?.(task.receivers[0].e, Iris_Wait_Text).catch(() => {});
+        const waitText = task.durationS > Iris_Max_Send_S || task.bytes > Iris_Max_Send_Bytes ? Iris_Wait_Text : Iris_Process_Text;
+        await Pheme?.quote?.(task.receivers[0].e, waitText).catch(() => {});
       }
       const media = await mediaTools.Produce({
         bin: tools.ffmpeg,
@@ -1163,9 +1309,11 @@ export function Iris(ctx = {}) {
             ? Iris_Exec_Timeout_Text
             : err?.code === "iris_media_tool"
               ? Iris_No_Ffmpeg_Text
-              : err?.code?.startsWith?.("iris_media_")
-                ? `${Iris_Media_Fail_Text}：${err.message}`
-                : Iris_Fail_Text;
+              : err?.code === "iris_media_novideo"
+                ? Iris_Fail_Text
+                : err?.code?.startsWith?.("iris_media_")
+                  ? `${Iris_Media_Fail_Text}：${err.message}`
+                  : Iris_Fail_Text;
         await Deliver_To_Receivers(task, "", deadlineAt, msg);
       }
     } finally {
@@ -1405,6 +1553,44 @@ export function Iris(ctx = {}) {
       return { address, file: media.file, stage: media.stage, durationS: media.durationS, bytes: media.bytes, originalBytes: media.originalBytes };
     }
 
+    async _Deliver_Images(e, parsed) {
+      const urls = Array.isArray(parsed?.images) ? parsed.images : [];
+      const segs = urls.map((url) => Build_Image_Segment(url)).filter(Boolean);
+      if (segs.length === 0) return false;
+      const caption = Clip_Caption(parsed?.caption);
+      const Reply_Ok = async (payload) => {
+        if (typeof e?.reply !== "function") return false;
+        try {
+          const res = await e.reply(payload);
+          return res !== false && !res?.error?.length;
+        } catch {
+          return false;
+        }
+      };
+      if (segs.length <= Iris_Image_Direct_Max) {
+        if (segs.length === 1 && !caption) return await Reply_Ok(segs[0]);
+        const payload = caption ? [...segs, `\n${caption}`] : [...segs];
+        return await Reply_Ok(payload);
+      }
+      const nodes = caption ? [caption, ...segs] : [...segs];
+      const Title_Map = {
+        "抖音": `抖音图文（共 ${segs.length} 张）`,
+        "快手": `快手图集（共 ${segs.length} 张）`
+      };
+      const title = Title_Map[parsed?.platform] ?? `图文（共 ${segs.length} 张）`;
+      let forwarded = false;
+      try {
+        if (typeof Pheme?.forward === "function") {
+          const res = await Pheme.forward(e, nodes, title);
+          forwarded = res !== false && !res?.error?.length;
+        }
+      } catch {
+        forwarded = false;
+      }
+      if (forwarded) return true;
+      return await Reply_Ok(segs[0]);
+    }
+
     async _Deliver(e, parsed) {
       return Enqueue_Or_Deliver(e, parsed, parsed?.sourceLink || "");
     }
@@ -1419,10 +1605,22 @@ export function Iris(ctx = {}) {
       if (!Platform_Switch_On(platform)) return false;
       try {
         const parsed = await Resolve_Link(link);
+        if (parsed?.images?.length) {
+          const delivered = await this._Deliver_Images(e, parsed);
+          if (!delivered) await this._Notify(e, Iris_Image_Fail_Text);
+          return true;
+        }
         const delivered = await this._Deliver(e, parsed);
         if (!delivered) await this._Notify(e);
       } catch (err) {
-        const mediaFail = err?.code === "iris_media_tool" ? Iris_No_Ffmpeg_Text : err?.code?.startsWith?.("iris_media_") ? `${Iris_Media_Fail_Text}：${err.message}` : "";
+        const mediaFail =
+          err?.code === "iris_media_tool"
+            ? Iris_No_Ffmpeg_Text
+            : err?.code === "iris_media_novideo"
+              ? Iris_Fail_Text
+              : err?.code?.startsWith?.("iris_media_")
+                ? `${Iris_Media_Fail_Text}：${err.message}`
+                : "";
         await this._Notify(e, mediaFail || Iris_Fail_Text);
       }
       return true;

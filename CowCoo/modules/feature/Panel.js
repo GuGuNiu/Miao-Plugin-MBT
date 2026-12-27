@@ -15,6 +15,7 @@ const Exec_File = promisify(execFile);
 const Pool_Mark = "__MBTSrcWrapped";
 const Mode_Map = { M0: "M0", M1: "M1", M2: "M2", L0: "M0", L1: "M1", L2: "M2" };
 const Mode_List = ["M0", "M1", "M2"];
+const Mode2_Blocked_Msg = "咕咕牛当前是以非面板图库主导的运行模式，没有面板图库。需要面板图库的话，发 #下载咕咕牛 完整下载就行。";
 const Img_Reg = /\.(png|webp|jpe?g|bmp)$/i;
 const Game_Map = { "gs-character": "gs", "sr-character": "sr", "zzz-character": "zzz", "waves-character": "waves" };
 const Guard_Ms = 400;
@@ -168,6 +169,8 @@ export function Panel(ctx = {}) {
 
   const Target = () => Paths()?.Target ?? null;
 
+  const isMode2 = () => MiaoPluginMBT?.InstallMode?.() === 2;
+
   const Mode = () => {
     const raw = String(MiaoPluginMBT?.PanelMode ?? DFC?.PanelMode ?? "M1").toUpperCase();
     const mapped = Mode_Map[raw] ?? "M1";
@@ -229,6 +232,16 @@ export function Panel(ctx = {}) {
   };
 
   const detect = async () => {
+    if (isMode2()) {
+      closeWatchers();
+      unpatch();
+      state.charImg = null;
+      state.mode = "blocked";
+      state.ready = false;
+      state.status = "blocked";
+      state.reason = "非面板图库模式";
+      return false;
+    }
     const pluginDir = resolveMiaoPluginDir();
     if (!pluginDir) {
       state.charImg = null;
@@ -859,6 +872,19 @@ export function Panel(ctx = {}) {
 
   const sync = async (logger = null, forced = null) => {
     const Hades = Resolve_Hades(ctx, logger);
+    if (isMode2()) {
+      closeWatchers();
+      unpatch();
+      await teardownSentinel(false);
+      state.mode = "blocked";
+      state.ready = false;
+      state.status = "blocked";
+      state.reason = "非面板图库模式";
+      state.pool = new Map();
+      state.charKeys = new Map();
+      state.window.clear();
+      return { ok: false, mode: state.mode, ready: false, reason: state.reason };
+    }
     const wanted = Mode_Map[String(forced ?? "").toUpperCase()] ?? Mode();
     state.mode = wanted;
     state.window.clear();
@@ -911,6 +937,7 @@ export function Panel(ctx = {}) {
   };
 
   const refresh = async (logger = null, force = true) => {
+    if (isMode2()) return false;
     const Hades = Resolve_Hades(ctx, logger);
     if (state.mode !== "M2" && state.mode !== "M1" && state.mode !== "M0") return false;
     if (state.refreshing) return false;
@@ -1136,6 +1163,7 @@ export function Panel(ctx = {}) {
   };
 
   const switchMode = async (mode, logger = null) => {
+    if (isMode2()) return { ok: false, reason: Mode2_Blocked_Msg, restored: false };
     const Hades = Resolve_Hades(ctx, logger);
     const target = Mode_Map[String(mode ?? "").toUpperCase()];
     if (!target) return { ok: false, reason: `没认出图源 ${mode}`, restored: false };
@@ -1188,6 +1216,7 @@ export function Panel(ctx = {}) {
   };
 
   const selfCheck = async () => {
+    if (isMode2()) return ["非面板图库模式已屏蔽面板供图"];
     const issues = [];
     if (!state.ready) {
       issues.push(`面板图源还没准备好：${state.reason || "原因还不清楚"}`);
@@ -1223,6 +1252,7 @@ export function Panel(ctx = {}) {
   };
 
   const catalog = () => {
+    if (isMode2()) return [];
     if (state.mode === "M1" && !state.refreshing && state.source.at !== sourceStamp()) rebuild(true);
     const out = [];
     const attrs = new Map();
@@ -1305,6 +1335,7 @@ export function Panel(ctx = {}) {
 
   const guardDeployMode = async (options = {}) => {
     const { e = null, logger = null } = options;
+    if (isMode2()) return { ok: true, switched: false, freeBytes: null, isDocker: isDockerEnv() };
     const Hades = Resolve_Hades(ctx, logger);
     const paths = Paths();
     const yzPath = paths?.YzPath ?? MiaoPluginMBT?.Paths?.YzPath ?? process.cwd();

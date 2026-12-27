@@ -5,6 +5,38 @@ import { Resolve_Hades } from "../infra/Hades.js";
 const Owner_Z_Reg = /^[zZ]([1-9][0-9]{4,14})$/;
 const Owner_Prefix_Reg = /^(?:qq|uin|user|[1-9][0-9]{4,14})[:：]([1-9][0-9]{4,14})$/i;
 const Owner_Id_Reg = /^[1-9][0-9]{4,14}$/;
+const Send_Timeout_Ms = 15000;
+
+const Send_With_Signal = (promise, signal = null, timeoutMs = Send_Timeout_Ms) => {
+  const timeoutSignal = AbortSignal.timeout(Math.max(100, Number(timeoutMs) || Send_Timeout_Ms));
+  const combined = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  if (combined.aborted) {
+    return Promise.reject(combined.reason instanceof Error ? combined.reason : new Error("发送已取消"));
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      reject(combined.reason instanceof Error ? combined.reason : new Error("发送已取消"));
+    };
+    combined.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        combined.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        combined.removeEventListener("abort", onAbort);
+        reject(error);
+      }
+    );
+  });
+};
 
 export function MasterMsg(ctx = {}) {
   const { common, yaml, getYzPath } = ctx;
@@ -62,7 +94,23 @@ export function MasterMsg(ctx = {}) {
     }
   };
 
-  const sleep = (ms) => (typeof common?.sleep === "function" ? common.sleep(ms) : new Promise((resolve) => setTimeout(resolve, ms)));
+  const sleep = (ms, signal = null) =>
+    new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason instanceof Error ? signal.reason : new Error("发送已取消"));
+        return;
+      }
+      let timer = null;
+      const onAbort = () => {
+        if (timer) clearTimeout(timer);
+        reject(signal?.reason instanceof Error ? signal.reason : new Error("发送已取消"));
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      timer = setTimeout(() => {
+        if (signal) signal.removeEventListener("abort", onAbort);
+        resolve();
+      }, ms);
+    });
 
   const resolveOwners = (e = null) => {
     try {
@@ -97,29 +145,37 @@ export function MasterMsg(ctx = {}) {
     }
   };
 
-  const waitReady = async (waitMs) => {
+  const waitReady = async (waitMs, signal = null) => {
     if (isReady()) return true;
     if (!waitMs) return false;
+    if (signal?.aborted) return false;
     const deadline = Date.now() + Math.max(0, Number(waitMs) || 0);
     if (typeof Bot !== "undefined" && typeof Bot.ready === "function") {
       try {
-        await Promise.race([Bot.ready(), sleep(Math.max(1000, Number(waitMs) || 0))]);
+        await Promise.race([Bot.ready(), sleep(Math.max(1000, Number(waitMs) || 0), signal)]);
       } catch {}
     }
-    while (!isReady() && Date.now() < deadline) await sleep(250);
+    while (!isReady() && Date.now() < deadline && !signal?.aborted) await sleep(250, signal).catch(() => {});
     return isReady();
   };
 
-  const sendTo = async (owner, msg) => {
+  const sendTo = async (owner, msg, signal = null) => {
     if (typeof Bot === "undefined") return { ok: false, reason: "bot_not_ready" };
+    if (signal?.aborted) return { ok: false, reason: "cancelled", retriable: false };
     const user = typeof Bot.pickUser === "function" ? Bot.pickUser(owner) : null;
-    if (user && typeof user.sendMsg === "function") {
-      const result = await user.sendMsg(msg);
-      return result === false ? { ok: false, reason: "send_rejected" } : { ok: true, reason: "" };
-    }
-    if (typeof Bot.sendMasterMsg === "function") {
-      const result = await Bot.sendMasterMsg(msg, [String(owner)], 0);
-      return result === false ? { ok: false, reason: "send_rejected" } : { ok: true, reason: "" };
+    try {
+      if (user && typeof user.sendMsg === "function") {
+        const result = await Send_With_Signal(user.sendMsg(msg), signal);
+        return result === false ? { ok: false, reason: "send_rejected" } : { ok: true, reason: "" };
+      }
+      if (typeof Bot.sendMasterMsg === "function") {
+        const result = await Send_With_Signal(Bot.sendMasterMsg(msg, [String(owner)], 0), signal);
+        return result === false ? { ok: false, reason: "send_rejected" } : { ok: true, reason: "" };
+      }
+    } catch (err) {
+      if (err?.name === "TimeoutError") return { ok: false, reason: "send_timeout", ambiguous: true, retriable: false };
+      if (err?.name === "AbortError" || signal?.aborted) return { ok: false, reason: "send_aborted", ambiguous: true, retriable: false };
+      return { ok: false, reason: err?.message || "send_error" };
     }
     return { ok: false, reason: "user_unavailable" };
   };
@@ -127,36 +183,50 @@ export function MasterMsg(ctx = {}) {
   async function oshirase(msg, e = null, delay = 0, options = {}) {
     const opts = options && typeof options === "object" ? options : {};
     const Hades = Resolve_Hades(ctx, opts.logger);
+    const signal = opts.signal ?? null;
     const one = opts.one === true;
     const attempts = Math.max(1, Math.min(5, Number(opts.attempts) || 1));
     const waitMs = Math.max(0, Number(opts.waitMs) || 0);
     const at = Date.now();
     const owners = resolveOwners(e);
 
-    if (delay > 0) await sleep(delay);
+    if (signal?.aborted) {
+      return { ok: false, target: null, used: 0, reason: "cancelled", retryable: false, tried: [], owners, at };
+    }
+    if (delay > 0) {
+      try {
+        await sleep(delay, signal);
+      } catch {
+        return { ok: false, target: null, used: 0, reason: "cancelled", retryable: false, tried: [], owners, at };
+      }
+    }
 
     if (!owners.length) {
       return { ok: false, target: null, used: 0, reason: "no_owner", retryable: false, tried: [], owners, at };
     }
 
-    if (!(await waitReady(waitMs))) {
-      return { ok: false, target: null, used: 0, reason: "bot_not_ready", retryable: true, tried: [], owners, at };
+    if (!(await waitReady(waitMs, signal))) {
+      return { ok: false, target: null, used: 0, reason: signal?.aborted ? "cancelled" : "bot_not_ready", retryable: !signal?.aborted, tried: [], owners, at };
     }
 
     const tried = [];
     const delivered = [];
     let lastReason = "";
+    let ambiguous = false;
 
     for (let round = 1; round <= attempts; round++) {
+      if (signal?.aborted) break;
       for (const owner of owners) {
         if (delivered.includes(owner)) continue;
+        if (signal?.aborted) break;
         let result = null;
         try {
-          result = await sendTo(owner, msg);
+          result = await sendTo(owner, msg, signal);
         } catch (err) {
           result = { ok: false, reason: err?.message || "send_error" };
         }
         tried.push({ id: owner, round, ok: !!result.ok, reason: result.ok ? "" : result.reason });
+        if (result.ambiguous) ambiguous = true;
         if (result.ok) {
           delivered.push(owner);
           if (one) break;
@@ -165,15 +235,15 @@ export function MasterMsg(ctx = {}) {
         }
       }
       if (one && delivered.length) break;
-      if (round < attempts) await sleep(600);
+      if (round < attempts && !signal?.aborted) await sleep(600, signal).catch(() => {});
     }
 
     const ok = delivered.length > 0;
     const target = delivered[0] ?? null;
-    const reason = ok ? null : lastReason || "send_fail";
-    const retryable = !ok && (reason === "bot_not_ready" || reason === "user_unavailable");
+    const reason = ok ? null : ambiguous ? "delivery_unknown" : lastReason || (signal?.aborted ? "cancelled" : "send_fail");
+    const retryable = !ok && !ambiguous && !signal?.aborted && (reason === "bot_not_ready" || reason === "user_unavailable");
 
-    return { ok, target, used: delivered.length, reason, retryable, tried, owners, at };
+    return { ok, target, used: delivered.length, reason, ambiguous, retryable, tried, owners, at };
   }
 
   const status = (e = null) => {

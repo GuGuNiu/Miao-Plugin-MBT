@@ -8,15 +8,19 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile as readFileAsync, stat, statfs } from "node:fs/promises";
 import { Resolve_Hades } from "../infra/Hades.js";
+import { Unseal_Text } from "../infra/Calypso.js";
+import { Eigisu_Type } from "../argus/Eigisu.js";
+import { Build_Proof_Capabilities } from "../argus/Proof.js";
 
 const Vis_Supported_Exts = new Set([".jpg", ".png", ".jpeg", ".webp", ".bmp"]);
 const Exec_File = promisify(execFile);
+const Mode2_Blocked_Msg = "咕咕牛当前是以非面板图库主导的运行模式，没有面板图库。需要面板图库的话，发 #下载咕咕牛 完整下载就行。";
 
 const Network_Probe_Sources = [
-  { url: "http://ip-api.com/json/?lang=zh-CN", ip: "query", country: "country", code: "countryCode", region: "regionName", city: "city", zh: true },
-  { url: "https://api.ip.sb/geoip", ip: "ip", country: "country", code: "country_code", region: "region", city: "city" },
-  { url: "https://ipapi.co/json/", ip: "ip", country: "country_name", code: "country_code", region: "region", city: "city" },
-  { url: "https://free.freeipapi.com/api/json", ip: "ipAddress", country: "countryName", code: "countryCode", region: "regionName", city: "cityName" }
+  { url: Unseal_Text(["jSrn4p04gfXqE5A7", "SW9DCoaXg7HzMbMt", "QYgh1APWshZzopDr"]), ip: "query", country: "country", code: "countryCode", region: "regionName", city: "city", zh: true },
+  { url: Unseal_Text(["jSqJ45IPoeu5", "SILDOKkxhYvg", "v3sh9vde4w"]), ip: "ip", country: "country", code: "country_code", region: "region", city: "city" },
+  { url: Unseal_Text(["jSqdvPKz80Y", "rQnI38dX3AF", "yu57ZwNi1b"]), ip: "ip", country: "country_name", code: "country_code", region: "region", city: "city" },
+  { url: Unseal_Text(["jSq3mDWQaXN_xhQT1", "j_EwCPjuQUlXEouhQ", "uHYobBhaHjzbxxQA"]), ip: "ipAddress", country: "countryName", code: "countryCode", region: "regionName", city: "cityName" }
 ];
 
 const Network_Fallback = () => ({
@@ -365,6 +369,101 @@ const Magpie_Model_Rows_Of = (payload = {}) => {
   return [...aggregated.values()];
 };
 
+const Capability_Title_Map = {
+  tria: Unseal_Text(["KY7an4Zd", "pomR7Vs"]),
+  tessera: Unseal_Text(["Ko1LhC-9", "1j1_EoE"])
+};
+
+const Capability_Subtitle_Map = {
+  tria: "页面解算 · 无纯协议通道",
+  tessera: ""
+};
+
+const Capability_Label_Map = {
+  [Eigisu_Type.Ai]: Unseal_Text(["K4z0ZYX4FR", "4ies1BX60"]),
+  [Eigisu_Type.Slide]: Eigisu_Type.ZhSlider,
+  [Eigisu_Type.Match]: Eigisu_Type.ZhMatch,
+  [Eigisu_Type.Winlinze]: Eigisu_Type.ZhWinlinze,
+  [Eigisu_Type.Nine]: Eigisu_Type.ZhNine,
+  [Eigisu_Type.Word]: Eigisu_Type.ZhWord,
+  [Eigisu_Type.Phrase]: Eigisu_Type.ZhPhrase,
+  [Eigisu_Type.Icon]: Eigisu_Type.ZhIcon,
+  [Eigisu_Type.Generic]: Unseal_Text(["LItaLlwsVr", "B-_dwr_po"]),
+  other: Unseal_Text(["LYottYeru", "guBkQDUQY", "-hI6OF6js"])
+};
+
+const Capability_Path_Map = {
+  triaGap: Unseal_Text(["Wf5dXVL8nFY62_FlwvbmYKWU", "rjiv--bDL6_R7zzl4V9R_tx7", "ULb5g5wafZ6_EnUtxrubnu-2"]),
+  triaVision: Unseal_Text(["Wv0GC9pXa2EvAcwr68N8KO", "HMrPfYtKIw6srfSC6mLwTm", "r3vuYeeZe7nf_CVn4mhQ"]),
+  protoIdle: Unseal_Text(["W_zgGlDOQAVqnRxys4", "LRhuZZSgT5pdYEa7Fy", "5zc2AzAHJb1zRU4I"]),
+  protoGap: Unseal_Text(["XPtTq15Yp5WYcM6OxdEO", "3NjtxpdXeG22z4hNy1b6", "UmebqgLPGNm9McC8EP9o"]),
+  protoBoard: Unseal_Text(["XfqsvpCyUXL2GRiX3pfi", "P6RaIQf3TPRj4i4yXkt9", "wdusywMWN9QxX2hnRLPy"]),
+  pageVision: Unseal_Text(["XvkokK3k4", "7kNUkHkrc", "_gqD6dmyQ"]),
+  tailOff: Unseal_Text(["X_intdhq3N9FMf2hutEx", "D_WnsMyYQJjnH9wuYxJJ", "79RkBS9vfReuqcmv3mA"]),
+  none: Unseal_Text(["YMehOPAyM4Lvnevcc", "9JBLU88UjeixqhTdp", "Jvk2PXENKIXO3DA7E"])
+};
+
+const Capability_Status_Map = {
+  ready: { statusText: "支持", statusClass: "is-ok" },
+  vision: { statusText: "需视觉模型", statusClass: "is-mixed" },
+  off: { statusText: "开关关闭", statusClass: "is-off" },
+  unsupported: { statusText: "不支持", statusClass: "is-err" }
+};
+
+export function Build_Decode_Capability(model = {}, options = {}) {
+  const { typeStats = [] } = options;
+  const statMap = new Map();
+  for (const row of Array.isArray(typeStats) ? typeStats : []) {
+    const key = String(row?.type || "");
+    if (!key) continue;
+    const acc = statMap.get(key) || { total: 0, solved: 0, failed: 0 };
+    acc.total += Math.max(0, Number(row?.total) || 0);
+    acc.solved += Math.max(0, Number(row?.solved) || 0);
+    acc.failed += Math.max(0, Number(row?.failed) || 0);
+    statMap.set(key, acc);
+  }
+  const sourceGroups = Array.isArray(model?.groups) ? model.groups : [];
+  const capabilityGroups = sourceGroups.map((group) => {
+    const versionTag = group?.key === "tria" ? 3 : 4;
+    return {
+      title: Capability_Title_Map[group?.key] || "",
+      subtitle: Capability_Subtitle_Map[group?.key] || "",
+      rows: (Array.isArray(group?.items) ? group.items : []).map((item) => {
+        const statusView = Capability_Status_Map[item?.status] || Capability_Status_Map.unsupported;
+        const keys = Array.isArray(item?.types)
+          ? item.types.map((type) => `${versionTag}:${type}`)
+          : [`${versionTag}:${String(item?.type || "")}`];
+        let statTotal = 0;
+        let statSolved = 0;
+        let statFailed = 0;
+        for (const key of keys) {
+          const stat = statMap.get(key);
+          if (!stat) continue;
+          statTotal += stat.total;
+          statSolved += stat.solved;
+          statFailed += stat.failed;
+        }
+        const hasStat = statTotal > 0;
+        const solvedPct = hasStat ? Math.round((statSolved / statTotal) * 100) : 0;
+        const failedPct = hasStat ? 100 - solvedPct : 0;
+        const rateText = hasStat ? `${(Math.round((statSolved / statTotal) * 1000) / 10).toFixed(1)}%` : "--";
+        const totalText = Math.max(0, Math.round(statTotal)).toLocaleString("en-US");
+        return {
+          typeLabel: Capability_Label_Map[item?.type] || "",
+          statusText: statusView.statusText,
+          statusClass: statusView.statusClass,
+          methodText: Capability_Path_Map[item?.path] || Capability_Path_Map.none,
+          hasStat,
+          solvedPct,
+          failedPct,
+          statMetaText: hasStat ? `${totalText} 次 · ${rateText}` : "暂无分项记录"
+        };
+      })
+    };
+  });
+  return { capabilityGroups };
+}
+
 export function Showcase(ctx = {}) {
   const {
     MiaoPluginMBT,
@@ -409,6 +508,7 @@ export function Showcase(ctx = {}) {
   const argusOf = () => (typeof getArgus === "function" ? getArgus() : null) ?? null;
 
   let magpieFallbackSince = 0;
+  let magpieLastSyncAt = 0;
 
   const Build_Magpie_View = async (runtime, status, store) => {
     const linked = Boolean(status?.usable);
@@ -460,14 +560,7 @@ export function Showcase(ctx = {}) {
     let liveDailyRows = [];
     let liveModelRows = [];
     if (linked && runtime && typeof runtime.usage === "function") {
-      let due = true;
-      if (storeReady && typeof store.Meta_Get === "function") {
-        const lastText = await Promise.resolve()
-          .then(() => store.Meta_Get("magpie", "last_sync_at"))
-          .catch(() => "");
-        const lastAt = Number(lastText) || 0;
-        due = Date.now() - lastAt >= 30000;
-      }
+      const due = Date.now() - magpieLastSyncAt >= 30000;
       if (due) {
         const [todayRaw, weekRaw] = await Promise.all([
           Promise.resolve()
@@ -490,11 +583,9 @@ export function Showcase(ctx = {}) {
             await Promise.resolve()
               .then(() => store.Mg_Model_Replace(liveModelRows))
               .catch(() => false);
-            if (dailySaved && typeof store.Meta_Set === "function") {
-              await Promise.resolve()
-                .then(() => store.Meta_Set("magpie", "last_sync_at", String(Date.now())))
-                .catch(() => false);
-            }
+            if (dailySaved) magpieLastSyncAt = Date.now();
+          } else {
+            magpieLastSyncAt = Date.now();
           }
         }
       }
@@ -775,6 +866,7 @@ export function Showcase(ctx = {}) {
     const failed = Math.max(0, Number(stats?.failed) || 0);
     const today = Math.max(0, Number(stats?.today) || 0);
     const todayFailed = Math.max(0, Number(stats?.todayFailed) || 0);
+    const todaySolved = Math.max(0, Number(stats?.todaySolved) || Math.max(0, today - todayFailed));
     const msSum = Math.max(0, Number(stats?.msSum) || 0);
     const msCount = Math.max(0, Number(stats?.msCount) || 0);
     const todayText = Format_Day_Text(Date.now());
@@ -786,42 +878,83 @@ export function Showcase(ctx = {}) {
       date.setDate(date.getDate() - offset);
       const day = Format_Day_Text(date);
       const row = dailyMap.get(day) || null;
-      bars.push({ day, label: day.slice(5).replace("-", "/"), total: Math.max(0, Number(row?.total) || 0), isToday: day === todayText });
+      const dayTotal = Math.max(0, Number(row?.total) || 0);
+      const daySolved = Math.max(0, Number(row?.solved) || 0);
+      const dayFailed = Math.max(0, Number(row?.failed) || Math.max(0, dayTotal - daySolved));
+      bars.push({
+        day,
+        label: day.slice(5).replace("-", "/"),
+        total: dayTotal,
+        solved: daySolved,
+        failed: dayFailed,
+        isToday: day === todayText
+      });
     }
     const maxDay = Math.max(1, ...bars.map((bar) => bar.total));
     const hasUsage = hasStats && (total > 0 || bars.some((bar) => bar.total > 0));
     const Count_Text_Of = (value) => (hasStats ? Format_Count_Text(value) : "--");
-    const successRateText = hasStats && total > 0 ? `${((solved / total) * 100).toFixed(1)}%` : "--";
+    const successRateNum = hasStats && total > 0 ? Math.round((solved / total) * 1000) / 10 : 0;
+    const failRateNum = hasStats && total > 0 ? Math.max(0, Math.round((100 - successRateNum) * 10) / 10) : 0;
+    const successRateText = hasStats && total > 0 ? `${successRateNum.toFixed(1)}%` : "--";
     const avgMsText = hasStats && msCount > 0 ? Format_Elapsed_Ms_Text(msSum / msCount) : "--";
     const memoryOnly = Boolean(stats?.memoryOnly);
+    const capabilityModel = typeof argus?.Capabilities === "function"
+      ? argus.Capabilities()
+      : Build_Proof_Capabilities({ visionLongTail: config.Argus_Vision_LongTail_Enabled === true });
+    const capStats = typeof argus?.Stats_View === "function"
+      ? await Promise.resolve()
+          .then(() => argus.Stats_View({ days: 30 }))
+          .catch(() => stats)
+      : stats;
+    const capabilityView = Build_Decode_Capability(capabilityModel, { typeStats: Array.isArray(capStats?.types) ? capStats.types : [] });
+    const ringCircumference = 138.2;
+    const ringDashOffset = hasStats && total > 0
+      ? (ringCircumference * (1 - Math.max(0, Math.min(1, successRateNum / 100)))).toFixed(1)
+      : ringCircumference.toFixed(1);
     return {
       argusSolveOff: !argusSolveOn,
-      argusSolvePillText: `解码器 ${argusSolveOn ? "已开启" : "已关闭"}`,
-      argusSolvePillClass: argusSolveOn ? "days-pill" : "",
+      argusSolvePillText: `解算器 ${argusSolveOn ? "已开启" : "已关闭"}`,
+      argusSolvePillClass: argusSolveOn ? "is-on" : "is-off",
       totalText: Count_Text_Of(total),
+      solvedText: Count_Text_Of(solved),
       failedText: Count_Text_Of(failed),
       todayText: Count_Text_Of(today),
+      todaySolvedText: Count_Text_Of(todaySolved),
       todayFailedText: Count_Text_Of(todayFailed),
+      successRateNum,
+      failRateNum,
+      hasRateSplit: hasStats && total > 0,
       successRateText,
+      ringDashOffset,
       avgMsText,
       memoryOnly,
       memoryTagText: memoryOnly ? "仅本次运行" : "",
       hasUsage,
-      bars: bars.map((bar) => ({
-        label: bar.label,
-        heightPct: bar.total > 0 ? Math.max(10, Math.round((bar.total / maxDay) * 100)) : 4,
-        isToday: bar.isToday
-      })),
-      emptyText: hasStats ? "最近 7 天还没有解码记录" : "暂时读不到解码统计，详情可以看后台日志",
-      offNoteText: "解码器已关闭，遇到验证码不会自动处理；发 #咕咕牛设置解码器开启 可以打开。"
+      ...capabilityView,
+      bars: bars.map((bar) => {
+        const heightPct = bar.total > 0 ? Math.max(14, Math.round((bar.total / maxDay) * 100)) : 4;
+        const solvedPct = bar.total > 0 ? Math.round((bar.solved / bar.total) * 100) : 0;
+        const failedPct = bar.total > 0 ? Math.max(0, 100 - solvedPct) : 0;
+        return {
+          label: bar.label,
+          totalText: bar.total > 0 ? Format_Count_Text(bar.total) : "",
+          hasData: bar.total > 0,
+          heightPct,
+          solvedPct,
+          failedPct,
+          isToday: bar.isToday
+        };
+      }),
+      emptyText: hasStats ? "最近 7 天还没有解算记录" : "暂时读不到解算统计，详情可以看后台日志",
+      offNoteText: "解算器已关闭，遇到验证码不会自动处理；发 #咕咕牛设置解算器开启 可以打开。"
     };
   };
 
   const Build_Decode_Summary = (view) => {
     const lines = [
-      "解码统计",
-      `解码器：${view.argusSolveOff ? "已关闭" : "已开启"}`,
-      `总次数 ${view.totalText} · 失败 ${view.failedText} · 今日 ${view.todayText} · 今日失败 ${view.todayFailedText}`,
+      "解算统计",
+      `解算器：${view.argusSolveOff ? "已关闭" : "已开启"}`,
+      `总次数 ${view.totalText} · 成功 ${view.solvedText} · 失败 ${view.failedText} · 今日 ${view.todayText} (败 ${view.todayFailedText})`,
       `成功率 ${view.successRateText} · 平均耗时 ${view.avgMsText}`
     ];
     if (view.memoryOnly) lines.push(view.memoryTagText);
@@ -1080,6 +1213,9 @@ export function Showcase(ctx = {}) {
         Resolve_Module_Card("aphrodite", "图站鉴赏", "APHRODITE", "运行中", "aphrodite"),
         Resolve_Module_Card("auster", "全球天气", "AUSTER", "运行中", "auster"),
         Resolve_Module_Card("tyche", "大盘交易", "TYCHE", "运行中", "tyche"),
+        Resolve_Module_Card("kairos", "基金", "KAIROS", "运行中", "kairos"),
+        Resolve_Module_Card("plutus", "数字货币", "PLUTUS", "运行中", "plutus"),
+        Resolve_Module_Card("argus", "解码器", "ARGUS", "运行中", "argus"),
         extCard
       ];
 
@@ -1211,18 +1347,19 @@ export function Showcase(ctx = {}) {
         MorpheusSignal: true
       });
       if (imgBuffer) {
-        await Pheme.img(e, imgBuffer, "解码统计图片没发出去，可以再发一次 #咕咕牛解码统计。", Hades);
+        await Pheme.img(e, imgBuffer, "解算统计图片没发出去，可以再发一次 #咕咕牛解算统计。", Hades);
       } else {
         const summary = Build_Decode_Summary(data);
-        await Pheme.send(e, `${summary}\n（解码统计图片没生成出来，可以再发一次 #咕咕牛解码统计 试试）`);
+        await Pheme.send(e, `${summary}\n（解算统计图片没生成出来，可以再发一次 #咕咕牛解算统计 试试）`);
       }
     } catch (error) {
-      await docHub?.report?.(e, "咕咕牛解码统计", error);
+      await docHub?.report?.(e, "咕咕牛解算统计", error);
     }
     return true;
   };
 
   const QueryData = async (e, rawLogger) => {
+    if (MiaoPluginMBT?.InstallMode?.() === 2) return Pheme.quote(e, Mode2_Blocked_Msg);
     if (!(await MiaoPluginMBT.ICI())) return Pheme.noRepo(e);
     const Hades = Resolve_Hades(ctx, rawLogger);
     const tianshu = tianshuOf();
@@ -1256,6 +1393,7 @@ export function Showcase(ctx = {}) {
   };
 
   const VisSplashes = async (e, rawLogger) => {
+    if (MiaoPluginMBT?.InstallMode?.() === 2) return Pheme.quote(e, Mode2_Blocked_Msg);
     const canContinue = await MiaoPluginMBT.OpsGate(e, "VisSplashes");
     if (!canContinue) return true;
 
@@ -1439,6 +1577,7 @@ export function Showcase(ctx = {}) {
   };
 
   const Preempt = async (e, sourceMsgId, presetKeys = null) => {
+    if (MiaoPluginMBT?.InstallMode?.() === 2) return Pheme.quote(e, Mode2_Blocked_Msg);
     const _cfg = MiaoPluginMBT.MBTConfig || {};
     if (!(_cfg.Preempt ?? DFC.Preempt)) return true;
     const keyTemplates = Array.isArray(_cfg.PreemptKeys) && _cfg.PreemptKeys.length > 0 ? _cfg.PreemptKeys : DFC.PreemptKeys;
@@ -1734,7 +1873,7 @@ export function Showcase(ctx = {}) {
     return { error: aggregatedErr, context: ctxLines.join("\n") };
   };
 
-  const DeliverUpdateReport = async ({ e, isScheduled = false, duration = "0.0", reportResults = [], allSuccess = false, isAnyChanged = false, failedRepos = [], preIndex = null, javaScriptSyncStatus = false, logger }) => {
+  const DeliverUpdateReport = async ({ e, isScheduled = false, duration = "0.0", reportResults = [], allSuccess = false, isAnyChanged = false, failedRepos = [], preIndex = null, javaScriptSyncStatus = false, autoReload = false, logger }) => {
     const Hades = Resolve_Hades(ctx, logger);
     const now = new Date();
     const pad2 = (n) => String(n).padStart(2, "0");
@@ -1751,7 +1890,7 @@ export function Showcase(ctx = {}) {
       }
     }
 
-    const newShots = isAnyChanged ? await Pick_Shots(reportResults, preIndex, Hades) : [];
+    const newShots = isAnyChanged && MiaoPluginMBT?.InstallMode?.() !== 2 ? await Pick_Shots(reportResults, preIndex, Hades) : [];
     const viewProps = { duration, results: reportResults, allSuccess, HasAnyChanges: isAnyChanged, reportTime, summaryText };
 
     let imgBuffer = null;
@@ -1823,7 +1962,9 @@ export function Showcase(ctx = {}) {
     }
 
     if (javaScriptSyncStatus) {
-      const resMsg = `咕咕牛的部分功能更新了，重启一次机器人就能全部生效。`;
+      const resMsg = autoReload
+        ? `咕咕牛的部分功能更新了，稍后会自动热更新生效；一直没生效的话再重启一次机器人。`
+        : `咕咕牛的部分功能更新了，重启一次机器人就能全部生效。`;
       if (!isScheduled && e) await Pheme.quote(e, resMsg).catch((err) => Hades.E("发送重启建议消息失败:", err));
       else if (notifyStatus) await MiaoPluginMBT.Oshirase(resMsg);
     }
@@ -1940,6 +2081,7 @@ export function Showcase(ctx = {}) {
     return Pheme.quote(e, `密钥已更新：${addressText}（${result.keyMasked || "••••"}）${probeText ? "，" + probeText : ""}。`);
   };
   const MagpieList = async (e) => {
+    const Hades = Resolve_Hades(ctx, e?.logger);
     if (!e?.isMaster) return Pheme.noPerm(e);
     const runtime = Magpie_Runtime();
     if (!runtime?.gatewayList) return Pheme.quote(e, "网关模块还没准备好，稍后再试。");

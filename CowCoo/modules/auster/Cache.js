@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 export function Build_Weather_Cache_Key(parts = {}) {
   const kind = String(parts.kind || "place").toLowerCase();
   const units = String(parts.units || "metric").toLowerCase();
@@ -42,11 +40,8 @@ export function Create_Cache(ctx = {}) {
   const nowFn = typeof ctx.now === "function" ? ctx.now : Date.now;
   const memLru = new Map();
   const inFlight = new Map();
-  const heldClaims = new Map();
-  const ownerId = `auster-${randomUUID()}`;
   const flights = new Set();
   let queryGeneration = null;
-  let flightSequence = 0;
   let cacheEpoch = 0;
   let warnedDegraded = false;
 
@@ -210,33 +205,13 @@ export function Create_Cache(ctx = {}) {
       key,
       generation,
       epoch: cacheEpoch,
-      owner: `${ownerId}:${++flightSequence}`,
-      store,
-      task: null,
-      claimed: false
+      task: null
     };
     const task = (async () => {
       try {
-        if (Use_Db(cfg) && typeof record.store?.Au_Claim_Try === "function") {
-          let claimResult;
-          try {
-            claimResult = await record.store.Au_Claim_Try(key, record.owner, 120000, nowFn());
-          } catch {
-            claimResult = null;
-          }
-          if (claimResult === false) return { ok: false, reason: "single_flight_busy" };
-          if (claimResult === true) {
-            record.claimed = true;
-            heldClaims.set(key, record);
-          }
-        }
         if (!isQueryCurrent(cfg)) return { ok: false, reason: "stale_generation" };
         return await worker();
       } finally {
-        if (record.claimed && typeof record.store?.Au_Claim_Release === "function") {
-          if (heldClaims.get(key) === record) heldClaims.delete(key);
-          await record.store.Au_Claim_Release(key, record.owner).catch(() => {});
-        }
         flights.delete(record);
       }
     })();
@@ -262,13 +237,6 @@ export function Create_Cache(ctx = {}) {
     }
     memLru.clear();
     await Promise.allSettled(records.map((record) => record.task));
-    for (const record of records) {
-      if (!record.claimed || heldClaims.get(record.key) !== record) continue;
-      heldClaims.delete(record.key);
-      if (typeof record.store?.Au_Claim_Release === "function") {
-        await record.store.Au_Claim_Release(record.key, record.owner).catch(() => {});
-      }
-    }
   };
 
   const Get_Entry = async (key, cfg) => {

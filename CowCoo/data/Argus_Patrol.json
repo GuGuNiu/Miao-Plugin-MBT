@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-27T00:00:00.000Z",
+  "updatedAt": "2026-12-27T11:05:00.000Z",
+  "cutoffDate": "2026-12-27",
+  "status": "partial",
+  "entries": {
+    "v1.9.10-be7fe1": {
+      "biht": "1426265548",
+      "lib_key": "BHGy",
+      "lib_val": "z1RX",
+      "abo_key": "n[23:26]+n[2:5]",
+      "abo_val": "n[2:7]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.10-8b6b4f": {
+      "biht": "1426265548",
+      "lib_key": "X4Rs",
+      "lib_val": "2UoU",
+      "abo_key": "n[1:1]+n[7:7]+n[0:0]+n[17:17]",
+      "abo_val": "n[26:29]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.9-0b603f": {
+      "biht": "1426265548",
+      "lib_key": "QNnn",
+      "lib_val": "haDs",
+      "abo_key": "(n[19:19]+n[23:23]+n[6:6]+n[12:12])+.+(n[4:7])",
+      "abo_val": "n[15:22]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.9-11a9a5": {
+      "biht": "1426265548",
+      "lib_key": "LwjO",
+      "lib_val": "dLVB",
+      "abo_key": "(n[15:20])+.+(n[20:27])+.+(n[2:3]+n[8:9])",
+      "abo_val": "n[10:15]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.9-53b07e": {
+      "biht": "1426265548",
+      "lib_key": "bzj5",
+      "lib_val": "MoPY",
+      "abo_key": "(n[28:29]+n[17:18])+.+(n[5:10])+.+(n[0:0]+n[15:15]+n[25:25]+n[30:30])",
+      "abo_val": "n[22:27]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.8-0748f2": {
+      "biht": "1426265548",
+      "lib_key": "o6YJ",
+      "lib_val": "NvAf",
+      "abo_key": "n[26:28]+n[24:26]",
+      "abo_val": "n[1:8]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.8-0c99e9": {
+      "biht": "1426265548",
+      "lib_key": "seNY",
+      "lib_val": "QAUJ",
+      "abo_key": "(n[18:23])+.+(n[20:20]+n[29:29]+n[11:11]+n[6:6])+.+(n[24:27]+n[20:23])",
+      "abo_val": "n[23:30]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.8-0d53fd": {
+      "biht": "1426265548",
+      "lib_key": "oQ9h",
+      "lib_val": "VQzx",
+      "abo_key": "(n[16:19]+n[13:16])+.+(n[12:19])",
+      "abo_val": "n[22:27]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.7-0ad79a": {
+      "biht": "1426265548",
+      "lib_key": "dQFB",
+      "lib_val": "BoHp",
+      "abo_key": "(n[5:7]+n[7:9])+.+(n[20:27])+.+(n[10:10]+n[12:12]+n[3:3]+n[7:7])",
+      "abo_val": "n[7:14]",
+      "origin": "existing-source-migration"
+    },
+    "v1.9.7-fc2ddc": {
+      "biht": "1426265548",
+      "lib_key": "d4tf",
+      "lib_val": "9342",
+      "abo_key": "(n[16:19])+.+(n[2:5]+n[20:23])+.+(n[28:28]+n[18:18]+n[9:9]+n[13:13])",
+      "abo_val": "n[22:25]",
+      "origin": "existing-source-migration"
+    }
+  },
+  "evidence": [
+    {
+      "id": "existing-source",
+      "version": "multiple",
+      "staticPath": "multiple",
+      "loadSha256": "",
+      "sdkSha256": "",
+      "capturedAt": "",
+      "verdict": "migrated_from_existing_source"
+    }
+  ],
+  "pending": [
+    "v1.9.10-e97d6e"
+  ]
+}

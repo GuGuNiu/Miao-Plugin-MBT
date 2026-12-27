@@ -44,6 +44,20 @@ const Hk_List_Attempt = 3;
 const Nasdaq_Headers = { Accept: "application/json, text/plain, */*", Origin: Unseal_Text(["9lGtNVHEbF2", "Ym4Pojkldfx", "e5qswfTY99"]), Referer: Unseal_Text(["-1zSBLiEIj6A", "dvFY_-KKiAve", "obCzYUBkuw"]) };
 const Sw_Current_Base = Unseal_Text(["UPeKJSGIgT6w6dwzFUuXaRiJxc8cWditDzFG", "E3LCriJkbIUpW8t_mc6EERDUrnmSwwhkz3Lh", "_wMGhRxb43llIBaEEFnWAqkQTNQq4C6ifos"]);
 const Sw_Detail_Base = Unseal_Text(["VfKFGwbbGeiKCjSjMrBkw6u76yxEAl0xN7S88kpMDNnG", "50XLdUZwl5xzDGceSwNy3-ANwcCUAVTPkTmVPav4M2Bq", "nUZJ350KAmu5ILCxQp5DdjJMrApkCzS1Qh_3Xg9lBnMn"]);
+const Eastmoney_Qt_Base_List = [
+  Unseal_Text(["gyT0pCah4qCnyuVoN", "pJT_KW1_PoOIBfpyi", "Y_R46V1iRmrzwvVA"]),
+  Unseal_Text(["hCONIEXFlfzeV30bQj", "U2CUXM6a8X4P6o6Y8l", "a3jF_KbDekM4rie1jQ"]),
+  Unseal_Text(["hSLvv5nglKbEpf7eFxP", "PS-ny2xWHyCpGz2xqVl", "tH9qEryjxb2_0esiDt"])
+];
+const Tencent_FqKLine_Host = Unseal_Text(["hiHoDKoqcRhRPLhfILEA7Law", "9IRoz9d15AbWOcHKXY7DsoKw", "o0oxnYjNstfs9KNJzCRAhA"]);
+const Quote_Source_Order_Map = {
+  cn: ["tencent", "sina", "eastmoney"],
+  hk: ["tencent", "eastmoney", "sina"],
+  us: ["tencent", "eastmoney", "sina"]
+};
+const Eastmoney_Quote_Fields = "f2,f3,f4,f5,f6,f12,f13,f14,f15,f16,f17,f18,f20,f21,f23,f124";
+const Eastmoney_Quote_Batch = 80;
+const Eastmoney_Detail_Fields = "f43,f44,f45,f46,f47,f48,f49,f50,f51,f52,f57,f58,f60,f107,f116,f117,f162,f167,f168,f169,f170,f171";
 
 const Numeric = (value, fallback = 0) => {
   const numeric = Number(String(value ?? "").replace(/[^0-9eE+\-.]/g, ""));
@@ -354,11 +368,21 @@ export class Feed {
     };
   }
 
-  async Fetch_Quotes(marketId, codeList = [], options = {}) {
-    const codeTextList = [...new Set(codeList.map((code) => String(code || "").trim()).filter(Boolean))];
-    if (codeTextList.length === 0) return { ok: true, quoteList: [], source: "empty" };
+  Quote_Key_Of(marketId, code) {
+    return marketId === "us" ? Prefix_Code_Us(code) : marketId === "hk" ? Prefix_Code_Hk(code) : Prefix_Code(code);
+  }
+
+  Quote_Code_Of(marketId, key) {
+    if (marketId === "us") return String(key).replace(/^us/i, "").toUpperCase();
+    if (marketId === "hk") {
+      const raw = String(key);
+      return /^hk/i.test(raw) ? "hk" + raw.slice(2).toUpperCase() : Prefix_Code_Hk(raw);
+    }
+    return String(key).replace(/^(sh|sz|bj)/i, "");
+  }
+
+  async Fetch_Quotes_Tencent(marketId, keyList, options = {}) {
     const signal = options?.signal ?? null;
-    const keyList = codeTextList.map((code) => (marketId === "us" ? Prefix_Code_Us(code) : marketId === "hk" ? Prefix_Code_Hk(code) : Prefix_Code(code))).filter(Boolean);
     const batchList = Split_Batches(keyList, this._Batch);
     const quoteList = [];
     let lastError = null;
@@ -374,18 +398,254 @@ export class Feed {
         }
         const payloadMap = Payload_Of(result.body);
         for (const [key, payload] of payloadMap) {
-          const code = marketId === "us" ? key.replace(/^us/i, "").toUpperCase() : marketId === "hk" ? key : key.replace(/^(sh|sz|bj)/i, "");
+          const code = this.Quote_Code_Of(marketId, key);
           const quote = this.Parse_Quote(marketId, code, payload);
           if (quote) quoteList.push(quote);
         }
       }
     }
-    if (quoteList.length > 0) return { ok: true, quoteList, source: "tencent" };
+    return { ok: quoteList.length > 0, quoteList, error: lastError };
+  }
+
+  async Fetch_Quotes_Sina(marketId, keyList, options = {}) {
+    if (keyList.length === 0) return { ok: false, quoteList: [], error: null };
+    const signal = options?.signal ?? null;
+    const quoteList = [];
+    let lastError = null;
+    const reqKeyList = marketId === "us" ? keyList.map((key) => "gb_" + String(key).replace(/^us/i, "").toLowerCase()) : keyList;
+    for (const batch of Split_Batches(reqKeyList, 400)) {
+      if (signal?.aborted) break;
+      const result = await this.Request(Sina_Quote_Host + batch.join(","), Sina_Headers, signal ? { signal } : {});
+      if (!result.ok) {
+        lastError = result;
+        continue;
+      }
+      for (const line of String(result.body).split("\n")) {
+        const match = line.match(/^var hq_str_([A-Za-z0-9_.]+)="([^"]*)"/);
+        if (!match) continue;
+        const fieldList = match[2].split(",");
+        if (marketId === "cn") {
+          if (fieldList.length < 32) continue;
+          const price = Numeric(fieldList[3]);
+          const prevClose = Numeric(fieldList[2]);
+          const amount = Numeric(fieldList[9]);
+          quoteList.push({
+            market: "cn",
+            code: match[1].slice(2),
+            name: fieldList[0] ?? "",
+            price,
+            prevClose,
+            open: Numeric(fieldList[1]),
+            high: Numeric(fieldList[4]),
+            low: Numeric(fieldList[5]),
+            chg: Number((price - prevClose).toFixed(4)),
+            pct: prevClose > 0 ? Number((((price - prevClose) / prevClose) * 100).toFixed(4)) : 0,
+            volume: Numeric(fieldList[8]),
+            amount,
+            turnover: 0,
+            pe: 0,
+            pb: 0,
+            floatCap: 0,
+            totalCap: 0,
+            ts: Ts_Of("cn", String(fieldList[30] ?? "") + String(fieldList[31] ?? ""), "Asia/Shanghai"),
+            sessionDate: String(fieldList[30] ?? ""),
+            src: "sina",
+            currency: "CNY",
+            stopped: !(price > 0) || !(amount > 0)
+          });
+          continue;
+        }
+        if (marketId === "hk") {
+          if (fieldList.length < 18) continue;
+          const price = Numeric(fieldList[6]);
+          const prevClose = Numeric(fieldList[3]);
+          const dateText = String(fieldList[17] ?? "").replace(/\//g, "-");
+          const timeText = String(fieldList[18] ?? "");
+          quoteList.push({
+            market: "hk",
+            code: "hk" + String(match[1]).replace(/^hk/i, ""),
+            name: fieldList[1] ?? "",
+            price,
+            prevClose,
+            open: Numeric(fieldList[2]),
+            high: Numeric(fieldList[4]),
+            low: Numeric(fieldList[5]),
+            chg: Numeric(fieldList[7]),
+            pct: Numeric(fieldList[8]),
+            volume: Numeric(fieldList[12]),
+            amount: Numeric(fieldList[11]),
+            turnover: 0,
+            pe: 0,
+            pb: 0,
+            floatCap: 0,
+            totalCap: 0,
+            high52: Numeric(fieldList[15]),
+            low52: Numeric(fieldList[16]),
+            ts: Ts_Of("hk", dateText + (timeText ? " " + timeText + ":00" : ""), "Asia/Shanghai"),
+            sessionDate: dateText,
+            src: "sina",
+            currency: "HKD",
+            stopped: !(price > 0)
+          });
+          continue;
+        }
+        if (fieldList.length < 15) continue;
+        const price = Numeric(fieldList[1]);
+        const chg = Numeric(fieldList[4]);
+        const prevClose = Number((price - chg).toFixed(4));
+        const ts = Ts_Of("us", String(fieldList[3] ?? ""), "America/New_York");
+        quoteList.push({
+          market: "us",
+          code: String(match[1]).replace(/^gb_/i, "").toUpperCase(),
+          name: fieldList[0] ?? "",
+          price,
+          prevClose,
+          open: Numeric(fieldList[5]),
+          high: Numeric(fieldList[6]),
+          low: Numeric(fieldList[7]),
+          chg,
+          pct: Numeric(fieldList[2]),
+          volume: Numeric(fieldList[10]),
+          amount: 0,
+          turnover: 0,
+          pe: Numeric(fieldList[13]),
+          pb: 0,
+          floatCap: 0,
+          totalCap: Numeric(fieldList[12]),
+          high52: Numeric(fieldList[8]),
+          low52: Numeric(fieldList[9]),
+          ts,
+          sessionDate: Local_Parts("America/New_York", new Date(ts)).dateText,
+          src: "sina",
+          currency: "USD",
+          stopped: !(price > 0)
+        });
+      }
+    }
+    return { ok: quoteList.length > 0, quoteList, error: lastError };
+  }
+
+  Eastmoney_Secid_List(marketId, keyList) {
+    const secidList = [];
+    for (const key of keyList) {
+      if (marketId === "us") {
+        const ticker = String(key).replace(/^us/i, "").toUpperCase();
+        if (!ticker) continue;
+        for (const prefix of ["105", "106", "107"]) secidList.push(prefix + "." + ticker);
+        continue;
+      }
+      if (marketId === "hk") {
+        const digits = String(key).replace(/^hk/i, "").replace(/\D/g, "").padStart(5, "0").slice(-5);
+        if (digits) secidList.push("116." + digits);
+        continue;
+      }
+      const probe = Prefix_Code(key);
+      const digits = probe.replace(/^[a-z]+/i, "");
+      if (digits) secidList.push((/^sh/i.test(probe) ? "1." : "0.") + digits);
+    }
+    return secidList;
+  }
+
+  async Fetch_Quotes_Eastmoney(marketId, keyList, options = {}) {
+    const signal = options?.signal ?? null;
+    const secidList = this.Eastmoney_Secid_List(marketId, keyList);
+    if (secidList.length === 0) return { ok: false, quoteList: [], error: null };
+    const keySet = new Set(keyList.map((key) => this.Quote_Key_Of(marketId, key)).filter(Boolean));
+    const quoteMap = new Map();
+    let lastError = null;
+    for (const batch of Split_Batches(secidList, Eastmoney_Quote_Batch)) {
+      if (signal?.aborted) break;
+      let rowList = null;
+      for (const base of Eastmoney_Qt_Base_List) {
+        const url = base + "ulist.np/get?fltt=2&invt=2&fields=" + Eastmoney_Quote_Fields + "&secids=" + encodeURIComponent(batch.join(","));
+        const result = await this.Request(url, Eastmoney_Headers, { buffer: false, ...(signal ? { signal } : {}) });
+        if (!result.ok) {
+          lastError = result;
+          continue;
+        }
+        const parsed = this.Parse_Json(result.body);
+        const diff = parsed?.data?.diff;
+        const list = Array.isArray(diff) ? diff : diff ? Object.values(diff) : [];
+        if (list.length > 0) {
+          rowList = list;
+          break;
+        }
+      }
+      if (!rowList) continue;
+      for (const row of rowList) {
+        const marketCode = Number(row?.f13);
+        const rawCode = String(row?.f12 ?? "").trim();
+        if (!rawCode) continue;
+        const isCn = marketCode === 0 || marketCode === 1;
+        const code = marketCode === 116 ? "hk" + rawCode.padStart(5, "0") : marketId === "us" ? rawCode.toUpperCase() : rawCode;
+        const price = Numeric(row.f2);
+        const amount = Numeric(row.f6);
+        const ts = Numeric(row.f124) > 0 ? Numeric(row.f124) * 1000 : Date.now();
+        const timeZone = this._Zone_Map[marketId] ?? "Asia/Shanghai";
+        const quote = {
+          market: marketId,
+          code,
+          name: String(row.f14 ?? ""),
+          price,
+          prevClose: Numeric(row.f18),
+          open: Numeric(row.f17),
+          high: Numeric(row.f15),
+          low: Numeric(row.f16),
+          chg: Numeric(row.f4),
+          pct: Numeric(row.f3),
+          volume: Numeric(row.f5) * (isCn ? 100 : 1),
+          amount,
+          turnover: Numeric(row.f8),
+          pe: Numeric(row.f9),
+          pb: Numeric(row.f23),
+          floatCap: Numeric(row.f21),
+          totalCap: Numeric(row.f20),
+          ts,
+          sessionDate: Local_Parts(timeZone, new Date(ts)).dateText,
+          src: "eastmoney",
+          currency: marketId === "us" ? "USD" : marketId === "hk" ? "HKD" : "CNY",
+          stopped: !(price > 0) || !(amount > 0)
+        };
+        const key = this.Quote_Key_Of(marketId, quote.code);
+        if (!keySet.has(key)) continue;
+        if (!quoteMap.has(key)) quoteMap.set(key, quote);
+      }
+    }
+    const quoteList = [...quoteMap.values()];
+    return { ok: quoteList.length > 0, quoteList, error: lastError };
+  }
+
+  async Fetch_Quotes(marketId, codeList = [], options = {}) {
+    const codeTextList = [...new Set(codeList.map((code) => String(code || "").trim()).filter(Boolean))];
+    if (codeTextList.length === 0) return { ok: true, quoteList: [], source: "empty" };
+    const keyList = [...new Set(codeTextList.map((code) => this.Quote_Key_Of(marketId, code)).filter(Boolean))];
+    const quoteMap = new Map();
+    const sourceList = [];
+    let missingKeyList = [...keyList];
+    let lastError = null;
+    const orderList = Quote_Source_Order_Map[marketId] ?? ["tencent", "eastmoney", "sina"];
+    for (const source of orderList) {
+      if (missingKeyList.length === 0) break;
+      const result = source === "tencent" ? await this.Fetch_Quotes_Tencent(marketId, missingKeyList, options) : source === "sina" ? await this.Fetch_Quotes_Sina(marketId, missingKeyList, options) : await this.Fetch_Quotes_Eastmoney(marketId, missingKeyList, options);
+      if (result.error) lastError = result.error;
+      if (!result.ok || result.quoteList.length === 0) continue;
+      let added = 0;
+      for (const quote of result.quoteList) {
+        const key = this.Quote_Key_Of(marketId, quote.code);
+        if (!quoteMap.has(key)) {
+          quoteMap.set(key, quote);
+          added += 1;
+        }
+      }
+      if (added > 0) sourceList.push(source);
+      missingKeyList = missingKeyList.filter((key) => !quoteMap.has(key));
+    }
+    const quoteList = keyList.map((key) => quoteMap.get(key)).filter(Boolean);
+    if (quoteList.length > 0) return { ok: true, quoteList, source: sourceList.length > 1 ? "mixed" : sourceList[0] };
     return { ok: false, quoteList: [], source: "empty", ...(lastError ? { errorCode: lastError.code, errorCategory: Classify_Feed_Error(lastError) } : {}) };
   }
 
-  async Fetch_Index(marketId, codeList = [], options = {}) {
-    if (!codeList.length) return { ok: true, quoteList: [] };
+  async Fetch_Index_Tencent(marketId, codeList, options = {}) {
     const signal = options?.signal ?? null;
     const keyList = codeList.map((code) => (marketId === "us" ? Prefix_Code_Us(code) : marketId === "hk" ? Prefix_Code_Hk(code) : code.toLowerCase()));
     const result = await this.Request(Index_Host + keyList.join(","), Cn_Headers, signal ? { signal } : {});
@@ -411,48 +671,84 @@ export class Feed {
     return { ok: quoteList.length > 0, quoteList };
   }
 
-  async Fetch_Sina_Quotes(marketId, codeList = []) {
-    if (marketId !== "cn" || codeList.length === 0) return { ok: false, quoteList: [], source: "sina" };
-    const keyList = codeList.map((code) => Prefix_Code(code)).filter(Boolean);
+  async Fetch_Index_Sina(marketId, codeList, options = {}) {
+    const signal = options?.signal ?? null;
+    const keyList = codeList.map((code) => {
+      if (marketId === "us") return "gb_" + String(code).replace(/^us/i, "").toLowerCase();
+      if (marketId === "hk") return String(code).replace(/^hk/i, "hk");
+      return "s_" + String(code).toLowerCase();
+    });
+    const result = await this.Request(Sina_Quote_Host + keyList.join(","), Sina_Headers, signal ? { signal } : {});
+    if (!result.ok) return { ok: false, quoteList: [], errorCode: result.code, errorCategory: Classify_Feed_Error(result) };
     const quoteList = [];
-    for (const batch of Split_Batches(keyList, 400)) {
-      const result = await this.Request(Sina_Quote_Host + batch.join(","), Sina_Headers);
-      if (!result.ok) continue;
-      for (const line of String(result.body).split("\n")) {
-        const match = line.match(/^var hq_str_([a-z]{2}\d{6})="([^"]*)"/);
-        if (!match) continue;
-        const fieldList = match[2].split(",");
-        if (fieldList.length < 32) continue;
-        const price = Numeric(fieldList[3]);
-        const prevClose = Numeric(fieldList[2]);
-        const amount = Numeric(fieldList[9]);
+    for (const line of String(result.body).split("\n")) {
+      const match = line.match(/^var hq_str_([A-Za-z0-9_]+)="([^"]*)"/);
+      if (!match) continue;
+      const fieldList = match[2].split(",");
+      if (marketId === "cn") {
+        if (fieldList.length < 4) continue;
+        const price = Numeric(fieldList[1]);
+        const chg = Numeric(fieldList[2]);
         quoteList.push({
           market: "cn",
-          code: match[1].slice(2),
+          code: match[1].replace(/^s_/i, "").replace(/^(sh|sz|bj)/i, ""),
           name: fieldList[0] ?? "",
           price,
-          prevClose,
-          open: Numeric(fieldList[1]),
-          high: Numeric(fieldList[4]),
-          low: Numeric(fieldList[5]),
-          chg: Number((price - prevClose).toFixed(4)),
-          pct: prevClose > 0 ? Number((((price - prevClose) / prevClose) * 100).toFixed(4)) : 0,
-          volume: Numeric(fieldList[8]),
-          amount,
-          turnover: 0,
-          pe: 0,
-          pb: 0,
-          floatCap: 0,
-          totalCap: 0,
-          ts: Ts_Of("cn", String(fieldList[30] ?? "") + String(fieldList[31] ?? ""), "Asia/Shanghai"),
-          sessionDate: String(fieldList[30] ?? ""),
-          src: "sina",
-          currency: "CNY",
-          stopped: !(price > 0) || !(amount > 0)
+          prevClose: Number((price - chg).toFixed(4)),
+          chg,
+          pct: Numeric(fieldList[3]),
+          amount: Numeric(fieldList[5]),
+          ts: Date.now(),
+          src: "sina"
         });
+        continue;
       }
+      if (marketId === "hk") {
+        if (fieldList.length < 9) continue;
+        quoteList.push({
+          market: "hk",
+          code: match[1],
+          name: fieldList[1] ?? "",
+          price: Numeric(fieldList[6]),
+          prevClose: Numeric(fieldList[3]),
+          chg: Numeric(fieldList[7]),
+          pct: Numeric(fieldList[8]),
+          amount: Numeric(fieldList[12]),
+          ts: Date.now(),
+          src: "sina"
+        });
+        continue;
+      }
+      if (fieldList.length < 5) continue;
+      quoteList.push({
+        market: "us",
+        code: match[1].replace(/^gb_/i, "").toUpperCase(),
+        name: fieldList[0] ?? "",
+        price: Numeric(fieldList[1]),
+        prevClose: Number((Numeric(fieldList[1]) - Numeric(fieldList[4])).toFixed(4)),
+        chg: Numeric(fieldList[4]),
+        pct: Numeric(fieldList[2]),
+        amount: 0,
+        ts: Ts_Of("us", String(fieldList[3] ?? ""), "America/New_York"),
+        src: "sina"
+      });
     }
-    return { ok: quoteList.length > 0, quoteList, source: "sina" };
+    return { ok: quoteList.length > 0, quoteList };
+  }
+
+  async Fetch_Index(marketId, codeList = [], options = {}) {
+    if (!codeList.length) return { ok: true, quoteList: [] };
+    const primary = await this.Fetch_Index_Tencent(marketId, codeList, options);
+    if (primary.ok && primary.quoteList.length > 0) return primary;
+    const secondary = await this.Fetch_Index_Sina(marketId, codeList, options);
+    if (secondary.ok && secondary.quoteList.length > 0) return secondary;
+    return { ok: false, quoteList: [], errorCode: primary.errorCode, errorCategory: primary.errorCategory };
+  }
+
+  async Fetch_Sina_Quotes(marketId, codeList = []) {
+    const keyList = codeList.map((code) => this.Quote_Key_Of(marketId, code)).filter(Boolean);
+    const result = await this.Fetch_Quotes_Sina(marketId, keyList, {});
+    return { ok: result.ok, quoteList: result.quoteList, source: "sina" };
   }
 
   async Request_Clist(query, options = {}) {
@@ -836,10 +1132,124 @@ export class Feed {
       .slice(-barCount);
   }
 
+  async Fetch_KLine_Tencent(marketId, code, scale, count) {
+    const barCount = Math.max(1, Math.round(Number(count) || KLine_Count_Default));
+    const periodMap = { 1: "m1", 5: "m5", 15: "m15", 30: "m30", 60: "m60", 240: "day" };
+    const period = periodMap[Number(scale)] ?? "day";
+    let symbolList = [];
+    if (marketId === "us") {
+      const raw = String(code ?? "").trim().replace(/^us/i, "").toUpperCase();
+      if (!raw) return [];
+      symbolList = raw.includes(".") ? ["us" + raw] : ["us" + raw + ".OQ", "us" + raw + ".N", "us" + raw + ".A", "us" + raw];
+    } else if (marketId === "hk") {
+      const symbol = Prefix_Code_Hk(code);
+      if (symbol) symbolList = [symbol];
+    } else {
+      const symbol = Prefix_Code(code);
+      if (symbol) symbolList = [symbol];
+    }
+    for (const symbol of symbolList) {
+      const url = Tencent_FqKLine_Host + "?param=" + symbol + "," + period + ",,," + barCount + ",qfq";
+      const result = await this.Request(url, Cn_Headers, { buffer: false });
+      if (!result.ok) continue;
+      const parsed = this.Parse_Json(result.body);
+      const bucket = parsed?.data?.[symbol] ?? Object.values(parsed?.data ?? {})[0] ?? {};
+      const rowList = Array.isArray(bucket.qfqday)
+        ? bucket.qfqday
+        : Array.isArray(bucket.day)
+          ? bucket.day
+          : Array.isArray(bucket.qfqweek)
+            ? bucket.qfqweek
+            : Array.isArray(bucket.week)
+              ? bucket.week
+              : Array.isArray(bucket.qfqmonth)
+                ? bucket.qfqmonth
+                : Array.isArray(bucket.month)
+                  ? bucket.month
+                  : [];
+      const barList = rowList
+        .map((row) => ({
+          day: String(row?.[0] ?? "").slice(0, 16),
+          open: Numeric(row?.[1]),
+          close: Numeric(row?.[2]),
+          high: Numeric(row?.[3]),
+          low: Numeric(row?.[4]),
+          volume: Numeric(row?.[5])
+        }))
+        .filter((item) => item.day && item.close > 0)
+        .sort((left, right) => (left.day < right.day ? -1 : 1))
+        .slice(-barCount);
+      if (barList.length > 0) return barList;
+    }
+    return [];
+  }
+
   async Fetch_KLine(marketId, code, options = {}) {
     const { scale = KLine_Day_Default, count = KLine_Count_Default } = options;
-    const barList = marketId === "us" ? await this.Fetch_KLine_Us(code, count) : marketId === "hk" ? await this.Fetch_KLine_Hk(code, count) : await this.Fetch_KLine_Sina(code, scale, count);
-    return { ok: barList.length > 0, barList };
+    const sourceList =
+      marketId === "us"
+        ? [() => this.Fetch_KLine_Us(code, count), () => this.Fetch_KLine_Tencent(marketId, code, scale, count)]
+        : marketId === "hk"
+          ? [() => this.Fetch_KLine_Hk(code, count), () => this.Fetch_KLine_Tencent(marketId, code, scale, count)]
+          : [() => this.Fetch_KLine_Sina(code, scale, count), () => this.Fetch_KLine_Tencent(marketId, code, scale, count)];
+    for (const load of sourceList) {
+      const barList = await load();
+      if (barList.length > 0) return { ok: true, barList };
+    }
+    return { ok: false, barList: [] };
+  }
+
+  async Fetch_Detail_Quote_Eastmoney(marketId, code) {
+    const keyList = [this.Quote_Key_Of(marketId, code)].filter(Boolean);
+    const secidList = this.Eastmoney_Secid_List(marketId, keyList);
+    if (secidList.length === 0) return null;
+    const timeZone = this._Zone_Map[marketId] ?? "Asia/Shanghai";
+    for (const secid of secidList) {
+      for (const base of Eastmoney_Qt_Base_List) {
+        const url = base + "stock/get?secid=" + encodeURIComponent(secid) + "&fltt=2&invt=2&fields=" + Eastmoney_Detail_Fields;
+        const result = await this.Request(url, Eastmoney_Headers, { buffer: false });
+        if (!result.ok) continue;
+        const data = this.Parse_Json(result.body)?.data;
+        if (!data || data.f43 === undefined || data.f57 === undefined) continue;
+        const price = Numeric(data.f43);
+        if (!(price > 0)) continue;
+        const prevClose = Numeric(data.f60);
+        const high = Numeric(data.f44);
+        const low = Numeric(data.f45);
+        const local = Local_Parts(timeZone, new Date());
+        const rawCode = String(data.f57 ?? "").trim();
+        const codeText = marketId === "us" ? rawCode.toUpperCase() : marketId === "hk" ? "hk" + rawCode.padStart(5, "0") : rawCode;
+        const volume = Numeric(data.f47);
+        const amount = Numeric(data.f48);
+        return {
+          market: marketId,
+          name: String(data.f58 ?? ""),
+          enName: String(data.f58 ?? ""),
+          code: codeText,
+          price,
+          prevClose,
+          open: Numeric(data.f46),
+          time: local.dateText + " " + local.timeText,
+          chg: Numeric(data.f169),
+          pct: Numeric(data.f170),
+          high,
+          low,
+          volume,
+          amount,
+          turnover: Numeric(data.f168),
+          pe: Numeric(data.f162),
+          pb: Numeric(data.f167),
+          amplitude: Numeric(data.f171) || (prevClose > 0 ? ((high - low) / prevClose) * 100 : 0),
+          floatCapYi: Numeric(data.f117) / 1e8,
+          totalCapYi: Numeric(data.f116) / 1e8,
+          high52: Numeric(data.f51),
+          low52: Numeric(data.f52),
+          avgPrice: volume > 0 ? amount / volume : price,
+          currency: marketId === "us" ? "USD" : marketId === "hk" ? "HKD" : "CNY"
+        };
+      }
+    }
+    return null;
   }
 
   async Fetch_Calendar(marketId, profile = {}) {

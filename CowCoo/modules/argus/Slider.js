@@ -1,5 +1,7 @@
 import { Resolve_Providers } from "./Providers.js";
-import { Find_Gap, Find_Alpha_Bounds, Build_Trajectory, Build_Human_Trajectory } from "./Vision.js";
+import { Find_Gap, Find_Alpha_Bounds, Gap_Confidence_Threshold } from "./Image.js";
+import { Build_Trajectory, Build_Human_Trajectory } from "./Track.js";
+import { Confirm_Gap_Page } from "./Visual.js";
 
 const Slider_Nav_Timeout_Ms = 20000;
 const Slider_Settle_Ms = 1400;
@@ -7,6 +9,8 @@ const Slider_Retry_Ms = 900;
 const Slider_Max_Attempts = 2;
 const Slider_State_Poll_Ms = 250;
 const Slider_State_Timeout_Ms = 6000;
+const Slice_Core_Alpha = 220;
+const Slice_Mid_Alpha = 128;
 
 const Sleep = (ms) => new Promise((resolve) => {
   setTimeout(resolve, Math.max(0, Number(ms) || 0));
@@ -179,10 +183,21 @@ async function Distance_Of(context, gap, distanceOffset = 0) {
     return Math.max(0, gap.distance * scale - sliceOffset + Number(distanceOffset || 0));
   }
   let startOffset = Number(gap.startX) > 0 ? Number(gap.startX) * scale : 0;
+  let sliceWidth = 0;
+  let centerAligned = false;
   if (!startOffset && context.pics.slice) {
-    const sliceBounds = Find_Alpha_Bounds(context.pics.slice);
+    const coreBounds = [Slice_Core_Alpha, Slice_Mid_Alpha].map((alpha) => Find_Alpha_Bounds(context.pics.slice, alpha)).find((bounds) => bounds && bounds.width >= 8 && bounds.height >= 8) || Find_Alpha_Bounds(context.pics.slice);
     const sameCanvas = context.pics.slice.width === context.pics.background.width && context.pics.slice.height === context.pics.background.height;
-    if (sameCanvas && sliceBounds && sliceBounds.count < context.pics.background.width * context.pics.background.height * 0.96) startOffset = sliceBounds.left * scale;
+    if (sameCanvas && coreBounds && coreBounds.count < context.pics.background.width * context.pics.background.height * 0.96) {
+      startOffset = coreBounds.left * scale;
+      sliceWidth = coreBounds.width * scale;
+      centerAligned = true;
+    }
+  }
+  if (centerAligned) {
+    const gapCenter = (Number(gap.x) + (Number(gap.width) || 0) / 2) * scale;
+    const sliceCenter = startOffset + sliceWidth / 2;
+    return Math.max(0, gapCenter - sliceCenter + Number(distanceOffset || 0));
   }
   if (!startOffset && context.slice) {
     const sliceBox = await context.slice.boundingBox().catch(() => null);
@@ -281,13 +296,17 @@ export async function Solve_Slider_Page(page, options = {}) {
     autoStart = true,
     verify = null,
     distanceOffset = 0,
-    settleMs = Slider_Settle_Ms
+    settleMs = Slider_Settle_Ms,
+    getAgent = null,
+    Agent = null,
+    Hades: Hades_Opt = null
   } = options;
   const startedAt = Date.now();
   const providers = Resolve_Providers(provider, selectors);
   const attemptsLimit = Math.max(1, Math.min(3, Math.floor(Number(maxAttempts) || Slider_Max_Attempts)));
   const deadlineAt = startedAt + Math.max(3000, Number(timeoutMs) || 30000);
   let lastReason = "solve_failed";
+  let priorReason = "";
   for (let attempt = 1; attempt <= attemptsLimit && Date.now() < deadlineAt; attempt += 1) {
     Throw_If_Aborted(signal);
     let context = await Locate_Context(page, providers);
@@ -309,6 +328,8 @@ export async function Solve_Slider_Page(page, options = {}) {
           return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: 1, method: "slide-to-end", durationMs: Date.now() - startedAt });
         }
         lastReason = state === "failure" ? "rejected" : "unconfirmed";
+        if (state === "failure") priorReason = "rejected";
+        else if (state === "pending") priorReason = "unconfirmed";
         if (state === "pending") {
           const remaining = await Locate_Context(page, [context.provider]);
           if (!remaining) return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: 1, method: "slide-to-end", durationMs: Date.now() - startedAt });
@@ -321,27 +342,60 @@ export async function Solve_Slider_Page(page, options = {}) {
       } else {
         context.pics = pics;
         const gap = Find_Gap(pics);
-        const distance = await Distance_Of(context, gap, distanceOffset);
-        if (!gap || distance < 2) {
+        let resolvedGap = gap;
+        if (gap && gap.confidence < Gap_Confidence_Threshold && (Agent || typeof getAgent === "function")) {
+          const backgroundBox = await context.background.boundingBox().catch(() => null);
+          const gapWidth = Math.max(1, Number(gap.width) || Number(pics.slice?.width) || 0);
+          const confirmed = await Confirm_Gap_Page(
+            page,
+            {
+              region: backgroundBox,
+              candidate: { x: (Number(gap.x) + gapWidth / 2) / pics.background.width, y: (Number(gap.y) + Number(gap.height || 0) / 2) / pics.background.height },
+              gapRatio: gapWidth / pics.background.width,
+              signal,
+              timeoutMs: Math.min(15000, Math.max(1000, deadlineAt - Date.now()))
+            },
+            { Agent, getAgent, Hades: Hades_Opt }
+          ).catch(() => null);
+          if (confirmed?.ok && confirmed.confidence >= Gap_Confidence_Threshold) {
+            const centerX = Number(confirmed.point.x) * pics.background.width;
+            const left = Math.round(centerX - gapWidth / 2);
+            resolvedGap = {
+              x: Math.max(0, Math.min(pics.background.width - gapWidth, left)),
+              y: Math.round(Number(confirmed.point.y) * pics.background.height),
+              width: gapWidth,
+              height: Number(gap.height) || Number(pics.slice?.height) || 0,
+              startX: Number(gap.startX) || 0,
+              confidence: confirmed.confidence,
+              method: "visual_gap",
+              arbitrated: true
+            };
+          }
+        }
+        const distance = await Distance_Of(context, resolvedGap, distanceOffset);
+        if (!resolvedGap || distance < 2) {
           lastReason = "gap_not_found";
         } else {
           await Drag_Slider(page, context, distance, signal);
           await Sleep(settleMs);
           const state = typeof verify === "function" ? (await verify(page, context) ? "success" : "failure") : await Check_State(page, [context.provider, ...providers], context);
           if (state === "success") {
-            return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: Math.round(gap.confidence * 1000) / 1000, method: gap.method, durationMs: Date.now() - startedAt });
+            return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: Math.round(resolvedGap.confidence * 1000) / 1000, method: resolvedGap.method, durationMs: Date.now() - startedAt });
           }
           lastReason = state === "failure" ? "rejected" : "unconfirmed";
+          if (state === "failure") priorReason = "rejected";
+          else if (state === "pending") priorReason = "unconfirmed";
           if (state === "pending") {
             const remaining = await Locate_Context(page, [context.provider]);
-            if (!remaining) return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: Math.round(gap.confidence * 1000) / 1000, method: gap.method, durationMs: Date.now() - startedAt });
+            if (!remaining) return Result(true, { reason: "solved", provider: context.provider.id, attempts: attempt, distance: Math.round(distance * 100) / 100, confidence: Math.round(resolvedGap.confidence * 1000) / 1000, method: resolvedGap.method, durationMs: Date.now() - startedAt });
           }
         }
       }
     }
     if (attempt < attemptsLimit) await Click_Refresh(context);
   }
-  return Result(false, { reason: lastReason, provider: "", attempts: attemptsLimit, durationMs: Date.now() - startedAt });
+  const finalReason = lastReason === "gap_not_found" && priorReason ? priorReason : lastReason;
+  return Result(false, { reason: finalReason, provider: "", attempts: attemptsLimit, durationMs: Date.now() - startedAt });
 }
 
 export async function Solve_Slider(options = {}) {

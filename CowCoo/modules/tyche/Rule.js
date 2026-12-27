@@ -189,38 +189,51 @@ const Chart_Alias_List = [...new Set([...Object.keys(Board_Alias_Map), ...Object
 
 const TopN_Max = 5000;
 
-const Strip_Prefix = (text = "") => {
-  const value = String(text || "").trim();
-  const lowered = value.toLowerCase();
-  const ordered = [...Command_Alias_List].sort((left, right) => right.length - left.length);
-  for (const alias of ordered) {
-    const target = alias.toLowerCase();
-    if (!lowered.startsWith(target)) continue;
-    const rest = value.slice(alias.length);
-    return rest.trim();
-  }
-  return value;
+const Prefix_Alias_Order = ["华尔街之狼", "股票大盘", "港股", "美股", "大盘", "dp"];
+
+const isAsciiAliasPrefix = (text, alias) => {
+  if (!text.startsWith(alias)) return false;
+  return !/[a-zA-Z]/.test(alias) || !/[a-zA-Z]/.test(text.charAt(alias.length));
 };
 
-const Match_Verb = (body = "") => {
-  const ordered = ["list", "remove", "add"];
-  for (const action of ordered) {
-    const aliasList = [...Watch_Verb_Map[action]].sort((left, right) => right.length - left.length);
-    for (const alias of aliasList) {
-      if (body.startsWith(alias)) {
-        return { action, rest: body.slice(alias.length).trim() };
-      }
-    }
+const Resolve_Prefix = (text = "") => {
+  const s = String(text ?? "").trim().replace(/^#\s*/, "").trim();
+  const lowered = s.toLowerCase();
+  for (const alias of Prefix_Alias_Order) {
+    const target = alias.toLowerCase();
+    if (!lowered.startsWith(target)) continue;
+    if (alias === "dp" && /[a-zA-Z]/.test(s.charAt(alias.length))) continue;
+    return { body: s.slice(alias.length).trim(), market: alias === "港股" ? "hk" : alias === "美股" ? "us" : "" };
   }
-  const suffixOrdered = ["remove", "add", "list"];
-  for (const action of suffixOrdered) {
-    const aliasList = [...Watch_Verb_Map[action]].filter((alias) => alias.length >= 2).sort((left, right) => right.length - left.length);
-    for (const alias of aliasList) {
-      if (body.endsWith(alias)) {
-        const rest = body.slice(0, -alias.length).trim();
-        if (action === "list" || rest) return { action, rest };
+  return { body: s, market: "" };
+};
+
+const Strip_Prefix = (text = "") => Resolve_Prefix(text).body;
+
+const isStockHashCommand = (text) => /^#(?:股票大盘|华尔街之狼|大盘|港股|美股|dp(?![a-zA-Z]))/i.test(String(text ?? "").trim());
+
+const Verb_Action_Order = { add: 0, remove: 1, list: 2 };
+const Watch_Verb_Candidates = Object.entries(Watch_Verb_Map)
+  .flatMap(([action, aliasList]) => aliasList.map((alias) => ({ action, alias, lower: alias.toLowerCase() })))
+  .sort((left, right) => right.alias.length - left.alias.length || Verb_Action_Order[left.action] - Verb_Action_Order[right.action]);
+const Watch_Subverb_Candidates = Watch_Verb_Candidates.filter((item) => item.action === "add" || item.action === "remove");
+const Watch_Suffix_Candidates = Watch_Verb_Candidates.filter((item) => item.alias.length >= 2);
+
+const Match_Verb = (body = "") => {
+  for (const item of Watch_Verb_Candidates) {
+    if (!isAsciiAliasPrefix(body, item.alias)) continue;
+    if (item.action === "list") {
+      const rest0 = body.slice(item.alias.length).replace(/^[\s,，、]+/, "");
+      for (const sub of Watch_Subverb_Candidates) {
+        if (isAsciiAliasPrefix(rest0, sub.alias)) return { action: sub.action, rest: rest0.slice(sub.alias.length).trim() };
       }
     }
+    return { action: item.action, rest: body.slice(item.alias.length).trim() };
+  }
+  for (const item of Watch_Suffix_Candidates) {
+    if (!body.endsWith(item.alias)) continue;
+    const rest = body.slice(0, -item.alias.length).trim();
+    if (item.action === "list" || rest) return { action: item.action, rest };
   }
   return null;
 };
@@ -230,6 +243,18 @@ const Split_Tokens = (text = "") =>
     .split(/[\s,，、;；|]+/)
     .map((token) => token.trim())
     .filter(Boolean);
+
+const Split_Watch_Tokens = (text = "") => {
+  const result = [];
+  for (const token of Split_Tokens(text)) {
+    if (/^\d+$/.test(token) && token.length >= 12 && token.length % 6 === 0) {
+      for (let index = 0; index < token.length; index += 6) result.push(token.slice(index, index + 6));
+      continue;
+    }
+    result.push(token);
+  }
+  return result;
+};
 
 const Split_Chart_Tokens = (text = "") => {
   const result = [];
@@ -575,8 +600,9 @@ const Parse_Help = (body = "") => {
 };
 
 export function Parse_Args(rawText = "", options = {}) {
-  const { market: defaultMarket = "cn", sizeBy: defaultSizeBy = "amount", topN: defaultTopN = 0 } = options;
-  const body = Strip_Prefix(String(rawText || "").replace(/^\s*#/, ""));
+  const { body, market: headMarket } = Resolve_Prefix(rawText);
+  const defaultMarket = headMarket || options.market || "cn";
+  const { sizeBy: defaultSizeBy = "amount", topN: defaultTopN = 0 } = options;
   if (!body) return { kind: "chart", market: defaultMarket, board: "", indexCode: "", universe: "", sizeBy: defaultSizeBy, topN: defaultTopN };
 
   const helpParsed = Parse_Help(body);
@@ -588,9 +614,16 @@ export function Parse_Args(rawText = "", options = {}) {
   const detailParsed = Parse_Detail(body, defaultMarket);
   if (detailParsed) return detailParsed;
 
+  const compactBody = body.replace(/\s+/g, "");
+  if (/^(?:\d{5}|\d{6}|(?:sh|sz|bj|us|hk)[.:]?[A-Za-z0-9.]+)$/i.test(compactBody)) {
+    const normalized = Normalize_Code(compactBody, { market: defaultMarket });
+    if (normalized) return { kind: "detail", code: normalized.code, market: normalized.market, period: "" };
+  }
+
   const verb = Match_Verb(body);
   if (verb) {
-    const tokenList = Split_Tokens(verb.rest);
+    const tokenList = Split_Watch_Tokens(verb.rest);
+    if (verb.action !== "list" && tokenList.length > 0 && tokenList.every((token) => /^\d+$/.test(token)) && tokenList.some((token) => token.length >= 7)) return null;
     return { kind: "watch", action: verb.action, tokenList, market: defaultMarket };
   }
 
@@ -646,6 +679,6 @@ export function Parse_Args(rawText = "", options = {}) {
   return result;
 }
 
-export { Command_Prefix, Command_Alias_List, Tyche_Rule_List, Watch_Verb_Map, Push_Head_List, Push_Action_Map, Detail_Head_List, Help_Head_List, Period_Alias_Map, Board_Alias_Map, Size_Alias_Map, Universe_Alias_Map, Index_Alias_Map, Market_Alias_Map };
+export { Command_Prefix, Command_Alias_List, Tyche_Rule_List, Watch_Verb_Map, Push_Head_List, Push_Action_Map, Detail_Head_List, Help_Head_List, Period_Alias_Map, Board_Alias_Map, Size_Alias_Map, Universe_Alias_Map, Index_Alias_Map, Market_Alias_Map, Resolve_Prefix, isStockHashCommand };
 
 export default { Parse_Args, Parse_Push, Parse_Detail, Normalize_Code, Tyche_Rule_List, Command_Prefix };

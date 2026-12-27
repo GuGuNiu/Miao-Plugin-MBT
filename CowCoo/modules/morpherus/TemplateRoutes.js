@@ -52,7 +52,8 @@ export async function Resolve_Template_Path(tplName, ctx = {}) {
     return { success: false, data: null, error: new Error("模板为空") };
   }
   const baseName = normalized.split("/").pop();
-  if (!Template_Route_Map[baseName]) {
+  const route = Template_Route_Map[baseName];
+  if (!route) {
     return { success: false, data: null, error: new Error(`未知模板：${normalized}；可用模板为 ${Object.keys(Template_Route_Map).join("、")}`) };
   }
 
@@ -61,18 +62,35 @@ export async function Resolve_Template_Path(tplName, ctx = {}) {
   searchRoots.push(path.join(mainDirname, "CowCoo", "resources", "html"));
   searchRoots.push(path.join(Nomos.ResPoolDir, "resources", "html"));
 
-  for (const root of searchRoots) {
-    const candidate = path.join(root, ...normalized.split("/"));
+  const candidates = [];
+  const addCandidates = (relativePath) => {
+    const clean = String(relativePath || "").replace(/\\/g, "/").replace(/^\/+/, "");
+    if (!clean) return;
+    for (const root of searchRoots) {
+      const candidate = path.join(root, ...clean.split("/"));
+      if (!candidates.includes(candidate)) candidates.push(candidate);
+    }
+  };
+  addCandidates(normalized);
+  const canonicalPath = route.localSubPath ? `${route.localSubPath}/${baseName}` : baseName;
+  addCandidates(canonicalPath);
+  if (route.localSubPath && route.localSubPath !== "tools") addCandidates(`tools/${baseName}`);
+
+  for (const candidate of candidates) {
     try {
       const content = await Ananke.readFile(candidate, "utf-8");
       if (content) return { success: true, data: content, path: candidate };
     } catch (err) {}
   }
 
+  const missing = new Error(`模板未找到：${normalized}`);
+  missing.code = "E_Template_Not_Found";
+  missing.template = normalized;
+  missing.searchRoots = [...searchRoots];
   return {
     success: false,
     data: null,
-    error: new Error(`模板未找到：${normalized}；已查找的目录为 ${searchRoots.join("、")}`)
+    error: missing
   };
 }
 

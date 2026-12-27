@@ -1012,6 +1012,8 @@ export function IrisMedia(ctx = {}) {
         sourceFile = fullRes.filePath;
         probe = await Probe_Local_Media(ffprobe, sourceFile, fallbackS, Track_Child, combinedSignal, execFn);
       }
+      if (!probe.probed) throw Object.assign(new Error("视频文件探测不了"), { code: "iris_media_probe" });
+      if (!probe.hasVideo) throw Object.assign(new Error("这个文件里没有视频画面"), { code: "iris_media_novideo" });
 
       const durationS = probe.durationS || fallbackS;
       const knownBytes = probe.bytes || localInit.totalBytes || 0;

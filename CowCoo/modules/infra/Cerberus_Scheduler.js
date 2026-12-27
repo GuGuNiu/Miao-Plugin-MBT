@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
-import { Resolve_Hades } from "./Hades.js";
 
 const Priority_Map = Object.freeze({ P0: 0, P1: 1, P2: 2, P3: 3, P4: 4 });
 const Channel_Spec_Map = Object.freeze({
@@ -18,15 +17,26 @@ const Channel_Spec_Map = Object.freeze({
 const Channel_Order = Object.keys(Channel_Spec_Map);
 const Default_Global_Cap = 16;
 const Default_Aging_Step_Ms = 15000;
-const Watchdog_Interval_Ms = 10000;
-const Watchdog_Stale_Ms = 30000;
-const Watchdog_Repeat_Ms = 60000;
 
 const Create_Abort_Error = (message, code = "ABORT_ERR") => {
   const err = new Error(message);
   err.name = "AbortError";
   err.code = code;
   return err;
+};
+
+const Normalize_Abort_Reason = (reason, fallback = "任务已中止") => {
+  if (reason instanceof Error) return reason;
+  if (reason && typeof reason === "object" && typeof reason.message === "string") {
+    const err = new Error(reason.message);
+    err.name = typeof reason.name === "string" && reason.name ? reason.name : "AbortError";
+    if (reason.code !== undefined) err.code = reason.code;
+    return err;
+  }
+  if (typeof reason === "string" && reason.trim()) {
+    return Create_Abort_Error(reason.trim());
+  }
+  return Create_Abort_Error(fallback);
 };
 
 export function CerberusScheduler(ctx = {}) {
@@ -40,7 +50,6 @@ export function CerberusScheduler(ctx = {}) {
     monoFn = () => performance.now(),
     nowFn = Date.now
   } = ctx;
-  const Hades = Resolve_Hades(ctx);
 
   const channels = new Map();
   for (const name of Channel_Order) {
@@ -61,22 +70,67 @@ export function CerberusScheduler(ctx = {}) {
   let rrCursor = 0;
   let safepointMode = "running";
   const runningMap = new Map();
-  const Watchdog_Reported = new Map();
   const activeOrderingKeys = new Set();
   const waitingUserMap = new Map();
   const executorMap = new Map();
   const Task_Context = new AsyncLocalStorage();
+  const lastAbortState = { value: null };
+
+  const Record_Abort = (item, state, reason) => {
+    const normalized = Normalize_Abort_Reason(reason, "任务已取消");
+    lastAbortState.value = {
+      taskId: item.taskId,
+      kind: item.kind,
+      channel: item.channel,
+      state,
+      reason: String(normalized.message ?? normalized),
+      at: Number(nowFn()) || Date.now()
+    };
+  };
+
+  const Race_Abort = (promise, signal) => {
+    if (!signal) return Promise.resolve(promise);
+    if (signal.aborted) return Promise.reject(Normalize_Abort_Reason(signal.reason, "任务已中止"));
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        reject(Normalize_Abort_Reason(signal.reason, "任务已中止"));
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      Promise.resolve(promise).then(
+        (value) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          resolve(value);
+        },
+        (error) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener("abort", onAbort);
+          reject(error);
+        }
+      );
+    });
+  };
 
   const Bind_External_Signal = (item) => {
     if (!item.externalSignal) return;
     if (item.externalSignal.aborted) {
-      item.controller.abort(item.externalSignal.reason || Create_Abort_Error("任务开始前已取消"));
+      const reason = Normalize_Abort_Reason(item.externalSignal.reason, "任务开始前已取消");
+      item.controller.abort(reason);
+      Record_Abort(item, "pending", reason);
       return;
     }
     const onAbort = () => {
-      item.controller.abort(item.externalSignal.reason || Create_Abort_Error("任务收到外部取消"));
-      Report_Queue_Abort(item);
-      Remove_Queued_Item(item, Create_Abort_Error("任务等待期间已取消"));
+      const reason = Normalize_Abort_Reason(item.externalSignal.reason, "任务收到外部取消");
+      const ch = channels.get(item.channel);
+      const isQueued = Boolean(ch && ch.queue.includes(item));
+      item.controller.abort(reason);
+      Record_Abort(item, isQueued ? "queued" : "running", reason);
+      Remove_Queued_Item(item, reason);
     };
     item.onExternalAbort = onAbort;
     item.externalSignal.addEventListener("abort", onAbort, { once: true });
@@ -103,57 +157,6 @@ export function CerberusScheduler(ctx = {}) {
     item.reject(err);
     return true;
   };
-
-  const Running_Text = () => {
-    const parts = [];
-    for (const [taskId, entry] of runningMap.entries()) {
-      const item = entry.item;
-      const heldMs = Math.max(0, Math.round((Number(monoFn()) || 0) - entry.startedMono));
-      parts.push(`${item.channel}/${item.kind}/${taskId}/${heldMs}ms/gen${item.generation}`);
-    }
-    return parts.length > 0 ? parts.join(", ") : "无";
-  };
-
-  const Queue_Text = () => {
-    const parts = [];
-    for (const ch of channels.values()) {
-      if (ch.queue.length === 0) continue;
-      for (const item of ch.queue) {
-        const waitedMs = Math.max(0, Math.round((Number(monoFn()) || 0) - item.enqueuedMono));
-        parts.push(`${item.channel}/${item.kind}/${item.taskId}/等待${waitedMs}ms`);
-      }
-    }
-    return parts.length > 0 ? parts.join(", ") : "无";
-  };
-
-  const Report_Queue_Abort = (item) => {
-    const reason = item.externalSignal?.reason;
-    const reasonText = reason ? String(reason.message ?? reason) : "无原因";
-    Hades.W(`渲染排队被撤销: [${item.channel}/${item.kind}] (原因 ${reasonText}, 全局上限 ${capGlobal}, 占用中 ${Running_Text()}, 排队中 ${Queue_Text()})`);
-  };
-
-  const Watchdog_Tick = () => {
-    const monoNow = Number(monoFn()) || 0;
-    const renderCh = channels.get("browser_render");
-    const renderQueued = renderCh?.queue ?? [];
-    let oldestWait = 0;
-    for (const item of renderQueued) {
-      oldestWait = Math.max(oldestWait, monoNow - item.enqueuedMono);
-    }
-    if (oldestWait < Watchdog_Stale_Ms) return;
-    const lastAt = Watchdog_Reported.get("render_block") ?? 0;
-    if (monoNow - lastAt < Watchdog_Repeat_Ms) return;
-    Watchdog_Reported.set("render_block", monoNow);
-    const holders = [];
-    for (const [taskId, entry] of runningMap.entries()) {
-      const heldMs = monoNow - entry.startedMono;
-      holders.push(`${entry.item.channel}/${entry.item.kind}/${taskId}/${Math.round(heldMs)}ms/gen${entry.item.generation}`);
-    }
-    Hades.W(`渲染调度被占位阻塞: [${renderQueued.map((item) => `${item.channel}/${item.kind}/${item.taskId}`).join(", ")}] (等待 ${Math.round(oldestWait)}ms, 全局上限 ${capGlobal}, 占用 ${holders.length} 个, 占用中 ${holders.length > 0 ? holders.join(", ") : "无"})`);
-  };
-
-  const Watchdog_Timer = setInterval(Watchdog_Tick, Watchdog_Interval_Ms);
-  Watchdog_Timer.unref?.();
 
   const Effective_Priority = (item, monoNow) => {
     if (item.basePriority <= 1) return item.basePriority;
@@ -231,26 +234,42 @@ export function CerberusScheduler(ctx = {}) {
       heartbeat: (leaseMs) => (item.durable && CerberusStore ? CerberusStore.Heartbeat(item.taskId, item.fencingToken, leaseMs) : { ok: true })
     };
 
-    const runPromise = Promise.resolve()
-      .then(() => {
+    const runPromise = Race_Abort(
+      Promise.resolve().then(() => {
         if (item.controller.signal.aborted) {
-          throw item.controller.signal.reason || Create_Abort_Error("任务执行前已中止");
+          throw Normalize_Abort_Reason(item.controller.signal.reason, "任务执行前已中止");
         }
         return Task_Context.run(item, () => item.taskFn(taskCtx));
-      })
-      .then((res) => {
-        if (waitingUserMap.has(item.taskId)) waitingUserMap.delete(item.taskId);
+      }),
+      item.controller.signal
+    );
+    let finished = false;
+    const finish = (ok, payload) => {
+      if (finished) return;
+      finished = true;
+      if (waitingUserMap.has(item.taskId)) waitingUserMap.delete(item.taskId);
+      if (ok) {
         Release_Slot(item, execStartMono, "succeeded");
-        item.resolve(res);
-      })
-      .catch((err) => {
-        if (waitingUserMap.has(item.taskId)) waitingUserMap.delete(item.taskId);
-        const outcome = item.controller.signal.aborted || err?.name === "AbortError" ? "cancelled" : "failed";
-        Release_Slot(item, execStartMono, outcome, err);
-        item.reject(err);
-      });
-
-    runningMap.set(item.taskId, { item, promise: runPromise, startedMono: execStartMono });
+        item.resolve(payload);
+        return;
+      }
+      const err = payload;
+      const outcome = item.controller.signal.aborted || err?.name === "AbortError" ? "cancelled" : "failed";
+      Release_Slot(item, execStartMono, outcome, err);
+      item.reject(err);
+    };
+    const settledPromise = runPromise.then(
+      (res) => {
+        finish(true, res);
+        return res;
+      },
+      (err) => {
+        finish(false, err);
+        throw err;
+      }
+    );
+    settledPromise.catch(() => {});
+    runningMap.set(item.taskId, { item, promise: settledPromise, startedMono: execStartMono });
   };
 
   const Dispatch_Next = () => {
@@ -321,7 +340,7 @@ export function CerberusScheduler(ctx = {}) {
       }
       const nestedController = new AbortController();
       const nestedSources = specSignal && specSignal !== parentSignal ? [parentSignal, specSignal] : [parentSignal];
-      const onNestedAbort = (sig) => nestedController.abort(sig.reason || Create_Abort_Error("任务已中止"));
+      const onNestedAbort = (sig) => nestedController.abort(Normalize_Abort_Reason(sig.reason, "任务已中止"));
       const nestedHandlers = [];
       for (const sig of nestedSources) {
         if (sig.aborted) {
@@ -342,15 +361,17 @@ export function CerberusScheduler(ctx = {}) {
         nested: true,
         heartbeat: () => ({ ok: true })
       };
-      const promise = Promise.resolve()
-        .then(() => {
-          if (nestedController.signal.aborted) throw nestedController.signal.reason || Create_Abort_Error("任务执行前已中止");
+      const nestedPromise = Race_Abort(
+        Promise.resolve().then(() => {
+          if (nestedController.signal.aborted) throw Normalize_Abort_Reason(nestedController.signal.reason, "任务执行前已中止");
           return fn(nestedCtx);
-        })
-        .finally(() => {
-          for (const [sig, handler] of nestedHandlers) sig.removeEventListener("abort", handler);
-        });
-      return { ok: true, taskId: nestedTaskId, channel, priority: basePriority, fencingToken: 0, nested: true, promise };
+        }),
+        nestedController.signal
+      ).finally(() => {
+        for (const [sig, handler] of nestedHandlers) sig.removeEventListener("abort", handler);
+      });
+      nestedPromise.catch(() => {});
+      return { ok: true, taskId: nestedTaskId, channel, priority: basePriority, fencingToken: 0, nested: true, promise: nestedPromise };
     }
     const now = Number(nowFn()) || Date.now();
     const taskId = String(spec.taskId ?? "").trim() || `cbs_${now.toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
@@ -456,7 +477,6 @@ export function CerberusScheduler(ctx = {}) {
   };
 
   const Prepare_Safepoint = async (options = {}) => {
-    if (options?.stopWatchdog === true) clearInterval(Watchdog_Timer);
     const timeoutMs = Math.max(50, Number(options.timeoutMs ?? 5000));
     const startMono = Number(monoFn()) || 0;
     safepointMode = "suspending";
@@ -486,7 +506,9 @@ export function CerberusScheduler(ctx = {}) {
 
     for (const { item } of runningMap.values()) {
       if (!item.allowDuringSafepoint) {
-        item.controller.abort(Create_Abort_Error("系统进入安全点", "E_Safepoint_Abort"));
+        const reason = Create_Abort_Error("系统进入安全点", "E_Safepoint_Abort");
+        Record_Abort(item, "running", reason);
+        item.controller.abort(reason);
       }
     }
 
@@ -503,6 +525,9 @@ export function CerberusScheduler(ctx = {}) {
       });
     }
 
+    for (const id of [...waitingUserMap.keys()]) {
+      if (!runningMap.has(id)) waitingUserMap.delete(id);
+    }
     const inFlightLeft = runningMap.size;
     if (inFlightLeft === 0) safepointMode = "suspended";
     return {
@@ -511,6 +536,7 @@ export function CerberusScheduler(ctx = {}) {
       settled: inFlightLeft === 0,
       state: safepointMode,
       inFlight: inFlightLeft,
+      forced: inFlightLeft,
       cancelledCount,
       suspendedCount,
       elapsedMs: Math.max(0, (Number(monoFn()) || 0) - startMono)
@@ -629,13 +655,13 @@ export function CerberusScheduler(ctx = {}) {
       activeGlobal,
       runningCount: runningMap.size,
       waitingUserCount: waitingUserMap.size,
+      lastAbort: lastAbortState.value ? { ...lastAbortState.value } : null,
       channels: channelStats
     };
   };
 
   const Dispose = async (options = {}) => {
-    clearInterval(Watchdog_Timer);
-    const res = await Prepare_Safepoint({ ...options, stopWatchdog: true });
+    const res = await Prepare_Safepoint(options);
     waitingUserMap.clear();
     return res;
   };

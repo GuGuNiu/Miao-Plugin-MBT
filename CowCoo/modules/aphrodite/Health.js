@@ -184,12 +184,13 @@ export function Domain_Health_Tracker(options = {}) {
     for (const domain of list) {
       const host = Canonical_Host(domain);
       const rec = stats.get(host);
+      const prefRank = preferredHost && host === preferredHost ? 0 : 1;
       if (isCooling(rec, currentTime)) {
-        cooling.push({ domain, cooldownUntil: rec.cooldownUntil });
+        cooling.push({ domain, cooldownUntil: rec.cooldownUntil, prefRank });
         continue;
       }
       if (rec?.halfOpenBusy) {
-        cooling.push({ domain, cooldownUntil: currentTime + 60000 });
+        cooling.push({ domain, cooldownUntil: currentTime + 60000, prefRank });
         continue;
       }
       const jitterOffset = scoreJitter > 0 ? (Math.random() - 0.5) * scoreJitter : 0;
@@ -199,7 +200,7 @@ export function Domain_Health_Tracker(options = {}) {
       available.push({ domain, sortScore: base + prefBonus + stickyBonus + jitterOffset });
     }
     available.sort((left, right) => right.sortScore - left.sortScore);
-    cooling.sort((left, right) => left.cooldownUntil - right.cooldownUntil);
+    cooling.sort((left, right) => left.prefRank - right.prefRank || left.cooldownUntil - right.cooldownUntil);
     return [...available.map((item) => item.domain), ...cooling.map((item) => item.domain)];
   };
 
@@ -212,22 +213,6 @@ export function Domain_Health_Tracker(options = {}) {
     return [matched, ...rest];
   };
 
-  const Snapshot = () => {
-    const currentTime = nowFn();
-    return Array.from(stats.values()).map((rec) => ({
-      host: rec.key,
-      active: rec.key === activeHost,
-      score: Number(computeScore(rec, currentTime).toFixed(3)),
-      ewmaLatencyMs: Math.round(rec.ewmaLatencyMs),
-      ewmaErrorRate: Number(rec.ewmaErrorRate.toFixed(3)),
-      samples: rec.samples,
-      inflight: rec.inflight,
-      consecFail: rec.consecFail,
-      coolingRemainingMs: Math.max(0, rec.cooldownUntil - currentTime),
-      lastError: rec.lastError
-    }));
-  };
-
   return {
     Acquire_Slot,
     Mark_Success,
@@ -236,8 +221,7 @@ export function Domain_Health_Tracker(options = {}) {
     Score_Of,
     Select_Domains,
     Promote_Domain,
-    Active_Host: () => activeHost,
-    Snapshot
+    Active_Host: () => activeHost
   };
 }
 
@@ -337,6 +321,40 @@ export function Domain_Pool(options = {}) {
       publisherUrl: cfg.publisherUrl
     })
   };
+}
+
+export async function Probe_Domains({ domains = [], Hermes = null, health = null, timeoutMs = 0, connectTimeoutMs = 0 }) {
+  if (!Hermes || typeof Hermes.request !== "function") return [];
+  const unique = Array.from(new Set((domains || []).filter(Boolean)));
+  const limitMs = Number(timeoutMs) || Aphrodite_Limits.Domain_Probe_Timeout_Ms;
+  const connectMs = Number(connectTimeoutMs) || Aphrodite_Limits.Domain_Probe_Connect_Timeout_Ms;
+  await Promise.all(
+    unique.map(async (domain) => {
+      const startedAt = Date.now();
+      try {
+        const res = await Hermes.request(`${String(domain).replace(/\/+$/, "")}/`, {
+          timeout: limitMs,
+          connectTimeout: connectMs,
+          stealth: "chrome",
+          stealthAccept: "document",
+          profile: "browser-modern",
+          retries: 0,
+          skipGate: true,
+          maxBodyBytes: Aphrodite_Limits.Domain_Probe_Max_Bytes
+        });
+        if (res?.status === 403 || res?.status === 429) {
+          health?.Mark_Rate_Limited(domain, `HTTP ${res.status}`);
+        } else if (res?.success && res.status > 0 && res.status < 500) {
+          health?.Mark_Success(domain, Date.now() - startedAt);
+        } else {
+          health?.Mark_Failure(domain, res?.error?.message || `HTTP ${res?.status || 0}`);
+        }
+      } catch (err) {
+        health?.Mark_Failure(domain, err?.message || "probe error");
+      }
+    })
+  );
+  return unique;
 }
 
 export async function Rotate_Domain_Execution({

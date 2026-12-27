@@ -15,13 +15,10 @@ const Yahoo_Rss_Base = Unseal_Text(["c9SUeBHqfIjbJp0zzmV1bU1L", "S1IWedGuRAenbgb
 const News_Limit_Default = 5;
 const News_Timeout_Ms = 15000;
 const Translate_Timeout_Ms = 9000;
-const Translate_Cache_TTL_S = 2592000;
-const Translate_Memory_Limit = 2000;
 const Duplicate_Threshold = 0.42;
 
 const Sector_News_Limit_Default = 10;
 const Sector_News_Sector_Max_Default = 4;
-const Sector_News_Cache_TTL_S = 300;
 const Sector_News_Page_Size = 20;
 const Sector_News_Max_Age_Ms = 7 * 86400000;
 const Other_Sector_Name = "其他";
@@ -167,14 +164,6 @@ export function Expand_Abbreviation(text) {
   return result;
 }
 
-const Translate_Memory = new Map();
-
-const Remember_Translate = (key, value) => {
-  if (Translate_Memory.has(key)) Translate_Memory.delete(key);
-  Translate_Memory.set(key, value);
-  while (Translate_Memory.size > Translate_Memory_Limit) Translate_Memory.delete(Translate_Memory.keys().next().value);
-};
-
 const Bing_Token = { host: "", key: "", token: "", ig: "", expireAt: 0 };
 const Bing_Host_List = Unseal_List([
   ["Wv2xyvbKZ9", "7O5DyJa6Oc", "P4nM5POz"],
@@ -274,18 +263,6 @@ const Mark_Provider_Healthy = (providerId) => Provider_State.set(providerId, { f
 export async function Translate_To_Cn(context, text) {
   const source = String(text ?? "").trim();
   if (!source) return "";
-  const memoryValue = Translate_Memory.get(source);
-  if (typeof memoryValue === "string") return memoryValue;
-
-  const cacheKey = "News:Translate:" + source;
-  if (context?.cache && typeof context.cache.Read === "function") {
-    const cached = await context.cache.Read(cacheKey).catch(() => null);
-    if (cached?.hit && typeof cached.value === "string" && cached.value) {
-      Remember_Translate(source, cached.value);
-      return cached.value;
-    }
-  }
-
   const prepared = Expand_Abbreviation(source);
   let translated = "";
   for (const provider of Provider_List) {
@@ -301,10 +278,6 @@ export async function Translate_To_Cn(context, text) {
     }
     Mark_Provider_Failed(provider.id, provider.cooldownMs);
   }
-
-  if (!translated) return "";
-  Remember_Translate(source, translated);
-  if (context?.cache && typeof context.cache.Write === "function") await context.cache.Write(cacheKey, translated, Translate_Cache_TTL_S).catch(() => null);
   return translated;
 }
 
@@ -526,7 +499,6 @@ export async function Fetch_Sector_News(feed, options = {}) {
     sectorNameList = [],
     limit = Sector_News_Limit_Default,
     sectorMax = Sector_News_Sector_Max_Default,
-    cache = null,
     timeoutMs = News_Timeout_Ms
   } = options;
   const nameList = (Array.isArray(sectorNameList) ? sectorNameList : [])
@@ -534,12 +506,7 @@ export async function Fetch_Sector_News(feed, options = {}) {
     .filter((name) => name && name !== Other_Sector_Name)
     .slice(0, Math.max(1, Number(sectorMax) || Sector_News_Sector_Max_Default));
   if (nameList.length === 0) return [];
-  const context = { feed, cache, timeoutMs: Math.max(1000, Number(timeoutMs) || News_Timeout_Ms) };
-  const cacheKey = "Sector-News:" + [marketId, nameList.join("|"), limit].join(":");
-  if (cache && typeof cache.Read === "function") {
-    const cached = await cache.Read(cacheKey).catch(() => null);
-    if (cached?.hit && Array.isArray(cached.value)) return cached.value;
-  }
+  const context = { feed, timeoutMs: Math.max(1000, Number(timeoutMs) || News_Timeout_Ms) };
   const noisePattern = Sector_News_Noise_Map[marketId] ?? Sector_News_Noise_Map.cn;
   let newsList = [];
   try {
@@ -557,7 +524,6 @@ export async function Fetch_Sector_News(feed, options = {}) {
   } catch {
     return [];
   }
-  if (cache && typeof cache.Write === "function") await cache.Write(cacheKey, newsList, Sector_News_Cache_TTL_S).catch(() => null);
   return newsList;
 }
 
@@ -569,10 +535,9 @@ export async function Fetch_News_List(feed, options = {}) {
     code = "",
     name = "",
     limit = News_Limit_Default,
-    cache = null,
     timeoutMs = News_Timeout_Ms
   } = options;
-  const context = { feed, cache, timeoutMs: Math.max(1000, Number(timeoutMs) || News_Timeout_Ms) };
+  const context = { feed, timeoutMs: Math.max(1000, Number(timeoutMs) || News_Timeout_Ms) };
   try {
     if (marketId === "us") return await Fetch_News_Us(context, code || symbol, name, limit);
     return await Fetch_News_Cn(context, symbol, name, limit);
@@ -582,7 +547,6 @@ export async function Fetch_News_List(feed, options = {}) {
 }
 
 export function Reset_Translate_State() {
-  Translate_Memory.clear();
   Provider_State.clear();
   Bing_Token.host = "";
   Bing_Token.key = "";

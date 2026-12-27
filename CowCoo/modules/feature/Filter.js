@@ -2,6 +2,8 @@ import path from "node:path";
 import fsSync from "node:fs";
 import { Resolve_Hades } from "../infra/Hades.js";
 
+const Mode2_Blocked_Msg = "咕咕牛当前是以非面板图库主导的运行模式，没有面板图库。需要面板图库的话，发 #下载咕咕牛 完整下载就行。";
+
 const Check_Pfl = (item, level) => {
   if (!item?.attributes || level <= 0) return false;
   const rated = item.attributes.rated;
@@ -188,15 +190,28 @@ export function Filter(ctx = {}) {
     return activeBans.has(p) && !userKilled.has(p);
   };
 
+  const Persist_Ban_Delta = async (mode, key, stamp, logger) => {
+    if (Store_Ready()) {
+      const persistMethod = mode === "add" ? store.FL_Ban_Add : store.FL_Ban_Remove;
+      if (typeof persistMethod === "function") {
+        const ok = mode === "add" ? await persistMethod(key, stamp) : await persistMethod(key);
+        if (!ok) throw new MetisError(`封禁名单写不进数据库：${MiaoPluginMBT.Paths.BanListPath}`, "E_Ban_Write_Failed");
+        return;
+      }
+    }
+    await Persist_Bans(logger);
+  };
+
   const AddManualBan = async (gid, relativePath, logger) => {
     const Hades = Resolve_Hades(ctx, logger);
     const key = String(gid ?? "").trim();
     if (!key) throw new MetisError("这张图没有编号，封不了", "E_Ban_No_Gid");
     if (isPurified(relativePath)) throw new MetisError("这张图已经在净化规则里，手动封禁和解封都用不了", "E_Ban_Purified");
     if (banGidMap.has(key)) throw new MetisError("这张图已经在封禁名单里了", "E_Ban_Already");
-    banGidMap.set(key, { timestamp: new Date().toISOString() });
+    const stamp = new Date().toISOString();
+    banGidMap.set(key, { timestamp: stamp });
     try {
-      await Persist_Bans(Hades);
+      await Persist_Ban_Delta("add", key, stamp, Hades);
       banRevision += 1;
       void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
       return true;
@@ -213,7 +228,7 @@ export function Filter(ctx = {}) {
     const record = banGidMap.get(key);
     banGidMap.delete(key);
     try {
-      await Persist_Bans(Hades);
+      await Persist_Ban_Delta("remove", key, "", Hades);
       banRevision += 1;
       void MiaoPluginMBT._refreshPanelSource(undefined, true).catch(() => {});
       return true;
@@ -406,6 +421,7 @@ export function Filter(ctx = {}) {
   };
 
   const MuB = async (e, rawLogger) => {
+    if (MiaoPluginMBT?.InstallMode?.() === 2) return Pheme.quote(e, Mode2_Blocked_Msg);
     const Hades = Resolve_Hades(ctx, rawLogger);
     const tianshu = tianshuOf();
     const docHub = docHubOf();

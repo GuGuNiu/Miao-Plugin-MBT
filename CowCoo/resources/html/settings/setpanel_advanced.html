@@ -447,6 +447,28 @@
       background: linear-gradient(180deg, #ffffff 0%, #fffaf4 54%, #ffedd9 100%);
     }
 
+    .adv-chassis.chassis-compact .adv-armor-shell {
+      clip-path: polygon(
+        0 36px, 1px 30px, 4px 24px, 24px 4px, 30px 1px, 36px 0,
+        226px 0, 231px 1px, 235px 3px, 243px 10px, 247px 12px,
+        calc(100% - 32px) 12px, calc(100% - 28px) 13px, calc(100% - 24px) 16px, calc(100% - 13px) 31px, calc(100% - 11px) 35px, 100% 42px,
+        100% calc(100% - 44px), calc(100% - 1px) calc(100% - 38px), calc(100% - 4px) calc(100% - 32px), calc(100% - 32px) calc(100% - 4px), calc(100% - 38px) calc(100% - 1px), calc(100% - 44px) 100%,
+        calc(50% + 80px) 100%, calc(50% + 76px) calc(100% - 1px), calc(50% + 68px) calc(100% - 8px), calc(50% + 64px) calc(100% - 9px), calc(50% - 64px) calc(100% - 9px), calc(50% - 68px) calc(100% - 8px), calc(50% - 76px) calc(100% - 1px), calc(50% - 80px) 100%,
+        28px 100%, 23px calc(100% - 1px), 18px calc(100% - 4px), 4px calc(100% - 18px), 1px calc(100% - 23px), 0 calc(100% - 28px)
+      );
+    }
+
+    .chassis-compact .adv-sentinel-pod {
+      clip-path: polygon(
+        0 35px, 1px 29px, 4px 23px, 23px 4px, 29px 1px, 35px 0,
+        224px 0, 229px 1px, 233px 3px, 241px 10px, 245px 12px,
+        calc(100% - 31px) 12px, calc(100% - 27px) 13px, calc(100% - 23px) 16px, calc(100% - 12px) 31px, calc(100% - 10px) 35px, 100% 41px,
+        100% calc(100% - 43px), calc(100% - 1px) calc(100% - 37px), calc(100% - 4px) calc(100% - 31px), calc(100% - 31px) calc(100% - 4px), calc(100% - 37px) calc(100% - 1px), calc(100% - 43px) 100%,
+        calc(50% + 79px) 100%, calc(50% + 75px) calc(100% - 1px), calc(50% + 67px) calc(100% - 8px), calc(50% + 63px) calc(100% - 9px), calc(50% - 63px) calc(100% - 9px), calc(50% - 67px) calc(100% - 8px), calc(50% - 75px) calc(100% - 1px), calc(50% - 79px) 100%,
+        27px 100%, 22px calc(100% - 1px), 17px calc(100% - 4px), 4px calc(100% - 17px), 1px calc(100% - 22px), 0 calc(100% - 27px)
+      );
+    }
+
     .pod-header-bar {
       display: flex;
       align-items: stretch;
@@ -812,6 +834,10 @@
       line-height: 1.38;
     }
 
+    .pod-mechanisms-grid.pod-version-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .video-platform-panel {
       padding: 10px 18px 14px;
       background: rgba(255, 255, 255, 0.65);
@@ -971,7 +997,14 @@
       width: 16px;
       height: 16px;
     }
-  </style>
+        .pmc-tag {
+        white-space: nowrap;
+        font-size: 10px;
+        letter-spacing: 0.2px;
+        padding: 2px 7px;
+        line-height: 1.1;
+      }
+</style>
 </head>
 
 <body style="{{RenderMatrix}}">
@@ -1253,12 +1286,12 @@
                 <path d="M21.8 4.2L22.4 5.6L23.8 6.2L22.4 6.8L21.8 8.2L21.2 6.8L19.8 6.2L21.2 5.6L21.8 4.2Z" fill="#fbbf24" />
               </svg>
             </div>
-            <span class="section-badge-title">解码器</span>
+            <span class="section-badge-title">解算器</span>
             <span class="category-exclusive-pill">默认关闭</span>
             <div class="category-line"></div>
           </h2>
 
-          <div class="adv-chassis">
+          <div class="adv-chassis chassis-compact">
             <div class="adv-armor-shell">
               <div class="adv-sentinel-pod item-argus-solve {{ argusSolveStatus.class || 'value-disabled' }}">
                 <div class="pod-header-bar">
@@ -1289,9 +1322,9 @@
                     </div>
                     <div class="pod-info-col">
                       <div class="pod-title-row">
-                        <span class="pod-main-title">解码器总开关</span>
+                        <span class="pod-main-title">滑块验证码自动解算器</span>
                       </div>
-                      <div class="command-example">#咕咕牛设置解码器[开启/关闭]</div>
+                      <div class="command-example">#咕咕牛设置解算器[开启/关闭]</div>
                     </div>
                   </div>
                   <div class="pod-right-bay">
@@ -1305,7 +1338,22 @@
 
                 <div class="pod-narrative-ribbon">
                   <span class="pnr-mark">开关说明</span>
-                  <span class="pnr-text">开关只控制解码器调用方，默认关闭；关闭后遇到验证码不会自动处理。</span>
+                  <span class="pnr-text">开关只控制解算器调用方，默认关闭；关闭后遇到验证码不会自动处理。</span>
+                </div>
+
+                <div class="pod-mechanisms-grid pod-version-grid">
+                  <div class="pod-mech-card">
+                    <div class="pmc-top">
+                      <span class="pmc-tag">GeeTest-v3</span>
+                    </div>
+                    <div class="pmc-title">滑块</div>
+                  </div>
+                  <div class="pod-mech-card">
+                    <div class="pmc-top">
+                      <span class="pmc-tag">GeeTest-v4</span>
+                    </div>
+                    <div class="pmc-title">滑块 / 文字点选 / 消消乐 / 五子棋</div>
+                  </div>
                 </div>
               </div>
             </div>

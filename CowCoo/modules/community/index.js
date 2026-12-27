@@ -12,7 +12,7 @@ import { Ladon } from "../infra/Ladon.js";
 import { Hypnos } from "./Hypnos.js";
 import { Aletheia, Disk_Reserve_Bytes, fmtBytes } from "./Aletheia.js";
 import { Resolve_Transport, Extract_Net_Facts, Resolve_Concurrency, Ultra_Threshold_Bytes } from "../infra/Transport_Rules.js";
-import { Owner_Repo_Of, Platform_Of, Branch_Probe, UpdateRepo, isShallowGitDir, Silent_Hades } from "../infra/Primitives.js";
+import { Owner_Repo_Of, Platform_Of, Branch_Probe, UpdateRepo, isShallowGitDir, isSafeRelPath, Safe_Join, Silent_Hades } from "../infra/Primitives.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { RawProbe } from "../infra/RawProbe.js";
 import { Stream_Fetcher_Of, Json_Fetcher_Of, Hermes_Json_Fetch, Require_Hermes } from "../infra/Hermes_Gate.js";
@@ -48,8 +48,7 @@ export const CommunityRules = [
   { reg: /^#咕咕牛安装\s*(.+)$/i, fnc: "CommIns", permission: "master" },
   { reg: /^#咕咕牛更新\s*.+$/i, fnc: "CommSync", permission: "master" },
   { reg: /^#咕咕牛卸载\s*.+$/i, fnc: "CommUn", permission: "master" },
-  { reg: /^#咕咕牛列表$/i, fnc: "CommList", permission: "master" },
-  { reg: /^#咕咕牛(安装|更新|安|更)($|\s)/i, fnc: "CommSyncTip", permission: "master", priority: 102 }
+  { reg: /^#咕咕牛列表$/i, fnc: "CommList", permission: "master" }
 ];
 
 export function Community(ctx) {
@@ -217,10 +216,6 @@ export function Community(ctx) {
       } catch (e) {
         if (e?.code !== "Metis_Busy") this.logger.E("定时更新任务异常:", e);
       }
-    }
-
-    async CommSyncTip() {
-      return true;
     }
 
     _resolveRepoInfo(Input) {
@@ -575,7 +570,8 @@ export function Community(ctx) {
           Mfst.map(async (FI) => {
             try {
               const TD = TgtP[FI.gameKey];
-              if (TD) await Ananke.obliterate(path.join(TD, FI.relativePath));
+              const safePath = TD ? Safe_Join(TD, FI.relativePath) : null;
+              if (safePath) await Ananke.obliterate(safePath);
             } catch {}
           })
         );
@@ -659,7 +655,7 @@ export function Community(ctx) {
       const RawManifest = Array.isArray(repoInfo?.ultra?.manifest) && repoInfo.ultra.manifest.length > 0 ? null : await AtlasInst.FetchManifest(Url, Br);
       const Entries = RawManifest
         ? RawManifest.entries
-        : repoInfo.ultra.manifest.filter((N) => N?.type === "blob").map((N) => ({ path: N.path, sha: N.sha, size: typeof N.size === "number" ? N.size : null }));
+        : repoInfo.ultra.manifest.filter((N) => N?.type === "blob" && isSafeRelPath(N.path)).map((N) => ({ path: N.path, sha: N.sha, size: typeof N.size === "number" ? N.size : null }));
       const Source = RawManifest ? RawManifest.source : "trees";
       if (Entries.length === 0) throw new Error("没拿到部署清单，分批下载先停一下，重发一次指令试试");
       let Ledger = await AtlasInst.LoadManifest(Url);
@@ -789,11 +785,18 @@ export function Community(ctx) {
     }
 
     async _cloneToTemp(Url, TgtP, Signal, depth = 0) {
+      const cleanUrl = String(Url || "").trim();
+      if (!/^https:\/\/[^\s]+$/i.test(cleanUrl) || cleanUrl.startsWith("-")) throw new Error("仓库地址格式不支持");
       const USx = crypto.randomBytes(4).toString("hex");
       const TP = path.join(MiaoPluginMBT.Paths.TempDownloadPath, `Comm-${USx}`);
       await Ananke.mkdirs(MiaoPluginMBT.Paths.TempDownloadPath).catch(() => {});
       try {
-        await MBTPipeControl("git", ["clone", `--depth=${depth > 0 ? depth : 1}`, "--single-branch", Url, TP], { cwd: YzPath, signal: Signal, caWhitelist: [Url] }, DFC.GitTimeout);
+        await MBTPipeControl(
+          "git",
+          ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "clone", `--depth=${depth > 0 ? depth : 1}`, "--single-branch", "--", cleanUrl, TP],
+          { cwd: YzPath, signal: Signal, caWhitelist: [cleanUrl] },
+          DFC.GitTimeout
+        );
         await Ananke.obliterate(TgtP).catch(() => {});
         await Ananke.rename(TP, TgtP);
       } catch (Err) {
@@ -917,7 +920,8 @@ export function Community(ctx) {
       const { added, changed, removed } = AtlasInst.Diff({ entries: Ledger.entries }, { entries: New.entries });
       for (const P of removed) {
         delete Ledger.done[P];
-        await Ananke.obliterate(path.join(workTree, P)).catch(() => {});
+        const safePath = Safe_Join(workTree, P);
+        if (safePath) await Ananke.obliterate(safePath).catch(() => {});
       }
       const Need = [...added, ...changed];
       let dlBytes = 0;
@@ -993,13 +997,20 @@ export function Community(ctx) {
       try {
         const R = await MBTPipeControl("git", ["--git-dir", gitDir, "ls-files"], { cwd: YzPath }, 30000);
         const Files = (R.stdout || "").trim().split("\n").filter(Boolean);
-        await Promise.all(Files.map((f) => Ananke.obliterate(path.join(workTree, f)).catch(() => {})));
+        await Promise.all(
+          Files.map((f) => {
+            const safeFile = Safe_Join(workTree, f);
+            return safeFile ? Ananke.obliterate(safeFile).catch(() => {}) : Promise.resolve();
+          })
+        );
         const Dirs = await Ananke.readDir(workTree).catch(() => []);
         await Promise.all(
           Dirs.filter((d) => d.isDirectory()).map(async (d) => {
             try {
-              const entries = await Ananke.readDir(path.join(workTree, d.name));
-              if (entries.length === 0) await Ananke.obliterate(path.join(workTree, d.name));
+              const safeDir = Safe_Join(workTree, d.name);
+              if (!safeDir) return;
+              const entries = await Ananke.readDir(safeDir);
+              if (entries.length === 0) await Ananke.obliterate(safeDir);
             } catch {}
           })
         );

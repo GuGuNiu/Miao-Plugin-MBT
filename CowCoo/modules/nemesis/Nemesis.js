@@ -29,6 +29,8 @@ const Nemesis_Deal_Symbol = Symbol.for("Yz.CowCoo.MBT.Nemesis.Deal.v1");
 const Nemesis_Legacy_Deal_Symbol = Symbol.for("Yz.CowCoo.MBT." + "Cerberus" + "Guard.Deal.v1");
 const Nemesis_Warn_Cooldown_Ms = 5000;
 const Nemesis_Group_Cache_Max = 200;
+const Nemesis_Scope_Cache_Max = 500;
+const Nemesis_Scope_TTL_Ms = 5 * 60 * 1000;
 
 const Word_Key = (word) => crypto.createHash("sha256").update(String(word ?? "")).digest("hex");
 
@@ -124,6 +126,7 @@ export function Nemesis(ctx = {}) {
   let globalEntries = [];
   const groupRootCache = new Map();
   const warnStampMap = new Map();
+  const scopeRowCache = new Map();
 
   const Store = () => {
     try {
@@ -285,14 +288,40 @@ export function Nemesis(ctx = {}) {
     return false;
   };
 
+  const Read_Scope_Cached = async (store, key) => {
+    if (typeof store?.GD_Scope_Get !== "function") return null;
+    const cacheKey = String(key ?? "");
+    const now = Date.now();
+    const hit = scopeRowCache.get(cacheKey);
+    if (hit && hit.storeRef === store && hit.expireAt > now) {
+      scopeRowCache.delete(cacheKey);
+      scopeRowCache.set(cacheKey, hit);
+      return hit.row;
+    }
+    const row = await store.GD_Scope_Get(cacheKey);
+    if (scopeRowCache.size >= Nemesis_Scope_Cache_Max) {
+      for (const [entryKey, item] of scopeRowCache.entries()) {
+        if (item.expireAt <= now) scopeRowCache.delete(entryKey);
+      }
+      while (scopeRowCache.size >= Nemesis_Scope_Cache_Max) {
+        const oldest = scopeRowCache.keys().next().value;
+        if (oldest === undefined) break;
+        scopeRowCache.delete(oldest);
+      }
+    }
+    scopeRowCache.delete(cacheKey);
+    scopeRowCache.set(cacheKey, { storeRef: store, row: row ?? null, expireAt: now + Nemesis_Scope_TTL_Ms });
+    return row ?? null;
+  };
+
   const Effective_Config = async (gid) => {
     const store = Store();
     let globalRow = null;
     let groupRow = null;
     try {
       if (typeof store?.GD_Scope_Get === "function") {
-        globalRow = await store.GD_Scope_Get(Nemesis_Global_Key);
-        groupRow = gid ? await store.GD_Scope_Get(String(gid)) : null;
+        globalRow = await Read_Scope_Cached(store, Nemesis_Global_Key);
+        groupRow = gid ? await Read_Scope_Cached(store, String(gid)) : null;
       }
     } catch {}
     const pick = (groupValue, globalValue, fallback) => {
@@ -466,6 +495,7 @@ export function Nemesis(ctx = {}) {
       let ok = false;
       try {
         if (typeof store?.GD_Scope_Set === "function") ok = await store.GD_Scope_Set(scopeKey, { [field]: valueText === "开" ? 1 : 0 }, operator);
+        if (ok) scopeRowCache.delete(String(scopeKey));
       } catch {
         ok = false;
       }
@@ -520,8 +550,10 @@ export function Nemesis(ctx = {}) {
         if (master) {
           ok = typeof store?.GD_Scope_Delete === "function" ? await store.GD_Scope_Delete(Nemesis_Global_Key) : false;
           if (typeof store?.GD_Scope_Set === "function") await store.GD_Scope_Set(Nemesis_Global_Key, { block_enabled: 1, warn_enabled: 0, recall_enabled: 0 }, operator);
+          scopeRowCache.delete(Nemesis_Global_Key);
         } else {
           ok = typeof store?.GD_Scope_Delete === "function" ? await store.GD_Scope_Delete(scopeKey) : false;
+          scopeRowCache.delete(String(scopeKey));
         }
       } catch {
         ok = false;
@@ -644,6 +676,7 @@ export function Nemesis(ctx = {}) {
   const init = async () => {
     cfg = await Load_Cfg();
     Load_Lexicon();
+    scopeRowCache.clear();
     await Rebuild_Base();
     await Install_Deal();
     return true;
@@ -653,6 +686,7 @@ export function Nemesis(ctx = {}) {
     Uninstall_Deal();
     groupRootCache.clear();
     warnStampMap.clear();
+    scopeRowCache.clear();
     baseRoot = null;
     builtinEntries = [];
     globalEntries = [];

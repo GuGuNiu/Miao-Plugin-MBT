@@ -5,7 +5,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { Unseal_Text } from "./Calypso.js";
-import { Owner_Repo_Of, Platform_Of } from "./Primitives.js";
+import { Owner_Repo_Of, Platform_Of, isSafeRelPath, Safe_Join } from "./Primitives.js";
 import { Resolve_Hades } from "./Hades.js";
 
 const Atlas_Symbol = Symbol.for("Yz.CowCoo.MBT.Atlas.1");
@@ -21,12 +21,12 @@ const ParseLsTree = (stdout) =>
   String(stdout || "")
     .split("\n")
     .map((line) => line.match(/^([0-9]{6})\s+blob\s+([0-9a-f]{40})\t(.+)$/))
-    .filter(Boolean)
+    .filter((m) => m && isSafeRelPath(m[3]))
     .map((m) => ({ path: m[3], sha: m[2], size: null }));
 
 const entriesOf = (tree) =>
   (Array.isArray(tree) ? tree : [])
-    .filter((N) => N.type === "blob")
+    .filter((N) => N?.type === "blob" && isSafeRelPath(N.path))
     .map((N) => ({ path: N.path, sha: N.sha, size: typeof N.size === "number" ? N.size : null }));
 
 const NewLedger = (Url, branch, source, entries) => ({ url: String(Url), branch, source, updatedAt: Date.now(), entries, done: {} });
@@ -183,7 +183,8 @@ export function Atlas(ctx = {}) {
     let doneCount = 0;
     let doneChanged = false;
     for (const E of manifest?.entries ?? []) {
-      const Abs = path.join(workRoot, E.path);
+      const Abs = Safe_Join(workRoot, E?.path);
+      if (!Abs) continue;
       try {
         if (BlobSha(await readBytesOf(Abs)) === E.sha) {
           if (Done[E.path] !== E.sha) doneChanged = true;

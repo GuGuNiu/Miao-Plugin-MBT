@@ -786,18 +786,24 @@
         }
 
         .time-text {
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-            line-height: 1.2;
-        }
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      white-space: nowrap;
+      line-height: 14px;
+    }
 
         .time-head {
-            font-size: 8px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            color: #a8a2c4;
-        }
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: #7c6aa8;
+      white-space: nowrap;
+    }
 
         .time-value {
             font-family: 'Orbitron', sans-serif;
@@ -971,6 +977,25 @@
             border-color: #d7dfea;
             box-shadow: 0 2px 0 #e6ebf2;
         }
+    .repo-tags { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.game-tag, .game-tag.is-wide { grid-column: span 1; gap: 8px; padding: 9px 11px 8px; }
+.game-tag.tag-unknown { background: linear-gradient(135deg, #94a3b8 0%, #aebccb 58%, #cbd5e1 100%); box-shadow: 0 4px 10px -4px rgba(100, 116, 139, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3); border: 1.5px dashed rgba(255, 255, 255, 0.72); }
+.tag-unknown .tag-progress-track { background: rgba(255, 255, 255, 0.36); }
+.tag-label, .game-tag.is-wide .tag-label { font-size: 13px; }
+.tag-count, .game-tag.is-wide .tag-count { font-size: 17px; }
+.game-tag .game-avatar, .game-tag.is-wide .game-avatar { width: 30px; height: 30px; border-radius: 8px; }
+.game-tag.is-wide .tag-watermark { width: 64px; height: 64px; right: 0; top: -6px; }
+    .repo-times { flex-wrap: nowrap; justify-content: space-between; gap: 8px; }
+.time-item { flex: 1 1 0; min-width: 0; gap: 7px; white-space: nowrap; }
+.time-item + .time-item { padding-left: 10px; border-left: 1px solid #ece6f8; }
+.time-value { font-size: 10px; letter-spacing: 0; }
+    
+.repo-tags:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.repo-tags:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    
+.repo-source-row { flex-direction: row; align-items: center; flex-wrap: nowrap; gap: 8px; margin-top: 0; }
+.repo-source-row .repo-label { flex: none; width: 40px; }
+.repo-source-row .repo-url { display: block; flex: 1 1 auto; min-width: 0; max-width: none; align-self: center; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; font-family: 'Rajdhani', 'Consolas', 'Menlo', monospace; font-size: 11px; font-weight: 600; line-height: 16px; letter-spacing: 0; color: #6d5fd0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     </style>
 </head>
 
@@ -1077,7 +1102,7 @@
                                         <span class="repo-alias">{{ item.alias }}</span>
                                     </div>
                                 </div>
-                                <div class="repo-row">
+                                <div class="repo-row repo-source-row">
                                     <span class="repo-label">来 源</span>
                                     <span class="repo-url">{{ item.url }}</span>
                                 </div>

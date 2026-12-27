@@ -26,7 +26,18 @@ const Scan_Lock = Symbol.for("Yz.CowCoo.MBT.Notice.ScanLock");
 let Active = null;
 
 export function Notice(ctx = {}) {
-  const { MiaoPluginMBT, Nomos, Ananke, common, oshirase, Hestia, Moirai } = ctx;
+  const { MiaoPluginMBT, Nomos, Ananke, common, oshirase, Hestia, Moirai, CowStore: injectedStore = null } = ctx;
+
+  const Store_Of = () => injectedStore;
+  const isStoreReady = () => {
+    const store = Store_Of();
+    if (!store || store.Backend === "degraded") return false;
+    if (typeof store.Domain_State === "function") {
+      const info = store.Domain_State("notice");
+      if (info.degraded || info.writable === false) return false;
+    }
+    return typeof store.NT_State_Load === "function" && typeof store.NT_State_Save_Snapshot === "function";
+  };
 
   const Boot_At = Date.now();
   const Startup_Delay_Ms = Math.max(0, Number(ctx?.NoticeStartupDelayMs ?? MiaoPluginMBT?.MBTConfig?.NoticeStartupDelayMs ?? Toast_Startup_Delay_Ms) || 0);
@@ -126,6 +137,16 @@ export function Notice(ctx = {}) {
   };
 
   const SaveState = async (state) => {
+    if (isStoreReady()) {
+      const ok = await Store_Of().NT_State_Save_Snapshot({
+        cursor: state.cursor,
+        delivered: state.delivered,
+        signed: state.signed,
+        ignored: state.ignored
+      });
+      if (!ok) throw new Error("公告状态写入数据库失败");
+      return;
+    }
     const statePath = StatePath();
     const serialized = JSON.stringify({ version: state.version, cursor: state.cursor, delivered: state.delivered, signed: state.signed, ignored: state.ignored }, null, 2);
     await Write_Atomic_File(statePath, serialized);
@@ -210,7 +231,82 @@ export function Notice(ctx = {}) {
     return result;
   };
 
+  const Merge_Legacy_State = (target, legacy) => {
+    const legacyCursor = Number(legacy?.cursor) || 0;
+    if (legacyCursor > 0) {
+      target.cursor = target.cursor > 0 ? Math.min(target.cursor, legacyCursor) : legacyCursor;
+    }
+    for (const [id, cell] of Object.entries(legacy?.delivered || {})) {
+      if (!cell || typeof cell !== "object") continue;
+      const existing = target.delivered[id];
+      if (!existing || (Number(cell.updatedAt) || 0) > (Number(existing.updatedAt) || 0)) {
+        target.delivered[id] = { ...cell, id };
+      }
+    }
+    for (const [hash, sign] of Object.entries(legacy?.signed || {})) {
+      if (hash && !target.signed[hash] && sign && typeof sign === "object") {
+        target.signed[hash] = { at: Number(sign.at) || 0, source: String(sign.source ?? "") };
+      }
+    }
+    for (const [id, hash] of Object.entries(legacy?.ignored || {})) {
+      if (id && !target.ignored[id] && typeof hash === "string" && hash) {
+        target.ignored[id] = hash;
+      }
+    }
+  };
+
   const InitState = async () => {
+    if (isStoreReady()) {
+      const store = Store_Of();
+      const loaded = await store.NT_State_Load();
+      if (!loaded) throw new Error("公告状态读取数据库失败");
+      const state = {
+        version: Toast_State_Version,
+        cursor: Number(loaded.cursor) || 0,
+        delivered: loaded.delivered || {},
+        signed: loaded.signed || {},
+        ignored: loaded.ignored || {},
+        dirty: false,
+        isFirstInit: false
+      };
+      const migrated = typeof store.Meta_Get === "function" ? await store.Meta_Get("notice", "state_migrated").catch(() => "") : "1";
+      let isLegacyMigrated = false;
+      if (migrated !== "1") {
+        const statePath = StatePath();
+        const backupPath = BackupStatePath();
+        const primary = await Read_State_Resilient(statePath);
+        let legacyData = primary.status === "ok" ? primary.data : null;
+        if (!legacyData && primary.status === "invalid") {
+          const backup = await Read_State_Resilient(backupPath);
+          if (backup.status === "ok") legacyData = backup.data;
+        }
+        if (legacyData) {
+          Merge_Legacy_State(state, legacyData);
+          isLegacyMigrated = true;
+          state.dirty = true;
+        }
+      }
+      const isFreshStore = !(state.cursor > 0) && Object.keys(state.delivered).length === 0 && Object.keys(state.signed).length === 0 && Object.keys(state.ignored).length === 0;
+      if (!(state.cursor > 0)) {
+        state.cursor = Boot_At;
+        state.dirty = true;
+      }
+      if (isFreshStore && !isLegacyMigrated) {
+        state.isFirstInit = true;
+      }
+      ReclaimState(state);
+      await FlushState(state);
+      if (migrated !== "1") {
+        if (typeof store.Meta_Set === "function") await store.Meta_Set("notice", "state_migrated", "1").catch(() => false);
+        if (isLegacyMigrated) {
+          const stamp = Date.now().toString(36);
+          await fs.rename(StatePath(), `${StatePath()}.merged-${stamp}`).catch(() => {});
+          await fs.rename(BackupStatePath(), `${BackupStatePath()}.merged-${stamp}`).catch(() => {});
+        }
+      }
+      return state;
+    }
+
     const statePath = StatePath();
     const primary = await Read_State_Resilient(statePath);
     if (primary.status === "error") throw primary.error;

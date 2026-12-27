@@ -3,7 +3,6 @@ import fsPromises from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
-import { Resolve_Hades } from "./Hades.js";
 
 const Kernel_Unlimited_Sentinel = 0x7ffffffffffff000;
 const Default_Tick_Ms = 5000;
@@ -180,8 +179,6 @@ export function CerberusAdaptive(ctx = {}) {
     nowFn = Date.now,
     monoFn = () => performance.now()
   } = ctx;
-
-  const Hades = Resolve_Hades(ctx);
 
   const capFloor = Math.max(1, Math.round(Number(minCap) || 1));
   const capCeiling = Math.max(capFloor, Math.round(Number(maxCap) || 32));
@@ -394,9 +391,6 @@ export function CerberusAdaptive(ctx = {}) {
       channels: Snapshot_Channels(),
       signals
     };
-    if (directive.changed) {
-      Hades.W(`调度并发上限调整: (${prevCap} → ${state.currentCap}, 判定 ${isBad ? "压力" : "正常"}, 梯度 ${state.gradient.toFixed(3)}, 连续压力 ${state.badStreak}, 事件循环延迟 p99 ${signals.eldP99Ms}ms, 事件循环利用率 ${signals.eluUtil})`);
-    }
     state.lastSample = directive;
     for (const listener of state.subscribers) {
       try {

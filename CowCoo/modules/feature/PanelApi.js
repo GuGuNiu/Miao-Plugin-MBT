@@ -225,6 +225,9 @@ export function PanelApi(ctx = {}) {
     regId: `PanelApi:${Moirai?.currentGen ?? 0}:${Date.now()}`
   };
 
+  const isMode2 = () => MiaoPluginMBT?.InstallMode?.() === 2;
+  const Mode2_Blocked_Msg = "咕咕牛当前是以非面板图库主导的运行模式，没有面板图库。需要面板图库的话，发 #下载咕咕牛 完整下载就行。";
+
   const Config = () => MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
 
   const ApiConfig = () => {
@@ -235,7 +238,7 @@ export function PanelApi(ctx = {}) {
     const ratioCommunity = Number(cfg.PanelApiRatioCommunity ?? 3);
     const hostMode = PanelSource()?.snapshot?.()?.mode;
     return {
-      enabled: cfg.PanelApiEnabled === true || hostMode === "M0",
+      enabled: !isMode2() && (cfg.PanelApiEnabled === true || hostMode === "M0"),
       host: String(cfg.PanelApiHost ?? "127.0.0.1"),
       port: Number.isFinite(portRaw) && portRaw >= 0 && portRaw <= 65535 ? Math.floor(portRaw) : Default_Port,
       maxCount: Number.isFinite(maxRaw) && maxRaw >= 1 ? Math.min(Math.floor(maxRaw), Max_Limit) : Default_Max,
@@ -601,8 +604,34 @@ export function PanelApi(ctx = {}) {
       };
     },
     "/health": () => {
-      const mode = PanelSource()?.snapshot?.()?.mode ?? "M0";
       const cfg = ApiConfig();
+      if (isMode2()) {
+        return {
+          status: 200,
+          payload: {
+            success: true,
+            data: {
+              ok: true,
+              enabled: false,
+              blocked: true,
+              mode: "blocked",
+              composite: "blocked",
+              api: {
+                enabled: false,
+                running: false,
+                host: cfg.host,
+                port: cfg.port,
+                max: cfg.maxCount
+              },
+              compression: [...Compression_Algos],
+              startedAt: 0,
+              served: state.served,
+              uptimeMs: 0
+            }
+          }
+        };
+      }
+      const mode = PanelSource()?.snapshot?.()?.mode ?? "M0";
       const running = state.enabled === true;
       const composite = mode === "M0" ? "M0" : running ? `${mode}+M0` : mode;
       return {
@@ -629,13 +658,15 @@ export function PanelApi(ctx = {}) {
         }
       };
     },
-    "/games": () => ({ status: 200, payload: { success: true, data: overview() } }),
-    "/chars": () => ({ status: 200, payload: { success: true, data: chars() } }),
+    "/games": () => (isMode2() ? { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } } : { status: 200, payload: { success: true, data: overview() } }),
+    "/chars": () => (isMode2() ? { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } } : { status: 200, payload: { success: true, data: chars() } }),
     "/random": ({ rawQuery }) => {
+      if (isMode2()) return { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } };
       const result = pick(rawQuery);
       return { status: 200, payload: { success: true, data: result } };
     },
     "/image": ({ rawQuery, headers }) => {
+      if (isMode2()) return { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } };
       const { payload, picked } = pickInternal({ ...rawQuery, num: 1, count: 1 });
       const chosen = picked[0];
       const { size = 0, mtime = 0 } = payload.items[0] ?? {};
@@ -985,6 +1016,7 @@ export function PanelApi(ctx = {}) {
 
   const digestLine = () => {
     const panel = PanelSource()?.snapshot?.() ?? { mode: Config().PanelMode ?? "M1", status: "missing", roles: 0, entries: 0 };
+    if (isMode2() || panel.status === "blocked") return "供图: 非面板图库模式 (已屏蔽)";
     const mode = panel.mode ?? "M1";
     const apiOn = state.enabled === true && state.server != null;
     const composite = mode === "M0" ? "M0" : apiOn ? `${mode}+M0` : mode;

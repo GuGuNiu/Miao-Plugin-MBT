@@ -1,4 +1,5 @@
 import { Eigisu_Brand, Eigisu_Type } from "./Eigisu.js";
+import { Build_Click_Path } from "./Track.js";
 
 const Visual_Root_Selector = `[class*='${Eigisu_Brand}'], [id*='${Eigisu_Brand}']`;
 const Visual_Default_Prompt = "这是浏览器页面截图。请定位 Cloudflare Turnstile 人机校验控件中的勾选框或需要点击的位置，不要点文字链接。只返回 JSON：{\"action\":\"click\",\"x\":0到1的归一化横坐标,\"y\":0到1的归一化纵坐标,\"confidence\":0到1}。找不到时返回 {\"action\":\"none\",\"confidence\":0}。";
@@ -10,6 +11,7 @@ const Visual_Eigisu_Prompts = Object.freeze({
   [Eigisu_Type.Nine]: `这是${Eigisu_Type.ZhNine}验证码截图。请根据上方题目要求，在 3×3 ${Eigisu_Type.ZhNine}中找出所有匹配的格子（通常 1 到 3 个），按题目顺序点击每个匹配格子的中心。坐标相对于整张截图归一化到 0 到 1（左上角为 0,0，右下角为 1,1）。只返回 JSON：{\"clicks\":[[x,y],...],\"confidence\":0到1}。`,
   [Eigisu_Type.Word]: `这是${Eigisu_Type.ZhWord}验证码截图。请按上方题目给出的文字顺序，依次点击图中对应文字。坐标相对于整张截图归一化到 0 到 1（左上角为 0,0，右下角为 1,1）。只返回 JSON：{\"clicks\":[[x,y],...],\"confidence\":0到1}。`,
   [Eigisu_Type.Phrase]: `这是${Eigisu_Type.ZhPhrase}${Eigisu_Type.ZhClick}验证码截图。图中文字需要按能组成正确词语或句子的顺序点击；请按${Eigisu_Type.ZhPhrase}依次点击所有目标文字。坐标相对于整张截图归一化到 0 到 1（左上角为 0,0，右下角为 1,1）。只返回 JSON：{\"clicks\":[[x,y],...],\"confidence\":0到1}。`,
+  [Eigisu_Type.Icon]: `这是${Eigisu_Type.ZhIcon}点选验证码截图。请按题目要求，依次点击图中对应的${Eigisu_Type.ZhIcon}。坐标相对于整张截图归一化到 0 到 1（左上角为 0,0，右下角为 1,1）。只返回 JSON：{\"clicks\":[[x,y],...],\"confidence\":0到1}。`,
   [Eigisu_Type.Click]: `这是${Eigisu_Type.ZhClick}验证码截图。请按题目要求依次点击图中对应文字或${Eigisu_Type.ZhIcon}。坐标相对于整张截图归一化到 0 到 1（左上角为 0,0，右下角为 1,1）。只返回 JSON：{\"clicks\":[[x,y],...],\"confidence\":0到1}。`
 });
 const Visual_Unsupported_Reasons = ["no_provider", "no_vision_provider", "no_model", "unsupported"];
@@ -41,10 +43,9 @@ const Press_Page_Point = async (page, x, y) => {
   }
   const startX = Math.round(x - 90 - Math.random() * 60);
   const startY = Math.round(y + 60 + Math.random() * 40);
-  const steps = 12;
-  for (let index = 1; index <= steps; index += 1) {
-    const progress = index / steps;
-    await mouse.move(Math.round((1 - progress) * startX + progress * x), Math.round((1 - progress) * startY + progress * y));
+  const points = Build_Click_Path({ fromX: startX, fromY: startY, toX: x, toY: y, steps: 12, jitter: 0.8 });
+  for (const point of points) {
+    await mouse.move(point.x, point.y);
     await Visual_Sleep(10 + Math.random() * 16);
   }
   await Visual_Sleep(90 + Math.random() * 90);
@@ -356,4 +357,74 @@ export async function Solve_Visual_Page(page, options = {}, ctx = {}) {
   return { ...outcome, clicked: true, point: { x, y }, durationMs: outcome.durationMs };
 }
 
-export default { Solve_Visual, Solve_Visual_Page, Solve_Clicks_Page, Classify_Page, Find_Eigisu_Region, Confirm_Eigisu_Answer, Visual_Eigisu_Prompts, Visual_Scene_List };
+const Gap_Arbitrate_Prompt = (candidate = {}) => {
+  const x = Number(candidate?.x);
+  const y = Number(candidate?.y);
+  const hint = Number.isFinite(x) && Number.isFinite(y) ? `候选缺口中心约在归一化坐标 x=${x.toFixed(3)}, y=${y.toFixed(3)}（左上角为 0,0，右下角为 1,1）。` : "";
+  return `这是滑块验证码背景截图。${hint}请确认缺口位置，给出缺口中心的归一化坐标。只返回 JSON：{"x":0到1,"y":0到1,"confidence":0到1}。`;
+};
+
+const Normalize_Gap_Data = (raw) => {
+  if (!raw || typeof raw !== "object") return null;
+  const x = Number(raw.x);
+  const y = Number(raw.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return null;
+  const confidence = Math.max(0, Math.min(1, Number.isFinite(Number(raw.confidence)) ? Number(raw.confidence) : 0.7));
+  return { x, y, confidence };
+};
+
+const Confirm_Gap_With_Image = async (imageUrl, options = {}, ctx = {}) => {
+  const startedAt = Date.now();
+  const { candidate = {}, signal = null, timeoutMs = 15000, Hades: Hades_Opt = null, prompt = "" } = options;
+  const agent = ctx.Agent || (typeof ctx.getAgent === "function" ? await Promise.resolve().then(() => ctx.getAgent()).catch(() => null) : null);
+  if (!agent || typeof agent.executeTask !== "function") return { ok: false, code: "unsupported", reason: "no_agent", engine: "visual_gap", durationMs: Visual_Duration(startedAt) };
+  const text = String(prompt || Gap_Arbitrate_Prompt(candidate));
+  const messages = [
+    { role: "system", content: "你是验证码缺口位置校验器。只输出 JSON，不要解释，不要输出 Markdown。" },
+    { role: "user", content: [{ type: "text", text }, { type: "image_url", image_url: { url: imageUrl } }] }
+  ];
+  let result = null;
+  try {
+    result = await agent.executeTask({ ...Visual_Task_Spec, id: "visual.gap", maxTokens: 200 }, { text, kind: "visual_gap" }, {
+      messages,
+      responseType: "json",
+      requireImage: true,
+      timeoutMs: Number(timeoutMs) || 15000,
+      gatewayMaxAttempts: 3,
+      skipBreaker: true,
+      signal,
+      logger: Hades_Opt
+    });
+  } catch (err) {
+    return { ok: false, code: "failed", reason: String(err?.code || err?.message || "visual_gap_failed"), engine: "visual_gap", durationMs: Visual_Duration(startedAt) };
+  }
+  if (!result?.ok) {
+    const reason = String(result?.reason || "visual_gap_failed");
+    return { ok: false, code: Visual_Unsupported_Reasons.includes(reason) ? "unsupported" : "failed", reason, engine: "visual_gap", durationMs: Visual_Duration(startedAt) };
+  }
+  const data = Normalize_Gap_Data(result.data);
+  if (!data) return { ok: false, code: "failed", reason: "visual_invalid_data", engine: "visual_gap", durationMs: Visual_Duration(startedAt) };
+  return { ok: true, code: "confirmed", reason: "confirmed", point: { x: data.x, y: data.y }, confidence: data.confidence, provider: result.provider || "magpie", engine: "visual_gap", durationMs: Visual_Duration(startedAt) };
+};
+
+export async function Confirm_Gap_Image(options = {}, ctx = {}) {
+  const { image = "" } = options;
+  if (!image) return { ok: false, code: "unsupported", reason: "image_missing", engine: "visual_gap", durationMs: 0 };
+  const imageUrl = /^data:image\//i.test(image) ? image : `data:image/png;base64,${image}`;
+  return await Confirm_Gap_With_Image(imageUrl, options, ctx);
+}
+
+export async function Confirm_Gap_Page(page, options = {}, ctx = {}) {
+  const { region = null, ...rest } = options;
+  if (!page || typeof page.screenshot !== "function") return { ok: false, code: "unsupported", reason: "no_page_surface", engine: "visual_gap", durationMs: 0 };
+  const rect = Valid_Region(region) ? region : null;
+  let image = "";
+  try {
+    image = await Screenshot_For(page, rect);
+  } catch {
+    return { ok: false, code: "failed", reason: "screenshot_failed", engine: "visual_gap", durationMs: 0 };
+  }
+  return await Confirm_Gap_Image({ ...rest, image }, ctx);
+}
+
+export default { Solve_Visual, Solve_Visual_Page, Solve_Clicks_Page, Classify_Page, Confirm_Gap_Image, Confirm_Gap_Page, Find_Eigisu_Region, Confirm_Eigisu_Answer, Visual_Eigisu_Prompts, Visual_Scene_List };

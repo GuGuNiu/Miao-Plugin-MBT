@@ -601,8 +601,7 @@ export function Tianshu(ctx = {}) {
           try {
             if (gameKey === "zzz") return { key: "unknown", label: "未知" };
             if (gameKey === "waves") {
-              const role = MiaoPluginMBT._wavesRoleDataMap?.get(charName);
-              const raw = role?.elem || "unknown";
+              const raw = getCreFace?.()?.ResolveWavesElement?.(charName) || "unknown";
               return { key: meta.elemMap[raw] || raw, label: raw };
             }
 

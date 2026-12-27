@@ -60,7 +60,8 @@ export function Fetch_Transport(ctx = {}) {
 
     async _fetchWithMirror(url, mirrorPrefix, gitArgs, targetPath, signal) {
       const actualUrl = Mirror_Clone_Url(mirrorPrefix, url);
-      const cloneArgs = ["clone", ...gitArgs, actualUrl, targetPath];
+      if (!/^https:\/\/[^\s]+$/i.test(actualUrl) || actualUrl.startsWith("-")) throw new Error("仓库镜像地址格式不支持");
+      const cloneArgs = ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "clone", ...gitArgs, "--", actualUrl, targetPath];
       await Run_Scheduled(
         { channel: "network_git", priority: "P2", kind: "fetch_mirror", signal },
         (taskCtx) => MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal: taskCtx?.signal || signal, caWhitelist: [actualUrl, url] }, DFC.GitTimeout || 900000)
@@ -68,10 +69,12 @@ export function Fetch_Transport(ctx = {}) {
     },
 
     async _fetchDirect(url, gitArgs, targetPath, signal) {
-      const cloneArgs = ["clone", ...gitArgs, url, targetPath];
+      const cleanUrl = String(url || "").trim();
+      if (!/^https:\/\/[^\s]+$/i.test(cleanUrl) || cleanUrl.startsWith("-")) throw new Error("仓库地址格式不支持");
+      const cloneArgs = ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "clone", ...gitArgs, "--", cleanUrl, targetPath];
       await Run_Scheduled(
         { channel: "network_git", priority: "P2", kind: "fetch_direct", signal },
-        (taskCtx) => MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal: taskCtx?.signal || signal, caWhitelist: [url] }, DFC.GitTimeout || 900000)
+        (taskCtx) => MBTPipeControl("git", cloneArgs, { cwd: YzPath, signal: taskCtx?.signal || signal, caWhitelist: [cleanUrl] }, DFC.GitTimeout || 900000)
       );
     },
 

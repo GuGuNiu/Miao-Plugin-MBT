@@ -6,13 +6,12 @@ import { Atlas } from "./Atlas.js";
 import { Universe } from "./Universe.js";
 import { Tree } from "./Tree.js";
 import { Layout } from "./Layout.js";
-import { Painter, Ratio_Of } from "./Painter.js";
+import { Painter } from "./Painter.js";
 import { Deck } from "./Deck.js";
-import { Cache } from "./Cache.js";
 import { Watch } from "./Watch.js";
 import { CowStore } from "../infra/CowStore.js";
-import { Tyche_Rule_List, Parse_Args, Normalize_Code, Strip_Tyche_Filler, Parse_Detail_Candidate } from "./Rule.js";
-import { Tyche_Intent_Spec } from "./IntentSpec.js";
+import { Tyche_Rule_List, Parse_Args, Normalize_Code, Strip_Tyche_Filler, Parse_Detail_Candidate, Resolve_Prefix, isStockHashCommand } from "./Rule.js";
+import { Tyche_Intent_Spec, Write_Tyche_Intents, Valid_Tyche_Intents } from "./IntentSpec.js";
 import { Build_Detail_View } from "./Detail.js";
 import { Fetch_Sector_News } from "./News.js";
 import { Resolve_Hades } from "../infra/Hades.js";
@@ -24,11 +23,13 @@ const Avatar_Base_Url = Unseal_Text(["eN8cWD60n7pKPCW", "l_souDj9AcSg1Ce", "q7bz
 
 const Alias_Pattern = /^#(?:股票大盘|华尔街之狼|大盘|港股|美股|dp(?![a-zA-Z]))\s*/i;
 const L3_Min_Confidence = 0.78;
+const L3_Write_Confidence = 0.85;
+const L3_Miss_Max = 200;
 const Purge_Check_Interval_Ms = 30 * 60 * 1000;
 const Disclaimer_Text = "数据仅供参考，不构成投资建议";
 const Chart_Size_Default = 1048;
-const Watch_Size_Default = 920;
-const Watch_Wide_Default = 1048;
+const Watch_Size_Default = 680;
+const Watch_Wide_Default = 900;
 const Watch_Spacious_Max = 8;
 const Watch_Dual_Max = 24;
 const Watch_Kline_Concurrency = 6;
@@ -52,16 +53,45 @@ const Metis_Quote_TTL_Ms = 20000;
 const Metis_Atlas_TTL_Ms = 60000;
 const Metis_Warm_TTL_Ms = 15000;
 
+const Cooldown_Store_Max = 1000;
+const Push_Fail_Log_Max = 200;
 const Cooldown_Store = new Map();
 
 const Push_Fail_Log_Store = new Map();
 
 const Cooldown_Key = (e, scope) => scope + ":" + String(e?.group_id ?? "private") + ":" + String(e?.user_id ?? "private");
 
+const isL3ParamSafe = (data = {}, rawText = "") => {
+  const compactRaw = String(rawText ?? "").replace(/\s+/g, "").toLowerCase();
+  if (data.intent === "watch_add" || data.intent === "watch_remove") {
+    if (!Array.isArray(data.tokenList) || data.tokenList.length === 0 || data.tokenList.length > 20) return false;
+    for (const token of data.tokenList) {
+      if (typeof token !== "string" || !token || token.length > 20 || /^(?:全部|所有|all)$/i.test(token)) return false;
+      if (!compactRaw.includes(token.toLowerCase())) return false;
+    }
+  }
+  if (data.intent === "push_open" || data.intent === "push_close") {
+    const groupId = String(data.groupId ?? "").trim();
+    if (groupId && (!/^\d{5,12}$/.test(groupId) || !compactRaw.includes(groupId))) return false;
+  }
+  return true;
+};
+
 const Push_Fail_Log_Allowed = (marketId, reason = "") => {
   const key = String(marketId ?? "") + "|" + String(reason ?? "");
   const now = Date.now();
   if (now - As_Number(Push_Fail_Log_Store.get(key), 0) < Push_Fail_Log_Interval_Ms) return false;
+  if (Push_Fail_Log_Store.size >= Push_Fail_Log_Max) {
+    for (const [entryKey, ts] of Push_Fail_Log_Store.entries()) {
+      if (now - ts >= Push_Fail_Log_Interval_Ms) Push_Fail_Log_Store.delete(entryKey);
+    }
+    while (Push_Fail_Log_Store.size >= Push_Fail_Log_Max) {
+      const oldest = Push_Fail_Log_Store.keys().next().value;
+      if (oldest === undefined) break;
+      Push_Fail_Log_Store.delete(oldest);
+    }
+  }
+  Push_Fail_Log_Store.delete(key);
   Push_Fail_Log_Store.set(key, now);
   return true;
 };
@@ -70,7 +100,20 @@ const Cooldown_Check = (key, seconds) => {
   const expireAt = Cooldown_Store.get(key) ?? 0;
   const now = Date.now();
   if (expireAt > now) return Math.ceil((expireAt - now) / 1000);
-  if (seconds > 0) Cooldown_Store.set(key, now + seconds * 1000);
+  if (expireAt > 0) Cooldown_Store.delete(key);
+  if (seconds > 0) {
+    if (Cooldown_Store.size >= Cooldown_Store_Max) {
+      for (const [entryKey, ts] of Cooldown_Store.entries()) {
+        if (ts <= now) Cooldown_Store.delete(entryKey);
+      }
+      while (Cooldown_Store.size >= Cooldown_Store_Max) {
+        const oldest = Cooldown_Store.keys().next().value;
+        if (oldest === undefined) break;
+        Cooldown_Store.delete(oldest);
+      }
+    }
+    Cooldown_Store.set(key, now + seconds * 1000);
+  }
   return 0;
 };
 
@@ -186,7 +229,6 @@ export function Tyche(ctx = {}) {
   });
 
   const universe = new Universe({ Market: market });
-  const cache = new Cache({ ttlS: Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)) });
   const watch = new Watch({
     Store: store,
     Atlas: atlas,
@@ -205,6 +247,8 @@ export function Tyche(ctx = {}) {
   const pushAttempts = new Map();
   const pushPrepared = new Map();
   const pushCompleted = new Map();
+  const l3InflightMap = new Map();
+  const l3MissCache = new Map();
   const Tyche_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Tyche.Runtime.v1");
   let purgeTimer = null;
   let lastPurgeDay = "";
@@ -217,6 +261,12 @@ export function Tyche(ctx = {}) {
   let started = false;
   let disposed = false;
   let warming = false;
+  const Handover_Of = () => (typeof ctx.getHandover === "function" ? ctx.getHandover() : null) ?? null;
+  const Handover_TTL_Ms = 10 * 60 * 1000;
+  const activeMarketPushes = new Map();
+  const inflightClaims = new Map();
+  let pushAbort = null;
+  let pushSerial = Promise.resolve();
 
   const Notify_Master = (text) => {
     if (!Config_Bool("Stock_Notify_Master_On_Fail", true)) return;
@@ -276,104 +326,32 @@ export function Tyche(ctx = {}) {
   };
 
   const Fetch_Quote_List = async (marketId, codeList) => {
-    const primary = await feed.Fetch_Quotes(marketId, codeList);
-    if (primary.ok && primary.quoteList.length > 0) return { ...primary, ok: true };
-    const secondary = await feed.Fetch_Sina_Quotes(marketId, codeList);
-    if (secondary.ok && secondary.quoteList.length > 0) return { ...secondary, ok: true };
+    const loaded = await feed.Fetch_Quotes(marketId, codeList);
+    if (loaded.ok && loaded.quoteList.length > 0) return loaded;
     return { ok: false, quoteList: [], source: "none" };
   };
 
-  const Map_Db_Row = (row) => ({
-    market: row.market,
-    code: row.code,
-    name: row.name ?? "",
-    price: row.price,
-    prevClose: row.prev_close,
-    open: row.open,
-    high: row.high,
-    low: row.low,
-    chg: row.chg,
-    pct: row.pct,
-    volume: row.volume,
-    amount: row.amount,
-    turnover: row.turnover,
-    pe: row.pe,
-    pb: row.pb,
-    floatCap: row.float_cap,
-    totalCap: row.total_cap,
-    ts: row.ts,
-    src: row.src,
-    sessionDate: row.session_date
-  });
-
-  const Read_Db_Quote_List = async (marketId, codeList, tradingDate, boardId = "") => {
-    const rowList = await deck.Read_Quotes(marketId, codeList);
-    const freshList = rowList.filter((row) => {
-      if (String(row.session_date ?? "") !== String(tradingDate ?? "")) return false;
-      if (!boardId) return true;
-      const probe = marketId === "us" ? Prefix_Code_Us(row.code) : marketId === "hk" ? Prefix_Code_Hk(row.code) : Prefix_Code(row.code);
-      return market.matchBoard(probe, boardId);
-    });
-    return freshList.length > 0 ? freshList.map(Map_Db_Row) : null;
-  };
-
   const Load_Quote_List = async (marketId, boardId, sessionInfo) => {
-    const cacheKey = cache.Quote_Key(marketId, boardId, As_String(Read_Config("Stock_Size_By", "amount"), "amount"), As_Number(Read_Config("Stock_Top_N", 1000), 1000), sessionInfo.tradingDate);
-    const defaultBoard = market.boardOfMarket(marketId);
-    const isFullBoard = !boardId || boardId === defaultBoard?.id;
     const boardCodeList = Code_List_Of_Board(marketId, boardId);
-    const expandedCodes = boardCodeList.length > 0
-      ? [...new Set(boardCodeList.flatMap((c) => {
-          const prefixed = marketId === "us" ? Prefix_Code_Us(c) : marketId === "hk" ? Prefix_Code_Hk(c) : Prefix_Code(c);
-          return prefixed && prefixed !== c ? [c, prefixed] : [c];
-        }))]
-      : [];
-    const dbQueryCodes = isFullBoard ? null : expandedCodes;
-    const cached = await cache.Read(cacheKey, { allowDb: true, dbReader: () => Read_Db_Quote_List(marketId, dbQueryCodes, sessionInfo.tradingDate, boardId) });
-    if (cached.hit && Array.isArray(cached.value) && cached.value.length > 0) {
-      return { ok: true, quoteList: cached.value, source: cached.layer, cacheKey };
-    }
-    const loaded = await Run_Exclusive("Tyche:Quote:" + cacheKey, async () => {
-      if (boardCodeList.length === 0) return { ok: false, quoteList: [], source: "empty" };
+    if (boardCodeList.length === 0) return { ok: false, quoteList: [], source: "empty" };
+    const loaded = await Run_Exclusive("Tyche:Quote:" + marketId + ":" + boardId, async () => {
       const fetched = await Fetch_Quote_List(marketId, boardCodeList);
       if (!fetched.ok) return { ok: false, quoteList: [], source: "fail" };
-      const sessionDate = sessionInfo.tradingDate;
       if (currentGen === (Moirai?.currentGen ?? currentGen)) {
-        await deck.Upsert_Quotes(marketId, fetched.quoteList, sessionDate);
-        await deck.Upsert_Quotes_Daily(marketId, fetched.quoteList, sessionDate);
+        await deck.Upsert_Quotes_Daily(marketId, fetched.quoteList, sessionInfo.tradingDate);
       }
       return { ok: true, quoteList: fetched.quoteList, source: fetched.source };
     });
-    if (loaded?.ok) {
-      await cache.Write(cacheKey, loaded.quoteList, Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)));
-      return { ...loaded, cacheKey };
-    }
-    const dbRowList = await deck.Read_Quotes(marketId, dbQueryCodes);
-    const scopedRows = dbRowList.filter((row) => {
-      const probe = marketId === "us" ? Prefix_Code_Us(row.code) : marketId === "hk" ? Prefix_Code_Hk(row.code) : Prefix_Code(row.code);
-      return market.matchBoard(probe, boardId);
-    });
-    if (scopedRows.length > 0) {
-      const quoteList = scopedRows.map(Map_Db_Row);
-      return { ok: true, quoteList, source: "db", cacheKey };
-    }
-    return { ok: false, quoteList: [], source: "fail", cacheKey };
+    return loaded ?? { ok: false, quoteList: [], source: "fail" };
   };
 
-  const Layout_Fingerprint = (marketId, indexCode = "") => {
-    const width = Math.max(640, As_Number(Read_Config("Stock_Render_Width", Chart_Size_Default), Chart_Size_Default));
-    const convention = market.conventionOf(marketId, Read_Config("Stock_Color_Convention", "auto"));
-    const clampPct = market.clampOf(marketId, marketId === "us" ? Read_Config("Stock_Us_Clamp_Pct", 5) : marketId === "hk" ? Read_Config("Stock_Hk_Clamp_Pct", 20) : Read_Config("Stock_Clamp_Pct", 10));
-    return [Host_Version, width, convention, clampPct, Config_Bool("Stock_Show_Stopped", false), Config_Bool("Stock_Show_Unclassified", false), indexCode].join("|");
-  };
-
-  const Load_Sector_News = async (marketId, sectorList, cacheRef) => {
+  const Load_Sector_News = async (marketId, sectorList) => {
     const nameList = (sectorList ?? [])
       .map((sector) => String(sector?.name ?? "").trim())
       .filter((name) => name && name !== Sector_News_Other_Name)
       .slice(0, Sector_News_Sector_Max);
     if (nameList.length === 0) return [];
-    return await Fetch_Sector_News(feed, { marketId, sectorNameList: nameList, cache: cacheRef }).catch(() => []);
+    return await Fetch_Sector_News(feed, { marketId, sectorNameList: nameList }).catch(() => []);
   };
 
   const Build_View = async (options = {}) => {
@@ -389,11 +367,7 @@ export function Tyche(ctx = {}) {
     const sessionInfo = await sessionEngine.Resolve(marketId, profile);
     await Ensure_Atlas(marketId);
     const loaded = await Load_Quote_List(marketId, boardId, sessionInfo);
-    if (!loaded.ok || loaded.quoteList.length === 0) {
-      const fallback = await Load_Layout_Fallback(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate);
-      if (fallback) return fallback;
-      return { ok: false, reason: "empty", market: marketId };
-    }
+    if (!loaded.ok || loaded.quoteList.length === 0) return { ok: false, reason: "empty", market: marketId };
     const filtered = marketId === "us" ? universe.Filter(loaded.quoteList, limit.limit) : topN > 0 ? universe.Filter(loaded.quoteList, topN) : loaded.quoteList;
     const indexCode = options.indexCode || (marketId === "cn" ? As_String(Read_Config("Stock_Index_Code", profile.indexCode), profile.indexCode) : profile.indexCode);
     const indexResult = await feed.Fetch_Index(marketId, [indexCode]);
@@ -440,50 +414,12 @@ export function Tyche(ctx = {}) {
     viewProps.width = width;
     viewProps.currentRenderWidth = width;
     viewProps.sectorText = Sector_Text_Of(atlas.Record_Of(marketId)?.source);
-    const layoutKey = cache.Layout_Key(marketId, boardId, limit.universe, sizeBy, topN, sessionInfo.tradingDate, Layout_Fingerprint(marketId, indexCode));
-    if (currentGen === (Moirai?.currentGen ?? currentGen)) {
-      await cache.Write(layoutKey, viewProps, Math.max(30, Math.round(As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000) / 1000)));
-      await deck.Layout_Put(layoutKey, {
-        market: marketId,
-        universe: limit.universe,
-        sizeBy,
-        topN,
-        tradingDate: sessionInfo.tradingDate,
-        layout: JSON.stringify(viewProps)
-      });
-    }
-    viewProps.sectorNewsList = await Load_Sector_News(marketId, tree.sectorList, cache);
+    viewProps.sectorNewsList = await Load_Sector_News(marketId, tree.sectorList);
     return { ok: true, viewProps, market: marketId, phase: sessionInfo.phase };
   };
 
-  const Load_Layout_Fallback = async (marketId, boardId, universeId, sizeBy, topN, tradingDate) => {
-    if (!Config_Bool("Stock_Session_Fallback", true)) return null;
-    const profile = market.profileOf(marketId);
-    const indexCode = marketId === "cn" ? As_String(Read_Config("Stock_Index_Code", profile.indexCode), profile.indexCode) : profile.indexCode;
-    const layoutKey = cache.Layout_Key(marketId, boardId, universeId, sizeBy, topN, tradingDate, Layout_Fingerprint(marketId, indexCode));
-    const raw = await deck.Layout_Get(layoutKey);
-    if (!raw) return null;
-    try {
-      const viewProps = JSON.parse(raw);
-      viewProps.gauge = viewProps.gauge ?? {
-        up: Ratio_Of(viewProps.stat?.up, viewProps.stat?.total),
-        down: Ratio_Of(viewProps.stat?.down, viewProps.stat?.total),
-        flat: Ratio_Of(viewProps.stat?.flat, viewProps.stat?.total),
-        cover: Ratio_Of(viewProps.stat?.shown, viewProps.stat?.total)
-      };
-      viewProps.sourceText = Source_Text_Of("cache");
-      viewProps.sectorText = Sector_Text_Of(atlas.Record_Of(marketId)?.source);
-      viewProps.sectorNewsList = [];
-      viewProps.phase = "closed";
-      viewProps.phaseText = "收盘快照";
-      return { ok: true, viewProps, market: marketId, phase: "closed" };
-    } catch {
-      return null;
-    }
-  };
-
   const Source_Text_Of = (source) => {
-    const map = { tencent: "腾讯行情", sina: "新浪行情", db: "库内快照", mem: "内存缓存", redis: "缓存", cache: "库内快照", rule: "内置日历", empty: "无数据", none: "无数据", fail: "无数据" };
+    const map = { tencent: "腾讯行情", sina: "新浪行情", eastmoney: "东方财富行情", mixed: "多源行情", rule: "内置日历", empty: "无数据", none: "无数据", fail: "无数据" };
     return map[source] ?? "公开行情";
   };
 
@@ -658,36 +594,15 @@ export function Tyche(ctx = {}) {
     };
   };
 
-  const Watch_Fresh_Ms = () => Math.max(30000, As_Number(Read_Config("Stock_Refresh_Ms", 120000), 120000));
-
-  const Watch_Db_Code = (marketId, code) => {
-    if (marketId === "us") return Prefix_Code_Us(code).replace(/^us/i, "").toUpperCase();
-    if (marketId === "hk") return Prefix_Code_Hk(code);
-    return Prefix_Code(code).replace(/^(sh|sz|bj)/i, "");
-  };
-
   const Load_Watch_Quotes = async (marketId, codeList, sessionInfo) => {
     const tradingDate = String(sessionInfo?.tradingDate ?? "");
-    const isLive = sessionInfo?.phase === "live";
-    const freshMs = Watch_Fresh_Ms();
-    const freshMap = new Map();
-    const dbRowList = await deck.Read_Quotes(marketId, codeList.map((code) => Watch_Db_Code(marketId, code))).catch(() => []);
-    for (const row of dbRowList.map(Map_Db_Row)) {
-      if (String(row.sessionDate ?? "") !== tradingDate || !tradingDate) continue;
-      if (isLive && Date.now() - (Number(row.ts) || 0) > freshMs) continue;
-      freshMap.set(Watch_Quote_Key(marketId, row.code), row);
-    }
-    const missList = codeList.filter((code) => !freshMap.has(Watch_Quote_Key(marketId, code)));
-    if (missList.length === 0) return { quoteList: [...freshMap.values()], dbHit: codeList.length, fetched: 0 };
     const fetched = await Run_Exclusive("Tyche:Watch:Quote:" + marketId, async () => {
-      let result = await feed.Fetch_Quotes(marketId, missList);
-      if (!result.ok && marketId === "cn") result = await feed.Fetch_Sina_Quotes(marketId, missList);
+      const result = await feed.Fetch_Quotes(marketId, codeList);
       if (!result.ok || result.quoteList.length === 0) {
         Hades?.D?.(`自选行情回源失败 ${marketId}: ${result.errorCategory || result.errorCode || "empty"}`);
         return [];
       }
       if (tradingDate && currentGen === (Moirai?.currentGen ?? currentGen)) {
-        await deck.Upsert_Quotes(marketId, result.quoteList, tradingDate);
         await deck.Upsert_Quotes_Daily(marketId, result.quoteList, tradingDate);
       }
       return result.quoteList;
@@ -695,16 +610,12 @@ export function Tyche(ctx = {}) {
       Hades?.D?.(`自选行情回源异常 ${marketId}: ${err?.message ?? err}`);
       return [];
     });
-    return { quoteList: [...freshMap.values(), ...fetched], dbHit: codeList.length - missList.length, fetched: fetched.length };
+    return { quoteList: fetched, dbHit: 0, fetched: fetched.length };
   };
 
-  const Load_Watch_Kline = async (row, isLive) => {
+  const Load_Watch_Kline = async (row) => {
     const scale = 240;
-    const cached = await deck.Kline_Get(row.market, row.code, scale).catch(() => null);
-    if (cached?.barList?.length) return { barList: cached.barList, hit: true };
     const barList = await Run_Exclusive("Tyche:Watch:Kline:" + row.market + ":" + row.code, async () => {
-      const again = await deck.Kline_Get(row.market, row.code, scale).catch(() => null);
-      if (again?.barList?.length) return again.barList;
       let result = null;
       try {
         result = await feed.Fetch_KLine(row.market, row.code, { scale, count: 30 });
@@ -714,10 +625,9 @@ export function Tyche(ctx = {}) {
       }
       const fetchedList = result?.barList ?? [];
       if (fetchedList.length === 0) return [];
-      const now = Date.now();
-      const ttlMs = isLive ? Math.min(Watch_Fresh_Ms(), 300000) : 12 * 3600 * 1000;
-      await deck.Kline_Put(row.market, row.code, scale, fetchedList, now, now + ttlMs).catch(() => false);
-      return fetchedList;
+      await deck.Kline_Upsert(row.market, row.code, scale, fetchedList, Date.now()).catch(() => false);
+      const storedList = await deck.Kline_List(row.market, row.code, scale, 30);
+      return storedList.length > 0 ? storedList : fetchedList;
     }).catch(() => []);
     return { barList, hit: false };
   };
@@ -737,7 +647,7 @@ export function Tyche(ctx = {}) {
       )
     );
     const quotePromise = Promise.all([...groupMap.entries()].map(([marketId, codeList]) => Load_Watch_Quotes(marketId, codeList, sessionMap.get(marketId))));
-    const trendPromise = Run_Pool(visibleList, Watch_Kline_Concurrency, (row) => Load_Watch_Kline(row, sessionMap.get(row.market)?.phase === "live"));
+    const trendPromise = Run_Pool(visibleList, Watch_Kline_Concurrency, (row) => Load_Watch_Kline(row));
     const userId = String(options.userId ?? "");
     const fallbackAvatar = /^\d{5,11}$/.test(userId) ? Avatar_Base_Url + userId + "&s=160" : "";
     const avatarPromise = fallbackAvatar
@@ -780,11 +690,15 @@ export function Tyche(ctx = {}) {
         logger: Hades,
         pageBoundingRect: { selector: "body" },
         Transparent_Background: true,
-        MorpheusSignal: true
+        MorpheusSignal: true,
+        ...(options.signal ? { signal: options.signal } : {})
       });
       if (!buffer) return { ok: false, reason: "render", market: built.market };
       return { ok: true, buffer, viewProps: built.viewProps, market: built.market };
     } catch (err) {
+      if (options.signal?.aborted || err?.name === "AbortError" || err?.code === "ABORT_ERR" || err?.code === "E_Safepoint_Abort") {
+        return { ok: false, reason: "aborted", market: built.market };
+      }
       Hades?.E?.("行情大盘渲染失败:", err);
       return { ok: false, reason: "render", market: built.market, error: err };
     }
@@ -833,7 +747,7 @@ export function Tyche(ctx = {}) {
       Session: sessionEngine,
       token: options.token,
       period: options.period,
-      Cache: cache,
+      Deck: deck,
       width: As_Number(Read_Config("Stock_Detail_Width", Detail_Size_Default), Detail_Size_Default),
       disclaimer: Disclaimer_Text
     });
@@ -942,14 +856,17 @@ export function Tyche(ctx = {}) {
   const Handle_Watch_Add = async (e, parsed) => {
     const uid = String(e?.user_id ?? "");
     if (!uid) return true;
+    const limit = Math.max(1, As_Number(Read_Config("Stock_Watch_Add_Per_Call", 10), 10));
+    const tokenList = (parsed.tokenList ?? []).slice(0, limit);
+    if (tokenList.length === 0) {
+      await Pheme?.quote?.(e, "要加哪只？带上代码或名字，例如 #大盘添加自选 600519。");
+      return true;
+    }
     const remain = Cooldown_Check(Cooldown_Key(e, "watch"), As_Number(Read_Config("Stock_Watch_Cmd_Cooldown_S", 5), 5));
     if (remain > 0) {
       await Pheme?.cooldown?.(e, remain);
       return true;
     }
-    const limit = Math.max(1, As_Number(Read_Config("Stock_Watch_Add_Per_Call", 10), 10));
-    const tokenList = (parsed.tokenList ?? []).slice(0, limit);
-    if (tokenList.length === 0) return true;
     await Ensure_Atlas(parsed.market || market.defaultMarket);
     const resolvedList = await Promise.all(tokenList.map((token) => Resolve_Watch_Target(token, parsed.market)));
     const targetList = resolvedList.filter(Boolean);
@@ -1042,19 +959,19 @@ export function Tyche(ctx = {}) {
 
   const Push_Label_Of = (marketId) => market.profileOf(marketId)?.label ?? "";
 
-  const Push_Prepare = async (marketId) => {
-    const result = await Render_Chart({ market: marketId });
+  const Push_Prepare = async (marketId, signal = null) => {
+    const result = await Render_Chart({ market: marketId, signal });
     if (!result?.ok || !result.buffer) return { ok: false, reason: result?.reason ?? "render" };
     const seg = MiaoPluginMBT?.ToImgSeg?.(result.buffer);
     if (!seg) return { ok: false, reason: "segment" };
     return { ok: true, seg };
   };
 
-  const Push_Prepare_Once = (marketId, tradingDate) => {
+  const Push_Prepare_Once = (marketId, tradingDate, signal = null) => {
     const cached = pushPrepared.get(marketId);
     if (cached?.tradingDate === tradingDate) return cached.promise;
     const entry = { tradingDate, promise: null };
-    entry.promise = Promise.resolve().then(() => Push_Prepare(marketId));
+    entry.promise = Promise.resolve().then(() => Push_Prepare(marketId, signal));
     pushPrepared.set(marketId, entry);
     entry.promise.then((result) => {
       if (!result?.ok && pushPrepared.get(marketId) === entry) pushPrepared.delete(marketId);
@@ -1064,15 +981,24 @@ export function Tyche(ctx = {}) {
     return entry.promise;
   };
 
-  const Push_Deliver = async (marketId, tradingDate, seg, targetList) => {
+  const Push_Deliver = async (marketId, tradingDate, seg, targetList, options = {}) => {
+    const signal = options?.signal ?? null;
     const profile = market.profileOf(marketId);
     let sentCount = 0;
     let failedCount = 0;
     for (let index = 0; index < targetList.length; index += 1) {
+      if (signal?.aborted) break;
       const target = targetList[index];
       const groupId = target.startsWith("g:") ? target.slice(2) : target;
       const claimed = await store.St_Push_Claim(marketId, target, tradingDate);
       if (!claimed) continue;
+      const claimKey = `${marketId}|${target}|${tradingDate}`;
+      inflightClaims.set(claimKey, { marketId, target, tradingDate });
+      if (signal?.aborted) {
+        await store.St_Push_Release(marketId, target, tradingDate);
+        inflightClaims.delete(claimKey);
+        break;
+      }
       let sent = false;
       try {
         const group = typeof Bot !== "undefined" && typeof Bot.pickGroup === "function" ? Bot.pickGroup(groupId) : null;
@@ -1105,12 +1031,13 @@ export function Tyche(ctx = {}) {
         await store.St_Push_Release(marketId, target, tradingDate);
         failedCount += 1;
       }
+      inflightClaims.delete(claimKey);
       if (targetList.length > 1 && index < targetList.length - 1 && common?.sleep) {
         const jitter = Math.floor(Math.random() * (Push_Group_Jitter_Max_Ms - Push_Group_Jitter_Min_Ms + 1)) + Push_Group_Jitter_Min_Ms;
         await common.sleep(jitter);
       }
     }
-    if (failedCount > 0) Hades.W(`收盘大盘图群发送失败: [${profile?.label ?? marketId}] (成功 ${sentCount} 个, 失败 ${failedCount} 个)`);
+    if (failedCount > 0 && !signal?.aborted) Hades.W(`收盘大盘图群发送失败: [${profile?.label ?? marketId}] (成功 ${sentCount} 个, 失败 ${failedCount} 个)`);
     return sentCount;
   };
 
@@ -1141,10 +1068,16 @@ export function Tyche(ctx = {}) {
       settleFlight = resolve;
     });
     pushFlight = flight;
+    const roundAbort = new AbortController();
+    pushAbort = roundAbort;
     try {
       if ((await Push_Switch_Get()) === false) return false;
       const configured = Read_Config("Stock_Push_Markets", enabledMarketList);
       const pushMarketList = (Array.isArray(configured) ? configured : enabledMarketList).filter((id) => market.isSupported(id));
+      for (const record of [...activeMarketPushes.values()]) {
+        const recordProfile = market.profileOf(record.marketId);
+        if (!recordProfile || Local_Parts(recordProfile.timeZone, now).dateText !== record.dateText) activeMarketPushes.delete(record.marketId);
+      }
       const delayMin = Math.max(0, As_Number(Read_Config("Stock_Push_Delay_Min", Push_Delay_Default_Min), Push_Delay_Default_Min));
       const windowMin = Math.max(delayMin, As_Number(Read_Config("Stock_Push_Window_Min", Push_Window_Default_Min), Push_Window_Default_Min));
       const jitterMax = Math.max(0, As_Number(Read_Config("Stock_Push_Jitter_Max_Ms", Push_Jitter_Max_Default_Ms), Push_Jitter_Max_Default_Ms));
@@ -1164,23 +1097,34 @@ export function Tyche(ctx = {}) {
         if (pushCompleted.get(marketId) === local.dateText) continue;
         const attemptState = pushAttempts.get(marketId);
         const retryAttempt = attemptState?.dateText === local.dateText ? attemptState.attempt : null;
+        activeMarketPushes.set(marketId, { marketId, dateText: local.dateText, tradingDate: "", attempt: retryAttempt ?? 0 });
         const runMarket = async (taskCtx = null) => {
-          if (!started || disposed || taskCtx?.signal?.aborted) return false;
+          const mergedSignal = taskCtx?.signal
+            ? (typeof AbortSignal.any === "function" ? AbortSignal.any([taskCtx.signal, roundAbort.signal]) : roundAbort.signal)
+            : roundAbort.signal;
+          if (!started || disposed || mergedSignal.aborted) return false;
           const sessionInfo = await sessionEngine.Resolve(marketId, profile, now);
           if (sessionInfo.phase !== "closed" && sessionInfo.phase !== "post") return false;
           const tradingDate = String(sessionInfo.tradingDate ?? "");
           if (!tradingDate) return false;
+          const activeRecord = activeMarketPushes.get(marketId);
+          if (activeRecord) {
+            activeRecord.tradingDate = tradingDate;
+            activeRecord.attempt = retryAttempt ?? 0;
+          }
           const stateRow = await store.St_Push_State_Get(marketId);
           if (String(stateRow.last_push ?? "") === tradingDate) return true;
           const targetList = await Push_Target_List(marketId, tradingDate);
           if (targetList.length === 0) return false;
-          const prepared = await Push_Prepare_Once(marketId, tradingDate);
+          const prepared = await Push_Prepare_Once(marketId, tradingDate, mergedSignal);
           if (!prepared.ok) {
+            if (mergedSignal.aborted || Handover_Of()?.isParking?.()) return false;
             if (Push_Fail_Log_Allowed(marketId, prepared.reason)) Hades.W(`收盘大盘图生成失败: [${profile.label}]`);
             await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: prepared.reason, last_fail_at: Date.now() });
             return false;
           }
-          const sentCount = await Push_Deliver(marketId, tradingDate, prepared.seg, targetList);
+          const sentCount = await Push_Deliver(marketId, tradingDate, prepared.seg, targetList, { signal: mergedSignal });
+          if (mergedSignal.aborted || Handover_Of()?.isParking?.()) return false;
           const pendingLeft = await store.St_Push_Pending(marketId, tradingDate);
           if (pendingLeft === 0) {
             await store.St_Push_State_Save(marketId, { last_push: tradingDate, last_fail: "", last_fail_at: 0 });
@@ -1213,6 +1157,7 @@ export function Tyche(ctx = {}) {
           if (result === true) {
             pushAttempts.delete(marketId);
             pushCompleted.set(marketId, local.dateText);
+            activeMarketPushes.delete(marketId);
           } else {
             pushAttempts.set(marketId, { dateText: local.dateText, attempt: retryAttempt === null ? 0 : Math.min(30, retryAttempt + 1) });
           }
@@ -1229,6 +1174,7 @@ export function Tyche(ctx = {}) {
       if (failed) throw failed.reason;
       return true;
     } finally {
+      if (pushAbort === roundAbort) pushAbort = null;
       pushBusy = false;
       settleFlight();
       if (pushFlight === flight) pushFlight = null;
@@ -1333,7 +1279,8 @@ export function Tyche(ctx = {}) {
     }
     if (!HotModule?.load) return null;
     const version = Current_Agent_Version();
-    if (cachedAgent && version && version === cachedAgentVersion) return cachedAgent;
+    const cacheTag = version ?? "static";
+    if (cachedAgent && cachedAgentVersion === cacheTag) return cachedAgent;
     try {
       const mod = await HotModule.load("agents");
       const factory = mod?.Agent ?? mod?.default?.Agent;
@@ -1344,7 +1291,7 @@ export function Tyche(ctx = {}) {
       }
       cachedAgent?.dispose?.();
       cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
-      cachedAgentVersion = Current_Agent_Version() || version;
+      cachedAgentVersion = cacheTag;
       return cachedAgent;
     } catch {
       cachedAgent = null;
@@ -1384,28 +1331,30 @@ export function Tyche(ctx = {}) {
     return { kind: "detail", code: hit.instrument.code, market: hit.market, period: candidate.period };
   };
 
-  const Map_L3_Tyche_Intent = async (data, parseOptions) => {
+  const Map_L3_Tyche_Intent = async (data, parseOptions, rawText = "") => {
+    if (!isL3ParamSafe(data, rawText)) return null;
+    const marketId = data.market || parseOptions.market;
     if (data.intent === "detail") {
       let code = data.code;
-      let marketId = data.market;
+      let detailMarket = marketId;
       if (!code && data.stockName) {
-        const hit = await Resolve_By_Name(data.stockName, marketId);
+        const hit = await Resolve_By_Name(data.stockName, detailMarket);
         if (!hit?.instrument?.code) {
           return null;
         }
         code = hit.instrument.code;
-        marketId = hit.market;
+        detailMarket = hit.market;
       }
-      return { kind: "detail", code, market: marketId, period: data.period || "" };
+      return { kind: "detail", code, market: detailMarket || "cn", period: data.period || "" };
     }
     const intentTable = {
       help: () => ({ kind: "help" }),
-      watch_list: () => ({ kind: "watch", action: "list", tokenList: [], market: data.market }),
-      watch_add: () => ({ kind: "watch", action: "add", tokenList: data.tokenList ?? [], market: data.market }),
-      watch_remove: () => ({ kind: "watch", action: "remove", tokenList: data.tokenList ?? [], market: data.market }),
-      push_open: () => ({ kind: "push", action: "open", market: data.market, groupId: data.groupId ?? "" }),
-      push_close: () => ({ kind: "push", action: "close", market: data.market, groupId: data.groupId ?? "" }),
-      push_list: () => ({ kind: "push", action: "list", market: data.market, groupId: data.groupId ?? "" }),
+      watch_list: () => ({ kind: "watch", action: "list", tokenList: [], market: marketId }),
+      watch_add: () => ({ kind: "watch", action: "add", tokenList: data.tokenList ?? [], market: marketId }),
+      watch_remove: () => ({ kind: "watch", action: "remove", tokenList: data.tokenList ?? [], market: marketId }),
+      push_open: () => ({ kind: "push", action: "open", market: marketId, groupId: data.groupId ?? "" }),
+      push_close: () => ({ kind: "push", action: "close", market: marketId, groupId: data.groupId ?? "" }),
+      push_list: () => ({ kind: "push", action: "list", market: marketId, groupId: data.groupId ?? "" }),
       chart: () => ({
         kind: "chart",
         market: data.market || parseOptions.market,
@@ -1420,37 +1369,85 @@ export function Tyche(ctx = {}) {
     return buildFn ? buildFn() : null;
   };
 
+  const Reply_L3_Fallback = async (e, reason = "") => {
+    if (reason) Hades?.D?.(`L3意图判定: [${reason}]`);
+    await Pheme?.quote?.(e, "这条大盘指令没看懂，可以发 #大盘帮助 看看，或直接试 #大盘查看 600519。");
+    return true;
+  };
+
+  const Store_L3_Miss = (key, missTtlMs) => {
+    if (missTtlMs <= 0) return;
+    const now = Date.now();
+    for (const [entryKey, expireAt] of l3MissCache.entries()) {
+      if (expireAt <= now) l3MissCache.delete(entryKey);
+    }
+    while (l3MissCache.size >= L3_Miss_Max) {
+      const oldest = l3MissCache.keys().next().value;
+      if (oldest === undefined) break;
+      l3MissCache.delete(oldest);
+    }
+    l3MissCache.set(key, now + missTtlMs);
+  };
+
   const Resolve_Tyche_L3 = async (e, rawText, parseOptions) => {
     const trimmed = String(rawText ?? "").trim();
-    if (trimmed.length < 2) return true;
-    const Reply_Fallback = async (reason, detail = "") => {
-      Hades?.D?.(`L3意图判定: [${reason}] (${detail || "无详情"})`);
-      await Pheme?.quote?.(e, "没看懂这条大盘指令，可以发 #大盘帮助 看看支持的写法。");
-      return true;
-    };
-    const agent = await Resolve_Agent();
-    if (!agent?.classifyIntent) return Reply_Fallback("no_agent", "分类器不可用");
+    if (trimmed.length < 2 || !isStockHashCommand(trimmed)) return false;
+    const missTtlMs = Math.max(0, As_Number(Read_Config("Stock_L3_Cooldown_S", 5), 5)) * 1000;
+    const key = `${parseOptions.market}|${trimmed.replace(/\s+/g, " ").toLowerCase()}`;
+    const missUntil = l3MissCache.get(key) ?? 0;
+    if (missUntil > Date.now()) return Reply_L3_Fallback(e, "cached_miss");
+    if (missUntil) l3MissCache.delete(key);
 
-    const remain = Cooldown_Check(Cooldown_Key(e, "l3"), As_Number(Read_Config("Stock_L3_Cooldown_S", 5), 5));
-    if (remain > 0) return true;
-
-    const res = await agent.classifyIntent(Tyche_Intent_Spec, String(e?.msg ?? ""), {
-      confidenceThreshold: L3_Min_Confidence,
-      logger: Hades,
-      context: {
-        defaultMarket: parseOptions.market,
-        defaultSizeBy: parseOptions.sizeBy,
-        defaultTopN: parseOptions.topN
-      }
-    });
-
-    if (!res?.ok || !res.data || res.data.intent === "none") {
-      return Reply_Fallback(res?.reason ?? "no_intent", `置信度 ${res?.confidence ?? "-"}`);
+    let flight = l3InflightMap.get(key);
+    if (!flight) {
+      flight = (async () => {
+        try {
+          const agent = await Resolve_Agent();
+          if (!agent?.classifyIntent) return { kind: "fallback", reason: "no_agent" };
+          const res = await agent.classifyIntent(Tyche_Intent_Spec, String(e?.msg ?? rawText).trim(), {
+            confidenceThreshold: L3_Min_Confidence,
+            logger: Hades,
+            context: {
+              defaultMarket: parseOptions.market,
+              defaultSizeBy: parseOptions.sizeBy,
+              defaultTopN: parseOptions.topN
+            }
+          });
+          const data = res?.data;
+          if (!res?.ok || !data || data.intent === "none" || !Valid_Tyche_Intents.has(data.intent)) {
+            return { kind: "fallback", reason: res?.reason ?? "no_intent" };
+          }
+          const isWrite = Write_Tyche_Intents.has(data.intent);
+          const confidence = Number(data.confidence ?? 0);
+          if (!Number.isFinite(confidence) || confidence < (isWrite ? L3_Write_Confidence : L3_Min_Confidence)) {
+            return { kind: "fallback", reason: "low_confidence" };
+          }
+          return { kind: "ok", data };
+        } catch (error) {
+          return { kind: "throw", error };
+        }
+      })();
+      l3InflightMap.set(key, flight);
     }
 
-    const parsed = await Map_L3_Tyche_Intent(res.data, parseOptions);
-    if (!parsed) return Reply_Fallback("unmapped", `意图 ${res.data.intent ?? "-"}`);
+    let verdict;
+    try {
+      verdict = await flight;
+    } finally {
+      if (l3InflightMap.get(key) === flight) l3InflightMap.delete(key);
+    }
 
+    if (verdict.kind === "throw") throw verdict.error;
+    if (verdict.kind === "fallback") {
+      Store_L3_Miss(key, missTtlMs);
+      return Reply_L3_Fallback(e, verdict.reason);
+    }
+
+    const parsed = await Map_L3_Tyche_Intent(verdict.data, parseOptions, trimmed);
+    if (!parsed) {
+      Store_L3_Miss(key, missTtlMs);
+      return Reply_L3_Fallback(e, "unmapped");
+    }
     return Execute_Tyche_Parsed(e, parsed);
   };
 
@@ -1460,14 +1457,12 @@ export function Tyche(ctx = {}) {
     if (!text) return false;
     if (!Alias_Pattern.test(text)) return false;
     const rawText = text.replace(Alias_Pattern, "");
-    const marketPrefix = /^#港股/i.test(text) ? "港股 " : /^#美股/i.test(text) ? "美股 " : "";
     const parseOptions = {
       market: market.defaultMarket,
       sizeBy: As_String(Read_Config("Stock_Size_By", "amount"), "amount"),
       topN: As_Number(Read_Config("Stock_Top_N", 1000), 1000)
     };
-    const combinedBody = marketPrefix + rawText;
-    const parsed = Parse_Args(combinedBody, parseOptions);
+    const parsed = Parse_Args(text, parseOptions);
     if (parsed) return Execute_Tyche_Parsed(e, parsed);
 
     if (/^(?:查看|详情|档案|detail)$/i.test(rawText.trim())) {
@@ -1475,25 +1470,30 @@ export function Tyche(ctx = {}) {
       return true;
     }
 
-    const l2Parsed = await Resolve_Tyche_L2(combinedBody, parseOptions);
+    const { body: bodyText, market: headMarket } = Resolve_Prefix(text);
+    const l2Options = headMarket ? { ...parseOptions, market: headMarket } : parseOptions;
+    const l2Parsed = await Resolve_Tyche_L2(bodyText, l2Options);
     if (l2Parsed) return Execute_Tyche_Parsed(e, l2Parsed);
 
-    return Resolve_Tyche_L3(e, rawText, parseOptions);
+    return Resolve_Tyche_L3(e, text, l2Options);
+  };
+
+  const Purge_Core = async (now = new Date()) => {
+    const dayText = now.toISOString().slice(0, 10);
+    if (dayText === lastPurgeDay) return false;
+    lastPurgeDay = dayText;
+    const result = await deck.Purge({
+      klineKeepDays: As_Number(Read_Config("Stock_Kline_Keep_D", 1095), 1095),
+      quoteDailyKeepDays: As_Number(Read_Config("Stock_Quote_Daily_Keep_D", 60), 60),
+      calendarKeepYears: As_Number(Read_Config("Stock_Calendar_Keep_Y", 2), 2)
+    });
+    await deck.Checkpoint();
+    return result;
   };
 
   const Purge_Once = async (now = new Date()) => {
     const dayText = now.toISOString().slice(0, 10);
     if (dayText === lastPurgeDay) return false;
-    lastPurgeDay = dayText;
-    const runPurge = async () => {
-      const result = await deck.Purge({
-        layoutKeepDays: As_Number(Read_Config("Stock_Layout_Keep_D", 7), 7),
-        quoteDailyKeepDays: As_Number(Read_Config("Stock_Quote_Daily_Keep_D", 60), 60),
-        calendarKeepYears: As_Number(Read_Config("Stock_Calendar_Keep_Y", 2), 2)
-      });
-      await deck.Checkpoint();
-      return result;
-    };
     const scheduleBg = Cerberus?.getInstance?.()?.schedule;
     if (typeof scheduleBg === "function") {
       try {
@@ -1504,14 +1504,100 @@ export function Tyche(ctx = {}) {
             orderingKey: "tyche:purge",
             kind: "tyche_purge"
           },
-          runPurge
+          () => Purge_Core(now)
         );
       } catch (err) {
         if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return false;
         throw err;
       }
     }
-    return runPurge();
+    return Purge_Core(now);
+  };
+
+  const Push_Release_Orphans = async (marketId, tradingDate) => {
+    const subList = await store.St_Push_Sub_List(marketId);
+    for (const row of subList) {
+      if (Number(row.enabled) !== 1) continue;
+      await store.St_Push_Release(marketId, String(row.target), tradingDate).catch(() => false);
+    }
+  };
+
+  const Run_Resume_Serial = async (taskFn) => {
+    const next = pushSerial.then(async () => {
+      while (pushBusy && pushFlight) await pushFlight.catch(() => {});
+      if (!started || disposed) return false;
+      pushBusy = true;
+      let settleFlight = null;
+      const flight = new Promise((resolve) => {
+        settleFlight = resolve;
+      });
+      pushFlight = flight;
+      try {
+        return await taskFn();
+      } finally {
+        pushBusy = false;
+        settleFlight();
+        if (pushFlight === flight) pushFlight = null;
+      }
+    });
+    pushSerial = next.catch(() => false);
+    return await next.catch(() => false);
+  };
+
+  const Resume_Market_Push = async (payload = {}) => {
+    if (!started || disposed) return false;
+    const marketId = String(payload.marketId || "");
+    const profile = market.profileOf(marketId);
+    if (!profile || !market.isSupported(marketId)) return false;
+    if ((await Push_Switch_Get()) === false) return false;
+    const configured = Read_Config("Stock_Push_Markets", enabledMarketList);
+    const pushMarketList = (Array.isArray(configured) ? configured : enabledMarketList).filter((id) => market.isSupported(id));
+    if (!pushMarketList.includes(marketId)) return false;
+    const sessionInfo = await sessionEngine.Resolve(marketId, profile, new Date());
+    if (sessionInfo.phase !== "closed" && sessionInfo.phase !== "post") return false;
+    const tradingDate = String(sessionInfo.tradingDate ?? "");
+    if (!tradingDate) return false;
+    if (payload.tradingDate && payload.tradingDate !== tradingDate) return false;
+    const stateRow = await store.St_Push_State_Get(marketId);
+    if (String(stateRow.last_push ?? "") === tradingDate) return true;
+    await Push_Release_Orphans(marketId, tradingDate);
+    const targetList = await Push_Target_List(marketId, tradingDate);
+    if (targetList.length === 0) return false;
+    const roundAbort = new AbortController();
+    const previousAbort = pushAbort;
+    pushAbort = roundAbort;
+    try {
+      const prepared = await Push_Prepare_Once(marketId, tradingDate, roundAbort.signal);
+      if (!prepared.ok) {
+        if (roundAbort.signal.aborted) return false;
+        if (Push_Fail_Log_Allowed(marketId, prepared.reason)) Hades.W(`收盘大盘图生成失败: [${profile.label}]`);
+        await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: prepared.reason, last_fail_at: Date.now() });
+        return false;
+      }
+      const sentCount = await Push_Deliver(marketId, tradingDate, prepared.seg, targetList, { signal: roundAbort.signal });
+      const pendingLeft = await store.St_Push_Pending(marketId, tradingDate);
+      if (pendingLeft === 0) {
+        await store.St_Push_State_Save(marketId, { last_push: tradingDate, last_fail: "", last_fail_at: 0 });
+        pushAttempts.delete(marketId);
+        pushCompleted.set(marketId, String(payload.dateText || tradingDate));
+        return true;
+      }
+      if (roundAbort.signal.aborted) return false;
+      if (Push_Fail_Log_Allowed(marketId, "send")) Hades.W(`收盘大盘图推送未完成: [${profile.label}] (成功 ${sentCount} 个, 共 ${targetList.length} 个)`);
+      await store.St_Push_State_Save(marketId, { last_push: String(stateRow.last_push ?? ""), last_fail: "send", last_fail_at: Date.now() });
+      return false;
+    } finally {
+      if (pushAbort === roundAbort) pushAbort = previousAbort;
+    }
+  };
+
+  const Take_Parked_Pushes = async () => {
+    const Handover = Handover_Of();
+    const items = Handover?.take?.("tyche_push") ?? [];
+    for (const item of items) {
+      if (!started || disposed) return;
+      await Run_Resume_Serial(() => Resume_Market_Push(item?.payload || {}));
+    }
   };
 
   const start = async () => {
@@ -1558,7 +1644,9 @@ export function Tyche(ctx = {}) {
         }
       });
     }
-    if (!purgeTimer) {
+    if (typeof store?.Register_Pruner === "function") {
+      store.Register_Pruner("tyche", (nowDate) => Purge_Core(nowDate));
+    } else if (!purgeTimer) {
       purgeTimer = setInterval(() => {
         Purge_Once().catch(() => {});
       }, Purge_Check_Interval_Ms);
@@ -1572,13 +1660,30 @@ export function Tyche(ctx = {}) {
       pushTimer.unref?.();
       Hestia?.registerStrong?.("Timer", pushRegId, pushTimer, () => clearInterval(pushTimer));
     }
+    setImmediate(() => {
+      void Take_Parked_Pushes().catch(() => {});
+    });
     return true;
   };
 
   const stop = async () => {
     const activePrewarm = prewarmFlight;
     const activePush = pushFlight;
+    const Handover = Handover_Of();
+    if (Handover?.isParking?.()) {
+      const nowDate = new Date();
+      for (const record of [...activeMarketPushes.values()]) {
+        const profile = market.profileOf(record.marketId);
+        if (!profile || record.dateText !== Local_Parts(profile.timeZone, nowDate).dateText || pushCompleted.get(record.marketId) === record.dateText) continue;
+        try {
+          Handover.park("tyche_push", `${record.marketId}:${record.dateText}`, { marketId: record.marketId, dateText: record.dateText, tradingDate: record.tradingDate || "", attempt: Number(record.attempt) || 0, savedAt: Date.now() }, { ttlMs: Handover_TTL_Ms });
+        } catch {}
+      }
+    }
     started = false;
+    try {
+      pushAbort?.abort("Tyche_Stop");
+    } catch {}
     for (const key of prewarmPendingKeys) QuantumFlux?.Cancel?.(key);
     for (const key of pushPendingKeys) QuantumFlux?.Cancel?.(key);
     warming = false;
@@ -1587,6 +1692,7 @@ export function Tyche(ctx = {}) {
       prewarmImmediate = null;
       warming = false;
     }
+    store?.Register_Pruner?.("tyche", null);
     if (purgeTimer) {
       clearInterval(purgeTimer);
       purgeTimer = null;
@@ -1599,6 +1705,11 @@ export function Tyche(ctx = {}) {
     Hestia?.unregister?.(pushRegId);
     if (activePrewarm) await activePrewarm;
     if (activePush) await activePush;
+    for (const claim of [...inflightClaims.values()]) {
+      await store.St_Push_Release(claim.marketId, claim.target, claim.tradingDate).catch(() => false);
+    }
+    inflightClaims.clear();
+    activeMarketPushes.clear();
     pushAttempts.clear();
     pushPrepared.clear();
     pushCompleted.clear();
@@ -1609,9 +1720,10 @@ export function Tyche(ctx = {}) {
 
   const syncGen = (generation) => {
     currentGen = generation ?? Moirai?.currentGen ?? currentGen;
-    cache.Reset();
     atlas.Reset();
     sessionEngine.Reset();
+    l3InflightMap.clear();
+    l3MissCache.clear();
     return currentGen;
   };
 
@@ -1627,10 +1739,13 @@ export function Tyche(ctx = {}) {
     await stop();
     cachedAgent?.dispose?.();
     cachedAgent = null;
-    cache.Reset();
+    cachedAgentVersion = null;
+    l3InflightMap.clear();
+    l3MissCache.clear();
     atlas.Reset();
     sessionEngine.Reset();
     Cooldown_Store.clear();
+    Push_Fail_Log_Store.clear();
     if (globalThis[Tyche_Runtime_Symbol] === TycheSource) {
       delete globalThis[Tyche_Runtime_Symbol];
     }
@@ -1693,7 +1808,6 @@ export function Tyche(ctx = {}) {
     deck,
     feed,
     atlas,
-    cache,
     watch,
     market,
     sessionEngine,

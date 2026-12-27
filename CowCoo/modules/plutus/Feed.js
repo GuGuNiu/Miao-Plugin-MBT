@@ -11,6 +11,16 @@ const Bitfinex_Url = Unseal_Text(["Q-SqMbkasCAFFn01s5g6zXu3","vob755NZMOCghkWv6c
 const Kraken_Url = Unseal_Text(["R-AYUu5ln2gZenweFq","DNucZKlTmpzIj0nfZr","Gh3gjG5_mz8x_zXDzQ"]);
 const Htx_Url = Unseal_Text(["U_RYgvg8lxvU1diQo","Nedst4ohZKpM1UPWq","v0UdzE2gnWEb57UjQ"]);
 const Binance_Vision_Url = Unseal_Text(["YcY29mYIjlMhUuECPo2K9wXz","ZtGqXKdfo5UYzmuA1Pg08kZV","jubbZ1myBmyyZHwX3ugZ-Q"]);
+const Binance_Kline_Url = Unseal_Text(["x2DNtgJ1PLNBSurL_N", "hUn5y-cFM2BNb55xSw", "foHcZGjEDrMMH3Gd"]);
+const Binance_Vision_Kline_Url = Unseal_Text(["yG9zh8mgQT-gkhSVoG-Y7", "e3CdUM3svArNfnB8OA0ve", "3Z2V2kTTQwoKQgYJfM8Dw"]);
+const Okx_Kline_Url = Unseal_Text(["Xfosq7UyaAxk6L3pC_eA", "fcXSi1C8AFkDA-144_yt", "qRLtpxb3vgABT7McOw"]);
+const CryptoCompare_Kline_Url = Unseal_Text(["Xfqt7RRJ5URiPju_YVc9HTRp", "nm5fL16BkT0o07rVTfBbowdS", "XFNKWbuudCdN5BsJki0r4Tw"]);
+const Kline_Source_Spec_List = [
+  { id: "binance_vision_kline", label: "Binance Vision 1h K线", url: Binance_Vision_Kline_Url, kind: "binance" },
+  { id: "binance_kline", label: "Binance 1h K线", url: Binance_Kline_Url, kind: "binance" },
+  { id: "okx_kline", label: "OKX 1h K线", url: Okx_Kline_Url, kind: "okx" },
+  { id: "cryptocompare_kline", label: "CryptoCompare 1h K线", url: CryptoCompare_Kline_Url, kind: "cryptocompare" }
+];
 
 const Source_Spec_List = [
   { id: "binance", label: "Binance", url: Binance_Url, region: "intl", kind: "binance" },
@@ -400,6 +410,37 @@ const Parser_Map = {
   htx: Parse_Htx
 };
 
+const Er_Api_Url = Unseal_Text(["XfrBtDY5bwBVTMbr-d", "uygJDrhHZiw4IVRQhE", "Nl0z-0A1w6QAGuYh"]);
+const Currency_Api_Url = Unseal_Text(["XfqZl9SeTOkkWl3Z5PE90vBKmyCYK8q8Ti3arx3", "LOJJuZNVlrByClmXydRNGsSQQQwlHVS_F95UzPB", "AjuXgLdTqM_BvkvaNkrFwDAis8It3wY7ssyRY"]);
+const China_Money_Url = Unseal_Text(["Xfrwcafcw7xp1jS4E_VvpGY_lPM9U81W", "hEGe6pRDxfB_Dev3DqWlLExQv1Z5sV0j", "e8e5xZQuRO4nRn-jQGRdXwzR0rG42A"]);
+const Frankfurter_Url = Unseal_Text(["XfppRKGWPp3Sydp9mLBLcBF-H", "uMNSGAVBO5Ym_Rbm5judCWROp", "28YcTdoRoVPmwHk599HiujEw"]);
+
+const FX_Market_TTL_Ms = 6 * 3600 * 1000;
+const FX_Reference_TTL_Ms = 24 * 3600 * 1000;
+const FX_Central_TTL_Ms = 24 * 3600 * 1000;
+const FX_Source_Spec_List = [
+  { id: "erapi", label: "ExchangeRate-API", url: Er_Api_Url, kind: "erapi", caliber: "market", caliberLabel: "人民币市场汇率", ttlMs: FX_Market_TTL_Ms },
+  { id: "currencyapi", label: "Currency-API", url: Currency_Api_Url, kind: "currencyapi", caliber: "market", caliberLabel: "人民币市场汇率", ttlMs: FX_Market_TTL_Ms },
+  { id: "frankfurter", label: "Frankfurter", url: Frankfurter_Url, kind: "frankfurter", caliber: "reference", caliberLabel: "人民币参考汇率", ttlMs: FX_Reference_TTL_Ms },
+  { id: "chinamoney", label: "中国货币网中间价", url: China_Money_Url, kind: "chinamoney", caliber: "central_parity", caliberLabel: "央行中间价", ttlMs: FX_Central_TTL_Ms }
+];
+
+const Parse_Er_Api = (payload) => payload?.rates?.CNY;
+const Parse_Currency_Api = (payload) => payload?.usd?.cny;
+const Parse_China_Money = (payload) => {
+  const records = Array.isArray(payload?.records) ? payload.records : [];
+  const hit = records.find((row) => String(row?.vrtName ?? "").includes("美元/人民币")) ?? records[0];
+  return hit?.price;
+};
+const Parse_Frankfurter = (payload) => payload?.rates?.CNY;
+
+const Fx_Parser_Map = {
+  erapi: Parse_Er_Api,
+  currencyapi: Parse_Currency_Api,
+  chinamoney: Parse_China_Money,
+  frankfurter: Parse_Frankfurter
+};
+
 export class Feed {
   constructor(options = {}) {
     const { Hermes = null, Hades = null, timeout = Default_Timeout_Ms, sourceList = Default_Source_List, argus = null } = options;
@@ -418,6 +459,10 @@ export class Feed {
 
   get sourceList() {
     return [...this._Source_List];
+  }
+
+  get fxSourceList() {
+    return FX_Source_Spec_List.map(({ id, label, caliber, caliberLabel, ttlMs }) => ({ id, label, caliber, caliberLabel, ttlMs }));
   }
 
   sourceLabel(id) {
@@ -471,6 +516,25 @@ export class Feed {
     });
     cooling.sort((left, right) => (this._Health.get(left)?.nextRetryAt ?? 0) - (this._Health.get(right)?.nextRetryAt ?? 0));
     return [...healthy, ...cooling];
+  }
+
+  async Request_Raw(url, headers = {}, options = {}) {
+    if (!this._Hermes || typeof this._Hermes.request !== "function") return { ok: false, status: 0, body: "" };
+    try {
+      const requestOptions = {
+        method: options.method || "GET",
+        headers: { Accept: "application/json, text/plain, */*", ...headers },
+        timeout: Math.max(1000, Number(options.timeout) || this._Timeout),
+        buffer: false,
+        retries: 0,
+        max_body_bytes: Default_Max_Body_Bytes
+      };
+      const result = await this._Hermes.request(url, requestOptions);
+      if (!result?.success) return { ok: false, status: Number(result?.status) || 0, body: "" };
+      return { ok: true, status: Number(result?.status) || 200, body: Decode_Body(result) };
+    } catch {
+      return { ok: false, status: 0, body: "" };
+    }
   }
 
   async Request_Source(spec, options = {}) {
@@ -554,6 +618,171 @@ export class Feed {
     }
     const dominant = failures.find((item) => item.kind === "waf")?.kind ?? failures[0]?.kind ?? "network_error";
     return { ok: false, quoteList: [], source: "none", kind: dominant, errorKind: dominant, attempts, latencyMs: 0, failedSources: failures };
+  }
+
+  async Fetch_Kline(symbol, options = {}) {
+    const { signal = null, timeout = this._Timeout } = options;
+    const base = String(symbol ?? "").toUpperCase();
+    if (!this.isReady) return { ok: false, kind: "missing_hermes", series: [], latencyMs: 0 };
+    if (!/^[A-Z0-9]{2,15}$/.test(base)) return { ok: false, kind: "invalid_symbol", series: [], latencyMs: 0 };
+    const attempts = [];
+    for (const spec of Kline_Source_Spec_List) {
+      if (signal?.aborted) break;
+      const result = await this.Request_Kline_Source(spec, base, { timeout, signal });
+      attempts.push({ source: spec.id, ok: Boolean(result.ok), kind: result.kind, latencyMs: result.latencyMs });
+      if (result.ok) return { ...result, attempts };
+      if (result.kind === "aborted" || result.kind === "missing_hermes") break;
+    }
+    const kind = attempts.find((item) => item.kind === "waf")?.kind ?? attempts[0]?.kind ?? "network_error";
+    return { ok: false, kind, series: [], attempts, latencyMs: 0 };
+  }
+
+  async Request_Kline_Source(spec, base, options = {}) {
+    const { timeout = this._Timeout, signal = null } = options;
+    const url = new URL(spec.url);
+    if (spec.kind === "okx") {
+      url.searchParams.set("instId", base + "-USDT");
+      url.searchParams.set("bar", "1H");
+      url.searchParams.set("limit", "24");
+    } else if (spec.kind === "cryptocompare") {
+      url.searchParams.set("fsym", base);
+      url.searchParams.set("tsym", "USD");
+      url.searchParams.set("limit", "24");
+    } else {
+      url.searchParams.set("symbol", base + "USDT");
+      url.searchParams.set("interval", "1h");
+      url.searchParams.set("limit", "24");
+    }
+    const startedAt = Date.now();
+    try {
+      const argus = (typeof this._Argus === "function" ? this._Argus() : this._Argus) || Argus_Current();
+      const fides = argus?.Access_Fides?.(url.toString()) || null;
+      const baseHeaders = { Accept: "application/json, text/plain, */*" };
+      const headers = argus?.Bind_Request ? argus.Bind_Request(url.toString(), baseHeaders) : baseHeaders;
+      const requestOptions = { timeout, method: "GET", headers, buffer: false, retries: 0, max_body_bytes: 256 * 1024, ...(signal ? { signal } : {}) };
+      if (fides?.cookieJar?.size > 0) requestOptions.cookieJar = fides.cookieJar;
+      const result = await this._Hermes.request(url.toString(), requestOptions);
+      const latencyMs = Date.now() - startedAt;
+      if (!result?.success) {
+        const status = Number(result?.status) || 0;
+        const waf = Detect_Waf(status, Decode_Body(result), result?.headers ?? {});
+        if (waf.blocked) return { ok: false, kind: "waf", status, source: spec.id, series: [], latencyMs };
+        return { ok: false, kind: Classify_Error(result), status, source: spec.id, series: [], latencyMs };
+      }
+      const text = Decode_Body(result);
+      const waf = Detect_Waf(result?.status, text, result?.headers ?? {});
+      if (waf.blocked) return { ok: false, kind: "waf", status: result?.status, source: spec.id, series: [], latencyMs };
+      let payload;
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        return { ok: false, kind: "parse_error", status: result?.status, source: spec.id, series: [], latencyMs };
+      }
+      let rawSeries = [];
+      if (spec.kind === "okx") {
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.[0]), price: Numeric_Or_Null(row?.[4]) }));
+      } else if (spec.kind === "cryptocompare") {
+        const rows = Array.isArray(payload?.Data?.Data) ? payload.Data.Data : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.time) * 1000, price: Numeric_Or_Null(row?.close) }));
+      } else {
+        rawSeries = (Array.isArray(payload) ? payload : []).map((row) => ({ ts: Numeric(row?.[0]), price: Numeric_Or_Null(row?.[4]) }));
+      }
+      const dedup = new Map();
+      for (const item of rawSeries) {
+        if (item.ts > 0 && item.price !== null && item.price > 0) dedup.set(item.ts, item.price);
+      }
+      const series = [...dedup.entries()].sort((left, right) => left[0] - right[0]).map(([ts, price]) => ({ ts, price }));
+      if (series.length < 2) return { ok: false, kind: "empty", status: result?.status, source: spec.id, series: [], latencyMs };
+      return { ok: true, kind: "ok", source: spec.id, sourceLabel: spec.label, series, latencyMs };
+    } catch (err) {
+      const latencyMs = Date.now() - startedAt;
+      const code = String(err?.code ?? "");
+      if (code === "E_Safepoint_Paused" || err?.name === "AbortError") return { ok: false, kind: "aborted", source: spec.id, series: [], latencyMs };
+      return { ok: false, kind: /timeout|超时/i.test(code + String(err?.message ?? "")) ? "timeout" : "network_error", source: spec.id, series: [], latencyMs };
+    }
+  }
+
+  async Fetch_Fx_Rate(options = {}) {
+    const { signal = null, timeout = this._Timeout, calibers = null } = options;
+    const attempts = [];
+    if (!this.isReady) return { ok: false, kind: "missing_hermes", attempts, latencyMs: 0 };
+    const allowSet = Array.isArray(calibers) && calibers.length > 0
+      ? new Set(calibers.map((item) => String(item || "")))
+      : typeof calibers === "string" && calibers
+        ? new Set([calibers])
+        : null;
+    const specList = allowSet ? FX_Source_Spec_List.filter((spec) => allowSet.has(spec.caliber)) : FX_Source_Spec_List;
+    for (const spec of specList) {
+      if (signal?.aborted) break;
+      const result = await this.Request_Fx_Source(spec, { timeout, signal });
+      attempts.push({ source: spec.id, caliber: spec.caliber, ok: Boolean(result.ok), kind: result.kind, latencyMs: result.latencyMs });
+      if (result.ok) {
+        return {
+          ok: true,
+          rate: result.rate,
+          source: spec.id,
+          sourceLabel: spec.label,
+          caliber: spec.caliber,
+          caliberLabel: spec.caliberLabel,
+          ttlMs: spec.ttlMs,
+          fetchedAt: Date.now(),
+          attempts,
+          latencyMs: result.latencyMs
+        };
+      }
+      if (result.kind === "aborted" || result.kind === "missing_hermes") break;
+    }
+    const kind = attempts.find((item) => item.kind === "waf")?.kind ?? attempts[0]?.kind ?? "network_error";
+    return { ok: false, kind, attempts, latencyMs: 0 };
+  }
+
+  async Request_Fx_Source(spec, options = {}) {
+    const { timeout = this._Timeout, signal = null } = options;
+    const startedAt = Date.now();
+    if (!this.isReady) return { ok: false, kind: "missing_hermes", source: spec.id, latencyMs: 0 };
+    try {
+      const argus = (typeof this._Argus === "function" ? this._Argus() : this._Argus) || Argus_Current();
+      const fides = argus?.Access_Fides?.(spec.url) || null;
+      const baseHeaders = { Accept: "application/json, text/plain, */*" };
+      const headers = argus?.Bind_Request ? argus.Bind_Request(spec.url, baseHeaders) : baseHeaders;
+      const requestOptions = {
+        timeout,
+        method: "GET",
+        headers,
+        buffer: false,
+        retries: 1,
+        max_body_bytes: Default_Max_Body_Bytes,
+        ...(signal ? { signal } : {})
+      };
+      if (fides?.cookieJar?.size > 0) requestOptions.cookieJar = fides.cookieJar;
+      const result = await this._Hermes.request(spec.url, requestOptions);
+      const latencyMs = Date.now() - startedAt;
+      if (!result?.success) {
+        const status = Number(result?.status) || 0;
+        const waf = Detect_Waf(status, Decode_Body(result), result?.headers ?? {});
+        if (waf.blocked) return { ok: false, kind: "waf", status, source: spec.id, latencyMs };
+        return { ok: false, kind: Classify_Error(result), status, source: spec.id, latencyMs };
+      }
+      const text = Decode_Body(result);
+      const waf = Detect_Waf(result?.status, text, result?.headers ?? {});
+      if (waf.blocked) return { ok: false, kind: "waf", status: result?.status, source: spec.id, latencyMs };
+      let payload;
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        return { ok: false, kind: "parse_error", status: result?.status, source: spec.id, latencyMs };
+      }
+      const parser = Fx_Parser_Map[spec.kind];
+      const rate = typeof parser === "function" ? Number(parser(payload)) : NaN;
+      if (!Number.isFinite(rate) || rate <= 0) return { ok: false, kind: "empty", status: result?.status, source: spec.id, latencyMs };
+      return { ok: true, kind: "ok", source: spec.id, rate, latencyMs };
+    } catch (err) {
+      const latencyMs = Date.now() - startedAt;
+      const code = String(err?.code ?? "");
+      if (code === "E_Safepoint_Paused" || err?.name === "AbortError") return { ok: false, kind: "aborted", source: spec.id, latencyMs };
+      return { ok: false, kind: /timeout|超时/i.test(code + String(err?.message ?? "")) ? "timeout" : "network_error", source: spec.id, latencyMs };
+    }
   }
 }
 

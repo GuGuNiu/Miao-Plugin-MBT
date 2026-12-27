@@ -1,7 +1,7 @@
 import path from "node:path";
 import { mkdir, readFile, rename, stat, statfs } from "node:fs/promises";
 import { Unseal_Text } from "../infra/Calypso.js";
-import { Owner_Repo_Of, Platform_Of, Silent_Hades } from "../infra/Primitives.js";
+import { Owner_Repo_Of, Platform_Of, Safe_Folder_Name, Safe_Join, Silent_Hades } from "../infra/Primitives.js";
 import { Extract_Net_Facts, Resolve_Concurrency } from "../infra/Transport_Rules.js";
 import { Stream_Fetcher_Of, Json_Fetcher_Of, Require_Hermes } from "../infra/Hermes_Gate.js";
 import { Resolve_Hades } from "../infra/Hades.js";
@@ -57,8 +57,9 @@ export function Hypnos(ctx = {}) {
 
   async function Absorb(srcRoot, pending, workTree) {
     for (const Entry of pending) {
-      const Src = path.join(srcRoot, Entry.path);
-      const Dst = path.join(workTree, Entry.path);
+      const Src = Safe_Join(srcRoot, Entry?.path);
+      const Dst = Safe_Join(workTree, Entry?.path);
+      if (!Src || !Dst) continue;
       try {
         const Bytes = await readFile(Src);
         if (atlas.BlobSha(Bytes) !== Entry.sha) continue;
@@ -98,7 +99,9 @@ export function Hypnos(ctx = {}) {
 
   async function MigrateBatch(alias, entry, info, ops) {
     const url = entry.url;
-    const tgtP = path.join(basePathOf, entry.folderName);
+    const safeFolder = Safe_Folder_Name(entry.folderName, "");
+    const tgtP = safeFolder ? Safe_Join(basePathOf, safeFolder) : null;
+    if (!tgtP) return { action: "skip-invalid" };
     const gitDir = entry.gitDir || `${tgtP}.git`;
     const workTree = entry.workTree || ops.batchWorkTree;
     const legacy = entry.deployMode !== "batch";
@@ -162,7 +165,9 @@ export function Hypnos(ctx = {}) {
       const keep = new Set(ledger.entries.map((E) => E.path));
       const tracked = await ops.listTracked(entry).catch(() => []);
       for (const F of tracked) {
-        if (!keep.has(F)) await obliterateOf(path.join(workTree, F)).catch(() => {});
+        if (keep.has(F)) continue;
+        const targetPath = Safe_Join(workTree, F);
+        if (targetPath) await obliterateOf(targetPath).catch(() => {});
       }
     }
     if (!(await RewriteBatch(alias, entry, ledger, workTree))) return { action: "failed", reason: "config-write" };
@@ -172,13 +177,15 @@ export function Hypnos(ctx = {}) {
   }
 
   async function MigrateEntry(alias, entry, ops) {
-    if (!entry?.url || !entry?.folderName) return { action: "skip-invalid" };
+    const safeFolder = Safe_Folder_Name(entry?.folderName, "");
+    if (!entry?.url || !safeFolder) return { action: "skip-invalid" };
     if (entry.deployMode === "batch") return MigrateBatch(alias, entry, null, ops);
     const Info = await ops.resolveInfo(entry.url, entry).catch(() => null);
     if (!Info) return { action: "skip-resolve" };
     if (Info.transport === "abort") return { action: "skip-disk" };
     if (Info.transport === "batch") return MigrateBatch(alias, entry, Info, ops);
-    const present = entry.deployMode === "direct" ? await existsOf(entry.gitDir) : await existsOf(path.join(basePathOf, entry.folderName));
+    const entryDir = Safe_Join(basePathOf, safeFolder);
+    const present = entry.deployMode === "direct" ? await existsOf(entry.gitDir) : entryDir ? await existsOf(entryDir) : false;
     if (present) return { action: "converged" };
     if (!(await diskOk(Info))) return { action: "skip-disk" };
     const ok = await ops.reinstall(alias, entry, ops.signal).catch(() => false);

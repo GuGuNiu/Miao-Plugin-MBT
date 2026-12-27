@@ -1,12 +1,13 @@
 import { Unseal_Text } from "../infra/Calypso.js";
 import { Eigisu_Risk_Word } from "./Eigisu.js";
+import { Classify_Reply, Challenge_Codes } from "./Reply.js";
 
 const Cf_Challenge_Host = Unseal_Text(["gyTAHjqfRafn", "Z2gM7vAEI4mv", "E16oG6_1ZMoY"]);
 
 const Challenge_Probe_Pat = /cdn-cgi\/challenge-platform|orchestrate\/chl_page|cf-chl-prog|cf_chl_prog|__cf_chl|cf-browser-verification|_cf_chl_opt/i;
 const Benign_Cdn_Cgi_Pat = /\/cdn-cgi\/(?:challenge-platform\/(?:scripts\/jsd|h\/[a-z0-9]+\/(?:scripts\/jsd|jsd\/oneshot))|scripts|l\/email-protection|content)\/[^"'\\\s<>)]*/gi;
 
-export const Cloudflare_Signatures = [
+export const Cloudflare_Markers = [
   "cf-browser-verification",
   "checking your browser",
   "just a moment",
@@ -18,7 +19,7 @@ export const Cloudflare_Signatures = [
   "cf-ray"
 ];
 
-export const Challenge_Signatures = [
+export const Challenge_Markers = [
   Eigisu_Risk_Word,
   `h${Eigisu_Risk_Word}`,
   `g-re${Eigisu_Risk_Word}`,
@@ -30,16 +31,21 @@ export const Challenge_Signatures = [
   "安全验证"
 ];
 
-export const Js_Challenge_Signatures = ["enable javascript", "please turn javascript on", "browser check", "ddos-guard"];
+export const Js_Challenge_Markers = ["enable javascript", "please turn javascript on", "browser check", "ddos-guard"];
 
-export const Generic_Waf_Signatures = ["access denied", "request blocked", "forbidden", "rate limit", "too many requests", "bot detected"];
+export const Generic_Waf_Markers = ["access denied", "request blocked", "forbidden", "rate limit", "too many requests", "bot detected"];
 
-const Eos_Rate_Limit_Signatures = ["too many requests", "访问过于频繁", "请求过于频繁"];
-const Eos_Risk_Control_Signatures = ["风控"];
-const Eos_Cloudflare_Signatures = ["__cfrlu", "cf-challenge", "cdn-cgi/challenge-platform", "cloudflare"];
-const Eos_Challenge_Signatures = [Eigisu_Risk_Word, "验证码"];
-const Eos_Waf_Block_Signatures = ["access denied", "request blocked", "waf"];
+const Eos_Rate_Limit_Markers = ["too many requests", "访问过于频繁", "请求过于频繁"];
+const Eos_Risk_Control_Markers = ["风控"];
+const Eos_Cloudflare_Markers = ["__cfrlu", "cf-challenge", "cdn-cgi/challenge-platform", "cloudflare"];
+const Eos_Challenge_Markers = [Eigisu_Risk_Word, "验证码"];
+const Eos_Waf_Block_Markers = ["access denied", "request blocked", "waf"];
 const Challenge_Marker_List = ["cdn-cgi/challenge-platform", "cf-challenge", "__cf_chl", "just a moment", "checking your browser"];
+export const Reply_Risk_Codes = Challenge_Codes;
+
+export function Detect_Reply_Risk(res, options = {}) {
+  return Classify_Reply(res, options);
+}
 
 export function Header_Value(headers, name) {
   if (!headers) return "";
@@ -101,34 +107,34 @@ export function Detect_Challenge(status = 0, body = "", headers = {}, options = 
   const hasCfHeader = Boolean(Header_Value(headers, "cf-ray")) || serverHeader.includes("cloudflare");
   const mitigated = Header_Value(headers, "cf-mitigated").toLowerCase().includes("challenge");
   const isJson = Is_Json_Text(trimmed);
-  const signatureLimit = Number(options.signatureLimit) > 0 ? Number(options.signatureLimit) : 0;
+  const markerLimit = Number(options.signatureLimit) > 0 ? Number(options.signatureLimit) : 0;
   const emptyShell = options.emptyShell !== false;
-  const limitCf = signatureLimit || 15000;
-  const limitChallenge = signatureLimit || 10000;
-  const limitJs = signatureLimit || 8000;
-  const limitWaf = signatureLimit || 5000;
-  const cfSig = Contains_Any(lower, Cloudflare_Signatures);
-  const challengeSig = Contains_Any(lower, Challenge_Signatures);
-  const jsSig = Contains_Any(lower, Js_Challenge_Signatures);
-  const wafSig = Contains_Any(lower, Generic_Waf_Signatures);
+  const limitCf = markerLimit || 15000;
+  const limitChallenge = markerLimit || 10000;
+  const limitJs = markerLimit || 8000;
+  const limitWaf = markerLimit || 5000;
+  const cfSig = Contains_Any(lower, Cloudflare_Markers);
+  const challengeSig = Contains_Any(lower, Challenge_Markers);
+  const jsSig = Contains_Any(lower, Js_Challenge_Markers);
+  const wafSig = Contains_Any(lower, Generic_Waf_Markers);
   const ddgSig = lower.includes("ddos-guard");
   const title = Title_Of(text).toLowerCase();
   const titleHit = title.includes("just a moment") || title.includes("attention required") || title === "access denied";
   const probeHit = Challenge_Probe_Pat.test(text.replace(Benign_Cdn_Cgi_Pat, ""));
 
-  const signals = [];
-  const pushSignal = (signal) => {
-    if (!signals.includes(signal)) signals.push(signal);
+  const markers = [];
+  const pushMarker = (marker) => {
+    if (!markers.includes(marker)) markers.push(marker);
   };
-  if (code === 429) pushSignal("rate_limited");
-  if (code === 403) pushSignal("forbidden");
-  if (Contains_Any(lower, Eos_Rate_Limit_Signatures)) pushSignal("rate_limited");
-  if (Contains_Any(lower, Eos_Risk_Control_Signatures)) pushSignal("risk_control");
-  if (Contains_Any(lower, Eos_Cloudflare_Signatures)) pushSignal("cloudflare");
-  if (code >= 400 && serverHeader.includes("cloudflare")) pushSignal("cloudflare");
-  if (mitigated) pushSignal("cloudflare");
-  if (Contains_Any(lower, Eos_Challenge_Signatures)) pushSignal(Eigisu_Risk_Word);
-  if (Contains_Any(lower, Eos_Waf_Block_Signatures)) pushSignal("waf");
+  if (code === 429) pushMarker("rate_limited");
+  if (code === 403) pushMarker("forbidden");
+  if (Contains_Any(lower, Eos_Rate_Limit_Markers)) pushMarker("rate_limited");
+  if (Contains_Any(lower, Eos_Risk_Control_Markers)) pushMarker("risk_control");
+  if (Contains_Any(lower, Eos_Cloudflare_Markers)) pushMarker("cloudflare");
+  if (code >= 400 && serverHeader.includes("cloudflare")) pushMarker("cloudflare");
+  if (mitigated) pushMarker("cloudflare");
+  if (Contains_Any(lower, Eos_Challenge_Markers)) pushMarker(Eigisu_Risk_Word);
+  if (Contains_Any(lower, Eos_Waf_Block_Markers)) pushMarker("waf");
 
   const challenge =
     mitigated ||
@@ -140,7 +146,7 @@ export function Detect_Challenge(status = 0, body = "", headers = {}, options = 
         titleHit ||
         probeHit));
 
-  const base = { blocked: false, kind: "", provider: "", reason: "", challenge, mitigated, isJson, title, signals };
+  const base = { blocked: false, kind: "", provider: "", reason: "", challenge, mitigated, isJson, title, signals: markers };
 
   if (mitigated) return { ...base, blocked: true, kind: "cloudflare", provider: "cloudflare", reason: "触发Cloudflare风控" };
   if (code === 403 || code === 429) {
@@ -166,4 +172,4 @@ export function Detect_Challenge(status = 0, body = "", headers = {}, options = 
   return base;
 }
 
-export default { Detect_Challenge, Has_Challenge_Marker, Header_Value, Cloudflare_Signatures, Challenge_Signatures };
+export default { Detect_Challenge, Detect_Reply_Risk, Has_Challenge_Marker, Header_Value, Cloudflare_Markers, Challenge_Markers, Reply_Risk_Codes };

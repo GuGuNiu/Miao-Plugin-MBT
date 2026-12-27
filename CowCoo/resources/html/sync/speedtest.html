@@ -1256,11 +1256,11 @@
                     {{ if nativeV4 && nativeV4 != 'N/A' }}
                     <div class="mode-detail-row">
                         <div class="mode-detail-item">
-                            <span class="ip-label">Nat-v4</span> {{ nativeV4 }}{{ if nativeV4CC }}<span style="color: var(--header-underline-color);">:{{ nativeV4CC }}</span>{{ /if }}
+                            <span class="ip-label">原生-V4</span> {{ nativeV4 }}{{ if nativeV4CC }}<span style="color: var(--header-underline-color);">:{{ nativeV4CC }}</span>{{ /if }}
                         </div>
                         {{ if nativeV6 && nativeV6 != 'N/A' }}
                         <div class="mode-detail-item">
-                            <span class="ip-label">Nat-v6</span> {{ nativeV6 }}
+                            <span class="ip-label">原生-V6</span> {{ nativeV6 }}
                         </div>
                         {{ /if }}
                     </div>
@@ -1270,12 +1270,12 @@
                     <div class="mode-detail-row" style="border-top: none; margin-top: 4px; padding-top: 0;">
                         {{ if browserV4 && browserV4 != 'N/A' }}
                         <div class="mode-detail-item">
-                            <span class="ip-label" style="border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.16);">Bro-v4</span> {{ browserV4 }}{{ if browserV4CC }}<span style="color: #fbbf24;">:{{ browserV4CC }}</span>{{ /if }}
+                            <span class="ip-label" style="border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.16);">指纹</span> {{ browserV4 }}{{ if browserV4CC }}<span style="color: #fbbf24;">:{{ browserV4CC }}</span>{{ /if }}
                         </div>
                         {{ /if }}
                         {{ if browserV6 && browserV6 != 'N/A' }}
                         <div class="mode-detail-item">
-                            <span class="ip-label" style="border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.16);">Bro-v6</span> {{ browserV6 }}
+                            <span class="ip-label" style="border-color: #fbbf24; color: #fbbf24; background: rgba(251, 191, 36, 0.16);">指纹</span> {{ browserV6 }}
                         </div>
                         {{ /if }}
                     </div>

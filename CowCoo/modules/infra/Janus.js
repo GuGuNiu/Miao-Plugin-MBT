@@ -57,6 +57,7 @@ const Create_Janus = (ctx = {}) => {
     Disabled_Hot_Module_Set,
     Trace_Limit_For_Api,
     Mount_Plugin,
+    Unmount_Plugin,
     Extension_Mount,
     modPath,
     mainDirname,
@@ -80,6 +81,7 @@ const PanelPatch = {
   provider: null,
   targets: ["readdirSync", "readdir"],
   promiseHolder: null,
+  warnedAt: 0,
   install(provider) {
     if (typeof provider !== "function") return false;
     this.provider = provider;
@@ -135,7 +137,12 @@ const PanelPatch = {
       const mod = this.provider();
       if (!mod?.arbitrate) return null;
       return mod.arbitrate(dir, options ?? {});
-    } catch {
+    } catch (err) {
+      const now = Date.now();
+      if (now - this.warnedAt > 60000) {
+        this.warnedAt = now;
+        Hades?.W?.(`目录仲裁 provider 异常，回落原始 readdir: ${err?.message ?? err}`);
+      }
       return null;
     }
   },
@@ -225,8 +232,14 @@ async function ArgusModule() {
 }
 
 async function ArgusCallerModule() {
-  if (slots.ArgusCallerMod || !Nomos.isDeployed) return slots.ArgusCallerMod;
+  if (!Nomos.isDeployed) return slots.ArgusCallerMod || null;
   if (!isCapabilityOn("Argus")) return null;
+  if (slots.ArgusCallerMod) {
+    try {
+      await slots.ArgusCallerMod.Sync_Enabled?.(slots.ArgusCallerMod.Is_Enabled?.() === true);
+    } catch {}
+    return slots.ArgusCallerMod;
+  }
   try {
     const fn = getFactory(await HotModule.load("argus_caller"), "ArgusCaller");
     if (!fn) return null;
@@ -234,13 +247,19 @@ async function ArgusCallerModule() {
       MiaoPluginMBT,
       DFC,
       Pheme,
+      ...Log_Bundle(),
+      Moirai,
+      Hestia,
       getArgus: () => slots.ArgusMod,
-      UA_Pool: (platform) => Nomos.CleanDataPool("UA_Pool", Hades, { randomUA: true, platform })
+      UA_Pool: (platform) => Nomos.CleanDataPool("UA_Pool", Hades, { randomUA: true, platform }),
+      mountPlugin: Mount_Plugin,
+      unmountPlugin: Unmount_Plugin,
+      yzPath: MiaoPluginMBT?.Paths?.YzPath || ""
     });
-    await Mount_Plugin(slots.ArgusCallerMod?.PluginClass, { replace: true, owner: slots.ArgusCallerMod });
+    await slots.ArgusCallerMod?.Start?.();
   } catch (err) {
     slots.ArgusCallerMod = null;
-    Hades.E("解码器调用方加载失败:", err);
+    Hades.E("解算器调用方加载失败:", err);
   }
   return slots.ArgusCallerMod;
 }
@@ -323,8 +342,9 @@ async function NoticeModule() {
   return ModuleFlight("notice", async () => {
     if (slots.NoticeMod || !Nomos.isDeployed) return slots.NoticeMod;
     try {
+      const sharedStore = await CowStoreModule().catch(() => null);
       const fn = getFactory(await HotModule.load("notice"), "Notice");
-      if (fn) slots.NoticeMod = fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, common, Hestia, Moirai, oshirase: (msg, options) => slots.MasterMsg?.oshirase?.(msg, null, 0, options) });
+      if (fn) slots.NoticeMod = fn({ ...Log_Bundle(), MiaoPluginMBT, Nomos, Ananke, common, Hestia, Moirai, CowStore: sharedStore, oshirase: (msg, options) => slots.MasterMsg?.oshirase?.(msg, null, 0, options) });
     } catch (err) {
       Hades.E("群公告推送加载失败:", err);
     }
@@ -499,11 +519,13 @@ async function FetcherModule() {
 }
 
 async function CowStoreModule(logger = Hades) {
+  const moduleSnapshot = HotModule?.snapshot?.()?.cowstore;
+  const targetGen = ((Moirai?.currentGen ?? 0) * 100000) + (Number(moduleSnapshot?.reloadSeq ?? moduleSnapshot?.gen ?? 0) || 0) + 1;
   const existing = Moirai.slot(Store_Slot);
-  if (existing && existing.Backend !== "none") return existing;
+  if (existing && existing.Backend !== "none" && existing.BirthGen === targetGen) return existing;
   return ModuleFlight("cowstore", async () => {
     const current = Moirai.slot(Store_Slot);
-    if (current && current.Backend !== "none") return current;
+    if (current && current.Backend !== "none" && current.BirthGen === targetGen) return current;
     const mod = await HotModule.load("cowstore");
     const fn = getFactory(mod, "CowStore");
     if (!fn) return null;
@@ -515,8 +537,10 @@ async function CowStoreModule(logger = Hades) {
       enabled: cfg.CowStore_Enabled !== false,
       walLimitMB: Number(cfg.CowStore_Wal_Limit_MB) || 32,
       pruneHour: cfg.CowStore_Prune_Hour ?? 9,
+      generation: targetGen,
       Hestia,
       Metis,
+      Cerberus,
       Hades: Get_Hades(logger),
       getDocHub: () => slots.DocHub
     });
@@ -549,7 +573,8 @@ async function CerberusModule(logger = Hades) {
       if (outboxFn && slots.CerberusStoreMod) {
         slots.CerberusOutboxMod = outboxFn({ CerberusStore: slots.CerberusStoreMod, Store: sharedStore, Hades: logFacade });
         slots.CerberusOutboxMod.Recover_On_Boot?.({
-          maxAgeMs: Number(cfg.Cerberus_Outbox_Max_Age_Ms) || 3600000
+          maxAgeMs: Number(cfg.Cerberus_Outbox_Max_Age_Ms) || 3600000,
+          reload: slots.MoiraiHandoverMod?.isResumed?.() === true
         });
       }
       if (adaptiveFn) {
@@ -667,6 +692,7 @@ async function GitNoticeModule() {
       Proteus,
       Cerberus,
       CowStore: sharedStore,
+      getHandover: () => slots.MoiraiHandoverMod,
       TriggerSelfUpdate: () => {
         if (!MiaoPluginMBT.BootStrap || MiaoPluginMBT.GitMutex.getStats().locked) return null;
         return MiaoPluginMBT._LiveInstance?.ReconcileTask?.() ?? null;
@@ -691,6 +717,32 @@ async function QuantumFluxModule() {
     Hades.W(`自动任务模块加载失败: ${error?.message ?? error}`);
   }
   return slots.QuantumFluxMod;
+}
+
+async function MoiraiHandoverModule(logger = Hades) {
+  if (slots.MoiraiHandoverMod || !Nomos.isDeployed) return slots.MoiraiHandoverMod;
+  try {
+    const fn = getFactory(await HotModule.load("moirai_handover"), "MoiraiHandover");
+    if (typeof fn !== "function") return null;
+    slots.MoiraiHandoverMod = fn({ Moirai, ...Log_Bundle() });
+  } catch (error) {
+    slots.MoiraiHandoverMod = null;
+    Hades.W(`跨代在途交接模块加载失败: ${error?.message ?? error}`);
+  }
+  return slots.MoiraiHandoverMod;
+}
+
+async function AnankeCoreModule(logger = Hades) {
+  if (slots.AnankeCoreMod) return slots.AnankeCoreMod;
+  try {
+    const fn = getFactory(await HotModule.load("ananke_core"), "AnankeCore");
+    if (typeof fn !== "function") return null;
+    slots.AnankeCoreMod = fn({ ...Log_Bundle(), getQuantumFlux: () => slots.QuantumFluxMod });
+  } catch (error) {
+    slots.AnankeCoreMod = null;
+    Hades.W(`核心文件同步模块加载失败: ${error?.message ?? error}`);
+  }
+  return slots.AnankeCoreMod;
 }
 
 async function TycheModule() {
@@ -723,7 +775,8 @@ async function TycheModule() {
       DocHub: slots.DocHub,
       ErrDoc: slots.ErrDoc,
       HotModule,
-      CowStore: sharedStore
+      CowStore: sharedStore,
+      getHandover: () => slots.MoiraiHandoverMod
     });
     await Mount_Plugin(slots.TycheMod?.PluginClass, { replace: true, owner: slots.TycheMod });
     await slots.TycheMod?.start?.();
@@ -766,7 +819,8 @@ async function PlutusModule() {
       DocHub: slots.DocHub,
       ErrDoc: slots.ErrDoc,
       HotModule,
-      CowStore: sharedStore
+      CowStore: sharedStore,
+      getHandover: () => slots.MoiraiHandoverMod
     });
     await Mount_Plugin(slots.PlutusMod?.PluginClass, { replace: true, owner: slots.PlutusMod });
     await slots.PlutusMod?.start?.();
@@ -809,7 +863,8 @@ async function KairosModule() {
       ErrDoc: slots.ErrDoc,
       HotModule,
       AgentSource: slots.AgentSource,
-      CowStore: sharedStore
+      CowStore: sharedStore,
+      getHandover: () => slots.MoiraiHandoverMod
     });
     await Mount_Plugin(slots.KairosMod?.PluginClass, { replace: true, owner: slots.KairosMod });
     await slots.KairosMod?.start?.();
@@ -864,6 +919,7 @@ async function AphroditeModule() {
   try {
     const fn = getFactory(await HotModule.load("aphrodite"), "Aphrodite");
     if (!fn) return null;
+    const sharedStore = await CowStoreModule().catch(() => null);
     slots.AphroditeMod = fn({
       MiaoPluginMBT,
       Nomos,
@@ -883,6 +939,7 @@ async function AphroditeModule() {
       Hestia,
       Moirai,
       Cerberus,
+      CowStore: sharedStore,
       DocHub: slots.DocHub,
       ErrDoc: slots.ErrDoc
     });
@@ -1033,6 +1090,7 @@ async function SettingsModule() {
           getPanelApi: () => slots.PanelApiMod,
           loadPanelApi: () => PanelApiModule(),
           getTakeover: () => slots.TakeoverMod,
+          getArgusCaller: () => slots.ArgusCallerMod,
           getDocHub: () => slots.DocHub
         })
       : null;
@@ -1255,6 +1313,8 @@ async function CommandsModule() {
 
 async function Post_Deploy_Mount(Hades) {
   try {
+    await MoiraiHandoverModule(Hades).catch(() => null);
+    await AnankeCoreModule(Hades).catch(() => null);
     await CowStoreModule(Hades).catch(() => null);
     await CerberusModule(Hades).catch(() => null);
     await QuantumFluxModule();
@@ -1275,6 +1335,7 @@ async function Post_Deploy_Mount(Hades) {
     await AphroditeModule();
     await CommandsModule();
     await NoticeModule();
+    slots.MoiraiHandoverMod?.finish?.();
     return {
       ok: true,
       resourceReady: true,
@@ -1291,9 +1352,11 @@ async function initModules() {
   return ModuleFlight("init", async () => {
     const gen = Moirai.currentGen;
     const steps = [
+      () => MoiraiHandoverModule(Hades),
       () => CowStoreModule(Hades),
       () => CerberusModule(Hades),
       QuantumFluxModule,
+      () => AnankeCoreModule(Hades),
       HermesClientModule,
       NyxModule,
       TianshuModule,
@@ -1324,6 +1387,7 @@ async function initModules() {
       await step();
       if (gen !== Moirai.currentGen) return false;
     }
+    slots.MoiraiHandoverMod?.finish?.();
     return true;
   });
 }
@@ -1331,6 +1395,8 @@ async function initModules() {
 
 const Hot_Module_Spec_List = [
   { name: "cowstore", label: "共用数据库", resolvePath: () => modPath("infra", "CowStore.js") },
+  { name: "moirai_handover", label: "跨代在途交接", resolvePath: () => modPath("infra", "Moirai_Handover.js") },
+  { name: "ananke_core", label: "核心文件同步", resolvePath: () => modPath("infra", "Ananke_Core.js") },
   { name: "cerberus_store", label: "调度持久层", resolvePath: () => modPath("infra", "Cerberus_Store.js") },
   { name: "cerberus_outbox", label: "可靠发件箱", resolvePath: () => modPath("infra", "Cerberus_Outbox.js") },
   { name: "cerberus_adaptive", label: "自适应过载评估", resolvePath: () => modPath("infra", "Cerberus_Adaptive.js") },
@@ -1357,7 +1423,7 @@ const Hot_Module_Spec_List = [
   { name: "sentinel", label: "哨兵监控", resolvePath: () => modPath("agents", "Sentinel.js") },
   { name: "mastermsg", label: "通知主人", resolvePath: () => modPath("feature", "MasterMsg.js") },
   { name: "notice", label: "公告通知", resolvePath: () => modPath("feature", "Notice.js") },
-  { name: "argus_caller", label: "解码器", resolvePath: () => modPath("argus", "Argus_Caller.js") },
+  { name: "argus_caller", label: "解算器", resolvePath: () => modPath("argus", "Argus_Caller.js") },
   { name: "creface", label: "角色头像解析", resolvePath: () => modPath("feature", "CreFace.js") },
   { name: "maptile", label: "图库游戏地图", resolvePath: () => modPath("feature", "MapTile.js") },
   { name: "iris", label: "视频解析", resolvePath: () => modPath("feature", "Iris.js") },
@@ -1392,6 +1458,10 @@ async function dispose() {
     slots.NemesisMod?.dispose?.();
   } catch {}
   slots.NemesisMod = null;
+  try {
+    await slots.ArgusCallerMod?.dispose?.();
+  } catch {}
+  slots.ArgusCallerMod = null;
   PanelPatch.uninstall();
   await stopPanelApi();
 }
@@ -1419,6 +1489,8 @@ async function dispose() {
     MorpheusPoolModule,
     GitNoticeModule,
     QuantumFluxModule,
+    MoiraiHandoverModule,
+    AnankeCoreModule,
     TycheModule,
     PlutusModule,
     KairosModule,

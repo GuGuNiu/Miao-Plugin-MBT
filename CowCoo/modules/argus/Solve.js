@@ -1,5 +1,6 @@
 import { Host_Of, Proxy_Key } from "./Vault.js";
 import { Eigisu_Field } from "./Eigisu.js";
+import { Normalize_Evidence } from "./Evidence.js";
 
 export const Day_Key = (ms = Date.now()) => {
   const date = new Date(ms);
@@ -59,7 +60,7 @@ export function Create_Solver(options = {}) {
     const at = nowMs();
     if (res?.ok) {
       const reused = Boolean(res.reused);
-      if (!reused) await record({ solved: true, failed: false, ms: durationMs, at });
+      if (!reused) await record({ solved: true, failed: false, ms: durationMs, at, provider: "clearance", reason: "solved", type: String(res?.type || "unknown") });
       return {
         ok: true,
         code: "solved",
@@ -72,17 +73,19 @@ export function Create_Solver(options = {}) {
         cookies: Array.isArray(res.cookies) ? res.cookies.slice() : [],
         html: res.html || "",
         url: res.url || ticket.url || "",
-        slider: res.slider || null
+        slider: res.slider || null,
+        evidence: Normalize_Evidence(res.evidence)
       };
     }
     const mapped = Map_Clearance_Code(res, nowMs());
-    if (mapped.code !== "aborted") await record({ solved: false, failed: true, ms: durationMs, at });
+    if (mapped.code !== "aborted") await record({ solved: false, failed: true, ms: durationMs, at, provider: "clearance", reason: mapped.reason, type: String(res?.type || "unknown") });
     return {
       ...mapped,
       engine: "clearance",
       durationMs,
       fides: res?.fides || null,
-      cooldownUntil: Number(res?.cooldownUntil) || 0
+      cooldownUntil: Number(res?.cooldownUntil) || 0,
+      evidence: Normalize_Evidence(res?.evidence)
     };
   };
   const Solve_Proof_Ticket = async (ticket = {}) => {
@@ -92,7 +95,8 @@ export function Create_Solver(options = {}) {
     const proxyKey = ticket.proxyKey || Proxy_Key(ticket.proxy && !ticket.proxy.direct ? ticket.proxy : null);
     const identity = String(ticket.identityKey || ticket.identity || "");
     const challengeKey = String(params.challenge || params.challengeId || ticket.challenge || "");
-    const key = String(ticket.singleFlightKey || `${host}|${proxyKey}|${identity}|${provider}|${challengeKey}`);
+    const version = ticket.version ?? (params.challengeId || params[Eigisu_Field.Id] ? 4 : 3);
+    const key = String(ticket.singleFlightKey || `${host}|${proxyKey}|${identity}|${provider}|${version}|${challengeKey}`);
     if (pending.has(key)) return await pending.get(key);
     const task = (async () => {
       const startedAt = nowMs();
@@ -100,7 +104,6 @@ export function Create_Solver(options = {}) {
       let res = null;
       for (let round = 1; round <= 2; round += 1) {
         try {
-          const version = ticket.version ?? (params.challengeId || params[Eigisu_Field.Id] ? 4 : 3);
           res = await Proof(
             { ...ticket, provider, params, version, proxy: ticket.proxy ?? undefined, proxyKey, host },
             {
@@ -123,9 +126,13 @@ export function Create_Solver(options = {}) {
       const code = rawCode === "continue" ? "failed" : rawCode;
       const reason = rawCode === "continue" ? "continue_exhausted" : String(res?.reason || rawCode);
       const at = nowMs();
-      if (code !== "aborted") await record({ solved: code === "solved", failed: code !== "solved", ms: durationMs, at });
+      if (code !== "aborted") {
+        const baseType = String(res?.challengeType || ticket.riskType || params.riskType || params[Eigisu_Field.Type] || "unknown");
+        const versionTag = Number(version) === 4 ? 4 : 3;
+        await record({ solved: code === "solved", failed: code !== "solved", ms: durationMs, at, provider, reason: code === "solved" ? "solved" : reason, type: `${versionTag}:${baseType}` });
+      }
       if (code === "solved" && res?.ok) {
-        return { ok: true, code: "solved", reason: "solved", engine: "proof", durationMs, proof: res.proof || null, provider };
+        return { ok: true, code: "solved", reason: "solved", engine: "proof", durationMs, proof: res.proof || null, provider, evidence: Normalize_Evidence(res.evidence) };
       }
       return {
         ok: false,
@@ -134,7 +141,8 @@ export function Create_Solver(options = {}) {
         engine: "proof",
         durationMs,
         provider,
-        retryAfterMs: Number(res?.retryAfterMs) || 0
+        retryAfterMs: Number(res?.retryAfterMs) || 0,
+        evidence: Normalize_Evidence(res?.evidence)
       };
     })();
     pending.set(key, task);
@@ -164,9 +172,10 @@ export function Create_Solver(options = {}) {
       const durationMs = Math.max(0, nowMs() - startedAt);
       const code = String(res?.code || (res?.ok ? "solved" : "failed"));
       const at = nowMs();
-      if (code !== "aborted") await record({ solved: code === "solved", failed: code !== "solved", ms: durationMs, at });
+      const resolvedProvider = String(res?.provider || provider);
+      if (code !== "aborted") await record({ solved: code === "solved", failed: code !== "solved", ms: durationMs, at, provider: resolvedProvider, reason: code === "solved" ? "solved" : String(res?.reason || code), type: kind });
       if (code === "solved" && res?.ok) {
-        return { ok: true, code: "solved", reason: "solved", engine: "visual", durationMs, provider: res.provider || provider, data: res.data || null, clicked: res.clicked === true, point: res.point || null };
+        return { ok: true, code: "solved", reason: "solved", engine: "visual", durationMs, provider: resolvedProvider, data: res.data || null, clicked: res.clicked === true, point: res.point || null, evidence: Normalize_Evidence(res.evidence) };
       }
       return {
         ok: false,
@@ -174,8 +183,9 @@ export function Create_Solver(options = {}) {
         reason: String(res?.reason || code),
         engine: "visual",
         durationMs,
-        provider,
-        retryAfterMs: Number(res?.retryAfterMs) || 0
+        provider: resolvedProvider,
+        retryAfterMs: Number(res?.retryAfterMs) || 0,
+        evidence: Normalize_Evidence(res?.evidence)
       };
     })();
     pending.set(key, task);

@@ -171,6 +171,8 @@ export function GitNotice(ctx = {}) {
   } = ctx;
 
   const Hades = Resolve_Hades(ctx);
+  const Handover_Of = () => (typeof ctx.getHandover === "function" ? ctx.getHandover() : null) ?? null;
+  const Handover_TTL_Ms = 10 * 60 * 1000;
   const resolvedOpsPath = opsPath || MiaoPluginMBT?.Paths?.OpsPath || "";
   const resolvedYzPath = yzPath || MiaoPluginMBT?.Paths?.YzPath || "";
 
@@ -206,8 +208,10 @@ export function GitNotice(ctx = {}) {
     regId: "",
     coldStart: true,
     controller: null,
-    disposed: false
+    disposed: false,
+    activeDeliveries: new Map()
   };
+  const inflightClaimKeys = new Set();
 
   const router = NoticeRouter({
     opsPath: resolvedOpsPath,
@@ -302,18 +306,27 @@ export function GitNotice(ctx = {}) {
 
   const Claim_Event = async (repoKey, eventType, refName, sha) => {
     const receiptKey = Build_Event_Receipt_Key(repoKey, eventType, refName, sha);
-    return store.Gn_Claim(receiptKey, { repoKey, eventKind: eventType, eventId: sha || refName || "none" });
+    const claimed = await store.Gn_Claim(receiptKey, { repoKey, eventKind: eventType, eventId: sha || refName || "none" });
+    if (claimed) inflightClaimKeys.add(receiptKey);
+    return claimed;
   };
 
   const Claim_Sha_Event = async (repoKey, sha) => {
     const receiptKey = Build_Sha_Receipt_Key(repoKey, sha);
-    return store.Gn_Claim(receiptKey, { repoKey, eventKind: "sha", eventId: sha || "none" });
+    const claimed = await store.Gn_Claim(receiptKey, { repoKey, eventKind: "sha", eventId: sha || "none" });
+    if (claimed) inflightClaimKeys.add(receiptKey);
+    return claimed;
+  };
+
+  const Commit_Claims = (keys = []) => {
+    for (const key of keys) if (key) inflightClaimKeys.delete(key);
   };
 
   const Unclaim_Receipts = async (keys = []) => {
     if (typeof store?.Gn_Unclaim !== "function") return;
     for (const key of Array.from(new Set(keys.filter(Boolean)))) {
       await store.Gn_Unclaim(key).catch(() => {});
+      inflightClaimKeys.delete(key);
     }
   };
 
@@ -518,7 +531,7 @@ export function GitNotice(ctx = {}) {
       }
       const card = await Render_Event_Safe(repoConfig.key, eventData, signal);
       if (!card || state.stopping || signal?.aborted) {
-        if (!state.stopping) await Unclaim_Receipts(claimedKeys);
+        await Unclaim_Receipts(claimedKeys);
         return;
       }
 
@@ -526,6 +539,8 @@ export function GitNotice(ctx = {}) {
       const routeRes = await Route_Event_Safe(repoConfig.key, "release", note ? [card, note] : card, signal);
       if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
         await Unclaim_Receipts(claimedKeys);
+      } else {
+        Commit_Claims(claimedKeys);
       }
     } catch (err) {
       await Unclaim_Receipts(claimedKeys);
@@ -618,12 +633,14 @@ export function GitNotice(ctx = {}) {
         signal
       );
       if (!card || state.stopping || signal?.aborted) {
-        if (!state.stopping) await Unclaim_Receipts(claimedKeys);
+        await Unclaim_Receipts(claimedKeys);
         return;
       }
       const routeRes = await Route_Event_Safe(repoConfig.key, "commit", card, signal);
       if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
         await Unclaim_Receipts(claimedKeys);
+      } else {
+        Commit_Claims(claimedKeys);
       }
     } catch (err) {
       await Unclaim_Receipts(claimedKeys);
@@ -766,10 +783,12 @@ export function GitNotice(ctx = {}) {
       const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", payload, signal);
       if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo" && routeRes.reason !== "cancelled") {
         await Write_Bot_Queue(repoConfig.key, entries);
+        Commit_Claims(entries.map((entry) => entry?.receiptKey));
         return false;
       }
       await Write_Bot_Last_Sent_At(repoConfig.key, Date.now());
       await Write_Bot_Queue(repoConfig.key, []);
+      Commit_Claims(entries.map((entry) => entry?.receiptKey));
 
       return true;
     } catch (err) {
@@ -896,6 +915,8 @@ export function GitNotice(ctx = {}) {
         const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", card, signal);
         if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
           await Unclaim_Receipts([receiptKey]);
+        } else {
+          Commit_Claims([receiptKey]);
         }
       } catch (err) {
         await Unclaim_Receipts([receiptKey]);
@@ -915,6 +936,7 @@ export function GitNotice(ctx = {}) {
     const inCooldown = Bot_Digest_Cooldown_Ms > 0 && lastSentAt > 0 && Date.now() - lastSentAt < Bot_Digest_Cooldown_Ms;
     if (inCooldown) {
       await Write_Bot_Queue(repoConfig.key, mergedBots);
+      Commit_Claims(botList.map((entry) => entry?.receiptKey));
       return;
     }
     await Send_Bot_Digest(repoConfig, mergedBots, signal);
@@ -1076,12 +1098,17 @@ export function GitNotice(ctx = {}) {
         await Persist_Meta(key, meta, Serialize_Snapshot(currentRefs));
 
         if (dispatch) {
+          const repoPlain = { ...repoConfig, key };
+          state.activeDeliveries.set(key, { repoConfig: repoPlain, changes });
+          if (state.stopping || pollSignal?.aborted) return undefined;
           try {
-            await Dispatch_Changes({ ...repoConfig, key }, changes, pollSignal);
+            await Dispatch_Changes(repoPlain, changes, pollSignal);
           } catch (err) {
             if (Is_Abort_Error(err) || pollSignal?.aborted) return undefined;
             Hades?.E?.(`仓库推送事件分发失败: ${repoName} ${err?.message ?? err}:`, err);
           }
+          if (state.stopping || pollSignal?.aborted) return undefined;
+          if (state.activeDeliveries.get(key)?.changes === changes) state.activeDeliveries.delete(key);
         }
 
         return changes;
@@ -1315,6 +1342,24 @@ export function GitNotice(ctx = {}) {
       }
     });
 
+  const Take_Parked = async () => {
+    const Handover = Handover_Of();
+    const items = Handover?.take?.("gitnotice") ?? [];
+    for (const item of items) {
+      if (!state.running || state.stopping) return;
+      const payload = item?.payload || {};
+      if (payload.task === "repo_changes" && payload.changes) {
+        const repoConfig = { ...(payload.repo || {}), key: item.key };
+        await Run_Repo_Lock(item.key, async () => {
+          if (!state.running || state.stopping || state.controller?.signal.aborted) return;
+          await Dispatch_Changes(repoConfig, payload.changes, state.controller?.signal);
+        });
+      } else if (payload.task === "poll_round") {
+        void Poll_All_Repos().catch(() => {});
+      }
+    }
+  };
+
   const start = async () => {
     if (state.running) return GitNoticeSource;
     if (state.stopping) return GitNoticeSource;
@@ -1356,6 +1401,9 @@ export function GitNotice(ctx = {}) {
         Mount_Timer();
         Register_Runtime();
         globalThis[GitNotice_Server_Symbol] = GitNoticeSource;
+        setImmediate(() => {
+          void Take_Parked().catch(() => {});
+        });
       } catch (err) {
         if (storeOpened && ownsStore) {
           try {
@@ -1394,6 +1442,21 @@ export function GitNotice(ctx = {}) {
       }
       state.running = false;
 
+      const Handover = Handover_Of();
+      if (Handover?.isParking?.()) {
+        for (const [repoKey, entry] of [...state.activeDeliveries.entries()]) {
+          try {
+            Handover.park("gitnotice", repoKey, { task: "repo_changes", repo: entry.repoConfig, changes: entry.changes, savedAt: Date.now() }, { ttlMs: Handover_TTL_Ms });
+          } catch {}
+        }
+        if (state.busy || state.pollBodyPromise) {
+          try {
+            Handover.park("gitnotice", "poll", { task: "poll_round", savedAt: Date.now() }, { ttlMs: Handover_TTL_Ms });
+          } catch {}
+        }
+        if (inflightClaimKeys.size > 0) await Unclaim_Receipts([...inflightClaimKeys]);
+      }
+
       state.controller?.abort(Create_Abort_Error("仓库推送停止", "GitNotice_Stop"));
       if (state.pollPromise) {
         await state.pollPromise.catch(() => {});
@@ -1401,6 +1464,7 @@ export function GitNotice(ctx = {}) {
       if (state.pollBodyPromise) {
         await state.pollBodyPromise.catch(() => {});
       }
+      state.activeDeliveries.clear();
 
       if (state.regId) {
         Hestia?.unregister?.(state.regId);

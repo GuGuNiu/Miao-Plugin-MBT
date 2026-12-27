@@ -57,13 +57,23 @@ export class Atlas {
     return this._Record_Map.get(marketId) ?? null;
   }
 
+  Prune_Expired(now = Date.now()) {
+    for (const [key, entry] of this._Record_Map.entries()) {
+      if (!entry || now - Number(entry.fetchedAt || 0) >= this._TTL) {
+        this._Record_Map.delete(key);
+      }
+    }
+  }
+
   async Ensure(marketId, options = {}) {
+    const now = Date.now();
     const record = this._Record_Map.get(marketId);
-    if (record && Date.now() - record.fetchedAt < this._TTL) return record;
+    if (record && now - record.fetchedAt < this._TTL) return record;
+    this.Prune_Expired(now);
     const fromDb = await this.Load_From_Db(marketId);
     if (fromDb && fromDb.codeMap.size > 0) {
       this._Record_Map.set(marketId, fromDb);
-      if (Date.now() - fromDb.fetchedAt < this._TTL) return fromDb;
+      if (now - fromDb.fetchedAt < this._TTL) return fromDb;
     }
     const refreshed = await this.Refresh(marketId, options);
     if (refreshed) return refreshed;
@@ -77,16 +87,17 @@ export class Atlas {
     const codeMap = new Map();
     const nameMap = new Map();
     for (const row of rowList) {
+      const sector = row.sector || Other_Sector_Label;
       const instrument = {
         market: row.market,
         code: row.code,
-        name: row.name ?? "",
-        nameEn: row.name_en ?? "",
-        currency: row.currency ?? "",
-        sector: row.sector ?? Other_Sector_Label,
-        industry: row.industry ?? row.sector ?? Other_Sector_Label,
-        exch: row.exch ?? "",
-        status: row.status ?? "open"
+        name: row.name || "",
+        nameEn: row.name_en || "",
+        currency: row.currency || "",
+        sector,
+        industry: row.industry || sector,
+        exch: row.exch || "",
+        status: row.status || "open"
       };
       codeMap.set(instrument.code, instrument);
       if (instrument.name) nameMap.set(instrument.name, instrument);

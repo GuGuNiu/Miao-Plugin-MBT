@@ -303,45 +303,30 @@
             position: relative;
             height: 196px;
             margin: 16px 0 14px;
-            padding: 18px 24px;
+            padding: 18px 22px;
             border-radius: 24px;
-            border: 2.5px solid #bcd6f7;
-            background-image:
-                radial-gradient(circle at 78% 42%, rgba(125, 211, 252, 0.28), transparent 38%),
-                linear-gradient(118deg, #ffffff 0%, #f4f8ff 42%, #e0f2fe 100%);
+            border: 2.5px solid #0284c7;
+            background: #071e36;
             box-shadow:
                 0 6px 0 var(--card-lip),
-                inset 0 2px 0 #ffffff;
+                0 12px 26px rgba(12, 74, 110, 0.18);
             overflow: hidden;
         }
 
-        .banner-viewfinder {
+        .banner-svg {
             position: absolute;
-            inset: 10px;
-            z-index: 2;
-            pointer-events: none;
-        }
-
-        .banner-viewfinder svg {
+            inset: 0;
             width: 100%;
             height: 100%;
-            overflow: visible;
-        }
-
-        .banner-scene {
-            position: absolute;
-            right: 22px;
-            top: 8px;
+            display: block;
             z-index: 1;
-            width: 336px;
-            height: 180px;
             pointer-events: none;
         }
 
         .banner-caption-pill {
             position: absolute;
             left: 22px;
-            bottom: 18px;
+            bottom: 16px;
             z-index: 3;
             display: inline-flex;
             align-items: center;
@@ -349,12 +334,10 @@
             max-width: 520px;
             padding: 4.5px 14px 4.5px 5px;
             border-radius: 999px;
-            border: 1.5px solid #ffffff;
-            background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 249, 255, 0.9) 100%);
-            box-shadow:
-                0 3px 0 #cbe0fa,
-                inset 0 1.5px 0 #ffffff;
-            color: var(--brand-deep);
+            border: 1.5px solid rgba(125, 211, 252, 0.45);
+            background: rgba(6, 26, 48, 0.86);
+            box-shadow: 0 4px 14px rgba(4, 15, 32, 0.44);
+            color: #f0f9ff;
             font-size: 11px;
             font-weight: 700;
         }
@@ -364,8 +347,8 @@
             align-items: center;
             padding: 2px 9px;
             border-radius: 999px;
-            background: linear-gradient(90deg, #e0f2fe, #7dd3fc);
-            color: var(--brand-deep);
+            background: linear-gradient(90deg, #bae6fd, #38bdf8);
+            color: #0c4a6e;
             font-size: 9.5px;
             font-weight: 900;
             letter-spacing: 0.4px;
@@ -374,16 +357,17 @@
 
         .banner-rec {
             position: absolute;
-            top: 12px;
-            right: 16px;
+            top: 15px;
+            right: 18px;
             z-index: 3;
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 3px 9px 2px 7px;
+            padding: 3px 10px 2.5px 8px;
             border-radius: 999px;
-            background: rgba(12, 74, 110, 0.72);
-            color: #ffffff;
+            border: 1px solid rgba(125, 211, 252, 0.36);
+            background: rgba(6, 26, 48, 0.78);
+            color: #f0f9ff;
             font-family: 'Orbitron', sans-serif;
             font-size: 8.5px;
             font-weight: 700;
@@ -396,6 +380,7 @@
             height: 7px;
             border-radius: 50%;
             background: #fb7185;
+            box-shadow: 0 0 7px #fb7185;
         }
 
         .prefix-strip {
@@ -736,32 +721,372 @@
                 </div>
             </div>
 
-            <div class="banner">
-                <div class="banner-viewfinder">
-                    <svg viewBox="0 0 810 150" preserveAspectRatio="none" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M2 22V5C2 3.34315 3.34315 2 5 2H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
-                        <path d="M786 2H805C806.657 2 808 3.34315 808 5V22" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
-                        <path d="M2 128V145C2 146.657 3.34315 148 5 148H24" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
-                        <path d="M786 148H805C806.657 148 808 146.657 808 145V128" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" opacity="0.9" />
-                        <path d="M365 2V7M380 2V5M395 2V7M410 2V10M425 2V7M440 2V5M455 2V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
-                        <path d="M365 148V143M380 148V145M395 148V143M410 148V140M425 148V143M440 148V145M455 148V143" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
-                    </svg>
-                </div>
-                <div class="banner-rec">REC</div>
-                <svg class="banner-scene" viewBox="0 0 336 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="196" cy="94" r="72" fill="#ffffff" opacity="0.34" />
-                    <circle cx="196" cy="94" r="56" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="5 6" opacity="0.7" />
-                    <path d="M196 38V52M196 136V150M140 94H154M238 94H252" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.75" />
-                    <path d="M166 58C176 47 190 40 206 40" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.8" />
-                    <path d="M168 92L196 66L224 92V120C224 134 212 144 196 148C180 144 168 134 168 120V92Z" fill="#e0f2fe" stroke="#0c4a6e" stroke-width="2.4" stroke-linejoin="round" />
-                    <path d="M181 102H211M181 113H204" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" />
-                    <circle cx="207" cy="121" r="10" fill="#fde047" stroke="#0c4a6e" stroke-width="2" />
-                    <path d="M214 128L223 137" stroke="#0c4a6e" stroke-width="2.6" stroke-linecap="round" />
-                    <path d="M270 48L274 58L284 62L274 66L270 76L266 66L256 62L266 58Z" fill="#ffffff" stroke="#38bdf8" stroke-width="1.5" opacity="0.9" />
-                    <path d="M108 70L111 77L118 80L111 83L108 90L105 83L98 80L105 77Z" fill="#fde047" opacity="0.85" />
-                    <circle cx="286" cy="122" r="3" fill="#7dd3fc" opacity="0.8" />
-                    <circle cx="118" cy="126" r="2.4" fill="#ffffff" opacity="0.9" />
+            <div class="banner" id="auditBanner">
+                <svg class="banner-svg" viewBox="0 0 824 196" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="安全审计旁路监听微场景横幅">
+                    <defs>
+                        <linearGradient id="sa-sky" x1="0" y1="0" x2="824" y2="196" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#072240" />
+                            <stop offset="46%" stop-color="#0c3f6f" />
+                            <stop offset="80%" stop-color="#082a4e" />
+                            <stop offset="100%" stop-color="#041427" />
+                        </linearGradient>
+
+                        <radialGradient id="sa-glow-azure" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="sa-glow-emerald" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#34d399" stop-opacity="0.3" />
+                            <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="sa-glow-rose" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#fb7185" stop-opacity="0.28" />
+                            <stop offset="100%" stop-color="#fb7185" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="sa-glow-shield" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.46" />
+                            <stop offset="58%" stop-color="#34d399" stop-opacity="0.16" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </radialGradient>
+
+                        <linearGradient id="sa-horizon" x1="0" y1="0" x2="824" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.06" />
+                            <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.52" />
+                            <stop offset="78%" stop-color="#34d399" stop-opacity="0.42" />
+                            <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0.08" />
+                        </linearGradient>
+
+                        <linearGradient id="sa-glass" x1="302" y1="26" x2="496" y2="124" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0b345c" stop-opacity="0.88" />
+                            <stop offset="100%" stop-color="#051b33" stop-opacity="0.76" />
+                        </linearGradient>
+                        <linearGradient id="sa-glass-stroke" x1="302" y1="26" x2="496" y2="124" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72" />
+                            <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.34" />
+                            <stop offset="100%" stop-color="#34d399" stop-opacity="0.58" />
+                        </linearGradient>
+                        <linearGradient id="sa-projector-beam" x1="399" y1="138" x2="399" y2="123" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.46" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </linearGradient>
+                        <linearGradient id="sa-scan-laser" x1="312" y1="0" x2="486" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#fb7185" stop-opacity="0" />
+                            <stop offset="35%" stop-color="#fb7185" stop-opacity="0.9" />
+                            <stop offset="70%" stop-color="#fde047" stop-opacity="0.85" />
+                            <stop offset="100%" stop-color="#fb7185" stop-opacity="0" />
+                        </linearGradient>
+
+                        <linearGradient id="sa-island-top" x1="566" y1="96" x2="766" y2="164" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0e5a8a" />
+                            <stop offset="54%" stop-color="#0a3b66" />
+                            <stop offset="100%" stop-color="#062342" />
+                        </linearGradient>
+                        <linearGradient id="sa-island-left" x1="566" y1="130" x2="666" y2="177" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#072748" />
+                            <stop offset="100%" stop-color="#041326" />
+                        </linearGradient>
+                        <linearGradient id="sa-island-right" x1="666" y1="164" x2="766" y2="130" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#0c4678" />
+                            <stop offset="100%" stop-color="#06213e" />
+                        </linearGradient>
+                        <linearGradient id="sa-core-beam" x1="666" y1="130" x2="666" y2="48" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#34d399" stop-opacity="0.42" />
+                            <stop offset="52%" stop-color="#38bdf8" stop-opacity="0.2" />
+                            <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0" />
+                        </linearGradient>
+
+                        <linearGradient id="sa-barrier" x1="548" y1="62" x2="548" y2="108" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.14" />
+                            <stop offset="50%" stop-color="#fb7185" stop-opacity="0.34" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.14" />
+                        </linearGradient>
+
+                        <linearGradient id="sa-shield-left" x1="-24" y1="-28" x2="0" y2="28" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#f0f9ff" />
+                            <stop offset="32%" stop-color="#7dd3fc" />
+                            <stop offset="100%" stop-color="#0284c7" />
+                        </linearGradient>
+                        <linearGradient id="sa-shield-right" x1="0" y1="-28" x2="24" y2="28" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#bae6fd" />
+                            <stop offset="38%" stop-color="#0ea5e9" />
+                            <stop offset="100%" stop-color="#075985" />
+                        </linearGradient>
+                        <linearGradient id="sa-lock-body" x1="-12" y1="-4" x2="12" y2="16" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#e0f2fe" />
+                            <stop offset="30%" stop-color="#38bdf8" />
+                            <stop offset="82%" stop-color="#0369a1" />
+                            <stop offset="100%" stop-color="#082f49" />
+                        </linearGradient>
+                        <linearGradient id="sa-recall-face" x1="-16" y1="-16" x2="16" y2="16" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#d1fae5" />
+                            <stop offset="30%" stop-color="#34d399" />
+                            <stop offset="78%" stop-color="#059669" />
+                            <stop offset="100%" stop-color="#064e3b" />
+                        </linearGradient>
+
+                        <linearGradient id="sa-hud-bar" x1="24" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#34d399" />
+                            <stop offset="48%" stop-color="#38bdf8" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </linearGradient>
+
+                        <filter id="sa-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+                            <feGaussianBlur stdDeviation="2.5" result="blur" />
+                            <feMerge>
+                                <feMergeNode in="blur" />
+                                <feMergeNode in="SourceGraphic" />
+                            </feMerge>
+                        </filter>
+
+                        <clipPath id="sa-screen-clip">
+                            <rect x="304" y="43" width="190" height="79" rx="8" />
+                        </clipPath>
+                    </defs>
+
+                    <rect width="824" height="196" fill="url(#sa-sky)" />
+                    <circle cx="122" cy="28" r="205" fill="url(#sa-glow-azure)" />
+                    <circle cx="576" cy="54" r="210" fill="url(#sa-glow-azure)" opacity="0.92" />
+                    <circle cx="718" cy="148" r="185" fill="url(#sa-glow-emerald)" />
+                    <circle cx="534" cy="92" r="95" fill="url(#sa-glow-rose)" opacity="0.72" />
+
+                    <g opacity="0.92">
+                        <g stroke="#7dd3fc" stroke-opacity="0.16" stroke-width="1">
+                            <line x1="0" y1="136" x2="824" y2="136" />
+                            <line x1="0" y1="146" x2="824" y2="146" />
+                            <line x1="0" y1="159" x2="824" y2="159" />
+                            <line x1="0" y1="175" x2="824" y2="175" />
+                            <line x1="0" y1="193" x2="824" y2="193" />
+                        </g>
+                        <g stroke="#7dd3fc" stroke-opacity="0.13" stroke-width="1">
+                            <line x1="180" y1="131" x2="-120" y2="200" />
+                            <line x1="252" y1="131" x2="10" y2="200" />
+                            <line x1="324" y1="131" x2="145" y2="200" />
+                            <line x1="396" y1="131" x2="280" y2="200" />
+                            <line x1="468" y1="131" x2="412" y2="200" />
+                            <line x1="540" y1="131" x2="540" y2="200" />
+                            <line x1="612" y1="131" x2="668" y2="200" />
+                            <line x1="684" y1="131" x2="800" y2="200" />
+                            <line x1="756" y1="131" x2="932" y2="200" />
+                        </g>
+                        <line x1="0" y1="131" x2="824" y2="131" stroke="url(#sa-horizon)" stroke-width="1.3" />
+                    </g>
+
+                    <g stroke="#bae6fd" stroke-opacity="0.34" stroke-width="1.5" stroke-linecap="round">
+                        <path d="M 12 28 V 14 Q 12 12 14 12 H 28" />
+                        <path d="M 796 12 H 810 Q 812 12 812 14 V 28" />
+                        <path d="M 12 168 V 182 Q 12 184 14 184 H 28" />
+                        <path d="M 796 184 H 810 Q 812 184 812 182 V 168" />
+                        <path d="M 382 11 V 16 M 397 11 V 14 M 412 11 V 18 M 427 11 V 14 M 442 11 V 16" stroke-opacity="0.42" stroke-width="1.2" />
+                        <path d="M 382 185 V 180 M 397 185 V 182 M 412 185 V 178 M 427 185 V 182 M 442 185 V 180" stroke-opacity="0.36" stroke-width="1.2" />
+                    </g>
+
+                    <g id="sa-left-hud">
+                        <rect x="24" y="24" width="184" height="20" rx="10" fill="#0ea5e9" fill-opacity="0.22" stroke="#7dd3fc" stroke-opacity="0.48" stroke-width="1" />
+                        <circle cx="35" cy="34" r="3" fill="#34d399" filter="url(#sa-soft-glow)" />
+                        <text x="45" y="37.5" fill="#e0f2fe" font-family="Orbitron, sans-serif" font-size="9" font-weight="700" letter-spacing="0.4">BYPASS GUARD // ACTIVE</text>
+
+                        <text x="24" y="77" fill="#ffffff" font-family="Orbitron, 'Noto Sans SC', sans-serif" font-size="24" font-weight="900" letter-spacing="0.6" filter="url(#sa-soft-glow)">内容安全审计</text>
+
+                        <text x="24" y="101" fill="#bae6fd" fill-opacity="0.92" font-family="'Noto Sans SC', sans-serif" font-size="11.5" font-weight="600">违禁词旁路监听 · 密文词库 · 静默处置</text>
+
+                        <rect x="24" y="115" width="196" height="2.6" rx="1.3" fill="url(#sa-hud-bar)" />
+                        <rect x="24" y="115" width="52" height="2.6" rx="1.3" fill="#34d399" opacity="0.92" />
+                    </g>
+
+                    <g id="sa-holo-audit">
+                        <polygon points="334,124 464,124 422,139 376,139" fill="url(#sa-projector-beam)" />
+                        <polygon points="399,132 425,139 399,146 373,139" fill="#0b4678" stroke="#7dd3fc" stroke-opacity="0.75" stroke-width="1" />
+                        <polygon points="373,139 399,146 399,150 373,143" fill="#06213e" />
+                        <polygon points="399,146 425,139 425,143 399,150" fill="#09345d" />
+                        <ellipse cx="399" cy="139" rx="10" ry="3.2" fill="#38bdf8" opacity="0.68" filter="url(#sa-soft-glow)" />
+
+                        <rect x="302" y="26" width="194" height="98" rx="11" fill="url(#sa-glass)" stroke="url(#sa-glass-stroke)" stroke-width="1.3" />
+
+                        <line x1="303" y1="43" x2="495" y2="43" stroke="#7dd3fc" stroke-opacity="0.24" stroke-width="1" />
+                        <circle cx="314" cy="34.5" r="2.2" fill="#fb7185" />
+                        <circle cx="322" cy="34.5" r="2.2" fill="#fde047" />
+                        <circle cx="330" cy="34.5" r="2.2" fill="#34d399" />
+                        <text x="340" y="37.5" fill="#e0f2fe" font-family="Orbitron, sans-serif" font-size="7.8" font-weight="700">AUDIT STREAM</text>
+                        <rect x="441" y="29" width="46" height="11" rx="5.5" fill="#34d399" fill-opacity="0.18" stroke="#34d399" stroke-opacity="0.58" stroke-width="0.8" />
+                        <text x="464" y="37" text-anchor="middle" fill="#6ee7b7" font-family="Orbitron, sans-serif" font-size="6.8" font-weight="700">SILENT</text>
+
+                        <g clip-path="url(#sa-screen-clip)">
+                            <rect x="311" y="49" width="176" height="15" rx="4.5" fill="#38bdf8" fill-opacity="0.08" />
+                            <circle cx="319" cy="56.5" r="2.6" fill="#7dd3fc" />
+                            <rect x="326" y="54.5" width="48" height="4" rx="2" fill="#bae6fd" fill-opacity="0.52" />
+                            <rect x="378" y="54.5" width="30" height="4" rx="2" fill="#bae6fd" fill-opacity="0.34" />
+                            <rect x="449" y="51.5" width="33" height="10" rx="5" fill="#10b981" fill-opacity="0.24" stroke="#34d399" stroke-opacity="0.6" stroke-width="0.7" />
+                            <text x="465.5" y="58.6" text-anchor="middle" fill="#6ee7b7" font-family="Orbitron, sans-serif" font-size="6.2" font-weight="700">PASS</text>
+
+                            <rect x="311" y="68" width="176" height="18" rx="5" fill="#f43f5e" fill-opacity="0.18" stroke="#fb7185" stroke-opacity="0.52" stroke-width="0.9" />
+                            <circle cx="319" cy="77" r="2.6" fill="#fb7185" filter="url(#sa-soft-glow)" />
+                            <rect x="326" y="75" width="24" height="4" rx="2" fill="#fecdd3" fill-opacity="0.58" />
+                            <rect x="354" y="72.5" width="46" height="9" rx="2.5" fill="#fb7185" fill-opacity="0.38" stroke="#fda4af" stroke-opacity="0.8" stroke-width="0.8" />
+                            <line x1="358" y1="77" x2="396" y2="77" stroke="#fff1f2" stroke-width="1.6" stroke-dasharray="3 2.5" />
+                            <rect x="404" y="75" width="22" height="4" rx="2" fill="#fecdd3" fill-opacity="0.45" />
+                            <rect x="444" y="72" width="38" height="10" rx="5" fill="#f43f5e" fill-opacity="0.32" stroke="#fb7185" stroke-opacity="0.85" stroke-width="0.8" />
+                            <text x="463" y="79.2" text-anchor="middle" fill="#ffe4e6" font-family="Orbitron, sans-serif" font-size="6.2" font-weight="700">BLOCK</text>
+                            <line x1="312" y1="77" x2="486" y2="77" stroke="url(#sa-scan-laser)" stroke-width="0.9" />
+
+                            <rect x="311" y="90" width="176" height="15" rx="4.5" fill="#38bdf8" fill-opacity="0.08" />
+                            <circle cx="319" cy="97.5" r="2.6" fill="#7dd3fc" />
+                            <rect x="326" y="95.5" width="64" height="4" rx="2" fill="#bae6fd" fill-opacity="0.48" />
+                            <rect x="394" y="95.5" width="20" height="4" rx="2" fill="#bae6fd" fill-opacity="0.3" />
+                            <rect x="449" y="92.5" width="33" height="10" rx="5" fill="#10b981" fill-opacity="0.24" stroke="#34d399" stroke-opacity="0.6" stroke-width="0.7" />
+                            <text x="465.5" y="99.6" text-anchor="middle" fill="#6ee7b7" font-family="Orbitron, sans-serif" font-size="6.2" font-weight="700">PASS</text>
+
+                            <line x1="311" y1="110" x2="487" y2="110" stroke="#7dd3fc" stroke-opacity="0.18" stroke-width="0.8" />
+                            <text x="313" y="118.5" fill="#7dd3fc" fill-opacity="0.8" font-family="Orbitron, sans-serif" font-size="6.6" font-weight="700">LEXICON: 3 CATS · CIPHER</text>
+                            <g fill="#34d399" opacity="0.82">
+                                <rect x="456" y="114.5" width="2.5" height="4" rx="1" />
+                                <rect x="461" y="112.5" width="2.5" height="6" rx="1" />
+                                <rect x="466" y="113.8" width="2.5" height="4.7" rx="1" />
+                                <rect x="471" y="111.8" width="2.5" height="6.7" rx="1" />
+                                <rect x="476" y="114" width="2.5" height="4.5" rx="1" />
+                                <rect x="481" y="113" width="2.5" height="5.5" rx="1" />
+                            </g>
+                        </g>
+                    </g>
+
+                    <g id="sa-intercept-pipeline">
+                        <path d="M 496 58 C 524 58 552 68 594 108" stroke="#34d399" stroke-opacity="0.62" stroke-width="1.3" stroke-dasharray="3.5 3" fill="none" />
+                        <path d="M 496 86 C 510 86 520 88 532 89" stroke="#fb7185" stroke-opacity="0.85" stroke-width="1.5" stroke-dasharray="3 2.5" fill="none" />
+                        <path d="M 730 108 C 750 110 762 106 778 103" stroke="#38bdf8" stroke-opacity="0.62" stroke-width="1.3" stroke-dasharray="3 3" fill="none" />
+
+                        <circle cx="526" cy="63" r="2.2" fill="#34d399" filter="url(#sa-soft-glow)" />
+                        <circle cx="568" cy="86" r="2" fill="#7dd3fc" filter="url(#sa-soft-glow)" />
+                        <circle cx="755" cy="107" r="2" fill="#7dd3fc" filter="url(#sa-soft-glow)" />
+
+                        <g id="sa-energy-barrier">
+                            <polygon points="550,65 559,74 559,98 550,107 541,98 541,74" fill="url(#sa-barrier)" stroke="#7dd3fc" stroke-opacity="0.72" stroke-width="1.1" />
+                            <polyline points="550,65 559,74 559,98 550,107" fill="none" stroke="#34d399" stroke-opacity="0.75" stroke-width="1.2" />
+                            <path d="M 541 80 A 9 9 0 0 1 541 96" stroke="#fb7185" stroke-width="1.4" fill="none" filter="url(#sa-soft-glow)" />
+                        </g>
+
+                        <g id="sa-flagged-packet" transform="translate(526 89)">
+                            <polygon points="0,-10 11,-5.5 0,-1 -11,-5.5" fill="#fda4af" stroke="#fff1f2" stroke-opacity="0.78" stroke-width="0.8" />
+                            <polygon points="-11,-5.5 0,-1 0,10 -11,5.5" fill="#9f1239" stroke="#fb7185" stroke-opacity="0.6" stroke-width="0.8" />
+                            <polygon points="0,-1 11,-5.5 11,5.5 0,10" fill="#e11d48" stroke="#fda4af" stroke-opacity="0.65" stroke-width="0.8" />
+                            <line x1="5.2" y1="0.8" x2="5.2" y2="4.4" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" />
+                            <circle cx="5.2" cy="6.6" r="0.8" fill="#ffffff" />
+                        </g>
+
+                        <g opacity="0.84" transform="translate(566 36)">
+                            <polygon points="0,-6 8,-2.5 0,1 -8,-2.5" fill="#bae6fd" />
+                            <polygon points="-8,-2.5 0,1 0,9 -8,5.5" fill="#0c4a6e" />
+                            <polygon points="0,1 8,-2.5 8,5.5 0,9" fill="#0284c7" />
+                        </g>
+                    </g>
+
+                    <g id="sa-security-island">
+                        <ellipse cx="666" cy="173" rx="86" ry="15" fill="#020b18" opacity="0.66" />
+                        <ellipse cx="666" cy="168" rx="54" ry="9" fill="#38bdf8" opacity="0.22" filter="url(#sa-soft-glow)" />
+
+                        <polygon points="566,130 666,164 666,177 566,143" fill="url(#sa-island-left)" stroke="#0284c7" stroke-opacity="0.55" stroke-width="1" />
+                        <polygon points="666,164 766,130 766,143 666,177" fill="url(#sa-island-right)" stroke="#38bdf8" stroke-opacity="0.52" stroke-width="1" />
+                        <polygon points="666,96 766,130 666,164 566,130" fill="url(#sa-island-top)" stroke="#bae6fd" stroke-opacity="0.65" stroke-width="1.2" />
+
+                        <polyline points="566,130 666,164 766,130" fill="none" stroke="#7dd3fc" stroke-opacity="0.78" stroke-width="1.3" />
+                        <line x1="666" y1="164" x2="666" y2="177" stroke="#7dd3fc" stroke-opacity="0.45" stroke-width="1" />
+
+                        <g stroke="#7dd3fc" stroke-opacity="0.38" stroke-width="1" fill="none">
+                            <polygon points="666,109 724,130 666,151 608,130" stroke-dasharray="4 3" />
+                            <line x1="624" y1="126" x2="642" y2="130" stroke="#34d399" stroke-opacity="0.72" />
+                            <line x1="690" y1="130" x2="708" y2="126" stroke="#38bdf8" stroke-opacity="0.72" />
+                        </g>
+                        <polygon points="666,118 698,130 666,142 634,130" fill="#062240" stroke="#34d399" stroke-width="1.2" />
+                        <ellipse cx="666" cy="130" rx="16" ry="5.5" fill="#34d399" fill-opacity="0.32" stroke="#6ee7b7" stroke-width="1" />
+
+                        <g id="sa-lexicon-vault">
+                            <polygon points="615,96 633,102 615,108 597,102" fill="#7dd3fc" stroke="#f0f9ff" stroke-opacity="0.78" stroke-width="0.9" />
+                            <polygon points="597,102 615,108 615,130 597,124" fill="#082f54" stroke="#0284c7" stroke-width="0.9" />
+                            <polygon points="615,108 633,102 633,124 615,130" fill="#0c4a7a" stroke="#38bdf8" stroke-width="0.9" />
+                            <line x1="600.5" y1="108.5" x2="611" y2="112" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" />
+                            <line x1="600.5" y1="113.5" x2="611" y2="117" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+                            <line x1="600.5" y1="118.5" x2="609" y2="121.3" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+                            <rect x="621" y="113" width="6.5" height="6" rx="1.2" fill="#e0f2fe" fill-opacity="0.88" />
+                            <path d="M 622.6 113 V 111 A 1.6 1.6 0 0 1 625.9 111 V 113" stroke="#bae6fd" stroke-width="1.1" fill="none" />
+                            <circle cx="615" cy="102" r="2" fill="#34d399" filter="url(#sa-soft-glow)" />
+                        </g>
+
+                        <g id="sa-radar-tower">
+                            <polygon points="716,104 730,109 716,114 702,109" fill="#6ee7b7" stroke="#ecfdf5" stroke-opacity="0.8" stroke-width="0.9" />
+                            <polygon points="702,109 716,114 716,129 702,124" fill="#082c4e" stroke="#0284c7" stroke-width="0.9" />
+                            <polygon points="716,114 730,109 730,124 716,129" fill="#0e4f82" stroke="#38bdf8" stroke-width="0.9" />
+                            <line x1="716" y1="108" x2="716" y2="93" stroke="#bae6fd" stroke-width="1.5" stroke-linecap="round" />
+                            <circle cx="716" cy="91.5" r="2.2" fill="#38bdf8" filter="url(#sa-soft-glow)" />
+                            <path d="M 721 88 A 7 7 0 0 1 721 96" stroke="#7dd3fc" stroke-opacity="0.7" stroke-width="1.1" stroke-linecap="round" fill="none" />
+                            <path d="M 724.5 85 A 11 11 0 0 1 724.5 99" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1" stroke-linecap="round" fill="none" />
+                            <circle cx="709" cy="118.5" r="1.5" fill="#34d399" />
+                            <line x1="720" y1="118" x2="726.5" y2="115.8" stroke="#bae6fd" stroke-width="1.2" stroke-linecap="round" />
+                        </g>
+
+                        <polygon points="650,130 682,130 698,64 634,64" fill="url(#sa-core-beam)" />
+                    </g>
+
+                    <g transform="translate(666 76) rotate(-13)">
+                        <path d="M -94 0 A 94 27 0 0 1 94 0" fill="none" stroke="#7dd3fc" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="4 5" />
+                        <path d="M -66 -4 A 66 19 0 0 1 66 -4" fill="none" stroke="#34d399" stroke-opacity="0.32" stroke-width="1.2" />
+                    </g>
+
+                    <g id="sa-hero-shield">
+                        <circle cx="666" cy="73" r="50" fill="url(#sa-glow-shield)" />
+                        <g transform="translate(666 73)">
+                            <path d="M 3 -26 L 26 -17 L 25 5 C 24 18 13 26 3 32 C -7 26 -18 18 -19 5 L -20 -17 Z" fill="#041933" fill-opacity="0.86" />
+                            <path d="M 0 -30 L -24 -21 L -23 2 C -22 16 -10 24 0 30 Z" fill="url(#sa-shield-left)" />
+                            <path d="M 0 -30 L 24 -21 L 23 2 C 22 16 10 24 0 30 Z" fill="url(#sa-shield-right)" />
+                            <path d="M 0 -30 L 24 -21 L 23 2 C 22 16 10 24 0 30 C -10 24 -22 16 -23 2 L -24 -21 Z" fill="none" stroke="#e0f2fe" stroke-opacity="0.9" stroke-width="1.5" stroke-linejoin="round" />
+                            <path d="M 0 -22.5 L 17.5 -15.8 L 16.8 1 C 16 11.4 7.4 17.6 0 22 C -7.4 17.6 -16 11.4 -16.8 1 L -17.5 -15.8 Z" fill="#072c50" fill-opacity="0.48" stroke="#7dd3fc" stroke-opacity="0.65" stroke-width="1" stroke-linejoin="round" />
+                            <circle cx="0" cy="-1" r="10.5" fill="#10b981" fill-opacity="0.24" stroke="#6ee7b7" stroke-opacity="0.85" stroke-width="1.1" />
+                            <path d="M -5.2 -0.8 L -1.2 3.4 L 6.2 -4.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#sa-soft-glow)" />
+                        </g>
+                    </g>
+
+                    <g transform="translate(666 76) rotate(-13)">
+                        <path d="M 94 0 A 94 27 0 0 1 -94 0" fill="none" stroke="#7dd3fc" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="4 5" />
+                        <path d="M 64 3 A 66 19 0 0 1 -58 7" fill="none" stroke="#34d399" stroke-opacity="0.74" stroke-width="1.5" filter="url(#sa-soft-glow)" />
+                        <circle cx="-48" cy="11.5" r="2.8" fill="#d1fae5" filter="url(#sa-soft-glow)" />
+                    </g>
+
+                    <g id="sa-cipher-lock" transform="translate(766 68)">
+                        <circle cx="0" cy="0" r="28" fill="url(#sa-glow-azure)" />
+                        <ellipse cx="0" cy="22" rx="13" ry="3.2" fill="none" stroke="#7dd3fc" stroke-opacity="0.55" stroke-width="1" />
+                        <g transform="rotate(6)">
+                            <path d="M -6.8 -3 V -9.5 A 6.8 6.8 0 0 1 6.8 -9.5 V -3" fill="none" stroke="#bae6fd" stroke-width="2.8" stroke-linecap="round" />
+                            <rect x="-10.5" y="-2" width="23" height="18" rx="4.5" fill="#041933" fill-opacity="0.82" />
+                            <rect x="-12" y="-4" width="24" height="18.5" rx="4.5" fill="url(#sa-lock-body)" stroke="#e0f2fe" stroke-opacity="0.88" stroke-width="1.3" />
+                            <rect x="-9" y="-1.5" width="7" height="3" rx="1.5" fill="#ffffff" fill-opacity="0.28" />
+                            <circle cx="0" cy="3.8" r="2.4" fill="#ffffff" filter="url(#sa-soft-glow)" />
+                            <rect x="-1.1" y="5.2" width="2.2" height="4.8" rx="1" fill="#d1fae5" />
+                        </g>
+                    </g>
+
+                    <g id="sa-silent-badge" transform="translate(768 158) rotate(-5)">
+                        <circle cx="0" cy="0" r="25" fill="url(#sa-glow-emerald)" />
+                        <circle cx="2" cy="3" r="16.5" fill="#04192e" fill-opacity="0.86" />
+                        <circle cx="0" cy="0" r="16.5" fill="url(#sa-recall-face)" stroke="#d1fae5" stroke-opacity="0.88" stroke-width="1.3" />
+                        <circle cx="0" cy="0" r="12.6" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="0.8" />
+                        <path d="M -5.5 -2.5 H 2.2 A 5.2 5.2 0 1 1 2.2 7.8 H -2.5" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                        <polyline points="-2.5,-6.2 -6.5,-2.5 -2.5,1.2" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+                    </g>
+
+                    <g id="sa-sparkles">
+                        <path d="M 616 26 Q 616 32 622 32 Q 616 32 616 38 Q 616 32 610 32 Q 616 32 616 26 Z" fill="#e0f2fe" opacity="0.92" />
+                        <path d="M 716 24 Q 716 28.5 720.5 28.5 Q 716 28.5 716 33 Q 716 28.5 711.5 28.5 Q 716 28.5 716 24 Z" fill="#6ee7b7" opacity="0.9" />
+                        <path d="M 526 138 Q 526 142.5 530.5 142.5 Q 526 142.5 526 147 Q 526 142.5 521.5 142.5 Q 526 142.5 526 138 Z" fill="#fda4af" opacity="0.8" />
+                        <path d="M 282 44 Q 282 48 286 48 Q 282 48 282 52 Q 282 48 278 48 Q 282 48 282 44 Z" fill="#bae6fd" opacity="0.68" />
+
+                        <circle cx="264" cy="78" r="1.6" fill="#7dd3fc" opacity="0.54" />
+                        <circle cx="290" cy="116" r="1.8" fill="#6ee7b7" opacity="0.58" />
+                        <circle cx="510" cy="38" r="1.8" fill="#7dd3fc" opacity="0.64" />
+                        <circle cx="704" cy="80" r="1.6" fill="#d1fae5" opacity="0.72" />
+                        <circle cx="798" cy="82" r="1.7" fill="#7dd3fc" opacity="0.62" />
+                        <circle cx="722" cy="166" r="1.9" fill="#6ee7b7" opacity="0.58" />
+                        <circle cx="592" cy="164" r="1.6" fill="#38bdf8" opacity="0.52" />
+                    </g>
                 </svg>
+
+                <div class="banner-rec">REC</div>
                 <div class="banner-caption-pill">
                     <span class="banner-caption-tag">注意 // AUDIT</span>
                     <span>命中后按配置静默处置，不在群里刷屏。</span>

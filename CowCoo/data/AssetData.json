@@ -178,7 +178,7 @@
       "rated": "none",
       "other": [],
       "phash": "d8da22d9208b036d",
-      "abnormal": false,
+      "abnormal": true,
       "secTags": [
         "蝴蝶结",
         "露肩"
@@ -728,34 +728,6 @@
       "platform": "pixiv",
       "url": "https://www.pixiv.net/artworks/135080326",
       "pixivPid": "135080326"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT",
-    "storagebox_type": "gs-character",
-    "gid": "7119928488",
-    "characterName": "哥伦比娅",
-    "path": "gs-character/哥伦比娅/哥伦比娅Gu5.webp",
-    "attributes": {
-      "filename": "哥伦比娅Gu5.webp",
-      "PicType": "fs",
-      "isBan": false,
-      "md5": "70377f467fa5a5bc206d2992b9372650",
-      "rated": "none",
-      "other": [],
-      "phash": "c9558a5c4a5b0a41",
-      "abnormal": false,
-      "secTags": [
-        "女仆装",
-        "蝴蝶结"
-      ],
-      "generation": 9
-    },
-    "timestamp": "2025-10-23T07:42:23.872Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/135582587",
-      "pixivPid": "135582587"
     }
   },
   {
@@ -1933,7 +1905,7 @@
       "rated": "none",
       "other": [],
       "phash": "f09684d80bf39270",
-      "abnormal": true,
+      "abnormal": false,
       "secTags": [
         "美背"
       ],
@@ -2052,34 +2024,6 @@
       "generation": 9
     },
     "timestamp": "2025-10-21T09:18:04.677Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT",
-    "storagebox_type": "gs-character",
-    "gid": "2466184600",
-    "characterName": "奈芙尔",
-    "path": "gs-character/奈芙尔/奈芙尔Gu5.webp",
-    "attributes": {
-      "filename": "奈芙尔Gu5.webp",
-      "PicType": "fs",
-      "isBan": false,
-      "md5": "3a0e4275d38abce310bd15ccd0459803",
-      "rated": "none",
-      "other": [],
-      "phash": "d86d267203010489",
-      "abnormal": false,
-      "secTags": [
-        "猫娘",
-        "巨乳",
-        "露肩",
-        "害羞"
-      ],
-      "generation": 9
-    },
-    "timestamp": "2025-10-23T07:27:06.022Z",
     "source": {
       "platform": "pixiv"
     }
@@ -4582,9 +4526,9 @@
     "storagebox_type": "gs-character",
     "gid": "3330721711",
     "characterName": "爱可菲",
-    "path": "gs-character/爱可菲/爱可菲Gu12.webp",
+    "path": "gs-character/爱可菲/爱可菲Gu3.webp",
     "attributes": {
-      "filename": "爱可菲Gu12.webp",
+      "filename": "爱可菲Gu3.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "bb928bf45ce8d308278b52d0b65dee16",
@@ -4633,37 +4577,6 @@
       "platform": "pixiv",
       "url": "https://www.pixiv.net/artworks/131600859",
       "pixivPid": "131600859"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-2",
-    "storagebox_type": "gs-character",
-    "gid": "9388652101",
-    "characterName": "爱可菲",
-    "path": "gs-character/爱可菲/爱可菲Gu3.webp",
-    "attributes": {
-      "filename": "爱可菲Gu3.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "17400420241036a461c18d5da26f4db7",
-      "rated": "none",
-      "other": [],
-      "phash": "dc5226b41ab6265a",
-      "abnormal": false,
-      "secTags": [
-        "女仆装",
-        "巨乳",
-        "蝴蝶结",
-        "颈环",
-        "露肩"
-      ],
-      "generation": 8
-    },
-    "timestamp": "2025-12-01T11:36:33.275Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/131341558",
-      "pixivPid": "131341558"
     }
   },
   {
@@ -11110,9 +11023,9 @@
     "storagebox_type": "gs-character",
     "gid": "1247773308",
     "characterName": "宵宫",
-    "path": "gs-character/宵宫/宵宫Gu9.webp",
+    "path": "gs-character/宵宫/宵宫Gu3.webp",
     "attributes": {
-      "filename": "宵宫Gu9.webp",
+      "filename": "宵宫Gu3.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "a6b1ba542a39386f1b5c0d8d64312d93",
@@ -11158,67 +11071,6 @@
       "platform": "pixiv",
       "url": "https://www.pixiv.net/artworks/46954526",
       "pixivPid": "46954526"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-2",
-    "storagebox_type": "gs-character",
-    "gid": "4834682058",
-    "characterName": "宵宫",
-    "path": "gs-character/宵宫/宵宫Gu8.webp",
-    "attributes": {
-      "filename": "宵宫Gu8.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "d756aa1826238eb4892aa15cd0eb1a08",
-      "rated": "r18",
-      "other": [
-        "Egg"
-      ],
-      "phash": "d8d4467806f4b6a4",
-      "abnormal": true,
-      "secTags": [
-        "巨乳",
-        "美腿",
-        "裸足",
-        "情趣内衣"
-      ],
-      "generation": 7
-    },
-    "timestamp": "2025-05-03T10:18:29.752Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/105178146",
-      "pixivPid": "105178146"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-2",
-    "storagebox_type": "gs-character",
-    "gid": "9132407216",
-    "characterName": "宵宫",
-    "path": "gs-character/宵宫/宵宫Gu3.webp",
-    "attributes": {
-      "filename": "宵宫Gu3.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "7e5d0743a0446e16fd610707949c285a",
-      "rated": "none",
-      "other": [],
-      "phash": "f86832f004e002e0",
-      "abnormal": true,
-      "secTags": [
-        "和服",
-        "颈环",
-        "蝴蝶结"
-      ],
-      "generation": 7
-    },
-    "timestamp": "2025-05-03T10:18:29.752Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/115216816",
-      "pixivPid": "115216816"
     }
   },
   {
@@ -14235,59 +14087,6 @@
   {
     "storagebox": "Miao-Plugin-MBT-3",
     "storagebox_type": "sr-character",
-    "gid": "8691733099",
-    "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu1.webp",
-    "attributes": {
-      "filename": "镜流Gu1.webp",
-      "PicType": "fs",
-      "isBan": false,
-      "md5": "cc8c990710ea09d9a20f5763835bc50d",
-      "rated": "p18",
-      "other": [],
-      "phash": "f93126cc0e770ff7",
-      "abnormal": true,
-      "secTags": [
-        "巨乳"
-      ],
-      "generation": 7.5
-    },
-    "timestamp": "2025-05-19T07:45:25.800Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "8945545726",
-    "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu6.webp",
-    "attributes": {
-      "filename": "镜流Gu6.webp",
-      "PicType": "fs",
-      "isBan": false,
-      "md5": "cd035a6d6164917745878445e2a431e2",
-      "rated": "none",
-      "other": [],
-      "phash": "fc84a6710b6001b0",
-      "abnormal": true,
-      "secTags": [
-        "巨乳",
-        "御姐"
-      ],
-      "generation": 7
-    },
-    "timestamp": "2025-05-19T07:45:25.800Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/115694336",
-      "pixivPid": "115694336"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
     "gid": "6500682874",
     "characterName": "镜流",
     "path": "sr-character/镜流/镜流Gu3.webp",
@@ -14317,9 +14116,9 @@
     "storagebox_type": "sr-character",
     "gid": "2103173388",
     "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu5.webp",
+    "path": "sr-character/镜流/镜流Gu1.webp",
     "attributes": {
-      "filename": "镜流Gu5.webp",
+      "filename": "镜流Gu1.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "581de6e5f7cd7af1132f49186135b007",
@@ -14345,9 +14144,9 @@
     "storagebox_type": "sr-character",
     "gid": "6199155481",
     "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu4.webp",
+    "path": "sr-character/镜流/镜流Gu2.webp",
     "attributes": {
-      "filename": "镜流Gu4.webp",
+      "filename": "镜流Gu2.webp",
       "PicType": "fs",
       "isBan": false,
       "md5": "bb974f08637b85ef0e7bb924dad653d3",
@@ -14365,62 +14164,6 @@
       "platform": "pixiv",
       "url": "https://www.pixiv.net/artworks/129653593",
       "pixivPid": "129653593"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "3052140277",
-    "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu2.webp",
-    "attributes": {
-      "filename": "镜流Gu2.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "12fe3b6674d6ed19f669d03d9f19c8cf",
-      "rated": "p18",
-      "other": [],
-      "phash": "cd331c641d71327a",
-      "abnormal": true,
-      "secTags": [
-        "巨乳",
-        "奶罩",
-        "露肩"
-      ],
-      "generation": 7.5
-    },
-    "timestamp": "2025-06-09T01:52:35.405Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "1823295619",
-    "characterName": "镜流",
-    "path": "sr-character/镜流/镜流Gu7.webp",
-    "attributes": {
-      "filename": "镜流Gu7.webp",
-      "PicType": "fs",
-      "isBan": false,
-      "md5": "7b0a5bab2f84ffddc903256549ac597c",
-      "rated": "p18",
-      "other": [],
-      "phash": "f8c438d80ec201d8",
-      "abnormal": true,
-      "secTags": [
-        "裸足",
-        "美腿",
-        "颈环"
-      ],
-      "generation": 7
-    },
-    "timestamp": "2025-05-19T07:45:25.801Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/113193910",
-      "pixivPid": "113193910"
     }
   },
   {
@@ -14603,41 +14346,11 @@
   {
     "storagebox": "Miao-Plugin-MBT-3",
     "storagebox_type": "sr-character",
-    "gid": "9088571983",
+    "gid": "1157552786",
     "characterName": "灵砂",
     "path": "sr-character/灵砂/灵砂Gu1.webp",
     "attributes": {
       "filename": "灵砂Gu1.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "e630908f2243c432f53677108123dcb2",
-      "rated": "none",
-      "other": [],
-      "phash": "d8452633f9e875a1",
-      "abnormal": false,
-      "secTags": [
-        "校服",
-        "蝴蝶结",
-        "过膝袜",
-        "巨乳"
-      ],
-      "generation": 8
-    },
-    "timestamp": "2025-05-27T07:49:47.493Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/122051998",
-      "pixivPid": "122051998"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "1157552786",
-    "characterName": "灵砂",
-    "path": "sr-character/灵砂/灵砂Gu4.webp",
-    "attributes": {
-      "filename": "灵砂Gu4.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "089b88b5840e042a2b4a05ef1d5736ba",
@@ -15622,67 +15335,11 @@
   {
     "storagebox": "Miao-Plugin-MBT-3",
     "storagebox_type": "sr-character",
-    "gid": "5339329421",
-    "characterName": "阮•梅",
-    "path": "sr-character/阮•梅/阮•梅Gu3.webp",
-    "attributes": {
-      "filename": "阮•梅Gu3.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "36fa55482f45dea155f24fea7ea517ac",
-      "rated": "p18",
-      "other": [],
-      "phash": "ca9a0ddd1dd51db5",
-      "abnormal": true,
-      "secTags": [
-        "泳装",
-        "巨乳",
-        "美腿",
-        "露肩"
-      ],
-      "generation": 7.5
-    },
-    "timestamp": "2025-05-19T07:45:25.819Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "5405101588",
+    "gid": "4818190222",
     "characterName": "阮•梅",
     "path": "sr-character/阮•梅/阮•梅Gu4.webp",
     "attributes": {
       "filename": "阮•梅Gu4.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "88f50a638f89faca4d704c002d822efc",
-      "rated": "none",
-      "other": [],
-      "phash": "d16b39b925dd5591",
-      "abnormal": true,
-      "secTags": [
-        "泳装",
-        "巨乳",
-        "美腿",
-        "露肩"
-      ],
-      "generation": 7.5
-    },
-    "timestamp": "2025-05-19T07:45:25.819Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-3",
-    "storagebox_type": "sr-character",
-    "gid": "4818190222",
-    "characterName": "阮•梅",
-    "path": "sr-character/阮•梅/阮•梅Gu6.webp",
-    "attributes": {
-      "filename": "阮•梅Gu6.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "627fa3e267670f175fc41fdc51555b8d",
@@ -15709,9 +15366,9 @@
     "storagebox_type": "sr-character",
     "gid": "2247062209",
     "characterName": "阮•梅",
-    "path": "sr-character/阮•梅/阮•梅Gu7.webp",
+    "path": "sr-character/阮•梅/阮•梅Gu3.webp",
     "attributes": {
-      "filename": "阮•梅Gu7.webp",
+      "filename": "阮•梅Gu3.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "ea8bb025de7a3a775f7220180eb44995",
@@ -17170,34 +16827,6 @@
   {
     "storagebox": "Miao-Plugin-MBT-4",
     "storagebox_type": "gs-character",
-    "gid": "1732720254",
-    "characterName": "迪希雅",
-    "path": "gs-character/迪希雅/迪希雅Gu4.webp",
-    "attributes": {
-      "filename": "迪希雅Gu4.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "179c6909cc194ba6e64b703436e831bc",
-      "rated": "none",
-      "other": [],
-      "phash": "f10b0a2401b5c846",
-      "abnormal": false,
-      "secTags": [
-        "猫耳",
-        "美背"
-      ],
-      "generation": 7.5
-    },
-    "timestamp": "2025-12-01T11:36:33.210Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/110848119",
-      "pixivPid": "110848119"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-4",
-    "storagebox_type": "gs-character",
     "gid": "1954979110",
     "characterName": "迪希雅",
     "path": "gs-character/迪希雅/迪希雅Gu5.webp",
@@ -17228,9 +16857,9 @@
     "storagebox_type": "gs-character",
     "gid": "1235090702",
     "characterName": "迪希雅",
-    "path": "gs-character/迪希雅/迪希雅Gu6.webp",
+    "path": "gs-character/迪希雅/迪希雅Gu4.webp",
     "attributes": {
-      "filename": "迪希雅Gu6.webp",
+      "filename": "迪希雅Gu4.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "61fdca6283a16b12228cde33a62ec9bc",
@@ -17312,31 +16941,6 @@
   {
     "storagebox": "Miao-Plugin-MBT-4",
     "storagebox_type": "gs-character",
-    "gid": "3933667534",
-    "characterName": "珐露珊",
-    "path": "gs-character/珐露珊/珐露珊Gu1.webp",
-    "attributes": {
-      "filename": "珐露珊Gu1.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "b239a808e3b977bda63d8d9c993f2a7e",
-      "rated": "r18",
-      "other": [],
-      "phash": "d995714d09c482f2",
-      "abnormal": true,
-      "secTags": [
-        "美腿"
-      ],
-      "generation": 7
-    },
-    "timestamp": "2025-12-01T11:36:33.211Z",
-    "source": {
-      "platform": "pixiv"
-    }
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-4",
-    "storagebox_type": "gs-character",
     "gid": "7667774898",
     "characterName": "珐露珊",
     "path": "gs-character/珐露珊/珐露珊Gu2.webp",
@@ -17368,9 +16972,9 @@
     "storagebox_type": "gs-character",
     "gid": "8678478779",
     "characterName": "珐露珊",
-    "path": "gs-character/珐露珊/珐露珊Gu3.webp",
+    "path": "gs-character/珐露珊/珐露珊Gu1.webp",
     "attributes": {
-      "filename": "珐露珊Gu3.webp",
+      "filename": "珐露珊Gu1.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "c8368cfe2a99127d5193b70d9950f869",
@@ -21636,9 +21240,14 @@
       "phash": "888061aa3af4fa77",
       "secTags": [
         "颈环"
-      ]
+      ],
+      "abnormal": false,
+      "generation": 7
     },
-    "timestamp": "2025-12-01T11:36:33.201Z"
+    "timestamp": "2025-12-01T11:36:33.201Z",
+    "source": {
+      "platform": "pixiv"
+    }
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -21659,7 +21268,8 @@
         "过膝袜",
         "蝴蝶结",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.201Z"
   },
@@ -21683,7 +21293,8 @@
         "腿环",
         "过膝袜",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.201Z"
   },
@@ -21705,9 +21316,14 @@
         "黑丝",
         "破绽露出",
         "美腿"
-      ]
+      ],
+      "abnormal": false,
+      "generation": 7
     },
-    "timestamp": "2025-07-14T03:01:11.897Z"
+    "timestamp": "2025-07-14T03:01:11.897Z",
+    "source": {
+      "platform": "pixiv"
+    }
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -21726,30 +21342,14 @@
       "secTags": [
         "猫耳",
         "害羞"
-      ]
+      ],
+      "abnormal": false,
+      "generation": 7
     },
-    "timestamp": "2025-12-01T11:36:33.201Z"
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-4",
-    "storagebox_type": "zzz-character",
-    "gid": "9342307476",
-    "characterName": "可琳",
-    "path": "zzz-character/可琳/可琳Gu1.webp",
-    "attributes": {
-      "filename": "可琳Gu1.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "01d55be193f603d538168cbc6c61cbdc",
-      "rated": "none",
-      "other": [],
-      "phash": "cd0f03c3761f5f7b",
-      "secTags": [
-        "捆绑",
-        "双马尾"
-      ]
-    },
-    "timestamp": "2025-07-14T03:01:06.145Z"
+    "timestamp": "2025-12-01T11:36:33.201Z",
+    "source": {
+      "platform": "pixiv"
+    }
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -21770,7 +21370,8 @@
         "兔女郎",
         "蝴蝶结",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.202Z"
   },
@@ -21793,7 +21394,8 @@
         "蝴蝶结",
         "网袜",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.202Z"
   },
@@ -21814,7 +21416,8 @@
       "secTags": [
         "蝴蝶结",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.202Z"
   },
@@ -21837,7 +21440,8 @@
         "巨乳",
         "短裙",
         "黑丝"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.202Z"
   },
@@ -21861,9 +21465,14 @@
         "哥特",
         "颈环",
         "过膝袜"
-      ]
+      ],
+      "abnormal": false,
+      "generation": 7
     },
-    "timestamp": "2025-12-01T11:36:33.202Z"
+    "timestamp": "2025-12-01T11:36:33.202Z",
+    "source": {
+      "platform": "pixiv"
+    }
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -21884,7 +21493,8 @@
         "黑丝",
         "高跟鞋",
         "巨乳"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.202Z"
   },
@@ -21906,7 +21516,8 @@
         "兔耳",
         "巨乳",
         "害羞"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-07-14T03:00:15.312Z"
   },
@@ -21929,9 +21540,14 @@
         "巨乳",
         "黑丝",
         "短裙"
-      ]
+      ],
+      "abnormal": false,
+      "generation": 7
     },
-    "timestamp": "2025-07-14T03:00:22.544Z"
+    "timestamp": "2025-07-14T03:00:22.544Z",
+    "source": {
+      "platform": "pixiv"
+    }
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -21952,7 +21568,8 @@
         "巨乳",
         "黑丝",
         "裸足"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-07-14T03:00:28.400Z"
   },
@@ -21976,31 +21593,10 @@
         "颈环",
         "巨乳",
         "露肩"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-07-14T03:00:31.336Z"
-  },
-  {
-    "storagebox": "Miao-Plugin-MBT-4",
-    "storagebox_type": "zzz-character",
-    "gid": "6338430455",
-    "characterName": "耀嘉音",
-    "path": "zzz-character/耀嘉音/耀嘉音Gu1.webp",
-    "attributes": {
-      "filename": "耀嘉音Gu1.webp",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "6562ddf6a0788fb97544ea7e0d4f85fe",
-      "rated": "p18",
-      "other": [],
-      "phash": "dc4939b16387f72a",
-      "secTags": [
-        "巨乳",
-        "颈环",
-        "蝴蝶结"
-      ]
-    },
-    "timestamp": "2025-12-01T11:36:33.202Z"
   },
   {
     "storagebox": "Miao-Plugin-MBT-4",
@@ -22022,7 +21618,8 @@
         "露肩",
         "蝴蝶结",
         "短裙"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.203Z"
   },
@@ -22031,9 +21628,9 @@
     "storagebox_type": "zzz-character",
     "gid": "3128670683",
     "characterName": "耀嘉音",
-    "path": "zzz-character/耀嘉音/耀嘉音Gu3.webp",
+    "path": "zzz-character/耀嘉音/耀嘉音Gu1.webp",
     "attributes": {
-      "filename": "耀嘉音Gu3.webp",
+      "filename": "耀嘉音Gu1.webp",
       "PicType": "tp",
       "isBan": false,
       "md5": "e87047019e5ad3245c0322ee7fe62d28",
@@ -22048,7 +21645,8 @@
         "短裙",
         "美腿",
         "腿环"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.203Z"
   },
@@ -22070,7 +21668,8 @@
         "巨乳",
         "蝴蝶结",
         "颈环"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.203Z"
   },
@@ -22093,7 +21692,8 @@
         "蝴蝶结",
         "颈环",
         "披风"
-      ]
+      ],
+      "generation": 7
     },
     "timestamp": "2025-12-01T11:36:33.203Z"
   },
@@ -22916,38 +22516,6 @@
     }
   },
   {
-    "gid": "8104856753",
-    "path": "sr-character/火花/火花Gu4.webp",
-    "storagebox": "Miao-Plugin-MBT",
-    "storagebox_type": "sr-character",
-    "characterName": "火花",
-    "attributes": {
-      "filename": "火花Gu4.webp",
-      "rated": "none",
-      "PicType": "tp",
-      "isBan": false,
-      "md5": "4f6e4bb464cd156ec71479b7ec8539d7",
-      "other": [],
-      "secTags": [
-        "双马尾",
-        "颈环",
-        "过膝袜",
-        "裸足",
-        "露肩",
-        "短裙"
-      ],
-      "abnormal": false,
-      "phash": "99551183ba79d5d5",
-      "generation": 9
-    },
-    "timestamp": "2026-10-11T05:39:58.057Z",
-    "source": {
-      "platform": "pixiv",
-      "url": "https://www.pixiv.net/artworks/147991487",
-      "pixivPid": "147991487"
-    }
-  },
-  {
     "gid": "7972850327",
     "path": "gs-character/菈乌玛/菈乌玛Gu6.webp",
     "storagebox": "Miao-Plugin-MBT",
@@ -23382,12 +22950,12 @@
   },
   {
     "gid": "6178911914",
-    "path": "gs-character/哥伦比娅/哥伦比娅Gu11.webp",
+    "path": "gs-character/哥伦比娅/哥伦比娅Gu5.webp",
     "storagebox": "Miao-Plugin-MBT",
     "storagebox_type": "gs-character",
     "characterName": "哥伦比娅",
     "attributes": {
-      "filename": "哥伦比娅Gu11.webp",
+      "filename": "哥伦比娅Gu5.webp",
       "rated": "none",
       "PicType": "tp",
       "isBan": false,

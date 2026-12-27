@@ -1,21 +1,17 @@
 import { Resolve_Hades } from "../infra/Hades.js";
-import { Unseal_List, Unseal_Text } from "../infra/Calypso.js";
-
-const Esc_Host = (host) => String(host).replace(/\./g, "\\.");
-const Ouo_Host_Group = Unseal_List([
-  ["MJfEFw", "jwvac"],
-  ["MZZZaInS", "hXARI0o"]
-]).map(Esc_Host).join("|");
-const Ouo_Host_Pat = new RegExp(`(?:${Ouo_Host_Group})`, "i");
-const Mediafire_Host_Pat = new RegExp(Esc_Host(Unseal_Text(["MpUoeBwGnS", "ulpvhhL_5q"])), "i");
-import { Resolve_Aphrodite_Config } from "./Config.js";
-import { Query_Download_Eligibility, Resolve_Mediafire_Direct, Resolve_Ouo_Shortlink } from "./Eligibility.js";
-import { Domain_Health_Tracker, Domain_Pool, Is_Same_Site_Mirror, Rotate_Domain_Execution, Swap_Origin } from "./Health.js";
-import { Aphrodite_Rule_List, Parse_Command, Require_Non_Empty_Target } from "./Rule.js";
+import { Aphrodite_Limits, Resolve_Aphrodite_Config } from "./Config.js";
+import { Domain_Health_Tracker, Domain_Pool, Probe_Domains, Is_Same_Site_Mirror, Rotate_Domain_Execution, Swap_Origin } from "./Health.js";
+import { Aphrodite_Rule_List, Parse_Command, Require_Non_Empty_Target, isSiteHashCommand } from "./Rule.js";
 import { Scrape_Gallery, Search_Gallery, Search_Random_Gallery } from "./Scraper.js";
 import { Argus } from "../argus/Argus.js";
+import { Aphrodite_Intent_Spec, Valid_Aphrodite_Intents, Write_Aphrodite_Intents } from "./IntentSpec.js";
 
 const Aphrodite_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Aphrodite.Runtime.v1");
+const Site_L3_Miss_Ms = 5000;
+const Site_L3_Miss_Max = 200;
+const Site_L3_Confidence = 0.78;
+const Site_L3_Write_Confidence = 0.85;
+const Site_Fallback_Hint = "这条图站指令没看懂，可以发 #图站帮助 看看，或直接试 #图站搜索白丝。";
 
 function Sniff_Mime(buffer, url = "") {
   if (Buffer.isBuffer(buffer) && buffer.length >= 12) {
@@ -39,7 +35,8 @@ async function Fetch_Single_Image(targetUrl, { Hermes, referer, cookieJar, userA
   try {
     const headers = userAgent ? { "User-Agent": userAgent } : {};
     const res = await Hermes.request(targetUrl, {
-      timeout: 15000,
+      timeout: Aphrodite_Limits.Image_Timeout_Ms,
+      connectTimeout: Aphrodite_Limits.Image_Connect_Timeout_Ms,
       stealth: "chrome",
       stealthAccept: "image",
       referer: referer || targetUrl,
@@ -86,28 +83,29 @@ async function Fetch_Preview_Src(item, { Hermes, health = null, pool = null, mir
   }
   const pending = imageInflight?.get(key);
   if (pending) return await pending;
+  const Fetch_Mirror = async () => {
+    const hit = await Rotate_Domain_Execution({
+      domains: mirrorPool,
+      preferredUrl: key,
+      health,
+      pool,
+      Hermes,
+      attempt: (mirrorDomain) =>
+        Fetch_Single_Image(Swap_Origin(key, mirrorDomain), {
+          Hermes,
+          referer: `${mirrorDomain.replace(/\/+$/, "")}/`,
+          cookieJar,
+          userAgent,
+          maxBytes
+        })
+    });
+    return hit.ok ? { src: hit.src, hydrated: true } : { src: "", hydrated: false };
+  };
   const task = (async () => {
-    if (mirrorPool.length > 0 && Is_Same_Site_Mirror(key, mirrorPool)) {
-      const hit = await Rotate_Domain_Execution({
-        domains: mirrorPool,
-        preferredUrl: key,
-        health,
-        pool,
-        Hermes,
-        attempt: (mirrorDomain) =>
-          Fetch_Single_Image(Swap_Origin(key, mirrorDomain), {
-            Hermes,
-            referer: `${mirrorDomain.replace(/\/+$/, "")}/`,
-            cookieJar,
-            userAgent,
-            maxBytes
-          })
-      });
-      if (hit.ok) return { src: hit.src, hydrated: true };
-      return { src: "", hydrated: false };
-    }
     const direct = await Fetch_Single_Image(key, { Hermes, referer, cookieJar, userAgent, maxBytes });
-    return direct.ok ? { src: direct.src, hydrated: true } : { src: "", hydrated: false };
+    if (direct.ok) return { src: direct.src, hydrated: true };
+    if (mirrorPool.length > 0 && Is_Same_Site_Mirror(key, mirrorPool)) return await Fetch_Mirror();
+    return { src: "", hydrated: false };
   })();
   if (imageInflight) {
     imageInflight.set(key, task);
@@ -162,7 +160,13 @@ export function Aphrodite(ctx = {}) {
     Metis,
     Hestia,
     Moirai,
-    DocHub
+    DocHub,
+    CowStore,
+    Ananke = null,
+    Nomos = null,
+    Cerberus = null,
+    HotModule = null,
+    AgentSource = null
   } = ctx;
   const Hades = Resolve_Hades(ctx, ctx?.Hades || console);
   const Host_Version = String(MiaoPluginMBT?.Version ?? "");
@@ -174,16 +178,45 @@ export function Aphrodite(ctx = {}) {
   const cache = new Map();
   const imageCache = new Map();
   const imageInflight = new Map();
+  let randomChain = Promise.resolve();
   const lock = typeof Metis === "function" ? new Metis("Aphrodite", Hades) : null;
+
+  let warmPromise = null;
+  const Warm_Domains = () => {
+    if (!warmPromise) {
+      warmPromise = (async () => {
+        await Promise.all([
+          pool.Get_Domains(Hermes),
+          Probe_Domains({ domains: config.domains, Hermes, health })
+        ]);
+      })().catch(() => {});
+    }
+    return warmPromise;
+  };
 
   let active = false;
   let currentGen = Number(Moirai?.currentGen) || 0;
   let reaperToken = null;
+  let cachedAgent = null;
+  let cachedAgentVersion = null;
+  const l3InflightMap = new Map();
+  const l3MissCache = new Map();
+
+  const Clear_L3_State = () => {
+    try {
+      cachedAgent?.dispose?.();
+    } catch {}
+    cachedAgent = null;
+    cachedAgentVersion = null;
+    l3InflightMap.clear();
+    l3MissCache.clear();
+  };
 
   const syncGen = (gen) => {
     const parsed = Number(gen);
     if (Number.isFinite(parsed) && parsed > currentGen) {
       currentGen = parsed;
+      Clear_L3_State();
     }
     return currentGen;
   };
@@ -205,11 +238,13 @@ export function Aphrodite(ctx = {}) {
     cache.clear();
     imageCache.clear();
     imageInflight.clear();
+    randomChain = Promise.resolve();
     return true;
   };
 
   const dispose = async () => {
     await stop();
+    Clear_L3_State();
     if (reaperToken && typeof Hestia?.unregister === "function") {
       try {
         Hestia.unregister("AphroditeCache");
@@ -252,11 +287,15 @@ export function Aphrodite(ctx = {}) {
 
   const Build_Gallery_View = async (gallery, { page = 1, pageSize = config.defaultPageSize, hydrate = true } = {}) => {
     const images = Array.isArray(gallery?.images) ? gallery.images : [];
-    const totalImages = images.length;
+    const availableImages = images.length;
     const coverUrl = String(gallery?.coverUrl || "");
     const coverIsFirst = coverUrl !== "" && String(images[0]?.url || "") === coverUrl;
     const previewStart = coverIsFirst ? 1 : 0;
-    const previewTotal = Math.max(0, totalImages - previewStart);
+    const availablePreview = Math.max(0, availableImages - previewStart);
+    const titleImageCount = Number(gallery?.totalImagesHint) || 0;
+    const allPagesCrawled = Number(gallery?.pageCount) >= Number(gallery?.totalPages);
+    const totalImages = !allPagesCrawled && titleImageCount > 0 ? titleImageCount : availableImages;
+    const previewTotal = availablePreview;
     const perPage = Math.max(1, Math.min(36, Number(pageSize) || config.defaultPageSize));
     const renderPages = Math.max(1, Math.ceil(previewTotal / perPage));
     const currentViewPage = Math.min(renderPages, Math.max(1, Number(page) || 1));
@@ -385,18 +424,35 @@ export function Aphrodite(ctx = {}) {
     });
   };
 
-  const Random = async () => {
-    return await Search_Random_Gallery({
-      Hermes,
-      Morpheus,
-      pool,
-      health,
-      config,
-      fides,
-      Hades,
-      argus
-    });
+  const Random = () => {
+    const run = () =>
+      Search_Random_Gallery({
+        Hermes,
+        Morpheus,
+        pool,
+        health,
+        config,
+        fides,
+        Hades,
+        argus,
+        recentPickReader: CowStore?.Ap_Recent_List
+          ? async () => {
+              const rows = await CowStore.Ap_Recent_List(config.Random_Recent_Keep);
+              return (Array.isArray(rows) ? rows : []).map((row) => String(row?.articleId || "")).filter(Boolean);
+            }
+          : null,
+        recentPickWriter: CowStore?.Ap_Recent_Record
+          ? async (articleId, title) => {
+              await CowStore.Ap_Recent_Record({ articleId: String(articleId || ""), title: String(title || ""), at: Date.now(), keep: config.Random_Recent_Keep });
+            }
+          : null
+      });
+    const next = randomChain.then(run, run);
+    randomChain = next.catch(() => {});
+    return next;
   };
+
+  const Network_Commands = new Set(["random", "search", "gallery"]);
 
   const Dispatch_Map = {
     async random(e) {
@@ -423,21 +479,6 @@ export function Aphrodite(ctx = {}) {
       }
       const img = await Render_Help({ logger: e?.logger || Hades });
       await Deliver_Image(e, img, "图站帮助图没发出去，可以再发一次 #图站帮助。");
-      return true;
-    },
-
-    async health(e) {
-      const domains = await pool.Get_Domains(Hermes);
-      const snapshot = health.Snapshot();
-      const lines = [`【图站线路状态】共 ${domains.length} 个入口`];
-      for (const item of snapshot.slice(0, 8)) {
-        const coolingText = item.coolingRemainingMs > 0 ? `冷却 ${Math.ceil(item.coolingRemainingMs / 1000)}秒` : "正常";
-        lines.push(`${item.host} · 评分 ${item.score} · 延迟 ${item.ewmaLatencyMs}ms · ${coolingText}`);
-      }
-      if (snapshot.length === 0) {
-        lines.push("还没有产生访问记录，当前全部镜像都处于待命状态。");
-      }
-      await Reply_Text(e, lines.join("\n"));
       return true;
     },
 
@@ -476,74 +517,151 @@ export function Aphrodite(ctx = {}) {
       const img = await Render_Gallery(outcome.result, { page: parsed.page, pageSize: parsed.pageSize, hydrate: true, logger: e?.logger || Hades });
       await Deliver_Image(e, img, `《${galleryTitle}》的画册图没发出去，可以再发一次 #图站解析。`);
       return true;
-    },
+    }
+  };
 
-    async archive(e, parsed) {
-      const guard = Require_Non_Empty_Target(parsed.target, "#图站压缩包");
-      if (!guard.ok) {
-        await Reply_Text(e, guard.message);
+  const Execute_Parsed = async (e, parsed) => {
+    const action = Dispatch_Map[parsed.command];
+    if (!action) return false;
+    if (Network_Commands.has(parsed.command)) await Warm_Domains();
+    return await action(e, parsed);
+  };
+
+  const Current_Agent_Version = () => {
+    const snap = HotModule?.snapshot?.()?.agents;
+    if (!snap) return null;
+    return `${snap.gen ?? 0}:${snap.moiraiGen ?? 0}:${snap.reloadSeq ?? 0}:${snap.path ?? ""}`;
+  };
+
+  const Resolve_Agent = async () => {
+    if (typeof AgentSource === "function") {
+      try {
+        return await AgentSource();
+      } catch {
+        return null;
+      }
+    }
+    const version = Current_Agent_Version();
+    const cacheTag = version ?? "static";
+    if (cachedAgent && cachedAgentVersion === cacheTag) return cachedAgent;
+    try {
+      const mod = HotModule?.load ? await HotModule.load("agents") : await import("../agents/Agents.js");
+      const factory = mod?.Agent ?? mod?.default?.Agent;
+      if (typeof factory !== "function") {
+        cachedAgent?.dispose?.();
+        cachedAgent = null;
+        cachedAgentVersion = null;
+        return null;
+      }
+      cachedAgent?.dispose?.();
+      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
+      cachedAgentVersion = cacheTag;
+      return cachedAgent;
+    } catch {
+      cachedAgent = null;
+      cachedAgentVersion = null;
+      return null;
+    }
+  };
+
+  const Map_L3_Intent = (data, rawText) => {
+    if (!data || typeof data !== "object") return null;
+    const text = String(rawText ?? "").trim();
+    const compactText = text.replace(/\s+/g, "");
+    const keyword = typeof data.keyword === "string" ? data.keyword.trim() : "";
+    const target = typeof data.target === "string" ? data.target.trim() : "";
+    const intentTable = {
+      help: { command: "help" },
+      random: { command: "random" },
+      search: { command: "search", keyword, page: data.page || 1 },
+      gallery: { command: "gallery", target, page: data.page || 1, pageSize: data.pageSize || 12 }
+    };
+    const mapped = intentTable[String(data.intent ?? "").trim()];
+    if (!mapped) return null;
+    if (mapped.command === "gallery" && (!target || !text.includes(target))) return null;
+    if (mapped.command === "search" && (!keyword || !compactText.includes(keyword.replace(/\s+/g, "")))) return null;
+    if (data.page && !text.includes(String(data.page))) return null;
+    return mapped;
+  };
+
+  const Store_L3_Miss = (key) => {
+    l3MissCache.delete(key);
+    l3MissCache.set(key, { expireAt: Date.now() + Site_L3_Miss_Ms });
+    while (l3MissCache.size > Site_L3_Miss_Max) {
+      const oldestKey = l3MissCache.keys().next().value;
+      l3MissCache.delete(oldestKey);
+    }
+  };
+
+  const Resolve_L3 = async (e, rawText) => {
+    const text = String(rawText ?? "").trim();
+    if (!isSiteHashCommand(text)) return false;
+    const key = text.replace(/\s+/g, " ").toLowerCase();
+    const cachedMiss = l3MissCache.get(key);
+    if (cachedMiss) {
+      if (cachedMiss.expireAt > Date.now()) {
+        await Reply_Text(e, Site_Fallback_Hint);
         return true;
       }
-      const outcome = await Scrape(guard.target);
-      if (!outcome.ok) {
-        await Reply_Text(e, outcome.blocked ? `这部图集触发了过滤规则：${outcome.reason}` : outcome.reason);
-        return true;
-      }
-      const g = outcome.result;
-      const archive = g.archive || {};
-      const activeJar = g.fides?.cookieJar || fides.cookieJar;
-      const activeUa = g.fides?.userAgent || fides.userAgent || "";
-      if (archive.pageId && !archive.downloadUrl && !archive.ouoUrl) {
-        const eligibility = await Query_Download_Eligibility({
-          Hermes,
-          domain: g.usedDomain,
-          candidateDomains: await pool.Get_Domains(Hermes),
-          pageId: archive.pageId,
-          eligibilityEndpoint: archive.eligibilityEndpoint,
-          nextUrl: archive.nextUrl,
-          pageUrl: g.canonicalUrl,
-          cookieJar: activeJar,
-          userAgent: activeUa,
-          health,
-          pool,
-          config
-        });
-        if (eligibility.resolvedLinks.length > 0) archive.downloadUrl = eligibility.primaryUrl;
-        if (eligibility.ouoUrl) archive.ouoUrl = eligibility.ouoUrl;
-        if (eligibility.requiresLogin) archive.requiresLogin = true;
-        if (eligibility.requiresEmail) archive.requiresEmail = true;
-      }
-      let finalLink = archive.downloadUrl || archive.ouoUrl;
-      if (parsed.resolveDirect && config.allowArchiveResolve && config.allowBrowserFallback !== false && archive.ouoUrl && Ouo_Host_Pat.test(archive.ouoUrl)) {
-        const ouoStep = await Resolve_Ouo_Shortlink(archive.ouoUrl, { Morpheus, Hades });
-        if (ouoStep.ok) {
-          finalLink = ouoStep.url;
-          if (Mediafire_Host_Pat.test(finalLink)) {
-            const mfStep = await Resolve_Mediafire_Direct(finalLink, { Hermes, cookieJar: activeJar });
-            if (mfStep.ok) finalLink = mfStep.directUrl;
+      l3MissCache.delete(key);
+    }
+
+    let pending = l3InflightMap.get(key);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const agent = await Resolve_Agent();
+          if (typeof agent?.classifyIntent !== "function") return { kind: "fallback", reason: "no_agent" };
+          const res = await agent.classifyIntent(Aphrodite_Intent_Spec, text, { confidenceThreshold: Site_L3_Confidence, logger: Hades });
+          if (!res?.ok) return { kind: "fallback", reason: String(res?.reason || "classify_failed") };
+          const data = res.data;
+          if (!data || !Valid_Aphrodite_Intents.has(data.intent) || data.intent === "none") {
+            return { kind: "fallback", reason: "no_intent" };
           }
+          const confidence = Number(data.confidence ?? res.confidence);
+          const minConfidence = Write_Aphrodite_Intents.has(data.intent) ? Site_L3_Write_Confidence : Site_L3_Confidence;
+          if (!Number.isFinite(confidence) || confidence < minConfidence) {
+            return { kind: "fallback", reason: "low_confidence" };
+          }
+          return { kind: "ok", data };
+        } catch (error) {
+          return { kind: "throw", error };
         }
-      }
-      const lines = [`《${g.title}》压缩包线索`];
-      if (archive.fileCount) lines.push(`文件数量：${archive.fileCount}`);
-      if (archive.fileSize) lines.push(`压缩体积：${archive.fileSize}`);
-      if (archive.dimensions) lines.push(`分辨率：${archive.dimensions}`);
-      if (archive.password) lines.push(`解压密码：${archive.password}`);
-      if (finalLink) lines.push(`下载入口：${finalLink}`);
-      else if (archive.requiresLogin || archive.requiresEmail) lines.push("当前地址需要站点账号登录或邮箱确认后才能放行直链。");
-      else lines.push("页面里暂时没有开放可用的压缩包直链。");
-      await Reply_Text(e, lines.join("\n"));
+      })();
+      l3InflightMap.set(key, pending);
+    }
+
+    let verdict;
+    try {
+      verdict = await pending;
+    } finally {
+      if (l3InflightMap.get(key) === pending) l3InflightMap.delete(key);
+    }
+
+    if (verdict.kind === "throw") throw verdict.error;
+    if (verdict.kind === "fallback") {
+      Hades?.D?.(`图站L3意图兜底: [${verdict.reason}]`);
+      Store_L3_Miss(key);
+      await Reply_Text(e, Site_Fallback_Hint);
       return true;
     }
+    const mapped = Map_L3_Intent(verdict.data, text);
+    if (!mapped) {
+      Hades?.D?.("图站L3意图兜底: [param_rejected]");
+      Store_L3_Miss(key);
+      await Reply_Text(e, Site_Fallback_Hint);
+      return true;
+    }
+    return await Execute_Parsed(e, mapped);
   };
 
   const Dispatch = async (e) => {
     if (!active) return false;
-    const parsed = Parse_Command(e?.msg);
-    if (!parsed) return false;
-    const action = Dispatch_Map[parsed.command];
-    if (!action) return false;
-    return await action(e, parsed);
+    const text = String(e?.msg ?? "");
+    const parsed = Parse_Command(text);
+    if (parsed) return await Execute_Parsed(e, parsed);
+    if (!isSiteHashCommand(text)) return false;
+    return await Resolve_L3(e, text);
   };
 
   class Controller extends plugin {

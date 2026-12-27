@@ -23,7 +23,7 @@ const Relay_Deadline_Ms = 300000;
 const Stall_Default_Ms = 120000;
 const ByteIdle_Default_Ms = 45000;
 const Pipe_Kill_Codes = new Set(["Scheduler_Abort", "E_Handshake_Timeout", "E_Git_Io_Stall", "E_Git_Byte_Idle_Timeout", "E_Git_Zombie_Idle", "E_Git_Speed_Floor", "ETIMEDOUT"]);
-const Silence_Watchdog_Ms = 900000;
+const Silence_Lares_Ms = 900000;
 const Logger_Keys = ["trace", "debug", "info", "warn", "error", "fatal", "mark"];
 const Never_Relay_Pat = /Authentication failed|not found|does not (?:exist|appear)|be overwritten by merge|Merge conflict|divergent branches|not a git repository/i;
 
@@ -325,7 +325,7 @@ export function Takeover(ctx = {}) {
       this.saved = saved;
       this.target = target;
       this.depth = 1;
-      this.timer = setTimeout(() => this.reset(), Silence_Watchdog_Ms);
+      this.timer = setTimeout(() => this.reset(), Silence_Lares_Ms);
       this.timer.unref();
     },
     disarm() {

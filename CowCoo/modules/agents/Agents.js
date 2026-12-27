@@ -8,6 +8,14 @@ const LocalPromptPath = path.join(_dirname, "rule", "Prompt.json");
 const Oracle_Max_Attempts = 1;
 const Oracle_Timeout_Cap_Ms = 20000;
 const Intent_Timeout_Default_Ms = 4500;
+const Intent_Min_Tokens = 192;
+const Intent_Max_Tokens = 498;
+const Intent_Default_Tokens = 192;
+const Resolve_Intent_Max_Tokens = (value) => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return Intent_Default_Tokens;
+  return Math.max(Intent_Min_Tokens, Math.min(Intent_Max_Tokens, Math.floor(numeric)));
+};
 const Task_Cache_Max_Entries = 128;
 const Task_Cache_Default_TTL_Ms = 60_000;
 const Task_Breaker_Threshold = 3;
@@ -139,7 +147,7 @@ const Builtin_Task_Spec_Table = {
   intent: {
     mode: "intent",
     responseType: "json",
-    maxTokens: 256,
+    maxTokens: Intent_Default_Tokens,
     temperature: 0,
     topP: 0.1,
     stopWords: [],
@@ -460,10 +468,12 @@ export function Agent(ctx = {}) {
     const runCore = async () => {
       const systemPrompt = typeof spec.systemPrompt === "function" ? spec.systemPrompt(payload, options) : spec.systemPrompt ?? options.systemPrompt ?? "";
       const userPrompt = typeof spec.buildPrompt === "function" ? spec.buildPrompt(payload, options) : String(payload?.text ?? payload ?? "");
+      const requestedMaxTokens = options.maxTokens ?? spec.maxTokens;
+      const resolvedMaxTokens = spec.mode === "intent" ? Resolve_Intent_Max_Tokens(requestedMaxTokens) : requestedMaxTokens;
       const bodyOptions = {
         systemPrompt,
         messages: options.messages,
-        maxTokens: options.maxTokens ?? spec.maxTokens,
+        maxTokens: resolvedMaxTokens,
         temperature: options.temperature ?? spec.temperature,
         topP: options.topP ?? spec.topP,
         stopWords: options.stopWords ?? spec.stopWords ?? [],
@@ -587,7 +597,8 @@ export function Agent(ctx = {}) {
     mergedSpec.buildPrompt = () => Build_Match_Prompt(text, matchResult, basePrompt);
     const scopeKey = mergedSpec.id ? mergedSpec.id + ":" : "intent:";
     const cacheKey = options.cacheKey ?? scopeKey + text.toLowerCase();
-    const res = await executeTask(mergedSpec, payload, { ...options, cacheKey });
+    const intentMaxTokens = Resolve_Intent_Max_Tokens(intentSpec?.maxTokens);
+    const res = await executeTask(mergedSpec, payload, { ...options, maxTokens: intentMaxTokens, cacheKey });
     if (!res.ok) return { ...res, localMatch: matchResult };
 
     const confidence = Number(res.data?.confidence ?? 1);

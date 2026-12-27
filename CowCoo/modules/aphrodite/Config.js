@@ -194,11 +194,17 @@ export const Aphrodite_Limits = {
   Eligibility_Poll_Timeout_Ms: 20000,
   Eligibility_Poll_Step_Ms: 300,
   Request_Timeout_Ms: 15000,
+  Domain_Probe_Timeout_Ms: 2500,
+  Domain_Probe_Connect_Timeout_Ms: 2000,
+  Domain_Probe_Max_Bytes: 256 * 1024,
+  Image_Timeout_Ms: 15000,
+  Image_Connect_Timeout_Ms: 3000,
   Max_Html_Bytes: 4 * 1024 * 1024,
   Default_Page_Size: 12,
-  Max_Random_Candidates: 30,
-  Max_Random_Pick_Attempts: 6,
-  Random_Listing_Max_Page: 3
+  Max_Random_Candidates: 16,
+  Max_Random_Pick_Attempts: 10,
+  Random_Listing_Max_Page: 50,
+  Random_Recent_Keep: 100
 };
 
 export function Resolve_Aphrodite_Config(mbtConfig = {}) {
@@ -232,6 +238,10 @@ export function Resolve_Aphrodite_Config(mbtConfig = {}) {
         ...Aphrodite_Site_Config.randomListingPaths
       ])
     ),
+    randomListingPath:
+      typeof custom.randomListingPath === "string" && custom.randomListingPath.trim()
+        ? custom.randomListingPath.trim()
+        : Aphrodite_Site_Config.randomListingPaths[0],
     ...Aphrodite_Limits,
     domains: mergedDomains,
     publisherUrl: typeof custom.publisherUrl === "string" && custom.publisherUrl.trim() ? custom.publisherUrl.trim() : Aphrodite_Site_Config.publisherUrl,
@@ -239,7 +249,6 @@ export function Resolve_Aphrodite_Config(mbtConfig = {}) {
     maxGalleryPages: Math.max(1, Math.min(Aphrodite_Limits.Max_Gallery_Pages, Number(custom.maxGalleryPages) || Aphrodite_Limits.Max_Gallery_Pages)),
     defaultPageSize: Math.max(6, Math.min(36, Number(custom.defaultPageSize) || Aphrodite_Limits.Default_Page_Size)),
     allowBrowserFallback: custom.allowBrowserFallback !== false,
-    allowArchiveResolve: custom.allowArchiveResolve === true,
     userBlockRules: Array.isArray(custom.userBlockRules) ? custom.userBlockRules : []
   };
 }

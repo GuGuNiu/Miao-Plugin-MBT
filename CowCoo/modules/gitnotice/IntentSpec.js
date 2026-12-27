@@ -123,7 +123,7 @@ const GitNotice_Intent_Spec = {
   candidateMinScore: 0.16,
   validate: Validate_GitNotice_Intent,
   confidenceThreshold: 0.78,
-  maxTokens: 256,
+  maxTokens: 498,
   temperature: 0,
   timeoutMs: 4500,
   cacheTTLMs: 60_000

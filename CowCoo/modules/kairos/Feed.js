@@ -529,8 +529,11 @@ export function Feed(ctx = {}) {
 
   const Fetch_Rank = async (options = {}) => {
     const count = Math.max(1, Math.min(50, Number(options.count) || 20));
-    return Once("rank:" + count, async () => {
-      const params = new URLSearchParams({ op: "ph", dt: "kf", ft: "all", rs: "", gs: "0", sc: "1nzf", st: "desc", sd: options.startDate ?? "", ed: options.endDate ?? "", qdii: "", tabSubtype: ",,,,,", pi: "1", pn: String(count), dx: "1" });
+    const sortCode = { "1m": "1yzf", "3m": "3yzf", "6m": "6yzf", "3y": "3nzf" }[options.period] ?? "1nzf";
+    const startDate = options.startDate ?? "";
+    const endDate = options.endDate ?? "";
+    return Once(`rank:${sortCode}:${count}:${startDate}:${endDate}`, async () => {
+      const params = new URLSearchParams({ op: "ph", dt: "kf", ft: "all", rs: "", gs: "0", sc: sortCode, st: "desc", sd: startDate, ed: endDate, qdii: "", tabSubtype: ",,,,,", pi: "1", pn: String(count), dx: "1" });
       const result = await Request("eastmoney_rank", "rank", Rank_Url + "?" + params.toString(), { referer: Ref_Rank, signal: options.signal });
       if (!result.ok) return [];
       return Parse_Rank(result.body);
@@ -548,7 +551,6 @@ export function Feed(ctx = {}) {
     });
   };
 
-  const Health_List = () => [...health.values()].map((row) => ({ ...row }));
   const Stats = () => ({ ...stats, inFlight: flight.size });
   const Reset = () => {
     flight.clear();
@@ -574,7 +576,6 @@ export function Feed(ctx = {}) {
     Parse_Rank,
     Parse_F10_Content,
     Parse_Table,
-    Health_List,
     Stats,
     Reset,
     sourceList: Source_Spec_List.map((spec) => ({ ...spec }))

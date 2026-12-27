@@ -1,5 +1,9 @@
-const Avatar_Url_Max = 262144;
+import { Unseal_Text } from "../infra/Calypso.js";
+
+const Avatar_Url_Max = 1024 * 1024;
 const Avatar_Data_Reg = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=]+$/i;
+const Avatar_Cdn_Prefix = Unseal_Text(["YcZ4G-L-gN7wKZ", "f8HvwPWvjgtoF7", "KfM1N0J3xbrX5Q"]);
+const Avatar_Cdn_Suffix = Unseal_Text(["cdbjAl", "bw3FA"]);
 
 const Text_Of = (value) => String(value ?? "").trim();
 
@@ -23,6 +27,11 @@ const Avatar_Url_Of = (value) => {
   return "";
 };
 
+const Avatar_Url_From_Id = (value) => {
+  const id = Text_Of(value);
+  return /^\d+$/.test(id) ? Avatar_Cdn_Prefix + id + Avatar_Cdn_Suffix : "";
+};
+
 const Profit_List_Of = (item = {}) => {
   const categories = Array.isArray(item?.profit?.categories) ? item.profit.categories : [];
   const rawList = Array.isArray(item?.profit) ? item.profit : Array.isArray(item?.profit?.series?.[0]?.data) ? item.profit.series[0].data : [];
@@ -34,10 +43,12 @@ const Profit_List_Of = (item = {}) => {
 
 const Normalize_Manager = (item = {}) => {
   const name = Text_Of(item?.name);
+  const id = Text_Of(item?.id);
   if (!name) return null;
   return {
+    id,
     name,
-    avatarUrl: Avatar_Url_Of(item?.avatarUrl ?? item?.pic),
+    avatarUrl: Avatar_Url_Of(item?.avatarUrl) || Avatar_Url_Of(item?.pic) || Avatar_Url_From_Id(id),
     star: Math.max(0, Math.min(5, Math.round(Number(item?.star) || 0))),
     workTime: Text_Of(item?.workTime),
     fundSize: Text_Of(item?.fundSize),
@@ -122,5 +133,5 @@ const Has_Profile_Content = (profile = {}) => {
   return Boolean(Text_Of(data.name) || Text_Of(data.type) || Text_Of(data.company) || (Array.isArray(data.manager) && data.manager.length > 0) || (Array.isArray(data.performance?.categories) && data.performance.categories.length > 0));
 };
 
-export { Avatar_Url_Of, Normalize_Manager_List, Normalize_Profile, Has_Profile_Content };
-export default { Avatar_Url_Of, Normalize_Manager_List, Normalize_Profile, Has_Profile_Content };
+export { Avatar_Url_Of, Avatar_Url_From_Id, Normalize_Manager_List, Normalize_Profile, Has_Profile_Content };
+export default { Avatar_Url_Of, Avatar_Url_From_Id, Normalize_Manager_List, Normalize_Profile, Has_Profile_Content };

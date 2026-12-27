@@ -8,6 +8,7 @@ import { Resolve_Hades } from "../infra/Hades.js";
 import { Resolve_Template_Path, Get_Template } from "./TemplateRoutes.js";
 
 const Morpheus_Engine_Specifiers = ["shotium", "@pixel.js/shotium"];
+const Browser_Endpoint_TTL_Ms = 30 * 24 * 60 * 60 * 1000;
 
 let Morpheus_Context = {};
 let Hestia;
@@ -38,6 +39,7 @@ const Get_Docker = () => Morpheus_Context.getDocker?.();
 const Get_Pool = () => Morpheus_Context.getPool?.();
 const Set_Pool = (value) => Morpheus_Context.setPool?.(value);
 const Get_Redis = () => Morpheus_Context.getRedis?.();
+const Get_Store = () => Morpheus_Context.getStore?.() ?? null;
 const Template_Ctx = () => ({
   Ananke,
   Nomos,
@@ -788,13 +790,19 @@ class Morpheus {
     trace.after = this.#sampleTrace(this.#shotiumEngine);
     trace.completedAt = Date.now();
     trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
-    this.#finishTrace(trace);
+    this.#finishTrace(trace, false, Hades);
   }
 
-  static #finishTrace(trace, force = false) {
+  static #finishTrace(trace, force = false, Hades = null) {
     this.#startTrace(trace);
     if (!trace.enabled || (trace.finished && !force)) return;
     trace.finished = true;
+    const queued = trace.before?.scheduler?.channels?.browser_render?.queued;
+    Hades?.D?.(`${this.#traceLabel(trace, Hades)} 渲染调度: [${trace.businessName}] (排队 ${this.#formatMs(trace.schedulerWaitMs)}, 锁等待 ${this.#formatMs(trace.lockWaitMs)}, 准备 ${this.#formatMs(trace.prepareMs)}, 队列 ${queued ?? "未知"}, RSS ${this.#formatMb(trace.before?.memory?.rss)})`);
+    const stats = trace.stats ?? trace.errorStats;
+    const outcome = trace.status === "success" ? "成功" : trace.status === "failure" ? "失败" : trace.status === "unavailable" ? "不可用" : trace.status === "aborted" ? "已取消" : trace.status === "closing" ? "已关闭" : trace.status === "fallback" ? "回退成功" : "空结果";
+    const reason = trace.error ? `, 原因 ${trace.error.message}` : "";
+    Hades?.D?.(`${this.#traceLabel(trace, Hades)} 渲染阶段: [${trace.businessName}] (结果 ${outcome}, 引擎 ${this.#formatMs(trace.engineMs)}, 引擎外 ${this.#formatMs(trace.engineOutsideCaptureMs)}, setup ${this.#formatMs(stats?.setup)}, fetch ${this.#formatMs(stats?.fetch)}, wait ${this.#formatMs(stats?.wait)}, lifecycle ${this.#formatMs(stats?.lifecycle)}, paint ${this.#formatMs(stats?.paint)}, raster ${this.#formatMs(stats?.raster)}, encode ${this.#formatMs(stats?.encode)}, total ${this.#formatMs(stats?.total)}, RSS ${this.#formatMb(trace.before?.memory?.rss)} → ${this.#formatMb(trace.after?.memory?.rss)}${reason})`);
     this.#writeTrace(trace);
   }
 
@@ -1243,7 +1251,7 @@ class Morpheus {
       trace.after = this.#sampleTrace(engine);
       trace.completedAt = Date.now();
       trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
-      this.#finishTrace(trace);
+      this.#finishTrace(trace, false, Hades);
     };
     const finish = (buffer, failure) => {
       settled = true;
@@ -1270,7 +1278,7 @@ class Morpheus {
           message: String(failure?.message ?? failure).replace(/\s+/g, " ").slice(0, 240)
         };
       }
-      this.#finishTrace(trace);
+      this.#finishTrace(trace, false, Hades);
       if (buffer) this.#shotiumTraceImages.set(buffer, trace);
       releaseShotium();
     };
@@ -1435,15 +1443,49 @@ class Morpheus {
     return "CowCoo:Morpheus:WSEndpoint";
   }
 
+  static #kvKey() {
+    return "morpheus:ws_endpoint";
+  }
+
+  static #clearStoredEndpoint() {
+    const store = Get_Store();
+    if (typeof store?.KV_Delete === "function") {
+      store.KV_Delete(this.#kvKey()).catch(() => {});
+    }
+    const redisClient = Get_Redis();
+    if (redisClient && typeof redisClient.del === "function") {
+      redisClient.del(this.#redisKey()).catch(() => {});
+    }
+  }
+
   static async #reuseBrowser(initSeq) {
-    if (typeof Get_Redis() === "undefined") return null;
-    const key = this.#redisKey();
-    const ws = await Get_Redis().get(key).catch(() => null);
+    const store = Get_Store();
+    const redisClient = Get_Redis();
+    const kvKey = this.#kvKey();
+    const redisKey = this.#redisKey();
+    let ws = null;
+    let source = "";
+    if (typeof store?.KV_Get === "function") {
+      ws = await store.KV_Get(kvKey).catch(() => null);
+      if (ws) source = "kv";
+    }
+    if (!ws && redisClient) {
+      ws = await redisClient.get(redisKey).catch(() => null);
+      if (ws) source = "redis";
+    }
     if (!ws) return null;
     const browser = await PuppCow.connect({ browserWSEndpoint: ws }).catch(() => null);
     if (!browser) {
-      await Get_Redis().del(key).catch(() => {});
+      if (source === "kv" && typeof store?.KV_Delete === "function") {
+        await store.KV_Delete(kvKey).catch(() => {});
+      }
+      if (source === "redis" && redisClient) {
+        await redisClient.del(redisKey).catch(() => {});
+      }
       return null;
+    }
+    if (source === "redis" && typeof store?.KV_Set === "function") {
+      store.KV_Set(kvKey, ws, { ttlMs: Browser_Endpoint_TTL_Ms }).catch(() => {});
     }
     if (this.#closing || this.#browserInitSeq !== initSeq) {
       await browser.disconnect?.().catch(() => {});
@@ -1620,8 +1662,14 @@ class Morpheus {
       this.#browserInstance = launched;
       this.#browserOwned = true;
       this.#instanceId = `Browser:${gen}:owned`;
-      if (typeof Get_Redis() !== "undefined" && typeof launched.wsEndpoint === "function") {
-        Get_Redis().set(this.#redisKey(), launched.wsEndpoint(), { EX: 60 * 60 * 24 * 30 }).catch(() => {});
+      if (typeof launched.wsEndpoint === "function") {
+        const endpoint = launched.wsEndpoint();
+        const store = Get_Store();
+        if (typeof store?.KV_Set === "function") {
+          store.KV_Set(this.#kvKey(), endpoint, { ttlMs: Browser_Endpoint_TTL_Ms }).catch(() => {});
+        } else if (Get_Redis()) {
+          Get_Redis().set(this.#redisKey(), endpoint, { EX: 60 * 60 * 24 * 30 }).catch(() => {});
+        }
       }
 
       launched.on("disconnected", () => {
@@ -1946,10 +1994,15 @@ class Morpheus {
         tplSource = htmlContent;
       } else if (tplFile) {
         tplSource = (await Ananke.readFile(tplFile, "utf-8")) || "";
-        if (!tplSource) throw new Error(`没读到模板文件，确认这个路径对不对，例如 ${tplFile}`);
+        if (!tplSource) {
+          const readErr = new Error("没读到模板文件");
+          readErr.code = "E_Template_Read_Failed";
+          readErr.templateFile = tplFile;
+          throw readErr;
+        }
       } else if (tplName) {
         const tplResolved = await Resolve_Template_Path(tplName, Template_Ctx());
-        if (!tplResolved.success) throw new Error(tplResolved.error.message);
+        if (!tplResolved.success) throw tplResolved.error;
         tplSource = tplResolved.data;
       } else {
         throw new Error("模板文件和 HTML 内容总得给一个，现在两个都是空的");
@@ -1965,10 +2018,16 @@ class Morpheus {
       Need_Disk = this.#resolveBackend(options) === "shotium" || !isDisklessHtml(renderHtml);
       if (Need_Disk) {
         const wrote = await Ananke.writeText(htmlPath, renderHtml);
-        if (wrote === false) throw new Error(`渲染文件写入失败: ${htmlPath}`);
+        if (wrote === false) {
+          const writeErr = new Error("渲染文件写入失败");
+          writeErr.code = "E_Render_Write_Failed";
+          writeErr.renderPath = htmlPath;
+          throw writeErr;
+        }
       }
     } catch (err) {
-      Hades.W(`渲染器 HTML 生成失败: ${err.message}`);
+      const brief = err?.code === "E_Template_Not_Found" ? "模板未找到" : String(err?.message ?? err).split(/[：:\n]/)[0].slice(0, 80) || "未知错误";
+      Hades.W(`渲染器 HTML 生成失败: ${brief}`);
       this.#failTrace(trace, err, Hades);
       return null;
     }
@@ -2171,7 +2230,7 @@ class Morpheus {
           trace.after = this.#sampleTrace(null);
           trace.completedAt = Date.now();
           trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
-          this.#finishTrace(trace, true);
+          this.#finishTrace(trace, true, Hades);
           if (imgBuffer) this.#shotiumTraceImages.set(imgBuffer, trace);
           if (isFallback) Hades.D(`${this.#traceLabel(trace, Hades)} 渲染回退: [${trace.businessName}] (结果 成功, 回退 ${this.#formatMs(trace.fallbackMs)}, 全流程 ${this.#formatMs(trace.captureMs)})`);
         }
@@ -2200,7 +2259,7 @@ class Morpheus {
         trace.after = this.#sampleTrace(null);
         trace.completedAt = Date.now();
         trace.captureMs = this.#roundMs(performance.now() - trace.startedPerf);
-        this.#finishTrace(trace, true);
+        this.#finishTrace(trace, true, Hades);
       }
       return null;
     } finally {
@@ -2397,7 +2456,7 @@ class Morpheus {
         this.#closeFailed = false;
         this.#recyclePending = false;
         this.#pendingCloseReason = null;
-        if (typeof Get_Redis() !== "undefined") Get_Redis().del(this.#redisKey()).catch(() => {});
+        this.#clearStoredEndpoint();
         return Build_Settlement_Receipt({
           resource: "morpheus",
           instanceId,
@@ -2418,7 +2477,7 @@ class Morpheus {
             this.#browserOwned = false;
             this.#instanceId = null;
           }
-          if (typeof Get_Redis() !== "undefined") Get_Redis().del(this.#redisKey()).catch(() => {});
+          this.#clearStoredEndpoint();
           this.#closeFailed = false;
           this.#recyclePending = false;
           this.#pendingCloseReason = null;
@@ -2452,7 +2511,7 @@ class Morpheus {
           this.#browserOwned = false;
           this.#instanceId = null;
         }
-        if (typeof Get_Redis() !== "undefined") Get_Redis().del(this.#redisKey()).catch(() => {});
+        this.#clearStoredEndpoint();
       } else {
         failed.push(closeResult.timeout ? `browser.close_timeout:${timeoutMs}` : `browser.close:${closeResult.error?.message ?? closeResult.error}`);
         let proc = null;
@@ -2469,7 +2528,7 @@ class Morpheus {
             this.#browserInstance = null;
             this.#browserOwned = false;
             this.#instanceId = null;
-            if (typeof Get_Redis() !== "undefined") Get_Redis().del(this.#redisKey()).catch(() => {});
+            this.#clearStoredEndpoint();
             failed.length = 0;
           }
         }

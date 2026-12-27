@@ -3,6 +3,7 @@ import { Resolve_Hades } from "../infra/Hades.js";
 
 const Probe_Batch_Size = 8;
 
+const Pic_Size_Max = 2000;
 const Img_Size_Map = new Map();
 
 export function MapTile(ctx = {}) {
@@ -11,12 +12,21 @@ export function MapTile(ctx = {}) {
     const ProbeImgSize = async (absPath, img = null) => {
         if (img && Number.isFinite(img.size)) return img.size;
         if (img && Number.isFinite(img.file_size)) return img.file_size;
-        if (Img_Size_Map.has(absPath)) return Img_Size_Map.get(absPath);
+        if (Img_Size_Map.has(absPath)) {
+            const cached = Img_Size_Map.get(absPath);
+            Img_Size_Map.delete(absPath);
+            Img_Size_Map.set(absPath, cached);
+            return cached;
+        }
         let size = null;
         try {
             const stats = await Ananke.stat(absPath);
             if (stats) size = stats.size;
         } catch (e) {}
+        if (Img_Size_Map.size >= Pic_Size_Max) {
+            const oldestKey = Img_Size_Map.keys().next().value;
+            if (oldestKey !== undefined) Img_Size_Map.delete(oldestKey);
+        }
         Img_Size_Map.set(absPath, size);
         return size;
     };

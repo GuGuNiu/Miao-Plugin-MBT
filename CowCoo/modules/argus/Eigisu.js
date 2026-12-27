@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import zlib from "node:zlib";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Unseal_Text } from "../infra/Calypso.js";
+import { Build_Board_Track, Build_Slide_Track } from "./Track.js";
+import { Detect_Image_Mime, Find_Alpha_Bounds, Find_Gap_Gradient, Find_Gap_Template, Gap_Confidence_Threshold, Gap_Y_Tolerance_Max } from "./Image.js";
+import { Read_Board_Matrix, Solve_Match_Board, Solve_Winlinze_Board } from "./Board.js";
+import { Identity_Headers, Identity_Profile_Map, Resolve_Identity } from "./Identity.js";
+import { Evidence_Level } from "./Evidence.js";
 
 const Eigisu_Api_Base = Unseal_Text(["W_yuGIvuaMS0IY", "-YQ1zTbddpWmtj", "TgRSuflhmvVVPw"]);
 const Eigisu_Static_Base = Unseal_Text(["iS4QALgfwSb24", "3CdGpESD7LpuW", "tghHgRa8bbJg"]);
@@ -17,18 +24,28 @@ const Eigisu_RSA_N_Hex =
   "09AF627715919221AEF91899CAE08C0D686D748B20A3603BE2318CA6BC2B5970" +
   "6592A9219D0BF05C9F65023A21D2330807252AE0066D59CEEFA5F2748EA80BAB81";
 
-const Eigisu_Config_Map = Object.freeze({
-  "v1.9.10-be7fe1": { biht: "1426265548", lib_key: "BHGy", lib_val: "z1RX", abo_key: "n[23:26]+n[2:5]", abo_val: "n[2:7]" },
-  "v1.9.10-8b6b4f": { biht: "1426265548", lib_key: "X4Rs", lib_val: "2UoU", abo_key: "n[1:1]+n[7:7]+n[0:0]+n[17:17]", abo_val: "n[26:29]" },
-  "v1.9.9-0b603f": { biht: "1426265548", lib_key: "QNnn", lib_val: "haDs", abo_key: "(n[19:19]+n[23:23]+n[6:6]+n[12:12])+.+(n[4:7])", abo_val: "n[15:22]" },
-  "v1.9.9-11a9a5": { biht: "1426265548", lib_key: "LwjO", lib_val: "dLVB", abo_key: "(n[15:20])+.+(n[20:27])+.+(n[2:3]+n[8:9])", abo_val: "n[10:15]" },
-  "v1.9.9-53b07e": { biht: "1426265548", lib_key: "bzj5", lib_val: "MoPY", abo_key: "(n[28:29]+n[17:18])+.+(n[5:10])+.+(n[0:0]+n[15:15]+n[25:25]+n[30:30])", abo_val: "n[22:27]" },
-  "v1.9.8-0748f2": { biht: "1426265548", lib_key: "o6YJ", lib_val: "NvAf", abo_key: "n[26:28]+n[24:26]", abo_val: "n[1:8]" },
-  "v1.9.8-0c99e9": { biht: "1426265548", lib_key: "seNY", lib_val: "QAUJ", abo_key: "(n[18:23])+.+(n[20:20]+n[29:29]+n[11:11]+n[6:6])+.+(n[24:27]+n[20:23])", abo_val: "n[23:30]" },
-  "v1.9.8-0d53fd": { biht: "1426265548", lib_key: "oQ9h", lib_val: "VQzx", abo_key: "(n[16:19]+n[13:16])+.+(n[12:19])", abo_val: "n[22:27]" },
-  "v1.9.7-0ad79a": { biht: "1426265548", lib_key: "dQFB", lib_val: "BoHp", abo_key: "(n[5:7]+n[7:9])+.+(n[20:27])+.+(n[10:10]+n[12:12]+n[3:3]+n[7:7])", abo_val: "n[7:14]" },
-  "v1.9.7-fc2ddc": { biht: "1426265548", lib_key: "d4tf", lib_val: "9342", abo_key: "(n[16:19])+.+(n[2:5]+n[20:23])+.+(n[28:28]+n[18:18]+n[9:9]+n[13:13])", abo_val: "n[22:25]" }
-});
+const Eigisu_Patrol_File = fileURLToPath(new URL("../../data/Argus_Patrol.json", import.meta.url));
+let Eigisu_Config_Table = null;
+
+export function Parse_Patrol_Envelope(raw = null) {
+  const entries = raw && typeof raw === "object" && raw.version === 1 && raw.entries && typeof raw.entries === "object" ? raw.entries : {};
+  const table = {};
+  for (const [key, entry] of Object.entries(entries)) {
+    const patrol = Normalize_Patrol(entry);
+    if (key && patrol) table[String(key)] = patrol;
+  }
+  return table;
+}
+
+const Load_Config_Table = () => {
+  if (Eigisu_Config_Table) return Eigisu_Config_Table;
+  try {
+    Eigisu_Config_Table = Parse_Patrol_Envelope(JSON.parse(readFileSync(Eigisu_Patrol_File, "utf8")));
+  } catch {
+    Eigisu_Config_Table = {};
+  }
+  return Eigisu_Config_Table;
+};
 
 const Eigisu_Em = Object.freeze({ cp: 0, ek: "11", nt: 0, ph: 0, sc: 0, si: 0, wd: 1 });
 const Eigisu_Guarded = Object.freeze({ roe: Object.freeze({ aup: "3", sep: "3", egp: "3", auh: "3", rew: "3", snh: "3", res: "3", cdc: "3" }) });
@@ -39,20 +56,6 @@ const Eigisu_Timezone = Object.freeze({ name: "Asia/Shanghai", offset: 480 });
 const Eigisu_PoW_Threshold = Object.freeze({ 0: "f", 1: "7", 2: "3", 3: "1" });
 const Eigisu_Hash_Map = Object.freeze({ md5: "md5", sha1: "sha1", sha256: "sha256" });
 const Eigisu_Client_Headers = Object.freeze({ Accept: "*/*", "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors", "Sec-Fetch-Dest": "script" });
-const Eigisu_Gpu_List = Object.freeze([
-  "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028E0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x00009A49) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (Intel, Intel(R) UHD Graphics 770 (0x00004680) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-  "ANGLE (AMD, AMD Radeon 680M Graphics (0x00001681) Direct3D11 vs_5_0 ps_5_0, D3D11)"
-]);
-const Eigisu_Core_List = Object.freeze([12, 16]);
-const Eigisu_Memory_List = Object.freeze([8, 16]);
-const Eigisu_Screen_List = Object.freeze([[1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]]);
-const Eigisu_Track_Types = Object.freeze({ START: 0, MOVE: 1, END: 2, DOWN: 3 });
-const Eigisu_Slide_Box = Object.freeze({ width: 300.015625, height: 261.5234375 });
 const Eigisu_Png_Magic = 0x89504e47;
 const Eigisu_Body_Max_Bytes = 4 * 1024 * 1024;
 const Eigisu_Language_Map = Object.freeze({
@@ -98,9 +101,7 @@ export function Normalize_Language(value = "zh") {
 }
 
 const Eigisu_Callback = () => `${Eigisu_Brand}_${Date.now()}`;
-const Between = (low, high) => low + Math.random() * (high - low);
 const Pick_One = (list) => list[Math.floor(Math.random() * list.length)];
-const Round4 = (value) => Math.round(value * 10000) / 10000;
 
 const Normalize_Patrol = (entry) => {
   if (!entry || typeof entry !== "object") return null;
@@ -109,7 +110,7 @@ const Normalize_Patrol = (entry) => {
   const libVal = String(entry.lib_val ?? entry.libVal ?? "");
   const aboKey = String(entry.abo_key ?? entry.aboKey ?? "");
   const aboVal = String(entry.abo_val ?? entry.aboVal ?? "");
-  if (!biht || !libKey || !aboKey || !aboVal) return null;
+  if (!biht || !libKey || !libVal || !aboKey || !aboVal) return null;
   return { biht, lib_key: libKey, lib_val: libVal, abo_key: aboKey, abo_val: aboVal };
 };
 
@@ -117,7 +118,7 @@ export function Eigisu_Patrol_Of(staticPath = "", override = null) {
   const custom = Normalize_Patrol(override);
   if (custom) return custom;
   const key = String(staticPath || "").trim().replace(Eigisu_Static_Strip_Pat, "");
-  return Normalize_Patrol(Eigisu_Config_Map[key]);
+  return Normalize_Patrol(Load_Config_Table()[key]);
 }
 
 export function Unwrap_Jsonp(text = "") {
@@ -221,96 +222,6 @@ export function Decode_Png(buffer) {
   return { width, height, data: pixels };
 }
 
-const Pic_Gray = (pic) => {
-  const gray = new Float32Array(pic.width * pic.height);
-  for (let index = 0; index < gray.length; index += 1) {
-    const offset = index * 4;
-    gray[index] = pic.data[offset] * 0.299 + pic.data[offset + 1] * 0.587 + pic.data[offset + 2] * 0.114;
-  }
-  return gray;
-};
-
-const Morph_Gradient = (gray, width, height) => {
-  const expanded = new Float32Array(width * height);
-  const shrunk = new Float32Array(width * height);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      let highest = -1;
-      let lowest = 1e9;
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const ny = Math.min(height - 1, Math.max(0, y + dy));
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const nx = Math.min(width - 1, Math.max(0, x + dx));
-          const value = gray[ny * width + nx];
-          if (value > highest) highest = value;
-          if (value < lowest) lowest = value;
-        }
-      }
-      const index = y * width + x;
-      expanded[index] = highest;
-      shrunk[index] = lowest;
-    }
-  }
-  for (let index = 0; index < gray.length; index += 1) gray[index] = expanded[index] - shrunk[index];
-  return gray;
-};
-
-const Normalize_Pic = (pic) => {
-  const width = Math.floor(Number(pic?.width) || 0);
-  const height = Math.floor(Number(pic?.height) || 0);
-  if (width < 8 || height < 8 || !pic?.data) return null;
-  const data = pic.data instanceof Uint8ClampedArray ? pic.data : new Uint8ClampedArray(pic.data);
-  if (data.length !== width * height * 4) return null;
-  return { width, height, data };
-};
-
-export function Find_Gap_Gradient(backgroundInput, sliceInput, ypos = 0) {
-  const background = Normalize_Pic(backgroundInput);
-  const slice = Normalize_Pic(sliceInput);
-  if (!background || !slice || slice.width > background.width || slice.height > background.height) return null;
-  const backgroundGray = Morph_Gradient(Pic_Gray(background), background.width, background.height);
-  const sliceGray = Pic_Gray(slice);
-  for (let index = 0; index < sliceGray.length; index += 1) {
-    if (slice.data[index * 4 + 3] < 24) sliceGray[index] = 0;
-  }
-  Morph_Gradient(sliceGray, slice.width, slice.height);
-  const count = slice.width * slice.height;
-  const maxX = background.width - slice.width;
-  const alignedY = Number(ypos) > 0 && Number(ypos) + slice.height <= background.height;
-  const startY = alignedY ? Number(ypos) : 0;
-  const endY = alignedY ? Number(ypos) : background.height - slice.height;
-  let best = null;
-  for (let y = startY; y <= endY; y += 1) {
-    for (let x = 0; x <= maxX; x += 1) {
-      let sumA = 0;
-      let sumA2 = 0;
-      let sumB = 0;
-      let sumB2 = 0;
-      let sumAB = 0;
-      for (let row = 0; row < slice.height; row += 1) {
-        const sliceRow = row * slice.width;
-        const backgroundRow = (y + row) * background.width + x;
-        for (let column = 0; column < slice.width; column += 1) {
-          const a = sliceGray[sliceRow + column];
-          const b = backgroundGray[backgroundRow + column];
-          sumA += a;
-          sumA2 += a * a;
-          sumB += b;
-          sumB2 += b * b;
-          sumAB += a * b;
-        }
-      }
-      const cross = sumAB - (sumA * sumB) / count;
-      const varianceA = sumA2 - (sumA * sumA) / count;
-      const varianceB = sumB2 - (sumB * sumB) / count;
-      if (cross <= 0 || varianceA <= 1 || varianceB <= 1) continue;
-      const score = cross / Math.sqrt(varianceA * varianceB);
-      if (!best || score > best.score) best = { x, y, score };
-    }
-  }
-  return best ? { x: best.x, y: best.y, score: best.score, method: "gradient" } : null;
-}
-
 export function Compress_Track(track = {}) {
   const json = Buffer.from(JSON.stringify(track), "utf8");
   const deflated = zlib.deflateRawSync(json, { level: 6 });
@@ -390,66 +301,16 @@ export function Generate_Pow(lotNumber = "", challengeId = "", powDetail = {}, o
   return null;
 }
 
-export function Generate_Ce() {
+export function Generate_Ce(identity = null) {
+  const profile = identity?.profile || Identity_Profile_Map.windows;
   return {
     v: 1,
-    g1: Pick_One(Eigisu_Core_List),
-    g2: Pick_One(Eigisu_Memory_List),
-    g3: Pick_One(Eigisu_Screen_List),
-    g8: "Win32",
-    g17: { v5: Pick_One(Eigisu_Gpu_List) },
+    g1: Pick_One(profile.cores),
+    g2: Pick_One(profile.memories),
+    g3: Pick_One(profile.screens),
+    g8: profile.g8,
+    g17: { v5: Pick_One(profile.gpus) },
     s: { g1: 0, g2: 0, g3: 0, g8: 0, g17: 0 }
-  };
-}
-
-const Compress_Track_Points = (events = [], maxPoints = 150) => {
-  if (events.length <= maxPoints) return events;
-  const first = events[0];
-  const rest = events.slice(1);
-  const actions = rest.filter((point) => point[3] !== Eigisu_Track_Types.MOVE);
-  const moves = rest.filter((point) => point[3] === Eigisu_Track_Types.MOVE);
-  if (actions.length >= maxPoints - 1) return [first, ...actions.slice(-(maxPoints - 1))];
-  const needed = maxPoints - actions.length - 1;
-  const selected = moves.slice(-needed);
-  return [first, ...selected, ...actions].sort((left, right) => left[0] - right[0]);
-};
-
-export function Build_Slide_Track(setLeft = 0, options = {}) {
-  const random = typeof options.random === "function" ? options.random : Math.random;
-  const between = (low, high) => low + random() * (high - low);
-  const startX = between(0.3, 0.8);
-  const startY = between(0.85, 0.99);
-  const pressX = between(0.1, 0.15);
-  const pressY = between(0.88, 0.9);
-  const targetX = pressX + Math.max(0, Number(setLeft) || 0) / Eigisu_Slide_Box.width;
-  const pressDuration = Math.round(between(800, 1400));
-  const dragDuration = Math.round(between(600, 1400));
-  const events = [[0, Round4(startX), Round4(startY), Eigisu_Track_Types.START]];
-  let elapsed = 0;
-  let cursorX = startX;
-  let cursorY = startY;
-  const Append_Segment = (toX, toY, durationMs, lastType) => {
-    const steps = Math.max(3, Math.round(durationMs / between(12, 22)));
-    const stepMs = durationMs / steps;
-    for (let index = 1; index <= steps; index += 1) {
-      elapsed += stepMs;
-      const progress = index / steps;
-      const eased = 3 * progress * progress - 2 * progress * progress * progress;
-      const x = Math.min(1, Math.max(0, cursorX + (toX - cursorX) * eased + between(-0.002, 0.002)));
-      const y = Math.min(1, Math.max(0, cursorY + (toY - cursorY) * eased + between(-0.002, 0.002)));
-      events.push([Math.round(elapsed), Round4(x), Round4(y), index === steps ? lastType : Eigisu_Track_Types.MOVE]);
-    }
-    cursorX = toX;
-    cursorY = toY;
-  };
-  Append_Segment(pressX, pressY, pressDuration, Eigisu_Track_Types.DOWN);
-  Append_Segment(targetX, pressY, dragDuration, Eigisu_Track_Types.END);
-  const points = Compress_Track_Points(events, Math.max(20, Math.min(150, Math.floor(Number(options.maxPoints) || 150))));
-  const startedAt = Date.now();
-  const durationMs = Math.max(1, Math.round(elapsed));
-  return {
-    track: { m: 1, w: Eigisu_Slide_Box.width, h: Eigisu_Slide_Box.height, s: startedAt, e: startedAt + durationMs, p: points },
-    passtime: dragDuration
   };
 }
 
@@ -512,8 +373,7 @@ const Request_Eigisu = async (url, options = {}, ticket = {}, ctx = {}) => {
 const Decode_Image_Browser = async (buffer, ticket = {}, ctx = {}) => {
   const Morpheus = ctx.Morpheus || null;
   if (typeof Morpheus?.withPage !== "function" || !buffer?.length) return null;
-  const head = buffer;
-  const mime = head[0] === 0xff && head[1] === 0xd8 ? "image/jpeg" : head[0] === 0x89 ? "image/png" : head[0] === 0x52 && head[1] === 0x49 && head[8] === 0x57 && head[9] === 0x45 ? "image/webp" : "";
+  const mime = Detect_Image_Mime(buffer);
   if (!mime) return null;
   const dataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
   try {
@@ -563,9 +423,76 @@ const Decode_Image = async (buffer, ticket = {}, ctx = {}) => {
   return await Decode_Image_Browser(buffer, ticket, ctx);
 };
 
+const Eigisu_Api_Error_Map = Object.freeze({
+  "-50001": "api_risk_type_invalid",
+  "-50002": "api_param_decrypt_failed",
+  "-50004": "api_jsonp_callback_invalid",
+  "-50302": "api_lot_missing",
+  "-50303": "api_lot_invalid"
+});
+
+const Eigisu_Api_Error = (parsed = null, fallback = "bad_response") => {
+  const raw = parsed?.code ?? parsed?.data?.code ?? "";
+  const code = String(raw ?? "").trim();
+  const reason = Eigisu_Api_Error_Map[code] || "";
+  const apiCode = code && Number.isFinite(Number(code)) ? Number(code) : 0;
+  return { reason: reason || fallback, apiCode };
+};
+
+export const Eigisu_Protocol_Type_Map = Object.freeze({
+  [Eigisu_Type.Ai]: "ai",
+  [Eigisu_Type.Slide]: "slide",
+  [Eigisu_Type.Match]: "match",
+  [Eigisu_Type.Winlinze]: "winlinze"
+});
+
+export const Eigisu_Board_Type_Map = Object.freeze({
+  match: Object.freeze({ size: 3, solve: Solve_Match_Board }),
+  winlinze: Object.freeze({ size: 5, solve: Solve_Winlinze_Board })
+});
+
+const Eigisu_Arbitrate_Gap = async (ctx = {}, ticket = {}, backgroundBuffer = null, background = null, slice = null, gap = null) => {
+  if (typeof ctx?.Confirm_Gap !== "function" || !gap || !background || !slice || !backgroundBuffer?.length) return null;
+  if (Number(gap.confidence) >= Gap_Confidence_Threshold) return null;
+  const bounds = Find_Alpha_Bounds(slice);
+  const gapWidth = Math.max(1, Number(bounds?.width) || slice.width);
+  const gapHeight = Math.max(1, Number(bounds?.height) || slice.height);
+  const mime = Detect_Image_Mime(backgroundBuffer) || "image/png";
+  const image = `data:${mime};base64,${backgroundBuffer.toString("base64")}`;
+  const candidate = {
+    x: Math.min(1, Math.max(0, (Number(gap.x) + gapWidth / 2) / background.width)),
+    y: Math.min(1, Math.max(0, (Number(gap.y) + gapHeight / 2) / background.height))
+  };
+  let confirmed = null;
+  try {
+    confirmed = await ctx.Confirm_Gap({
+      image,
+      candidate,
+      gapRatio: gapWidth / background.width,
+      signal: ticket.signal || null,
+      timeoutMs: Math.max(1000, Math.min(15000, Number(ticket.deadlineMs) || 15000)),
+      Hades: ctx.Hades || null
+    });
+  } catch {
+    confirmed = null;
+  }
+  if (!confirmed?.ok || !confirmed.point) return null;
+  if (Number(confirmed.confidence) < Gap_Confidence_Threshold) return null;
+  const centerX = Number(confirmed.point.x) * background.width;
+  const left = Math.round(centerX - gapWidth / 2);
+  return {
+    ...gap,
+    x: Math.max(0, Math.min(background.width - slice.width, left)),
+    confidence: Math.max(0, Math.min(1, Number(confirmed.confidence))),
+    method: "visual_gap",
+    arbitrated: true
+  };
+};
+
 const Verif_Response = (response, loaded = {}, startedAt = Date.now(), provider = "eigisu") => {
   const durationMs = Date.now() - startedAt;
-  const base = { engine: "proof", durationMs, provider };
+  const challengeType = String(loaded?.[Eigisu_Field.Type] || "").toLowerCase();
+  const base = { engine: "proof", durationMs, provider, ...(challengeType ? { challengeType } : {}) };
   if (!response?.ok) {
     const code = ["aborted", "forbidden"].includes(response?.code) ? response.code : "failed";
     return {
@@ -578,7 +505,10 @@ const Verif_Response = (response, loaded = {}, startedAt = Date.now(), provider 
   }
   const parsed = Unwrap_Jsonp(response.text);
   const data = parsed?.data && typeof parsed.data === "object" ? parsed.data : null;
-  if (!data) return { ...base, ok: false, code: "failed", reason: "verify_bad_response" };
+  if (!data) {
+    const errorInfo = Eigisu_Api_Error(parsed, "verify_bad_response");
+    return { ...base, ok: false, code: "failed", reason: errorInfo.reason, ...(errorInfo.apiCode ? { apiCode: errorInfo.apiCode } : {}) };
+  }
   const result = String(data.result || "").toLowerCase();
   if (result === "success") {
     const seccode = data.seccode && typeof data.seccode === "object" ? data.seccode : {};
@@ -589,7 +519,7 @@ const Verif_Response = (response, loaded = {}, startedAt = Date.now(), provider 
       gen_time: String(seccode.gen_time ?? "")
     };
     if (!proof.lot_number || !proof[Eigisu_Field.Output] || !proof.pass_token || !proof.gen_time) return { ...base, ok: false, code: "failed", reason: "verify_proof_empty" };
-    return { ...base, ok: true, code: "solved", reason: "solved", proof, challengeId: String(seccode[Eigisu_Field.Id] ?? loaded[Eigisu_Field.Id] ?? "") };
+    return { ...base, ok: true, code: "solved", reason: "solved", proof, challengeId: String(seccode[Eigisu_Field.Id] ?? loaded[Eigisu_Field.Id] ?? ""), evidence: Evidence_Level.Live_Pass };
   }
   if (result === "continue") return { ...base, ok: false, code: "continue", reason: "verify_continue" };
   if (result === "forbidden") return { ...base, ok: false, code: "forbidden", reason: "verify_forbidden", retryAfterMs: 30000 };
@@ -604,6 +534,8 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
   if (typeof ctx?.Hermes?.request !== "function") return { ok: false, code: "unsupported", reason: "no_transport", engine: "proof", durationMs: 0 };
   const deadlineAt = startedAt + Math.max(5000, Number(deadlineMs) || 45000);
   const remainingMs = () => Math.max(0, deadlineAt - Date.now());
+  const identity = Resolve_Identity({ userAgent: ticket.userAgent || params.userAgent || ctx.userAgent || "", platform: ticket.platform || params.platform || "" });
+  const identityHeaders = Identity_Headers(identity, {});
   const riskType = String(params.riskType ?? params.risk_type ?? ticket.riskType ?? "").trim().toLowerCase();
   const lang = Normalize_Language(params.lang ?? params.language ?? ticket.lang ?? "zh");
   const clientType = String(params.clientType || "web");
@@ -615,7 +547,7 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
     lang
   });
   if (riskType) loadQuery.set("risk_type", riskType);
-  const loadedResponse = await Request_Eigisu(`${Eigisu_Api_Base}/load?${loadQuery.toString()}`, { timeoutMs: Math.min(12000, remainingMs()) }, ticket, ctx);
+  const loadedResponse = await Request_Eigisu(`${Eigisu_Api_Base}/load?${loadQuery.toString()}`, { timeoutMs: Math.min(12000, remainingMs()), headers: identityHeaders }, ticket, ctx);
   if (!loadedResponse.ok) {
     const code = ["aborted", "forbidden"].includes(loadedResponse.code) ? loadedResponse.code : "failed";
     const base = { engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu", ok: false, code, reason: String(loadedResponse.reason || "load_failed") };
@@ -624,11 +556,13 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
   }
   const loadedEnvelope = Unwrap_Jsonp(loadedResponse.text);
   if (!loadedEnvelope || String(loadedEnvelope.status || "").toLowerCase() !== "success" || !loadedEnvelope.data || typeof loadedEnvelope.data !== "object") {
-    return { ok: false, code: "failed", reason: "load_bad_response", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    const errorInfo = Eigisu_Api_Error(loadedEnvelope, "load_bad_response");
+    return { ok: false, code: "failed", reason: errorInfo.reason, ...(errorInfo.apiCode ? { apiCode: errorInfo.apiCode } : {}), engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
   }
   const data = { ...loadedEnvelope.data, [Eigisu_Field.Id]: challengeId };
   const challengeType = String(data[Eigisu_Field.Type] || "").toLowerCase();
-  if (challengeType !== Eigisu_Type.Ai && challengeType !== Eigisu_Type.Slide) {
+  const protocolKind = Eigisu_Protocol_Type_Map[challengeType] || "";
+  if (!protocolKind) {
     return {
       ok: false,
       code: "unsupported",
@@ -642,39 +576,60 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
   }
   const patrol = Eigisu_Patrol_Of(data.static_path, ticket.patrol || params.patrol || null);
   if (!patrol) {
-    return { ok: false, code: "unsupported", reason: "patrol_unknown", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    return { ok: false, code: "unsupported", reason: "patrol_unknown", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
   }
   const lotNumber = String(data.lot_number || "");
-  if (!lotNumber) return { ok: false, code: "failed", reason: "load_incomplete", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+  if (!lotNumber) return { ok: false, code: "failed", reason: "load_incomplete", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
   let answer = {};
   let td = "";
-  if (challengeType === Eigisu_Type.Slide) {
+  if (protocolKind === "slide") {
     const bgPath = String(data.bg || "").replace(/^\/+/, "");
     const slicePath = String(data.slice || "").replace(/^\/+/, "");
-    if (!bgPath || !slicePath) return { ok: false, code: "failed", reason: "load_incomplete", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    if (!bgPath || !slicePath) return { ok: false, code: "failed", reason: "load_incomplete", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
     const [bgResponse, sliceResponse] = await Promise.all([
-      Request_Eigisu(`${Eigisu_Static_Base}/${bgPath}`, { timeoutMs: Math.min(12000, remainingMs()), stealthAccept: "image" }, ticket, ctx),
-      Request_Eigisu(`${Eigisu_Static_Base}/${slicePath}`, { timeoutMs: Math.min(12000, remainingMs()), stealthAccept: "image" }, ticket, ctx)
+      Request_Eigisu(`${Eigisu_Static_Base}/${bgPath}`, { timeoutMs: Math.min(12000, remainingMs()), stealthAccept: "image", headers: identityHeaders }, ticket, ctx),
+      Request_Eigisu(`${Eigisu_Static_Base}/${slicePath}`, { timeoutMs: Math.min(12000, remainingMs()), stealthAccept: "image", headers: identityHeaders }, ticket, ctx)
     ]);
     if (!bgResponse.ok || !sliceResponse.ok) {
       const failure = !bgResponse.ok ? bgResponse : sliceResponse;
       const code = ["aborted", "forbidden"].includes(failure.code) ? failure.code : "failed";
-      return { ok: false, code, reason: String(failure.reason || "image_failed"), engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+      return { ok: false, code, reason: String(failure.reason || "image_failed"), challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
     }
     const [background, slice] = await Promise.all([Decode_Image(bgResponse.body, ticket, ctx), Decode_Image(sliceResponse.body, ticket, ctx)]);
     if (!background || !slice) {
-      return { ok: false, code: "unsupported", reason: "image_decode_failed", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+      return { ok: false, code: "unsupported", reason: "image_decode_failed", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
     }
-    const gap = Find_Gap_Gradient(background, slice, Number(data.ypos) || 0);
-    if (!gap) return { ok: false, code: "failed", reason: "gap_not_found", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    const ypos = Number(data.ypos) || 0;
+    let gap = Find_Gap_Gradient(background, slice, ypos);
+    if (!gap || gap.confidence < Gap_Confidence_Threshold) {
+      const templateGap = Find_Gap_Template(background, slice, { minY: Math.max(0, ypos - Gap_Y_Tolerance_Max), maxY: ypos > 0 ? ypos + Gap_Y_Tolerance_Max : background.height - slice.height });
+      if (templateGap && (!gap || templateGap.confidence > gap.confidence)) gap = templateGap;
+    }
+    if (!gap) return { ok: false, code: "failed", reason: "gap_not_found", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    const arbitrated = await Eigisu_Arbitrate_Gap(ctx, ticket, bgResponse.body, background, slice, gap);
+    if (arbitrated) gap = arbitrated;
     const setLeft = gap.x;
     const built = Build_Slide_Track(setLeft);
     td = Compress_Track(built.track);
     answer = { setLeft, userresponse: setLeft / 1.0059466666666665 + 2, passtime: built.passtime };
     answer.td_sign = crypto.createHmac("sha256", lotNumber).update(td).digest("hex");
+  } else if (protocolKind === "match" || protocolKind === "winlinze") {
+    const boardSpec = Eigisu_Board_Type_Map[protocolKind];
+    const read = Read_Board_Matrix(data, boardSpec.size);
+    if (!read.ok) {
+      return { ok: false, code: "failed", reason: read.reason, challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    }
+    const solvedBoard = boardSpec.solve(read.matrix);
+    if (!solvedBoard) {
+      return { ok: false, code: "failed", reason: "board_unsolved", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+    }
+    const built = Build_Board_Track(protocolKind, solvedBoard.cells);
+    td = Compress_Track(built.track);
+    answer = { userresponse: solvedBoard.cells, passtime: built.passtime };
+    answer.td_sign = crypto.createHmac("sha256", lotNumber).update(td).digest("hex");
   }
   const pow = Generate_Pow(lotNumber, challengeId, data.pow_detail, { deadlineAt, signal });
-  if (!pow) return { ok: false, code: "failed", reason: signal?.aborted ? "aborted" : "pow_failed", engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+  if (!pow) return { ok: false, code: "failed", reason: signal?.aborted ? "aborted" : "pow_failed", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
   const payload = {
     ...pow,
     ...Parse_Abo(patrol.abo_key, patrol.abo_val, lotNumber),
@@ -690,13 +645,13 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
     tc: Eigisu_Touch_Probe,
     tz: Eigisu_Timezone,
     cd: Eigisu_Devtools_Probe,
-    ce: Generate_Ce(),
+    ce: Generate_Ce(identity),
     ...answer
   };
   if (data.guard) Object.assign(payload, Eigisu_Guarded);
   const pt = String(data.pt ?? "1");
   const w = Build_W(JSON.stringify(payload), Number(pt));
-  if (!w) return { ok: false, code: "unsupported", reason: `pt_${pt}_unsupported`, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
+  if (!w) return { ok: false, code: "unsupported", reason: `pt_${pt}_unsupported`, challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
   const verifyQuery = new URLSearchParams({
     callback: Eigisu_Callback(),
     [Eigisu_Field.Id]: challengeId,
@@ -710,8 +665,8 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
   });
   if (riskType) verifyQuery.set("risk_type", riskType);
   if (td) verifyQuery.set("td", td);
-  const verifyResponse = await Request_Eigisu(`${Eigisu_Api_Base}/verify?${verifyQuery.toString()}`, { timeoutMs: Math.min(15000, Math.max(1000, remainingMs())) }, ticket, ctx);
+  const verifyResponse = await Request_Eigisu(`${Eigisu_Api_Base}/verify?${verifyQuery.toString()}`, { timeoutMs: Math.min(15000, Math.max(1000, remainingMs())), headers: identityHeaders }, ticket, ctx);
   return Verif_Response(verifyResponse, data, startedAt, "eigisu");
 }
 
-export default { Solve_Eigisu_Protocol, Normalize_Language, Eigisu_Patrol_Of, Unwrap_Jsonp, Decode_Png, Find_Gap_Gradient, Compress_Track, Parse_Abo, Generate_Pow, Generate_Ce, Build_Slide_Track, Build_W };
+export default { Solve_Eigisu_Protocol, Normalize_Language, Eigisu_Patrol_Of, Unwrap_Jsonp, Decode_Png, Compress_Track, Parse_Abo, Generate_Pow, Generate_Ce, Build_W };

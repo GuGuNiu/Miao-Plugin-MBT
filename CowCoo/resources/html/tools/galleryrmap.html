@@ -306,58 +306,9 @@
             filter: drop-shadow(0 2px 5px rgba(30, 90, 160, 0.22));
         }
 
-        .header-subtitle {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            position: relative;
-        }
-
-        .header-subtitle::after {
-            content: '/';
-            font-family: 'Orbitron', sans-serif;
-            font-size: 11px;
-            font-weight: 700;
-            line-height: 1;
-            color: var(--rail-color);
-            padding-left: 52px;
-            margin-left: 2px;
-            background: repeating-linear-gradient(90deg, var(--rail-color) 0, var(--rail-color) 4px, transparent 4px, transparent 8px) left center / 44px 2px no-repeat;
-            pointer-events: none;
-        }
-
         .theme-gs .header-subtitle::after {
             color: rgba(255, 255, 255, 0.85);
             background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.85) 0, rgba(255, 255, 255, 0.85) 4px, transparent 4px, transparent 8px) left center / 44px 2px no-repeat;
-        }
-
-        .game-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            height: 22px;
-            padding: 3px 11px 2px 9px;
-            border-radius: 6px 10px 10px 2px;
-            background: var(--tag-bg);
-            border: 1.5px solid var(--tag-border);
-            box-shadow: var(--tag-shadow);
-            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 1.4px;
-            line-height: 1;
-            text-transform: uppercase;
-            color: var(--tag-txt);
-            white-space: nowrap;
-        }
-
-        .game-tag::before {
-            content: '';
-            width: 5px;
-            height: 5px;
-            border-radius: 50%;
-            background: #fde047;
-            flex-shrink: 0;
         }
 
         .theme-zzz .game-tag::before {
@@ -763,9 +714,6 @@
                     <img class="game-logo"
                         src="{{ Cow_Res_Path }}picture/map/{{ game.key }}.{{ if game.key === 'zzz' }}svg{{ else }}png{{ /if }}"
                         alt="{{ game.name }} Logo">
-                    <div class="header-subtitle">
-                        <span class="game-tag">图库总览 · GALLERY MAP</span>
-                    </div>
                 </div>
                 <span class="game-summary-stats">共 {{ game.imgCountDisplay }} 张 | 总占用: {{ game.assetsSizeFormatted }}</span>
             </div>

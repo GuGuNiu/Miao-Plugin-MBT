@@ -1,4 +1,3 @@
-import { Unseal_Text } from "../infra/Calypso.js";
 import { Aphrodite_Limits, Aphrodite_Site_Config, Escape_Reg } from "./Config.js";
 import { Extract_Tag_Blocks, Find_Element_By_Class, Find_Tag_Openings, First_Tag_Text, Has_Class, Strip_Tags } from "./Dom.js";
 
@@ -6,8 +5,6 @@ const Article_Segment_Pattern = Escape_Reg(Aphrodite_Site_Config.articleSegment)
 const Article_Id_Reg = new RegExp(Article_Segment_Pattern + "(\\d+)", "i");
 const Pagination_Reg = /第\s*(\d+)\s*[页頁][\s\S]*?共\s*(\d+)\s*[页頁]/;
 const Cover_Date_Reg = /(\d{4})\/(\d{2})\/(\d{2})\//;
-const Ouo_Domain_Pat = [Unseal_Text(["z2idgK", "9aPRk"]), Unseal_Text(["1XJNzyg7", "Bc_Y4xQ"])].map(Escape_Reg).join("|");
-const Ouo_Link_Reg = new RegExp(`https?:\\/\\/(?:www\\.)?(?:${Ouo_Domain_Pat})\\/[A-Za-z0-9]+`, "gi");
 const Script_M3u8_Reg = /https?:\/\/[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*/gi;
 const Protagonist_Separators = [" – ", " — ", " - ", " –", "—", "–"];
 const Gallery_Image_Attrs = ["data-src", "data-original-src", "data-original", "data-lazy-src", "src"];
@@ -109,6 +106,13 @@ export function Extract_Protagonist(title) {
     }
   }
   return "";
+}
+
+const Title_Image_Count_Reg = /(\d{2,5})\s*[pP]/;
+
+export function Extract_Title_Image_Count(title) {
+  const match = Title_Image_Count_Reg.exec(String(title || ""));
+  return match ? Math.max(1, Number(match[1]) || 0) : 0;
 }
 
 export function Extract_Description(title, protagonist = "") {
@@ -214,24 +218,6 @@ export function Parse_Article_Config(html) {
   return null;
 }
 
-export function Extract_Ouo_Url(html) {
-  if (!html) return "";
-  for (const anchor of Extract_Tag_Blocks(html, "a")) {
-    const href = String(anchor.attrs.href || "").trim();
-    const match = Ouo_Link_Reg.exec(href);
-    Ouo_Link_Reg.lastIndex = 0;
-    if (match) return match[0];
-  }
-  for (const scriptBlock of Extract_Tag_Blocks(html, "script")) {
-    const match = Ouo_Link_Reg.exec(scriptBlock.innerHtml || "");
-    Ouo_Link_Reg.lastIndex = 0;
-    if (match) return match[0];
-  }
-  const fallback = Ouo_Link_Reg.exec(String(html));
-  Ouo_Link_Reg.lastIndex = 0;
-  return fallback ? fallback[0] : "";
-}
-
 function Parse_Publish_Time(html, articleHtml, coverUrl) {
   const searchScope = articleHtml || html;
   for (const timeBlock of Extract_Tag_Blocks(searchScope, "time")) {
@@ -255,80 +241,6 @@ function Parse_Publish_Time(html, articleHtml, coverUrl) {
   const coverMatch = Cover_Date_Reg.exec(String(coverUrl || ""));
   if (coverMatch) return `${coverMatch[1]}-${coverMatch[2]}-${coverMatch[3]}`;
   return "";
-}
-
-export function Parse_Archive_Info(html, config = Aphrodite_Site_Config) {
-  const result = {
-    fileCount: "",
-    fileSize: "",
-    dimensions: "",
-    password: "",
-    title: "",
-    provider: "",
-    downloadUrl: "",
-    ouoUrl: Extract_Ouo_Url(html),
-    isLocked: false,
-    isPending: false,
-    requiresLogin: false,
-    requiresEmail: false,
-    pageId: "",
-    eligibilityEndpoint: Aphrodite_Site_Config.eligibilityEndpoint,
-    nextUrl: "",
-    loginUrl: ""
-  };
-  if (!html) return result;
-
-  const sections = Find_Element_By_Class(html, "download-section", ["div", "section"]);
-  if (sections.length > 0) {
-    const attrs = sections[0].attrs;
-    if (attrs["data-page-id"]) result.pageId = String(attrs["data-page-id"]).trim();
-    if (attrs["data-eligibility-url"]) result.eligibilityEndpoint = String(attrs["data-eligibility-url"]).trim();
-    if (attrs["data-next-url"]) result.nextUrl = String(attrs["data-next-url"]).trim();
-    if (attrs["data-login-url"]) result.loginUrl = String(attrs["data-login-url"]).trim();
-  }
-
-  const infoBoxes = Find_Element_By_Class(html, "download-info-box", ["div", "section"]);
-  const infoScope = infoBoxes.length > 0 ? infoBoxes[0].innerHtml : html;
-  const infoTitles = Find_Element_By_Class(infoScope, "info-title", ["div", "span", "p", "h3", "h4"]);
-  if (infoTitles.length > 0) result.title = Strip_Tags(infoTitles[0].innerHtml);
-
-  for (const item of Find_Element_By_Class(infoScope, "info-item", ["div", "li", "p"])) {
-    const text = Strip_Tags(item.innerHtml);
-    const pwInputs = Find_Element_By_Class(item.innerHtml, "password-input", ["input"]);
-    if (pwInputs.length > 0 && pwInputs[0].attrs.value) {
-      result.password = String(pwInputs[0].attrs.value).trim();
-      continue;
-    }
-    const labelIdx = text.indexOf(":");
-    const zhIdx = text.indexOf("：");
-    const splitIdx = labelIdx >= 0 && (zhIdx < 0 || labelIdx < zhIdx) ? labelIdx : zhIdx;
-    if (splitIdx < 0) continue;
-    const key = text.slice(0, splitIdx).trim();
-    const value = text.slice(splitIdx + 1).trim();
-    if (!value) continue;
-    if (/文件数量|files/i.test(key)) result.fileCount = value;
-    else if (/文件大小|size/i.test(key)) result.fileSize = value;
-    else if (/图片尺寸|尺寸|dimensions/i.test(key)) result.dimensions = value;
-    else if (/密码|password/i.test(key)) result.password = value;
-  }
-
-  for (const btn of Find_Element_By_Class(html, "btn-download", ["a", "button", "div"])) {
-    if (btn.attrs["data-provider"]) result.provider = String(btn.attrs["data-provider"]).trim();
-    if (Has_Class(btn.attrs.class, "is-locked")) result.isLocked = true;
-    if (Has_Class(btn.attrs.class, "is-pending")) result.isPending = true;
-    const href = String(btn.attrs.href || "").trim();
-    if (href && href !== "#" && !href.includes(Aphrodite_Site_Config.loginSegment)) {
-      result.downloadUrl = Resolve_Url(href, "", config?.baseUrl);
-    }
-  }
-
-  for (const notice of Find_Element_By_Class(html, "download-notice-text", ["div", "p", "span"])) {
-    const noticeText = Strip_Tags(notice.innerHtml);
-    if (/登录|login/i.test(noticeText)) result.requiresLogin = true;
-    if (/密码|验证|verify/i.test(noticeText)) result.requiresEmail = true;
-  }
-
-  return result;
 }
 
 export function Parse_Gallery_Page(html, pageIndex = 1, config = Aphrodite_Site_Config) {
@@ -430,8 +342,6 @@ export function Parse_Gallery_Page(html, pageIndex = 1, config = Aphrodite_Site_
 
   const coverUrl = pageIndex === 1 && images.length > 0 ? images[0].url : "";
   const publishTime = Parse_Publish_Time(html, articleHtml, coverUrl);
-  const archive = Parse_Archive_Info(html, config);
-  if (!archive.pageId && articleConfig?.pageId) archive.pageId = articleConfig.pageId;
 
   const preferredTitle = h1Title || articleConfig?.baseTitle || Clean_Title(rawTitle, config);
   const cleanedTitle = Clean_Title(preferredTitle, config);
@@ -452,7 +362,6 @@ export function Parse_Gallery_Page(html, pageIndex = 1, config = Aphrodite_Site_
     videos,
     coverUrl,
     publishTime,
-    archive,
     articleConfig
   };
 }

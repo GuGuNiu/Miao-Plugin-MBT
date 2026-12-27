@@ -733,12 +733,16 @@ const Build_Verdict_Text = (extended, extra, digest, marketId, profile) => {
 export async function Build_Detail_View(options = {}) {
   const feed = options.Feed ?? null;
   const market = options.Market ?? null;
+  const deck = options.Deck ?? null;
   if (typeof feed?.Request !== "function" || !market) return { ok: false, reason: "runtime" };
   const symbol = Resolve_Detail_Symbol(options.token ?? options.symbol ?? "");
   if (!symbol) return { ok: false, reason: "symbol" };
+  const symbolMarketId = String(symbol).startsWith("us") ? "us" : String(symbol).startsWith("hk") ? "hk" : "cn";
   const quoteResult = await feed.Request(Detail_Quote_Host + symbol, { Referer: Detail_Qq_Referer });
-  if (!quoteResult?.ok) return { ok: false, reason: "quote" };
-  const extended = Parse_Extended_Quote(symbol, quoteResult.body);
+  let extended = quoteResult?.ok ? Parse_Extended_Quote(symbol, quoteResult.body) : null;
+  if (!extended && typeof feed.Fetch_Detail_Quote_Eastmoney === "function") {
+    extended = await feed.Fetch_Detail_Quote_Eastmoney(symbolMarketId, symbol).catch(() => null);
+  }
   if (!extended) return { ok: false, reason: "quote" };
   const marketId = extended.market ?? "cn";
   const isUs = marketId === "us";
@@ -747,8 +751,13 @@ export async function Build_Detail_View(options = {}) {
   if ((isUs || isHk) && period.scale !== Detail_Day_Scale) period = Detail_Period_Of("3m");
 
   const dailyResult = await feed.Fetch_KLine(marketId, symbol, { scale: Detail_Day_Scale, count: Detail_Bar_Count });
-  const dailyBar = dailyResult?.barList ?? [];
+  let dailyBar = dailyResult?.barList ?? [];
   if (dailyBar.length === 0) return { ok: false, reason: "kline" };
+  if (typeof deck?.Kline_Upsert === "function") {
+    await deck.Kline_Upsert(marketId, symbol, Detail_Day_Scale, dailyBar, Date.now()).catch(() => false);
+    const storedDaily = await deck.Kline_List(marketId, symbol, Detail_Day_Scale, Detail_Bar_Count);
+    if (storedDaily.length > 0) dailyBar = storedDaily;
+  }
 
   let bar = [];
   if (period.scale === Detail_Day_Scale) bar = Period_Bar_List(dailyBar, period);
@@ -756,6 +765,11 @@ export async function Build_Detail_View(options = {}) {
   else {
     const intradayResult = await feed.Fetch_KLine(marketId, symbol, { scale: period.scale, count: period.count });
     bar = intradayResult?.barList ?? [];
+    if (bar.length > 0 && typeof deck?.Kline_Upsert === "function") {
+      await deck.Kline_Upsert(marketId, symbol, period.scale, bar, Date.now()).catch(() => false);
+      const storedBar = await deck.Kline_List(marketId, symbol, period.scale, period.count);
+      if (storedBar.length > 0) bar = storedBar;
+    }
   }
   if (bar.length === 0) return { ok: false, reason: "kline" };
 
@@ -783,7 +797,6 @@ export async function Build_Detail_View(options = {}) {
       code: extended.code,
       name: displayName,
       limit: Detail_News_Limit,
-      cache: options.Cache ?? null,
       timeoutMs: Detail_News_Timeout_Ms
     }),
     Fetch_Digest_List(feed, {

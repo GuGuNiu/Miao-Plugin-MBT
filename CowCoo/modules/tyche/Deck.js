@@ -1,4 +1,4 @@
-const Schema_Version = 2;
+const Schema_Version = 4;
 const Table_Prefix = "tyche_";
 const Meta_Schema_Key = "schema_version";
 const Meta_Build_Key = "last_build";
@@ -27,39 +27,38 @@ const Quote_Update_Field_List = [
 const Calendar_Update_Field_List = ["is_open", "session_open", "session_close"];
 const Instrument_Column_List = ["market", "code", "exch", "name", "name_en", "currency", "sector", "industry", "lot", "listed_at", "status"];
 const Sector_Column_List = ["market", "name", "order_no", "color"];
-const Quote_Column_List = ["market", "code"].concat(Quote_Update_Field_List);
 const Quote_Daily_Column_List = ["market", "code", "trading_date"].concat(Quote_Update_Field_List);
 const Calendar_Column_List = ["market", "trading_date"].concat(Calendar_Update_Field_List);
-const Layout_Column_List = ["cache_key", "market", "universe", "size_by", "top_n", "trading_date", "layout", "built_at"];
+const Kline_Column_List = ["market", "code", "scale", "day", "open", "high", "low", "close", "volume", "fetched_at"];
 const Instrument_Table = Table_Prefix + "instrument";
 const Sector_Table = Table_Prefix + "sector";
-const Quote_Table = Table_Prefix + "quote";
 const Quote_Daily_Table = Table_Prefix + "quote_daily";
-const Layout_Table = Table_Prefix + "layout";
 const Calendar_Table = Table_Prefix + "calendar";
 const Kline_Table = Table_Prefix + "kline";
-const Meta_Table = Table_Prefix + "cache_meta";
+const Cache_Meta_Table = Table_Prefix + "cache_meta";
 const Quote_Data_Ddl = "name TEXT NOT NULL DEFAULT '',price REAL,prev_close REAL,open REAL,high REAL,low REAL,chg REAL,pct REAL,volume REAL,amount REAL,turnover REAL,pe REAL,pb REAL,float_cap REAL,total_cap REAL,ts INTEGER,src TEXT,session_date TEXT";
 const Drop_Ddl_List = [
-  "DROP TABLE IF EXISTS " + Layout_Table,
   "DROP TABLE IF EXISTS " + Quote_Daily_Table,
-  "DROP TABLE IF EXISTS " + Quote_Table,
   "DROP TABLE IF EXISTS " + Calendar_Table,
   "DROP TABLE IF EXISTS " + Sector_Table,
   "DROP TABLE IF EXISTS " + Instrument_Table,
-  "DROP TABLE IF EXISTS " + Meta_Table
+  "DROP TABLE IF EXISTS " + Cache_Meta_Table,
+  "DROP TABLE IF EXISTS " + Kline_Table,
+  "DROP TABLE IF EXISTS " + Table_Prefix + "quote",
+  "DROP TABLE IF EXISTS " + Table_Prefix + "layout",
+  "DROP TABLE IF EXISTS " + Kline_Table + "_v2"
 ];
 const Schema_Ddl_List = [
   "CREATE TABLE IF NOT EXISTS " + Instrument_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,exch TEXT,name TEXT,name_en TEXT,currency TEXT,sector TEXT,industry TEXT,lot INTEGER,listed_at TEXT,status TEXT,PRIMARY KEY(market, code))",
   "CREATE TABLE IF NOT EXISTS " + Sector_Table + "(market TEXT NOT NULL,name TEXT NOT NULL,order_no INTEGER,color TEXT,PRIMARY KEY(market, name))",
-  "CREATE TABLE IF NOT EXISTS " + Quote_Table + "(market TEXT NOT NULL,code TEXT NOT NULL," + Quote_Data_Ddl + ",PRIMARY KEY(market, code))",
   "CREATE TABLE IF NOT EXISTS " + Quote_Daily_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,trading_date TEXT NOT NULL," + Quote_Data_Ddl + ",PRIMARY KEY(market, code, trading_date))",
-  "CREATE TABLE IF NOT EXISTS " + Layout_Table + "(cache_key TEXT PRIMARY KEY,market TEXT,universe TEXT,size_by TEXT,top_n INTEGER,trading_date TEXT,layout TEXT,built_at INTEGER)",
-  "CREATE INDEX IF NOT EXISTS " + Layout_Table + "_built_at ON " + Layout_Table + "(built_at)",
+  "CREATE INDEX IF NOT EXISTS " + Quote_Daily_Table + "_market_date ON " + Quote_Daily_Table + "(market, trading_date)",
+  "CREATE INDEX IF NOT EXISTS " + Quote_Daily_Table + "_date ON " + Quote_Daily_Table + "(trading_date)",
   "CREATE TABLE IF NOT EXISTS " + Calendar_Table + "(market TEXT NOT NULL,trading_date TEXT NOT NULL,is_open INTEGER,session_open TEXT,session_close TEXT,PRIMARY KEY(market, trading_date))",
-  "CREATE TABLE IF NOT EXISTS " + Kline_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,scale INTEGER NOT NULL,payload TEXT NOT NULL,fetched_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,PRIMARY KEY(market, code, scale))",
-  "CREATE INDEX IF NOT EXISTS " + Kline_Table + "_expires_at ON " + Kline_Table + "(expires_at)",
-  "CREATE TABLE IF NOT EXISTS " + Meta_Table + "(key TEXT PRIMARY KEY,value TEXT)"
+  "CREATE INDEX IF NOT EXISTS " + Calendar_Table + "_date ON " + Calendar_Table + "(trading_date)",
+  "CREATE TABLE IF NOT EXISTS " + Kline_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,scale INTEGER NOT NULL,day TEXT NOT NULL,open REAL,high REAL,low REAL,close REAL,volume REAL,fetched_at INTEGER NOT NULL,PRIMARY KEY(market, code, scale, day))",
+  "CREATE INDEX IF NOT EXISTS " + Kline_Table + "_day ON " + Kline_Table + "(day)",
+  "CREATE TABLE IF NOT EXISTS " + Cache_Meta_Table + "(key TEXT PRIMARY KEY,value TEXT)"
 ];
 const Marks_Of = (count) => new Array(count).fill("?").join(",");
 const Insert_Sql_Of = (table, columnList) => "INSERT INTO " + table + "(" + columnList.join(",") + ") VALUES(" + Marks_Of(columnList.length) + ")";
@@ -75,27 +74,20 @@ const Quote_Upsert_Sql_Of = (table, columnList, keyList, updateList) =>
     .join(",");
 const Instrument_Insert_Sql = Insert_Sql_Of(Instrument_Table, Instrument_Column_List);
 const Sector_Insert_Sql = Insert_Sql_Of(Sector_Table, Sector_Column_List);
-const Quote_Upsert_Sql = Quote_Upsert_Sql_Of(Quote_Table, Quote_Column_List, ["market", "code"], Quote_Update_Field_List);
 const Quote_Daily_Upsert_Sql = Quote_Upsert_Sql_Of(Quote_Daily_Table, Quote_Daily_Column_List, ["market", "code", "trading_date"], Quote_Update_Field_List);
 const Calendar_Upsert_Sql = Upsert_Sql_Of(Calendar_Table, Calendar_Column_List, ["market", "trading_date"], Calendar_Update_Field_List);
-const Layout_Upsert_Sql = Upsert_Sql_Of(Layout_Table, Layout_Column_List, ["cache_key"], ["market", "universe", "size_by", "top_n", "trading_date", "layout", "built_at"]);
-const Meta_Upsert_Sql = Upsert_Sql_Of(Meta_Table, ["key", "value"], ["key"], ["value"]);
+const Kline_Upsert_Sql = Upsert_Sql_Of(Kline_Table, Kline_Column_List, ["market", "code", "scale", "day"], ["open", "high", "low", "close", "volume", "fetched_at"]);
+const Meta_Upsert_Sql = Upsert_Sql_Of(Cache_Meta_Table, ["key", "value"], ["key"], ["value"]);
 const Instrument_Delete_Sql = "DELETE FROM " + Instrument_Table + " WHERE market=?";
 const Sector_Delete_Sql = "DELETE FROM " + Sector_Table + " WHERE market=?";
 const Instrument_Read_Sql = "SELECT * FROM " + Instrument_Table + " WHERE market=?";
 const Sector_Read_Order_Sql = "SELECT * FROM " + Sector_Table + " WHERE market=? ORDER BY order_no";
-const Quote_Read_Sql = "SELECT * FROM " + Quote_Table + " WHERE market=?";
-const Quote_Read_Code_Sql = "SELECT * FROM " + Quote_Table + " WHERE market=? AND code IN(";
 const Quote_Daily_Read_Sql = "SELECT * FROM " + Quote_Daily_Table + " WHERE market=? AND trading_date=?";
 const Calendar_Read_Order_Sql = "SELECT * FROM " + Calendar_Table + " WHERE market=? ORDER BY trading_date";
-const Layout_Read_Sql = "SELECT layout FROM " + Layout_Table + " WHERE cache_key=?";
-const Layout_Purge_Sql = "DELETE FROM " + Layout_Table + " WHERE built_at < ?";
 const Quote_Daily_Purge_Sql = "DELETE FROM " + Quote_Daily_Table + " WHERE trading_date < ?";
 const Calendar_Purge_Sql = "DELETE FROM " + Calendar_Table + " WHERE trading_date < ?";
-const Kline_Column_List = ["market", "code", "scale", "payload", "fetched_at", "expires_at"];
-const Kline_Upsert_Sql = Upsert_Sql_Of(Kline_Table, Kline_Column_List, ["market", "code", "scale"], ["payload", "fetched_at", "expires_at"]);
-const Kline_Read_Sql = "SELECT * FROM " + Kline_Table + " WHERE market=? AND code=? AND scale=?";
-const Kline_Purge_Sql = "DELETE FROM " + Kline_Table + " WHERE expires_at <= ?";
+const Kline_Read_Sql = "SELECT * FROM " + Kline_Table + " WHERE market=? AND code=? AND scale=? ORDER BY day DESC LIMIT ?";
+const Kline_Purge_Sql = "DELETE FROM " + Kline_Table + " WHERE day < ?";
 
 const Numeric_Or_Null = (value) => {
   const numeric = Number(value);
@@ -103,11 +95,8 @@ const Numeric_Or_Null = (value) => {
 };
 
 const Text_Or_Empty = (value) => String(value ?? "");
-
 const Date_Text_Of = (value) => Text_Or_Empty(value).slice(0, 10);
-
 const Flag_Of = (value) => (value === false || value === 0 || value === "0" ? 0 : 1);
-
 const Chunk_List = (list, size) => {
   const out = [];
   for (let index = 0; index < list.length; index += size) out.push(list.slice(index, index + size));
@@ -164,6 +153,19 @@ const Calendar_Row_Of = (market, day = {}) => ({
   is_open: Flag_Of(day.isOpen),
   session_open: Text_Or_Empty(day.sessionOpen ?? day.session_open),
   session_close: Text_Or_Empty(day.sessionClose ?? day.session_close)
+});
+
+const Kline_Row_Of = (market, code, scale, bar = {}, fetchedAt = Date.now()) => ({
+  market,
+  code,
+  scale,
+  day: Date_Text_Of(bar.day ?? bar.date),
+  open: Numeric_Or_Null(bar.open),
+  high: Numeric_Or_Null(bar.high),
+  low: Numeric_Or_Null(bar.low),
+  close: Numeric_Or_Null(bar.close),
+  volume: Numeric_Or_Null(bar.volume),
+  fetched_at: Numeric_Or_Null(fetchedAt) ?? Date.now()
 });
 
 const Values_Of = (columnList, row) => columnList.map((name) => row[name]);
@@ -235,7 +237,7 @@ export class Deck {
       if (!conn) return false;
       let current = 0;
       try {
-        const row = conn.prepare("SELECT value FROM " + Meta_Table + " WHERE key=?").get(Meta_Schema_Key);
+        const row = conn.prepare("SELECT value FROM " + Cache_Meta_Table + " WHERE key=?").get(Meta_Schema_Key);
         current = Number(row?.value) || 0;
       } catch {
         current = 0;
@@ -243,23 +245,72 @@ export class Deck {
       if (current > Schema_Version) {
         throw new Error(`行情库版本过高 (${current} > ${Schema_Version})`);
       }
-      if (current !== Schema_Version) {
+      if (current < 2) {
         for (const ddl of Drop_Ddl_List) conn.exec(ddl);
         for (const ddl of Schema_Ddl_List) conn.exec(ddl);
         Meta_Set(conn, Meta_Schema_Key, String(Schema_Version));
-      } else {
+        Touch_Build(conn);
+      } else if (current === 2) {
+        this.Migrate_V2_To_V3(conn);
         for (const ddl of Schema_Ddl_List) conn.exec(ddl);
+        Meta_Set(conn, Meta_Schema_Key, String(Schema_Version));
+        Touch_Build(conn);
+      } else if (current < Schema_Version) {
+        for (const ddl of Schema_Ddl_List) conn.exec(ddl);
+        Meta_Set(conn, Meta_Schema_Key, String(Schema_Version));
+        Touch_Build(conn);
       }
-      Touch_Build(conn);
       return true;
     });
     return true;
   }
 
+  Migrate_V2_To_V3(conn) {
+    const oldName = Kline_Table + "_v2";
+    let isOldPresent = false;
+    try {
+      const row = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(Kline_Table);
+      isOldPresent = Boolean(row?.name);
+    } catch {
+      isOldPresent = false;
+    }
+    const columnNameList = isOldPresent ? conn.prepare("PRAGMA table_info(" + Kline_Table + ")").all().map((row) => row.name) : [];
+    const isLegacyShape = isOldPresent && !columnNameList.includes("day");
+    if (isLegacyShape) {
+      conn.exec("DROP TABLE IF EXISTS " + oldName);
+      conn.exec("ALTER TABLE " + Kline_Table + " RENAME TO " + oldName);
+    }
+    conn.exec("DROP TABLE IF EXISTS " + Table_Prefix + "quote");
+    conn.exec("DROP TABLE IF EXISTS " + Table_Prefix + "layout");
+    conn.exec("CREATE TABLE IF NOT EXISTS " + Kline_Table + "(market TEXT NOT NULL,code TEXT NOT NULL,scale INTEGER NOT NULL,day TEXT NOT NULL,open REAL,high REAL,low REAL,close REAL,volume REAL,fetched_at INTEGER NOT NULL,PRIMARY KEY(market, code, scale, day))");
+    conn.exec("CREATE INDEX IF NOT EXISTS " + Kline_Table + "_day ON " + Kline_Table + "(day)");
+    if (!isLegacyShape) return;
+    const statement = conn.prepare("INSERT INTO " + Kline_Table + "(" + Kline_Column_List.join(",") + ") VALUES(" + Marks_Of(Kline_Column_List.length) + ") ON CONFLICT(market,code,scale,day) DO UPDATE SET open=excluded.open,high=excluded.high,low=excluded.low,close=excluded.close,volume=excluded.volume,fetched_at=excluded.fetched_at");
+    const rows = conn.prepare("SELECT * FROM " + oldName).all();
+    for (const row of rows) {
+      let barList = [];
+      try {
+        barList = JSON.parse(String(row.payload ?? "[]"));
+      } catch {
+        barList = [];
+      }
+      if (!Array.isArray(barList)) continue;
+      const market = Text_Or_Empty(row.market);
+      const code = Text_Or_Empty(row.code);
+      const scale = Numeric_Or_Null(row.scale) ?? 0;
+      const fetchedAt = Numeric_Or_Null(row.fetched_at) ?? Date.now();
+      for (const bar of barList) {
+        const record = Kline_Row_Of(market, code, scale, bar, fetchedAt);
+        if (!record.day || record.close === null) continue;
+        statement.run(...Values_Of(Kline_Column_List, record));
+      }
+    }
+    conn.exec("DROP TABLE " + oldName);
+  }
+
   Conn_Or_Null() {
     if (!this.isReady) return null;
-    const conn = this._Store?.Conn ?? null;
-    return conn ?? null;
+    return this._Store?.Conn ?? null;
   }
 
   async Run_Tx(taskFn) {
@@ -302,6 +353,9 @@ export class Deck {
 
   async Replace_Instruments(market, rowList = []) {
     if (!this.isReady || !Array.isArray(rowList) || rowList.length === 0) return false;
+    if (typeof this._Store?.ST_Deck_Replace_Instruments === "function") {
+      return await this._Store.ST_Deck_Replace_Instruments(market, rowList);
+    }
     const marketId = Text_Or_Empty(market);
     const recordList = rowList.map((row) => Instrument_Row_Of(marketId, row));
     return this.Run_Tx((conn) => {
@@ -310,17 +364,22 @@ export class Deck {
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
         for (const row of chunk) statement.run(...Values_Of(Instrument_Column_List, row));
       }
-      Touch_Build(conn);
       return true;
     });
   }
 
   async Read_Instruments(market) {
+    if (this.isReady && typeof this._Store?.ST_Deck_Read_Instruments === "function") {
+      return await this._Store.ST_Deck_Read_Instruments(market);
+    }
     return this.Read_Rows(Instrument_Read_Sql, [Text_Or_Empty(market)]);
   }
 
   async Replace_Sectors(market, rowList = []) {
     if (!this.isReady || !Array.isArray(rowList) || rowList.length === 0) return false;
+    if (typeof this._Store?.ST_Deck_Replace_Sectors === "function") {
+      return await this._Store.ST_Deck_Replace_Sectors(market, rowList);
+    }
     const marketId = Text_Or_Empty(market);
     const recordList = rowList.map((row) => Sector_Row_Of(marketId, row));
     return this.Run_Tx((conn) => {
@@ -329,29 +388,22 @@ export class Deck {
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
         for (const row of chunk) statement.run(...Values_Of(Sector_Column_List, row));
       }
-      Touch_Build(conn);
       return true;
     });
   }
 
   async Read_Sectors(market) {
+    if (this.isReady && typeof this._Store?.ST_Deck_Read_Sectors === "function") {
+      return await this._Store.ST_Deck_Read_Sectors(market);
+    }
     return this.Read_Rows(Sector_Read_Order_Sql, [Text_Or_Empty(market)]);
-  }
-
-  async Upsert_Quotes(market, quoteList = [], sessionDate = "") {
-    if (!this.isReady || !Array.isArray(quoteList) || quoteList.length === 0) return false;
-    const marketId = Text_Or_Empty(market);
-    const recordList = quoteList.map((quote) => Quote_Row_Of(marketId, quote, sessionDate));
-    return this.Run_Tx((conn) => {
-      const statement = conn.prepare(Quote_Upsert_Sql);
-      for (const row of recordList) statement.run(...Values_Of(Quote_Column_List, row));
-      Touch_Build(conn);
-      return true;
-    });
   }
 
   async Upsert_Quotes_Daily(market, quoteList = [], tradingDate = "") {
     if (!this.isReady || !Array.isArray(quoteList) || quoteList.length === 0) return false;
+    if (typeof this._Store?.ST_Deck_Upsert_Quotes_Daily === "function") {
+      return await this._Store.ST_Deck_Upsert_Quotes_Daily(market, quoteList, tradingDate);
+    }
     const dayText = Date_Text_Of(tradingDate);
     if (!dayText) return false;
     const marketId = Text_Or_Empty(market);
@@ -359,30 +411,22 @@ export class Deck {
     return this.Run_Tx((conn) => {
       const statement = conn.prepare(Quote_Daily_Upsert_Sql);
       for (const row of recordList) statement.run(...Values_Of(Quote_Daily_Column_List, row));
-      Touch_Build(conn);
       return true;
     });
   }
 
-  async Read_Quotes(market, codeList = null) {
-    const marketId = Text_Or_Empty(market);
-    if (codeList === null || codeList === undefined) return this.Read_Rows(Quote_Read_Sql, [marketId]);
-    const keys = Array.isArray(codeList) ? codeList.map((code) => Text_Or_Empty(code)).filter((code) => code !== "") : [];
-    if (keys.length === 0) return [];
-    const rowList = [];
-    for (const chunk of Chunk_List(keys, 400)) {
-      const partList = await this.Read_Rows(Quote_Read_Code_Sql + Marks_Of(chunk.length) + ")", [marketId, ...chunk]);
-      for (const row of partList) rowList.push(row);
-    }
-    return rowList;
-  }
-
   async Read_Quotes_Daily(market, tradingDate) {
+    if (this.isReady && typeof this._Store?.ST_Deck_Read_Quotes_Daily === "function") {
+      return await this._Store.ST_Deck_Read_Quotes_Daily(market, tradingDate);
+    }
     return this.Read_Rows(Quote_Daily_Read_Sql, [Text_Or_Empty(market), Date_Text_Of(tradingDate)]);
   }
 
   async Upsert_Calendar(market, dayList = []) {
     if (!this.isReady || !Array.isArray(dayList) || dayList.length === 0) return false;
+    if (typeof this._Store?.ST_Deck_Upsert_Calendar === "function") {
+      return await this._Store.ST_Deck_Upsert_Calendar(market, dayList);
+    }
     const marketId = Text_Or_Empty(market);
     const recordList = dayList.map((day) => Calendar_Row_Of(marketId, day)).filter((row) => row.trading_date !== "");
     if (recordList.length === 0) return false;
@@ -391,88 +435,62 @@ export class Deck {
       for (const chunk of Chunk_List(recordList, Insert_Chunk_Size)) {
         for (const row of chunk) statement.run(...Values_Of(Calendar_Column_List, row));
       }
-      Touch_Build(conn);
       return true;
     });
   }
 
   async Read_Calendar(market) {
+    if (this.isReady && typeof this._Store?.ST_Deck_Read_Calendar === "function") {
+      return await this._Store.ST_Deck_Read_Calendar(market);
+    }
     return this.Read_Rows(Calendar_Read_Order_Sql, [Text_Or_Empty(market)]);
   }
 
-  async Kline_Put(market, code, scale, barList = [], fetchedAt = Date.now(), expiresAt = 0) {
+  async Kline_Upsert(market, code, scale, barList = [], fetchedAt = Date.now()) {
     if (!this.isReady || !Array.isArray(barList) || barList.length === 0) return false;
-    const row = {
-      market: Text_Or_Empty(market),
-      code: Text_Or_Empty(code),
-      scale: Numeric_Or_Null(scale) ?? 0,
-      payload: JSON.stringify(barList),
-      fetched_at: Numeric_Or_Null(fetchedAt) ?? Date.now(),
-      expires_at: Numeric_Or_Null(expiresAt) ?? 0
-    };
-    if (!row.market || !row.code || row.expires_at <= 0) return false;
-    return this.Run_Tx((conn) => {
-      conn.prepare(Kline_Upsert_Sql).run(...Values_Of(Kline_Column_List, row));
-      return true;
-    });
-  }
-
-  async Kline_Get(market, code, scale, now = Date.now()) {
-    const row = await this.Read_Row(Kline_Read_Sql, [Text_Or_Empty(market), Text_Or_Empty(code), Numeric_Or_Null(scale) ?? 0]);
-    if (!row || (Number(row.expires_at) || 0) <= now) return null;
-    try {
-      const barList = JSON.parse(row.payload);
-      return Array.isArray(barList) ? { barList, fetchedAt: Number(row.fetched_at) || 0, expiresAt: Number(row.expires_at) || 0 } : null;
-    } catch {
-      return null;
+    if (typeof this._Store?.ST_Deck_Kline_Upsert === "function") {
+      return await this._Store.ST_Deck_Kline_Upsert(market, code, scale, barList, fetchedAt);
     }
-  }
-
-  async Kline_Purge(now = Date.now()) {
-    if (!this.isReady) return false;
+    const marketId = Text_Or_Empty(market);
+    const codeText = Text_Or_Empty(code);
+    const scaleNumber = Numeric_Or_Null(scale) ?? 0;
+    if (!marketId || !codeText || scaleNumber <= 0) return false;
+    const recordList = barList.map((bar) => Kline_Row_Of(marketId, codeText, scaleNumber, bar, fetchedAt)).filter((row) => row.day && row.close !== null);
+    if (recordList.length === 0) return false;
     return this.Run_Tx((conn) => {
-      conn.prepare(Kline_Purge_Sql).run(Numeric_Or_Null(now) ?? Date.now());
+      const statement = conn.prepare(Kline_Upsert_Sql);
+      for (const row of recordList) statement.run(...Values_Of(Kline_Column_List, row));
       return true;
     });
   }
 
-  async Layout_Get(cacheKey) {
-    const row = await this.Read_Row(Layout_Read_Sql, [Text_Or_Empty(cacheKey)]);
-    return row?.layout ?? null;
-  }
-
-  async Layout_Put(cacheKey, payload = {}) {
-    if (!this.isReady) return false;
-    const row = {
-      cache_key: Text_Or_Empty(cacheKey),
-      market: Text_Or_Empty(payload.market),
-      universe: Text_Or_Empty(payload.universe),
-      size_by: Text_Or_Empty(payload.sizeBy),
-      top_n: Numeric_Or_Null(payload.topN) ?? 0,
-      trading_date: Text_Or_Empty(payload.tradingDate),
-      layout: Text_Or_Empty(payload.layout),
-      built_at: Date.now()
-    };
-    return this.Run_Tx((conn) => {
-      conn.prepare(Layout_Upsert_Sql).run(...Values_Of(Layout_Column_List, row));
-      Touch_Build(conn);
-      return true;
-    });
+  async Kline_List(market, code, scale, limit = 30) {
+    if (this.isReady && typeof this._Store?.ST_Deck_Kline_List === "function") {
+      return await this._Store.ST_Deck_Kline_List(market, code, scale, limit);
+    }
+    const count = Math.max(1, Math.min(2000, Math.round(Number(limit) || 30)));
+    const rows = await this.Read_Rows(Kline_Read_Sql, [Text_Or_Empty(market), Text_Or_Empty(code), Numeric_Or_Null(scale) ?? 0, count]);
+    return rows
+      .map((row) => ({ day: row.day, open: row.open, high: row.high, low: row.low, close: row.close, volume: row.volume }))
+      .sort((left, right) => left.day.localeCompare(right.day));
   }
 
   async Purge(options = {}) {
     if (!this.isReady) return false;
-    const { layoutKeepDays = 7, quoteDailyKeepDays = 60, calendarKeepYears = 2 } = options;
+    if (typeof this._Store?.ST_Deck_Purge === "function") {
+      await this._Store.ST_Deck_Purge({ ...options, includeReceipts: false });
+      return true;
+    }
+    const { klineKeepDays = 1095, quoteDailyKeepDays = 60, calendarKeepYears = 2 } = options;
     const now = Date.now();
     const cutoffText = (spanMs) => new Date(now - spanMs).toISOString().slice(0, 10);
-    const layoutEdge = now - (Numeric_Or_Null(layoutKeepDays) ?? 7) * Day_Ms;
+    const klineEdge = cutoffText((Numeric_Or_Null(klineKeepDays) ?? 1095) * Day_Ms);
     const quoteDailyEdge = cutoffText((Numeric_Or_Null(quoteDailyKeepDays) ?? 60) * Day_Ms);
     const calendarEdge = cutoffText((Numeric_Or_Null(calendarKeepYears) ?? 2) * 365 * Day_Ms);
     return this.Run_Tx((conn) => {
-      conn.prepare(Layout_Purge_Sql).run(layoutEdge);
+      conn.prepare(Kline_Purge_Sql).run(klineEdge);
       conn.prepare(Quote_Daily_Purge_Sql).run(quoteDailyEdge);
       conn.prepare(Calendar_Purge_Sql).run(calendarEdge);
-      conn.prepare(Kline_Purge_Sql).run(now);
       return true;
     });
   }

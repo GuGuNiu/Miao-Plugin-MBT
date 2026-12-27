@@ -229,6 +229,7 @@ export function CerberusOutbox(ctx = {}) {
     const now = Number(options.nowMs ?? nowFn()) || Date.now();
     const maxAgeMs = Math.max(1000, Number(options.maxAgeMs ?? Default_Max_Age_Ms) || Default_Max_Age_Ms);
     const limit = Math.max(1, Math.min(500, Math.round(Number(options.limit ?? 100))));
+    const inPlaceReload = options.reload === true;
     return Store.Sync_Tx((conn) => {
       const unknownRes = conn
         .prepare("UPDATE cb_outbox SET state='delivery_unknown',updated_at=?,last_error='interrupted_while_sending' WHERE state='sending'")
@@ -243,7 +244,7 @@ export function CerberusOutbox(ctx = {}) {
           const parsed = JSON.parse(row.payload_json || "{}");
           suppress = parsed?.suppressOnRestart === true;
         } catch {}
-        if (suppress || now - Number(row.created_at) > maxAgeMs) {
+        if (now - Number(row.created_at) > maxAgeMs || (suppress && !inPlaceReload)) {
           conn
             .prepare("UPDATE cb_outbox SET state='suppressed_restart_abandoned',updated_at=?,last_error='restart_suppressed' WHERE outbox_id=? AND state IN ('pending','retry_wait')")
             .run(now, row.outbox_id);
@@ -307,6 +308,17 @@ export function CerberusOutbox(ctx = {}) {
     return Object.fromEntries(rows.map((r) => [r.state, Number(r.total)]));
   };
 
+  const Prune_Stale = (keepDays = 7) => {
+    if (!isWritable()) return 0;
+    const cutoff = (Number(nowFn()) || Date.now()) - Math.max(1, Number(keepDays) || 7) * 86400000;
+    return Store.Sync_Tx((conn) => {
+      const deleteResult = conn
+        .prepare("DELETE FROM cb_outbox WHERE updated_at<? AND state IN ('sent','failed','suppressed_restart_abandoned')")
+        .run(cutoff);
+      return Number(deleteResult.changes || 0);
+    });
+  };
+
   return {
     isWritable,
     isDegraded,
@@ -321,7 +333,8 @@ export function CerberusOutbox(ctx = {}) {
     Recover_On_Boot,
     Process_Ready,
     Get,
-    Count_By_State
+    Count_By_State,
+    Prune_Stale
   };
 }
 

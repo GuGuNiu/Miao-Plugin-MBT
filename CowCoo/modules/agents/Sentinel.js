@@ -241,8 +241,8 @@ check('主插件', '通知入口可调用', typeof MasterMsgFn === 'function');
 
     try {
         const testErr = new Error('测试用：模拟主插件完整报告流程');
-        await DocHub.report(null, '主插件诊断测试', testErr, '自动化测试上下文', Hades).catch(() => {});
-        check('主插件', '完整报告流程正常', true);
+        const diagReport = DocHub._diagnose('主插件诊断测试', testErr, '自动化测试上下文');
+        check('主插件', '完整报告流程正常', typeof DocHub.report === 'function' && !!diagReport?.summary && diagReport?.suggestions !== undefined);
     } catch (err) {
         check('主插件', '完整报告流程正常', false, err?.message);
     }
@@ -351,6 +351,7 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
     check('头像模块', '头像解析可调用', typeof creFaceInst?.ResolveFace === 'function');
     check('头像模块', '绝区零头像可调用', typeof creFaceInst?.FindZZZIcon === 'function');
     check('头像模块', '鸣潮头像可调用', typeof creFaceInst?.ResolveWavesFace === 'function');
+    check('头像模块', '鸣潮属性可调用', typeof creFaceInst?.ResolveWavesElement === 'function');
     check('头像模块', '多游戏头像可调用', typeof creFaceInst?.ResolveCREFace === 'function');
 
     try {
@@ -369,9 +370,18 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
 
     try {
         const wavesResult = creFaceInst?.ResolveWavesFace?.('__nonexistent_test__');
-        check('头像模块', '鸣潮未知角色返回空', wavesResult === null);
+        check('头像模块', '鸣潮缺失头像回退占位图', typeof wavesResult === 'string' && wavesResult.includes('null-btn.png'));
     } catch (err) {
-        check('头像模块', '鸣潮未知角色返回空', false, err?.message);
+        check('头像模块', '鸣潮缺失头像回退占位图', false, err?.message);
+    }
+
+    try {
+        const avatarsDir = pathMod.join(MiaoPluginMBT?.Paths?.OpsPath || '', 'resources', 'picture', 'waves', 'avatars');
+        const files = await fsMod.readdir(avatarsDir).catch(() => []);
+        const validFiles = files.filter((name) => /\.(png|jpe?g|webp)$/i.test(name) && name.includes('__'));
+        check('头像模块', '鸣潮本地头像已缓存', validFiles.length > 0, `文件=${validFiles.length}`);
+    } catch (err) {
+        check('头像模块', '鸣潮本地头像已缓存', false, err?.message);
     }
 
     try {
@@ -410,9 +420,13 @@ check('头像模块', '头像入口可调用', typeof CreFaceFn === 'function');
             src.includes('creFace?.ResolveWavesFace?.(name)');
         check('头像模块', '调用点走头像模块', hasDelegation);
 
-        const noOldWavesInlineIcon = !src.includes('_wavesRoleDataMap?.get(charName)?.icon') &&
-            !src.includes('_wavesRoleDataMap?.get(displayName)?.icon');
-        check('头像模块', '鸣潮头像旧写法已移除', noOldWavesInlineIcon);
+        const noWavesRoleData = !src.includes('_wavesRoleDataMap') &&
+            !src.includes('WavesRoleData') &&
+            !src.includes('RoleData.json');
+        check('头像模块', '鸣潮旧角色表已移除', noWavesRoleData);
+
+        const hasWavesLocalIndex = src.includes('ResolveWavesElement');
+        check('头像模块', '鸣潮本地索引已接线', hasWavesLocalIndex);
     } catch (err) {
         check('头像模块', '源码检查', false, err?.message);
     }

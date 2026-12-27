@@ -1,11 +1,11 @@
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Unseal_Text } from "../infra/Calypso.js";
-import { Eigisu_Brand, Eigisu_Risk_Word, Eigisu_Risk_Word_Cap } from "./Eigisu.js";
+import { Eigisu_Brand, Eigisu_Risk_Word, Eigisu_Risk_Word_Cap, Eigisu_Type } from "./Eigisu.js";
 import { Detect_Challenge, Has_Challenge_Marker } from "./Detect.js";
 import { Classify_Risk } from "./Risk.js";
 import { Create_Solver, Day_Key, Day_Key_List } from "./Solve.js";
-import { Solve_Proof } from "./Proof.js";
-import { Solve_Visual, Solve_Visual_Page, Classify_Page } from "./Visual.js";
+import { Solve_Proof, Build_Proof_Capabilities } from "./Proof.js";
+import { Solve_Visual, Solve_Visual_Page, Classify_Page, Confirm_Gap_Image } from "./Visual.js";
 import { Create_Router } from "./Router.js";
 import { Vault_Paths, Host_Of, Proxy_Key, Normalize_Cookie, Apply_Cookies_To_Jar, Vault_Read, Vault_Write } from "./Vault.js";
 import { Solve_Slider as Solve_Slider_Request, Solve_Slider_Page } from "./Slider.js";
@@ -23,12 +23,25 @@ const Strong_Clearance_Cookie_Pat = /^(?:cf_clearance|cf_chl_\w+|__ddg\d*_?|ddos
 const Clearance_Ua_TTL_Ms = 5 * 60 * 1000;
 const Clearance_Ua_Cache = new Map();
 
+const Host_Cache_Max = 128;
+const Telemetry_Daily_Cache_Max = 14;
+const Telemetry_Provider_Cache_Max = 64;
+const Clearance_Ua_Cache_Max = 16;
+
 const Pick_Clearance_Ua = async (Nomos, Hades, platform = "windows") => {
   const key = String(platform || "").trim().toLowerCase() || "shared";
   const now = Date.now();
   const hit = Clearance_Ua_Cache.get(key);
   if (hit?.value && now - hit.at < Clearance_Ua_TTL_Ms) return hit.value;
   if (hit?.pending) return hit.pending;
+  for (const [k, item] of Clearance_Ua_Cache.entries()) {
+    if (!item?.pending && item?.at > 0 && now - item.at >= Clearance_Ua_TTL_Ms) Clearance_Ua_Cache.delete(k);
+  }
+  while (Clearance_Ua_Cache.size >= Clearance_Ua_Cache_Max) {
+    const oldest = Clearance_Ua_Cache.keys().next().value;
+    if (oldest === undefined) break;
+    Clearance_Ua_Cache.delete(oldest);
+  }
   const slot = hit || { value: "", at: 0, pending: null };
   slot.pending = (async () => {
     try {
@@ -84,7 +97,33 @@ const Derive_User_Agent_Metadata = (ua = "") => {
   };
 };
 
-const Create_Telemetry = () => ({ total: 0, solved: 0, failed: 0, msSum: 0, msCount: 0, daily: new Map() });
+const Create_Telemetry = () => ({ total: 0, solved: 0, failed: 0, msSum: 0, msCount: 0, daily: new Map(), providers: new Map(), types: new Map() });
+
+const Telemetry_Type_Cache_Max = 32;
+const Type_Label_Map = {
+  [Eigisu_Type.Slide]: Unseal_Text(["Eba1Nc", "oGjMs"]),
+  [Eigisu_Type.Ai]: Unseal_Text(["F7CHzY3I", "rkOqVNo"]),
+  [Eigisu_Type.Match]: Unseal_Text(["HbrpNYU8", "OJXrJwg"]),
+  [Eigisu_Type.Winlinze]: Unseal_Text(["H7ixwU", "D9Ecg"]),
+  [Eigisu_Type.Icon]: Unseal_Text(["JYIXgj", "yOs0w"]),
+  turnstile: Unseal_Text(["KY6MoyE5rz", "-MrE73cmQ"]),
+  cloudflare: Unseal_Text(["K4w2hgj4WA", "CAasFY33Q"]),
+  unknown: Unseal_Text(["L4iQw6", "-Ib2w"])
+};
+const Type_Label_Of = (type) => {
+  const raw = String(type || "");
+  const base = raw.includes(":") ? raw.slice(raw.indexOf(":") + 1) : raw;
+  return Type_Label_Map[base] || Type_Label_Map.unknown;
+};
+const Clearance_Type_Of = (html, sliderOk, visualOk) => {
+  if (sliderOk) return Eigisu_Type.Slide;
+  if (visualOk) return "turnstile";
+  const text = String(html || "");
+  if (Slider_Vendor_Pat.test(text)) return Eigisu_Type.Slide;
+  if (/turnstile|challenges\.cloudflare\.com|cf-chl/i.test(text)) return "turnstile";
+  if (Has_Challenge_Marker(text)) return "cloudflare";
+  return "unknown";
+};
 
 const Sleep = (ms) => new Promise((resolve) => {
   const timer = setTimeout(resolve, Math.max(0, Number(ms) || 0));
@@ -207,6 +246,23 @@ export function Argus(ctx = {}) {
     let record = runtime.hosts.get(host);
     if (!record) {
       record = { host, cookies: [], userAgent: "", proxyKey: "", solvedAt: 0, clearanceExpiresAt: 0, cooldownUntil: 0, failCount: 0, lastKind: "" };
+      if (runtime.hosts.size >= Host_Cache_Max) {
+        const now = nowMs();
+        for (const [hKey, item] of runtime.hosts.entries()) {
+          if (item.cookies.length === 0 && item.cooldownUntil <= now && item.clearanceExpiresAt <= now) {
+            runtime.hosts.delete(hKey);
+            if (runtime.hosts.size < Host_Cache_Max) break;
+          }
+        }
+        while (runtime.hosts.size >= Host_Cache_Max) {
+          const oldest = runtime.hosts.keys().next().value;
+          if (oldest === undefined) break;
+          runtime.hosts.delete(oldest);
+        }
+      }
+      runtime.hosts.set(host, record);
+    } else {
+      runtime.hosts.delete(host);
       runtime.hosts.set(host, record);
     }
     return record;
@@ -481,14 +537,15 @@ export function Argus(ctx = {}) {
       slider = {},
       visual = null,
       visualPrompt = "",
-      policy = null
+      policy = null,
+      recordStats = true
     } = options;
     const host = Host_Of(url);
     if (!host) return { ok: false, reason: "invalid_url" };
     await Ensure_Loaded();
     const hermes = Hermes_Opt || Hermes;
     const morpheus = Morpheus_Opt || Morpheus;
-    const hades = Hades_Opt || Hades;
+    const Logger = Hades_Opt || Hades;
     const record = Ensure_Host(host);
     const now = nowMs();
     const route = await Resolve_Clearance_Route(url, hermes, signal);
@@ -517,13 +574,14 @@ export function Argus(ctx = {}) {
       : { direct: true };
 
     const task = (async () => {
+      const startedAt = nowMs();
       try {
         const outcome = await morpheus.withPage(
           async (page) => {
             if (typeof page?.setDefaultNavigationTimeout === "function") page.setDefaultNavigationTimeout(Browser_Nav_Timeout_Ms);
             const profile = await Read_User_Agent_Profile(page);
             const preferredUserAgent = String(userAgent || record.userAgent || "").trim();
-            const poolUserAgent = String(await Pick_Clearance_Ua(Nomos, hades, "windows") || "").trim();
+            const poolUserAgent = String(await Pick_Clearance_Ua(Nomos, Logger, "windows") || "").trim();
             const browserUserAgent = Normalize_User_Agent_Text(profile?.ua || "");
             const pageUserAgent = String(preferredUserAgent || poolUserAgent || browserUserAgent).trim();
             if (pageUserAgent && typeof page?.setUserAgent === "function") {
@@ -548,7 +606,7 @@ export function Argus(ctx = {}) {
             let policyOutcome = null;
             if (typeof policy === "function") {
               policyOutcome = await Promise.resolve()
-                .then(() => policy(page, { url, signal, solveSlider, slider, visualPrompt, logger: hades }))
+                .then(() => policy(page, { url, signal, solveSlider, slider, visualPrompt, logger: Logger }))
                 .catch(() => ({ ok: false, action: "failed", reason: "router_failed" }));
               if (!policyOutcome?.ok) {
                 const cookiesNow = await Read_Page_Cookies(page);
@@ -564,10 +622,11 @@ export function Argus(ctx = {}) {
               html = "";
             }
             let sliderOutcome = null;
+            let visualOk = false;
             if (!policyOutcome && solveSlider) {
               const skipSlider = Boolean(html) && Has_Challenge_Marker(html) && !Slider_Vendor_Pat.test(html);
               if (!skipSlider) {
-                sliderOutcome = await Solve_Slider_Page(page, { ...slider, signal, timeoutMs: Number(slider.timeoutMs) || Browser_Poll_Max_Ms + 4000 }).catch(() => ({ ok: false, reason: "slider_failed" }));
+                sliderOutcome = await Solve_Slider_Page(page, { ...slider, signal, timeoutMs: Number(slider.timeoutMs) || Browser_Poll_Max_Ms + 4000, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: Logger }).catch(() => ({ ok: false, reason: "slider_failed" }));
                 if (sliderOutcome && !sliderOutcome.ok && sliderOutcome.reason !== "no_slider") return { ok: false, reason: sliderOutcome.reason || "slider_failed", slider: sliderOutcome };
                 if (sliderOutcome?.ok) {
                   try {
@@ -599,6 +658,7 @@ export function Argus(ctx = {}) {
               const visualOutcome = await Promise.resolve()
                 .then(() => visual(page, { url, html, signal, prompt: visualPrompt, challengeKind: "turnstile" }))
                 .catch(() => ({ ok: false, reason: "visual_failed" }));
+              visualOk = Boolean(visualOutcome?.ok);
               if (visualOutcome?.ok) {
                 await Sleep(600);
                 try {
@@ -633,21 +693,25 @@ export function Argus(ctx = {}) {
               const cookiesNow = await Read_Page_Cookies(page);
               cleared = cookiesNow.some((item) => Is_Strong_Clearance_Cookie(Normalize_Cookie(item, host), options));
             }
-            if (!cleared && html && Has_Challenge_Marker(html)) return { ok: false, reason: "still_challenged" };
+            if (!cleared && html && Has_Challenge_Marker(html)) return { ok: false, reason: "still_challenged", type: Clearance_Type_Of(html, Boolean(sliderOutcome?.ok), visualOk) };
             const adopted = await Adopt_Page(page, page.url?.() || url, { cookieJar, proxyKey, cookieWhitelist, allowAllCookies });
-            return { ok: adopted.importedCount > 0, adopted, html, url: page.url?.() || url, slider: sliderOutcome };
+            return { ok: adopted.importedCount > 0, adopted, html, url: page.url?.() || url, slider: sliderOutcome, type: Clearance_Type_Of(html, Boolean(sliderOutcome?.ok), visualOk) };
           },
-          hades,
+          Logger,
           { priority, kind, deadlineMs, signal, proxy: pageProxy }
         );
+        const durationMs = Math.max(0, nowMs() - startedAt);
+        const outcomeType = String(outcome?.type || Clearance_Type_Of(String(outcome?.html || ""), Boolean(outcome?.slider?.ok), false));
         if (!outcome?.ok) {
           await Mark_Failure(record, String(outcome?.reason || "solve_failed"));
-          return { ok: false, reason: record.lastKind, cooldownUntil: record.cooldownUntil, fides: Access_Fides(url, { Hermes: hermes }) };
+          if (recordStats) await Stats_Record({ solved: false, failed: true, ms: durationMs, at: nowMs(), provider: "clearance", reason: String(outcome?.reason || "solve_failed"), type: outcomeType });
+          return { ok: false, reason: record.lastKind, cooldownUntil: record.cooldownUntil, fides: Access_Fides(url, { Hermes: hermes }), type: outcomeType };
         }
         record.failCount = 0;
         record.cooldownUntil = 0;
         record.lastKind = "";
         runtime.stats.solves += 1;
+        if (recordStats) await Stats_Record({ solved: true, failed: false, ms: durationMs, at: nowMs(), provider: "clearance", reason: "solved", type: outcomeType });
         return {
           ok: true,
           fides: Access_Fides(url, { Hermes: hermes }),
@@ -656,7 +720,8 @@ export function Argus(ctx = {}) {
           proxyKey,
           html: outcome.html || "",
           url: outcome.url || url,
-          slider: outcome.slider || null
+          slider: outcome.slider || null,
+          type: outcomeType
         };
       } catch (err) {
         const code = String(err?.code || "");
@@ -665,12 +730,14 @@ export function Argus(ctx = {}) {
           record.lastKind = "route_mismatch";
           runtime.stats.mismatches += 1;
           await Persist();
+          if (recordStats) await Stats_Record({ solved: false, failed: true, ms: Math.max(0, nowMs() - startedAt), at: nowMs(), provider: "clearance", reason: "route_mismatch", type: "unknown" });
           return { ok: false, reason: "route_mismatch", cooldownUntil: record.cooldownUntil, fides: Access_Fides(url, { Hermes: hermes }) };
         }
         if (err?.name === "AbortError" || signal?.aborted) {
           return { ok: false, reason: "aborted", fides: Access_Fides(url, { Hermes: hermes }) };
         }
         await Mark_Failure(record, code || "solve_failed");
+        if (recordStats) await Stats_Record({ solved: false, failed: true, ms: Math.max(0, nowMs() - startedAt), at: nowMs(), provider: "clearance", reason: code || "solve_failed", type: "unknown" });
         return { ok: false, reason: record.lastKind, cooldownUntil: record.cooldownUntil, fides: Access_Fides(url, { Hermes: hermes }) };
       } finally {
         runtime.pending.delete(pendingKey);
@@ -709,11 +776,49 @@ export function Argus(ctx = {}) {
     dayRow.failed += failed;
     dayRow.msSum += ms;
     dayRow.msCount += 1;
+    telemetry.daily.delete(day);
     telemetry.daily.set(day, dayRow);
+    while (telemetry.daily.size > Telemetry_Daily_Cache_Max) {
+      const oldestDay = telemetry.daily.keys().next().value;
+      if (oldestDay === undefined) break;
+      telemetry.daily.delete(oldestDay);
+    }
+    const provider = String(entry.provider || "").trim();
+    const reason = String(entry.reason || "").trim();
+    const ctype = String(entry.type || "").trim();
+    if (ctype) {
+      if (!(telemetry.types instanceof Map)) telemetry.types = new Map();
+      const typeRow = telemetry.types.get(ctype) || { type: ctype, total: 0, solved: 0, failed: 0 };
+      typeRow.total += 1;
+      typeRow.solved += solved;
+      typeRow.failed += failed;
+      telemetry.types.delete(ctype);
+      telemetry.types.set(ctype, typeRow);
+      while (telemetry.types.size > Telemetry_Type_Cache_Max) {
+        const oldestType = telemetry.types.keys().next().value;
+        if (oldestType === undefined) break;
+        telemetry.types.delete(oldestType);
+      }
+    }
+    if (provider || reason) {
+      if (!(telemetry.providers instanceof Map)) telemetry.providers = new Map();
+      const key = `${provider || "unknown"}|${reason || "unknown"}`;
+      const providerRow = telemetry.providers.get(key) || { provider: provider || "unknown", reason: reason || "unknown", total: 0, solved: 0, failed: 0 };
+      providerRow.total += 1;
+      providerRow.solved += solved;
+      providerRow.failed += failed;
+      telemetry.providers.delete(key);
+      telemetry.providers.set(key, providerRow);
+      while (telemetry.providers.size > Telemetry_Provider_Cache_Max) {
+        const oldestProvider = telemetry.providers.keys().next().value;
+        if (oldestProvider === undefined) break;
+        telemetry.providers.delete(oldestProvider);
+      }
+    }
     const store = ctx.CowStore || null;
     if (typeof store?.Ag_Stats_Record === "function") {
       await Promise.resolve()
-        .then(() => store.Ag_Stats_Record({ day, solved, failed, ms, at }))
+        .then(() => store.Ag_Stats_Record({ day, solved, failed, ms, at, provider, reason, type: ctype }))
         .catch(() => false);
     }
   };
@@ -724,6 +829,18 @@ export function Argus(ctx = {}) {
     const keys = Day_Key_List(days, at);
     const todayKey = Day_Key(at);
     const telemetry = runtime.telemetry || (runtime.telemetry = Create_Telemetry());
+    const providerRows = () => {
+      const map = telemetry.providers instanceof Map ? telemetry.providers : new Map();
+      return Array.from(map.values())
+        .map((row) => ({ provider: row.provider, reason: row.reason, total: Number(row.total) || 0, solved: Number(row.solved) || 0, failed: Number(row.failed) || 0 }))
+        .sort((left, right) => right.total - left.total || String(left.provider).localeCompare(String(right.provider)) || String(left.reason).localeCompare(String(right.reason)));
+    };
+    const typeRows = () => {
+      const map = telemetry.types instanceof Map ? telemetry.types : new Map();
+      return Array.from(map.values())
+        .map((row) => ({ type: row.type, label: Type_Label_Of(row.type), total: Number(row.total) || 0, solved: Number(row.solved) || 0, failed: Number(row.failed) || 0 }))
+        .sort((left, right) => right.total - left.total || String(left.type).localeCompare(String(right.type)));
+    };
     const memoryView = () => {
       const daily = keys.map((day) => {
         const row = telemetry.daily.get(day) || {};
@@ -740,6 +857,8 @@ export function Argus(ctx = {}) {
         msSum: Number(telemetry.msSum) || 0,
         msCount: Number(telemetry.msCount) || 0,
         daily,
+        providers: providerRows(),
+        types: typeRows(),
         memoryOnly: true
       };
     };
@@ -755,6 +874,8 @@ export function Argus(ctx = {}) {
           return { day, total: Number(row.total) || 0, solved: Number(row.solved) || 0, failed: Number(row.failed) || 0 };
         });
         const todayRow = map.get(todayKey) || {};
+        const storedProviders = Array.isArray(stored.providers) && stored.providers.length > 0 ? stored.providers : providerRows();
+        const storedTypes = Array.isArray(stored.types) && stored.types.length > 0 ? stored.types : typeRows();
         return {
           total: Number(stored.total) || 0,
           solved: Number(stored.solved) || 0,
@@ -765,6 +886,14 @@ export function Argus(ctx = {}) {
           msSum: Number(stored.ms_sum ?? stored.msSum) || 0,
           msCount: Number(stored.ms_count ?? stored.msCount) || 0,
           daily,
+          providers: storedProviders,
+          types: storedTypes.map((row) => ({
+            type: String(row.type || "unknown"),
+            label: Type_Label_Of(row.type),
+            total: Number(row.total) || 0,
+            solved: Number(row.solved) || 0,
+            failed: Number(row.failed) || 0
+          })),
           memoryOnly: false
         };
       }
@@ -772,12 +901,19 @@ export function Argus(ctx = {}) {
     return memoryView();
   };
 
+  const Vision_Long_Tail_Enabled = () => {
+    try {
+      return ctx.MiaoPluginMBT?.MBTConfig?.Argus_Vision_LongTail_Enabled === true || ctx.visionLongTail === true;
+    } catch {
+      return false;
+    }
+  };
   const Visual_Page = (page, options = {}) => Solve_Visual_Page(page, options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades });
   const Visual_Classify_Page = (page, options = {}) => Classify_Page(page, options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades });
   const router = Create_Router({
     VisualClick: Visual_Page,
     VisualClassify: Visual_Classify_Page,
-    Slider: (page, options = {}) => Solve_Slider_Page(page, { ...options, signal: options.signal || null }),
+    Slider: (page, options = {}) => Solve_Slider_Page(page, { ...options, signal: options.signal || null, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades }),
     Wait: (ms) => Sleep(ms),
     MaxRounds: 4,
     ClassifyConfidence: 0.5
@@ -789,9 +925,18 @@ export function Argus(ctx = {}) {
       policy: ticket.policy === null ? null : ticket.policy || Router_Page,
       solveSlider: ticket.solveSlider ?? (ticket.policy === null ? true : false),
       visual: ticket.visual === false ? null : ticket.visual || null,
-      visualPrompt: ticket.visualPrompt || ""
+      visualPrompt: ticket.visualPrompt || "",
+      recordStats: false
     }),
-    Proof: (ticket, extra) => Solve_Proof(ticket, { ...extra, Morpheus: extra?.Morpheus || Morpheus, Hades: extra?.Hades || Hades, Hermes: extra?.Hermes || ticket.Hermes || Hermes, getAgent: ctx.getAgent || null }),
+    Proof: (ticket, extra) => Solve_Proof(ticket, {
+      ...extra,
+      Morpheus: extra?.Morpheus || Morpheus,
+      Hades: extra?.Hades || Hades,
+      Hermes: extra?.Hermes || ticket.Hermes || Hermes,
+      getAgent: ctx.getAgent || null,
+      visionLongTail: Vision_Long_Tail_Enabled(),
+      Confirm_Gap: (options) => Confirm_Gap_Image(options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options?.Hades || Hades })
+    }),
     Visual: (ticket, extra) => Solve_Visual(ticket, { ...extra, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: extra?.Hades || Hades }),
     Record: Stats_Record,
     nowMs,
@@ -859,12 +1004,14 @@ export function Argus(ctx = {}) {
   const terminate = dispose;
 
   const Solve_Slider = (options = {}) => Solve_Slider_Request({ ...options, Morpheus: options.Morpheus || Morpheus, Hades: options.Hades || Hades });
+  const Capabilities = () => Build_Proof_Capabilities({ visionLongTail: Vision_Long_Tail_Enabled() });
 
   const ArgusSource = {
     Detect: Detect_Challenge,
     Classify: Classify_Risk,
     Solve: solver.Solve,
     Stats_View,
+    Capabilities,
     Has_Challenge_Marker,
     Access_Fides,
     Bind_Request,

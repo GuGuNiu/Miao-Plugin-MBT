@@ -34,6 +34,38 @@ const Repo_Path_Of = (url) => String(url || "").match(Repo_Path_Pat)?.[1] || "";
 
 const Platform_Of = (url) => String(url || "").match(Git_Platform_Pat)?.[0]?.toLowerCase() || "unknown";
 
+const Mirror_Prefix_Pat = /^https:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/;
+const Win_Reserved_Name_Pat = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i;
+
+const isSafeRelPath = (relPath) => {
+  if (typeof relPath !== "string" || !relPath) return false;
+  if (/[\x00-\x1f\\:]/.test(relPath) || relPath.startsWith("/")) return false;
+  const parts = relPath.split("/");
+  for (const part of parts) {
+    if (!part || part === "." || part === ".." || part.toLowerCase() === ".git") return false;
+    if (Win_Reserved_Name_Pat.test(part)) return false;
+  }
+  return true;
+};
+
+const Safe_Join = (rootDir, relPath) => {
+  if (typeof rootDir !== "string" || !rootDir.trim() || !isSafeRelPath(relPath)) return null;
+  const base = path.resolve(rootDir);
+  const target = path.resolve(base, relPath);
+  const prefix = base.endsWith(path.sep) ? base : `${base}${path.sep}`;
+  if (process.platform === "win32") {
+    return target.toLowerCase().startsWith(prefix.toLowerCase()) ? target : null;
+  }
+  return target.startsWith(prefix) ? target : null;
+};
+
+const Safe_Folder_Name = (rawName, fallback = "") => {
+  const cleaned = String(rawName || "").trim();
+  if (!/^[A-Za-z0-9_.-]{1,64}$/.test(cleaned)) return fallback;
+  if (cleaned === "." || cleaned === ".." || cleaned.toLowerCase() === ".git" || Win_Reserved_Name_Pat.test(cleaned)) return fallback;
+  return cleaned;
+};
+
 const Mirror_Join = (prefix, target) => {
   const cleanTarget = String(target || "").trim();
   const cleanPrefix = String(prefix || "").trim().replace(/\/+$/, "");
@@ -41,10 +73,13 @@ const Mirror_Join = (prefix, target) => {
 };
 
 const Mirror_Clone_Url = (prefix, url) => {
-  const cleanPrefix = String(prefix || "").replace(/\/+$/, "");
-  if (!Gh_Host_Pat.test(url)) return `${cleanPrefix}/${url.replace(/^https?:\/\//, "")}`;
-  const repoPath = Repo_Path_Of(url);
-  return repoPath ? `${cleanPrefix}/${Gh_Host_Name}/${repoPath}.git` : url;
+  const cleanPrefix = String(prefix || "").trim().replace(/\/+$/, "");
+  if (cleanPrefix && !Mirror_Prefix_Pat.test(cleanPrefix)) throw new Error("镜像前缀格式不支持");
+  const cleanUrl = String(url || "").trim();
+  if (!cleanPrefix) return cleanUrl;
+  if (!Gh_Host_Pat.test(cleanUrl)) return `${cleanPrefix}/${cleanUrl.replace(/^https?:\/\//, "")}`;
+  const repoPath = Repo_Path_Of(cleanUrl);
+  return repoPath ? `${cleanPrefix}/${Gh_Host_Name}/${repoPath}.git` : cleanUrl;
 };
 
 const Branch_Of_LsRemote = (stdout) => String(stdout || "").match(/ref:\s+refs\/heads\/([^\s]+)/)?.[1] || null;
@@ -103,4 +138,4 @@ const Is_Group_Manager = (e) => {
   );
 };
 
-export { Plat_Pat, Owner_Repo_Of, Repo_Path_Of, Platform_Of, Mirror_Join, Mirror_Clone_Url, Branch_Of_LsRemote, Branch_Probe, UpdateRepoArgs, UpdateRepo, isShallowRepo, isShallowGitDir, Silent_Hades, Is_Group_Manager };
+export { Plat_Pat, Mirror_Prefix_Pat, Owner_Repo_Of, Repo_Path_Of, Platform_Of, isSafeRelPath, Safe_Join, Safe_Folder_Name, Mirror_Join, Mirror_Clone_Url, Branch_Of_LsRemote, Branch_Probe, UpdateRepoArgs, UpdateRepo, isShallowRepo, isShallowGitDir, Silent_Hades, Is_Group_Manager };

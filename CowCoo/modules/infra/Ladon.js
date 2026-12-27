@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Mirror_Join } from "./Primitives.js";
+import { Mirror_Join, Safe_Join } from "./Primitives.js";
 
 const Node_Cooldown_Ms = 10 * 60 * 1000;
 const Node_Fail_Limit = 3;
@@ -195,9 +195,14 @@ export function Ladon(ctx = {}) {
           }
           const entry = queue.shift();
           if (!entry) return;
+          const destPath = Safe_Join(workTree, entry.path);
+          if (!destPath) {
+            base.failures.push({ path: entry.path, error: "路径校验未通过", attempts: 0 });
+            continue;
+          }
           const result = await sisyphus.Download({
             urls: Urls_Of(entry),
-            destPath: path.join(workTree, entry.path),
+            destPath,
             size: entry.size,
             sha1: entry.sha,
             onBytes: Pulse_Bytes,

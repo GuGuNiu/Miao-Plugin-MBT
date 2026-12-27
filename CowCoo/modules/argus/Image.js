@@ -1,12 +1,16 @@
 const Pic_Alpha_Min = 24;
+const Template_Alpha_Levels = Object.freeze([220, 128]);
 const Pic_Diff_Threshold = 42;
 const Gap_Min_Width = 18;
 const Gap_Max_Width_Ratio = 0.42;
 const Gap_Min_X_Ratio = 0.1;
 const Template_Min_Score = 0.38;
 const Edge_Min_Score = 0.32;
+export const Gap_Confidence_Threshold = 0.5;
+export const Gap_Y_Tolerance_Default = 2;
+export const Gap_Y_Tolerance_Max = 4;
 
-function Normalize_Pic(pic) {
+export function Normalize_Pic(pic) {
   const width = Math.floor(Number(pic?.width) || 0);
   const height = Math.floor(Number(pic?.height) || 0);
   if (width < 8 || height < 8 || !pic?.data) return null;
@@ -15,7 +19,7 @@ function Normalize_Pic(pic) {
   return { width, height, data };
 }
 
-function Gray_Of(pic) {
+export function Gray_Of(pic) {
   const gray = new Float32Array(pic.width * pic.height);
   for (let index = 0; index < gray.length; index += 1) {
     const offset = index * 4;
@@ -24,13 +28,46 @@ function Gray_Of(pic) {
   return gray;
 }
 
-export function Find_Alpha_Bounds(picInput) {
-  const pic = Normalize_Pic(picInput);
-  if (!pic) return null;
-  return Alpha_Bounds(pic);
+export function Morph_Gradient(gray, width, height) {
+  const expanded = new Float32Array(width * height);
+  const shrunk = new Float32Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let highest = -1;
+      let lowest = 1e9;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = Math.min(height - 1, Math.max(0, y + dy));
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = Math.min(width - 1, Math.max(0, x + dx));
+          const value = gray[ny * width + nx];
+          if (value > highest) highest = value;
+          if (value < lowest) lowest = value;
+        }
+      }
+      const index = y * width + x;
+      expanded[index] = highest;
+      shrunk[index] = lowest;
+    }
+  }
+  for (let index = 0; index < gray.length; index += 1) gray[index] = expanded[index] - shrunk[index];
+  return gray;
 }
 
-function Alpha_Bounds(pic) {
+export function Detect_Image_Mime(buffer) {
+  if (!buffer || !buffer.length) return "";
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) return "image/jpeg";
+  if (buffer[0] === 0x89) return "image/png";
+  if (buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[8] === 0x57 && buffer[9] === 0x45) return "image/webp";
+  return "";
+}
+
+export function Find_Alpha_Bounds(picInput, minAlpha = Pic_Alpha_Min) {
+  const pic = Normalize_Pic(picInput);
+  if (!pic) return null;
+  return Alpha_Bounds(pic, Math.max(0, Math.min(255, Number(minAlpha) || Pic_Alpha_Min)));
+}
+
+function Alpha_Bounds(pic, minAlpha = Pic_Alpha_Min) {
   let left = pic.width;
   let top = pic.height;
   let right = -1;
@@ -39,7 +76,7 @@ function Alpha_Bounds(pic) {
   for (let y = 0; y < pic.height; y += 1) {
     for (let x = 0; x < pic.width; x += 1) {
       const offset = (y * pic.width + x) * 4;
-      if (pic.data[offset + 3] < Pic_Alpha_Min) continue;
+      if (pic.data[offset + 3] < minAlpha) continue;
       left = Math.min(left, x);
       top = Math.min(top, y);
       right = Math.max(right, x);
@@ -108,39 +145,54 @@ function Find_Gap_Difference(backgroundInput, fullBackgroundInput, options = {})
   return { x: best.x, y: Number.isFinite(top) ? top : 0, width: best.width, height: bottom >= top ? bottom - top + 1 : background.height, startX: 0, confidence, method: "difference" };
 }
 
-function Template_Samples(slice, bounds, gray) {
+function Template_Samples(slice, bounds, gray, minAlpha = Pic_Alpha_Min) {
   const samples = [];
   const stride = bounds.count > 2400 ? 2 : 1;
   for (let y = bounds.top; y <= bounds.bottom; y += stride) {
     for (let x = bounds.left; x <= bounds.right; x += stride) {
       const index = y * slice.width + x;
-      if (slice.data[index * 4 + 3] < Pic_Alpha_Min) continue;
+      if (slice.data[index * 4 + 3] < minAlpha) continue;
       samples.push({ x: x - bounds.left, y: y - bounds.top, value: gray[index] });
     }
   }
   return samples;
 }
 
-function Find_Gap_Template(backgroundInput, sliceInput, options = {}) {
+export function Find_Gap_Template(backgroundInput, sliceInput, options = {}) {
   const background = Normalize_Pic(backgroundInput);
   const slice = Normalize_Pic(sliceInput);
   if (!background || !slice) return null;
-  const bounds = Alpha_Bounds(slice);
+  let bounds = null;
+  let sampleAlpha = Pic_Alpha_Min;
+  for (const alpha of Template_Alpha_Levels) {
+    const candidate = Alpha_Bounds(slice, alpha);
+    if (candidate && candidate.width >= 8 && candidate.height >= 8 && candidate.count >= 20) {
+      bounds = candidate;
+      sampleAlpha = alpha;
+      break;
+    }
+  }
+  if (!bounds) {
+    bounds = Alpha_Bounds(slice);
+    sampleAlpha = Pic_Alpha_Min;
+  }
   if (!bounds || bounds.width < 8 || bounds.height < 8 || bounds.width > background.width || bounds.height > background.height) return null;
   const isFullCanvas = slice.width === background.width && slice.height === background.height;
   const isOpaqueCanvas = isFullCanvas && bounds.count >= background.width * background.height * 0.96;
   if (isOpaqueCanvas) return null;
   const backgroundGray = Gray_Of(background);
   const sliceGray = Gray_Of(slice);
-  const samples = Template_Samples(slice, bounds, sliceGray);
+  const samples = Template_Samples(slice, bounds, sliceGray, sampleAlpha);
   if (samples.length < 20) return null;
   const count = samples.length;
   const sumA = samples.reduce((sum, sample) => sum + sample.value, 0);
   const sumA2 = samples.reduce((sum, sample) => sum + sample.value * sample.value, 0);
   const minX = Math.max(0, Math.floor(options.minX ?? background.width * Gap_Min_X_Ratio));
   const maxX = background.width - bounds.width;
-  const minY = isFullCanvas ? bounds.top : Math.max(0, Math.floor(options.minY ?? 0));
-  const maxY = isFullCanvas ? bounds.top : background.height - bounds.height;
+  const minYOption = Math.max(0, Math.floor(options.minY ?? 0));
+  const maxYOption = Math.min(background.height - bounds.height, Math.floor(options.maxY ?? background.height - bounds.height));
+  const minY = isFullCanvas ? bounds.top : minYOption + bounds.top;
+  const maxY = isFullCanvas ? bounds.top : Math.max(minY, maxYOption + bounds.top);
   let best = null;
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
@@ -239,9 +291,64 @@ function Find_Gap_Edge(backgroundInput, options = {}) {
   return { x: best.x, y: bottom >= top ? top : 0, width: best.width, height: bottom >= top ? bottom - top + 1 : background.height, startX: 0, confidence, method: "edge" };
 }
 
+export function Find_Gap_Gradient(backgroundInput, sliceInput, ypos = 0, options = {}) {
+  const background = Normalize_Pic(backgroundInput);
+  const slice = Normalize_Pic(sliceInput);
+  if (!background || !slice || slice.width > background.width || slice.height > background.height) return null;
+  const backgroundGray = Morph_Gradient(Gray_Of(background), background.width, background.height);
+  const sliceGray = Gray_Of(slice);
+  for (let index = 0; index < sliceGray.length; index += 1) {
+    if (slice.data[index * 4 + 3] < Pic_Alpha_Min) sliceGray[index] = 0;
+  }
+  Morph_Gradient(sliceGray, slice.width, slice.height);
+  const count = slice.width * slice.height;
+  const maxX = background.width - slice.width;
+  const maxY = background.height - slice.height;
+  const alignedY = Number(ypos) > 0 && Number(ypos) <= maxY;
+  const tolerance = Math.max(0, Math.floor(Number(options.yTolerance ?? Gap_Y_Tolerance_Default)));
+  const Search = (yTolerance) => {
+    const startY = alignedY ? Math.max(0, Math.floor(Number(ypos)) - yTolerance) : 0;
+    const endY = alignedY ? Math.min(maxY, Math.floor(Number(ypos)) + yTolerance) : maxY;
+    let best = null;
+    for (let y = startY; y <= endY; y += 1) {
+      for (let x = 0; x <= maxX; x += 1) {
+        let sumA = 0;
+        let sumA2 = 0;
+        let sumB = 0;
+        let sumB2 = 0;
+        let sumAB = 0;
+        for (let row = 0; row < slice.height; row += 1) {
+          const sliceRow = row * slice.width;
+          const backgroundRow = (y + row) * background.width + x;
+          for (let column = 0; column < slice.width; column += 1) {
+            const a = sliceGray[sliceRow + column];
+            const b = backgroundGray[backgroundRow + column];
+            sumA += a;
+            sumA2 += a * a;
+            sumB += b;
+            sumB2 += b * b;
+            sumAB += a * b;
+          }
+        }
+        const cross = sumAB - (sumA * sumB) / count;
+        const varianceA = sumA2 - (sumA * sumA) / count;
+        const varianceB = sumB2 - (sumB * sumB) / count;
+        if (cross <= 0 || varianceA <= 1 || varianceB <= 1) continue;
+        const score = cross / Math.sqrt(varianceA * varianceB);
+        if (!best || score > best.score) best = { x, y, score };
+      }
+    }
+    return best;
+  };
+  let best = Search(tolerance);
+  if (best && best.score < Gap_Confidence_Threshold && tolerance < Gap_Y_Tolerance_Max) best = Search(Gap_Y_Tolerance_Max) || best;
+  if (!best) return null;
+  return { x: best.x, y: best.y, score: best.score, confidence: Math.max(0, Math.min(1, best.score)), method: "gradient" };
+}
+
 export function Find_Gap(options = {}) {
-  const { background = null, slice = null, fullBackground = null, minX = null, minY = 0 } = options;
-  const search = { ...(minX === null ? {} : { minX }), minY };
+  const { background = null, slice = null, fullBackground = null, minX = null, minY = 0, maxY = null } = options;
+  const search = { ...(minX === null ? {} : { minX }), minY, ...(maxY === null ? {} : { maxY }) };
   if (fullBackground) {
     const result = Find_Gap_Difference(background, fullBackground, search);
     if (result) return result;
@@ -253,48 +360,4 @@ export function Find_Gap(options = {}) {
   return Find_Gap_Edge(background, search);
 }
 
-export function Build_Trajectory(distance, options = {}) {
-  const target = Number(distance) || 0;
-  const random = typeof options.random === "function" ? options.random : Math.random;
-  const steps = Math.max(12, Math.min(36, Math.round(Math.abs(target) / 8) + 8));
-  const durationMs = Math.max(420, Math.min(1400, Number(options.durationMs) || 560 + random() * 280));
-  const points = [];
-  for (let index = 0; index <= steps; index += 1) {
-    const progress = index / steps;
-    const eased = 1 - (1 - progress) ** 3;
-    const x = index === steps ? target : target * eased;
-    const y = index === 0 || index === steps ? 0 : Math.sin(progress * Math.PI) * (random() * 2.4 - 1.2);
-    points.push({ x, y, delayMs: index === 0 ? 0 : durationMs / steps });
-  }
-  return points;
-}
-
-export function Build_Human_Trajectory(travel, options = {}) {
-  const target = Math.max(1, Number(travel) || 0);
-  const random = typeof options.random === "function" ? options.random : Math.random;
-  const between = (low, high) => low + random() * (high - low);
-  const durationMs = Math.max(420, Math.min(1600, Number(options.durationMs) || between(650, 1400)));
-  const stepMs = Math.max(5, Math.min(16, Number(options.stepMs) || between(7, 13)));
-  const steps = Math.max(24, Math.round(durationMs / stepMs));
-  const phase = Number.isFinite(options.phase) ? options.phase : between(0, Math.PI * 2);
-  const wobble = Number.isFinite(options.wobble) ? options.wobble : between(0.6, 1.6);
-  const tremor = Number.isFinite(options.tremor) ? options.tremor : between(0.18, 0.42);
-  const drift = Number.isFinite(options.drift) ? options.drift : between(1.2, 2.8);
-  const overshoot = Number.isFinite(options.overshoot) ? options.overshoot : between(2.5, 7);
-  const points = [];
-  for (let index = 1; index <= steps; index += 1) {
-    const progress = index / steps;
-    const eased = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-    let x = target * eased;
-    x += Math.sin(progress * Math.PI * 2.1 + phase) * drift * Math.sin(Math.PI * progress);
-    x += Math.sin(progress * steps * 0.55 + phase) * tremor;
-    const y = Math.sin(progress * Math.PI * 1.3 + phase) * wobble + Math.sin(progress * steps * 0.55 + phase * 1.7) * tremor * 1.4 + Math.sin(progress * Math.PI * 4.1 + phase * 0.6) * wobble * 0.35;
-    points.push({ x: Math.round(x), y: Math.round(y), delayMs: stepMs * between(0.7, 1.35) });
-  }
-  points.push({ x: Math.round(target + overshoot), y: 0, delayMs: stepMs });
-  points.push({ x: Math.round(target + overshoot * 0.4), y: 0, delayMs: stepMs });
-  points.push({ x: Math.round(target), y: 0, delayMs: stepMs });
-  return points;
-}
-
-export default { Find_Gap, Build_Trajectory, Build_Human_Trajectory };
+export default { Normalize_Pic, Gray_Of, Morph_Gradient, Detect_Image_Mime, Find_Alpha_Bounds, Find_Gap_Gradient, Find_Gap, Gap_Confidence_Threshold, Gap_Y_Tolerance_Default, Gap_Y_Tolerance_Max };

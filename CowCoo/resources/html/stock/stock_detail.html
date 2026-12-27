@@ -1015,6 +1015,24 @@
             display: block;
             opacity: 0.9;
         }
+    .project-brand { font-family: "Orbitron", "Noto Sans SC", sans-serif; font-size: 12px; font-weight: 700; }
+          .stat-label {
+        gap: 4px;
+        font-size: 10px;
+        letter-spacing: 0.2px;
+        min-width: 0;
+      }
+      .stat-label b {
+        font-size: 8px;
+        letter-spacing: 0.2px;
+      }
+      .stat-value {
+        font-size: 14px;
+        letter-spacing: 0.2px;
+      }
+      .stat-cell {
+        padding: 8px 8px;
+      }
     </style>
 </head>
 
@@ -1146,7 +1164,7 @@
 
             <div class="stat-section">
                 <div class="stat-section-title">今日行情</div>
-                <div class="stat-grid">
+                <div class="stat-grid" style="grid-template-columns: repeat(6, minmax(0, 1fr));">
                     {{ each quoteList item }}
                     <div class="stat-cell">
                         <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
@@ -1158,7 +1176,7 @@
 
             <div class="stat-section">
                 <div class="stat-section-title">区间与估值</div>
-                <div class="stat-grid">
+                <div class="stat-grid" style="grid-template-columns: repeat(6, minmax(0, 1fr));">
                     {{ each statList item }}
                     <div class="stat-cell">
                         <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
@@ -1189,7 +1207,7 @@
             {{ if fundList.length }}
             <div class="stat-section">
                 <div class="stat-section-title">资金动向</div>
-                <div class="stat-grid">
+                <div class="stat-grid" style="grid-template-columns: repeat({{ fundList.length > 4 ? 4 : (fundList.length || 1) }}, minmax(0, 1fr));">
                     {{ each fundList item }}
                     <div class="stat-cell">
                         <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
@@ -1203,7 +1221,7 @@
             {{ if valueList.length }}
             <div class="stat-section">
                 <div class="stat-section-title">估值分位</div>
-                <div class="stat-grid">
+                <div class="stat-grid" style="grid-template-columns: repeat({{ valueList.length > 4 ? 4 : (valueList.length || 1) }}, minmax(0, 1fr));">
                     {{ each valueList item }}
                     <div class="stat-cell">
                         <span class="stat-label">{{item.label}}<b>{{item.sub}}</b></span>
@@ -1249,10 +1267,8 @@
             <div class="meta-bar">
                 <div class="meta-left">{{disclaimer}}</div>
                 <div class="meta-right">
-                    <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
-                    </svg>
-                    <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="#ffffff" fill-opacity="0.14" stroke="#ffffff" stroke-width="1.6" /><path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#ffffff" stroke="#ffffff" stroke-width="0.35" /></svg>
+                    <span class="project-brand">Miao-Plugin-MBT {{Version}}</span>
                 </div>
             </div>
         </div>

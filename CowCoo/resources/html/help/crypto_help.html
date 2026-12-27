@@ -71,23 +71,105 @@
         }
 
         :root {
-            --bg-canvas: #fffefc;
-            --shell-stripe-a: #f8d8b0;
-            --shell-stripe-b: #fef0dc;
-            --shell-border: #e6a15c;
-            --shell-lip: #f3c892;
-            --text-main: #1e293b;
-            --text-sub: #475569;
-            --text-muted: #94a3b8;
-            --brand-deep: #7c2d12;
-            --brand-blue: #ea580c;
-            --brand-sky: #fb923c;
-            --line-soft: #f5d4b0;
-            --line-tint: #fff7ed;
-            --tone: #ea580c;
-            --tone-soft: #fed7aa;
-            --tone-ink: #7c2d12;
-            --tone-lip: #fdba74;
+            --bg-canvas: #f4f0ff;
+            --shell-stripe-a: #c9b8fe;
+            --shell-stripe-b: #ede7ff;
+            --shell-border: #7c3aed;
+            --shell-lip: #b69efc;
+            --text-main: #1e1b4b;
+            --text-sub: #4c4a73;
+            --text-muted: #7c7aa3;
+            --brand-deep: #361568;
+            --brand-blue: #6d28d9;
+            --brand-sky: #8b5cf6;
+            --line-soft: #d5c7fe;
+            --line-tint: #ebe4ff;
+
+            --tone: #7c3aed;
+            --tone-ink: #4c1d95;
+            --tone-soft: #d6c8fe;
+            --tone-lip: #cbb9fd;
+            --tone-bg: #f6f2ff;
+            --tone-tint: #efe8ff;
+            --tone-card-border: #e1d6fe;
+            --tone-card-bg: #faf8ff;
+        }
+
+        .group.tone-market {
+            --tone: #7c3aed;
+            --tone-ink: #4c1d95;
+            --tone-soft: #d4c4fe;
+            --tone-lip: #c7b3fd;
+            --tone-bg: #f5f0ff;
+            --tone-tint: #ede6ff;
+            --tone-card-border: #dfd3fe;
+            --tone-card-bg: #fbf9ff;
+        }
+
+        .group.tone-push {
+            --tone: #0284c7;
+            --tone-ink: #0c4a6e;
+            --tone-soft: #bae0fd;
+            --tone-lip: #a5d4fc;
+            --tone-bg: #f0f7ff;
+            --tone-tint: #e4f2ff;
+            --tone-card-border: #cde5fd;
+            --tone-card-bg: #f8fbff;
+        }
+
+        .group.tone-source {
+            --tone: #4f46e5;
+            --tone-ink: #312e81;
+            --tone-soft: #c7cefe;
+            --tone-lip: #b8c1fd;
+            --tone-bg: #f2f3ff;
+            --tone-tint: #e8eafe;
+            --tone-card-border: #d6dbfe;
+            --tone-card-bg: #f9faff;
+        }
+
+        .group.tone-fields {
+            --tone: #6366f1;
+            --tone-ink: #3730a3;
+            --tone-soft: #ccd0fe;
+            --tone-lip: #bfc5fd;
+            --tone-bg: #f3f4ff;
+            --tone-tint: #eaecff;
+            --tone-card-border: #dbdefe;
+            --tone-card-bg: #fafaff;
+        }
+
+        .group.tone-status {
+            --tone: #9333ea;
+            --tone-ink: #581c87;
+            --tone-soft: #e2c5fe;
+            --tone-lip: #d6b2fd;
+            --tone-bg: #f9f2ff;
+            --tone-tint: #f3e6ff;
+            --tone-card-border: #ebd6fe;
+            --tone-card-bg: #fdfaff;
+        }
+
+        .group.tone-faq {
+            --tone: #5b5f8d;
+            --tone-ink: #383b61;
+            --tone-soft: #cfd2e8;
+            --tone-lip: #c1c5e0;
+            --tone-bg: #f4f5fb;
+            --tone-tint: #eaecf6;
+            --tone-card-border: #dadde9;
+            --tone-card-bg: #fafbfe;
+        }
+
+        .group.tone-risk {
+            --tone: #db2777;
+            --tone-ink: #831843;
+            --tone-soft: #fbc4dc;
+            --tone-lip: #f8b0cf;
+            --tone-bg: #fff2f8;
+            --tone-tint: #ffe6f1;
+            --tone-card-border: #fcd6e6;
+            --tone-card-bg: #fff9fc;
         }
 
         *,
@@ -123,29 +205,30 @@
             padding: 5px;
             border: 2.5px solid var(--shell-border);
             border-radius: 32px;
-            background-color: #ffffff;
+            background-color: #f4f0ff;
             background-image: repeating-linear-gradient(-45deg, var(--shell-stripe-a) 0 8px, var(--shell-stripe-b) 8px 16px);
             box-shadow:
-                0 10px 24px rgba(234, 88, 12, 0.08),
+                0 10px 26px rgba(109, 40, 217, 0.14),
                 0 8px 0 var(--shell-lip),
-                inset 0 1px 0 #ffffff;
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
 
         .help-page {
             position: relative;
             z-index: 1;
             padding: 24px 26px 20px;
-            border: 2px solid #ffffff;
+            border: 2px solid rgba(255, 255, 255, 0.92);
             border-radius: 27px;
             background-color: var(--bg-canvas);
             background-image:
-                radial-gradient(circle at 10% 3%, rgba(255, 237, 213, 0.45) 0%, transparent 32%),
-                radial-gradient(circle at 90% 4%, rgba(254, 243, 199, 0.35) 0%, transparent 32%),
-                url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23fed7aa' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%23fb923c' opacity='0.35'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%23fed7aa' stroke-width='1.2' opacity='0.35'/%3E%3Cpath d='M114 98L118 92' stroke='%23fed7aa' stroke-width='1.2' stroke-linecap='round' opacity='0.35'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23fcd34d' opacity='0.35'/%3E%3C/svg%3E");
-            background-size: 100% 100%, 100% 100%, 140px 140px;
+                radial-gradient(circle at 8% 2%, rgba(196, 181, 253, 0.42) 0%, transparent 34%),
+                radial-gradient(circle at 92% 4%, rgba(125, 211, 252, 0.30) 0%, transparent 32%),
+                radial-gradient(circle at 50% 100%, rgba(216, 180, 254, 0.24) 0%, transparent 42%),
+                url("data:image/svg+xml,%3Csvg width='140' height='140' viewBox='0 0 140 140' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M24 21V27M21 24H27' stroke='%23a78bfa' stroke-width='1.2' stroke-linecap='round' opacity='0.34'/%3E%3Ccircle cx='108' cy='34' r='1.5' fill='%237c3aed' opacity='0.26'/%3E%3Ccircle cx='42' cy='104' r='2' stroke='%2338bdf8' stroke-width='1.2' opacity='0.36'/%3E%3Cpath d='M114 98L118 92' stroke='%23a78bfa' stroke-width='1.2' stroke-linecap='round' opacity='0.34'/%3E%3Ccircle cx='76' cy='68' r='1.2' fill='%23818cf8' opacity='0.32'/%3E%3C/svg%3E");
+            background-size: 100% 100%, 100% 100%, 100% 100%, 140px 140px;
             box-shadow:
                 inset 0 0 0 1.5px var(--line-soft),
-                inset 0 4px 12px rgba(234, 88, 12, 0.05);
+                inset 0 6px 18px rgba(109, 40, 217, 0.06);
             overflow: hidden;
         }
 
@@ -186,7 +269,7 @@
             line-height: 1.12;
             letter-spacing: 0.5px;
             color: var(--brand-deep);
-            text-shadow: 0 2px 0 #ffffff;
+            text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9);
             white-space: nowrap;
         }
 
@@ -208,10 +291,10 @@
             font-weight: 900;
             letter-spacing: 1.2px;
             color: #ffffff;
-            background-image: linear-gradient(90deg, #ea580c 0%, #fb923c 100%);
-            border: 1.5px solid #7c2d12;
+            background-image: linear-gradient(90deg, #5b21b6 0%, #7c3aed 100%);
+            border: 1.5px solid #361568;
             border-radius: 6px 10px 10px 2px;
-            box-shadow: 2px 2px 0 #fed7aa;
+            box-shadow: 2px 2px 0 #d5c7fe;
         }
 
         .nameplate::before {
@@ -219,8 +302,8 @@
             width: 5px;
             height: 5px;
             border-radius: 50%;
-            background: #fde047;
-            box-shadow: 0 0 4px #fde047;
+            background: #38bdf8;
+            box-shadow: 0 0 5px #38bdf8;
         }
 
         .vercap {
@@ -231,8 +314,8 @@
             overflow: hidden;
             border: 1.5px solid var(--brand-deep);
             border-radius: 99px;
-            background: #ffedd5;
-            box-shadow: 2px 2px 0 #ffedd5;
+            background: #ebe4ff;
+            box-shadow: 2px 2px 0 #dfd4fe;
             color: var(--brand-deep);
             font-family: 'Orbitron', sans-serif;
             font-size: 11px;
@@ -277,28 +360,6 @@
             color: var(--text-muted);
         }
 
-        .mast-right {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex: 0 0 auto;
-        }
-
-        .tips {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: 0.3px;
-            color: var(--brand-deep);
-            background: #ffffff;
-            border: 1.5px dashed #fed7aa;
-            border-radius: 999px;
-            box-shadow: 0 2px 0 #fff7ed;
-        }
-
         .count-pill {
             display: inline-flex;
             align-items: center;
@@ -306,10 +367,10 @@
             font-size: 10.5px;
             font-weight: 800;
             color: var(--text-main);
-            background: #ffffff;
-            border: 1.5px solid #fed7aa;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1.5px solid #d5c7fe;
             border-radius: 999px;
-            box-shadow: 0 2px 0 #fff7ed;
+            box-shadow: 0 2px 0 #e5dbff;
         }
 
         .banner {
@@ -317,26 +378,26 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-end;
-            height: 180px;
+            height: 184px;
             margin: 16px 0 14px;
-            padding: 18px 24px;
-            border: 2.5px solid #fb923c;
+            padding: 16px 20px;
+            border: 2.5px solid #7c3aed;
             border-radius: 24px;
-            background-image: url('{{Cow_Res_Path}}picture/bg/help_bg_stock.png');
-            background-size: 100% auto;
-            background-position: center 76%;
+            background: #23114d;
             box-shadow:
-                0 6px 0 #fed7aa,
-                0 10px 24px rgba(234, 88, 12, 0.12);
+                0 6px 0 #cbb9fd,
+                0 12px 26px rgba(76, 29, 149, 0.18);
             overflow: hidden;
         }
 
-        .banner-veil {
+        .banner-svg {
             position: absolute;
             inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
             z-index: 1;
             pointer-events: none;
-            background-image: linear-gradient(112deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.72) 38%, rgba(255, 255, 255, 0) 62%);
         }
 
         .banner-caption-pill {
@@ -345,22 +406,22 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background: rgba(124, 45, 18, 0.72);
-            border: 1.5px solid rgba(255, 255, 255, 0.5);
+            background: rgba(24, 11, 58, 0.86);
+            border: 1.5px solid rgba(196, 181, 253, 0.45);
             padding: 4.5px 14px 4.5px 5px;
             border-radius: 99px;
-            color: #ffffff;
+            color: #f5f3ff;
             font-size: 11.5px;
             font-weight: 700;
-            box-shadow: 0 4px 12px rgba(124, 45, 18, 0.28);
+            box-shadow: 0 4px 14px rgba(15, 7, 40, 0.42);
         }
 
         .banner-caption-tag {
             font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
             font-size: 9.5px;
             font-weight: 900;
-            color: #7c2d12;
-            background: linear-gradient(90deg, #fed7aa, #fb923c);
+            color: #164e63;
+            background: linear-gradient(90deg, #bae6fd, #38bdf8);
             padding: 2px 9px;
             border-radius: 99px;
             letter-spacing: 0.5px;
@@ -373,9 +434,9 @@
             gap: 8px;
             margin-bottom: 14px;
             padding: 9px 14px;
-            border: 1.5px dashed var(--line-soft);
+            border: 1.5px dashed #c8b6fe;
             border-radius: 14px;
-            background: #fffaf3;
+            background: #ebe3ff;
         }
 
         .prefix-label {
@@ -393,9 +454,9 @@
             font-weight: 800;
             color: var(--brand-deep);
             background: #ffffff;
-            border: 1.5px solid #fed7aa;
+            border: 1.5px solid #cbb9fd;
             border-radius: 999px;
-            box-shadow: 0 2px 0 #fff7ed;
+            box-shadow: 0 2px 0 #dfd3fe;
         }
 
         .prefix-note {
@@ -412,175 +473,375 @@
         }
 
         .group {
-            padding: 12px 14px 14px;
-            border: 2px solid #ffe4c4;
-            border-radius: 20px;
-            background: linear-gradient(180deg, #ffffff 0%, #fffaf3 100%);
-            box-shadow: 0 4px 0 #fde3c4, inset 0 2px 0 #ffffff;
+            position: relative;
+            padding: 20px 20px 22px;
+            border: 2px solid var(--tone-soft);
+            border-radius: 24px;
+            background: linear-gradient(180deg, #fcfbff 0%, var(--tone-bg) 100%);
+            box-shadow: 0 4px 0 var(--tone-lip), inset 0 2px 0 rgba(255, 255, 255, 0.92);
+        }
+
+        .group::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border-radius: 19px;
+            border: 1.5px dashed color-mix(in srgb, var(--tone) 45%, var(--line-soft));
+            filter: drop-shadow(0 1px 0 #ffffff);
+            pointer-events: none;
         }
 
         .group-head {
+            position: relative;
+            z-index: 2;
             display: flex;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 10px;
+            justify-content: space-between;
+            margin: -14px 0 6px;
+            padding: 0 4px;
         }
 
         .group-title {
-            font-size: 14px;
-            font-weight: 900;
-            color: var(--brand-deep);
+            position: relative;
+            z-index: 2;
+            padding: 5px 18px;
+            font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+            font-size: 19px;
+            font-weight: 400;
+            line-height: 1.05;
+            letter-spacing: 1px;
+            color: #ffffff;
+            white-space: nowrap;
+            background-color: var(--tone);
+            border: 2.5px solid #ffffff;
+            border-radius: 14px;
+            box-shadow:
+                0 3px 0 color-mix(in srgb, var(--tone) 72%, #000000),
+                0 5px 10px rgba(15, 23, 42, 0.12);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+            margin: 0 4px;
+        }
+
+        .group-title::before,
+        .group-title::after {
+            content: '';
+            position: absolute;
+            top: -13px;
+            z-index: -1;
+            width: 7px;
+            height: 12px;
+            background: var(--tone);
+            clip-path: polygon(70% 0, 100% 0, 60% 50%, 90% 50%, 30% 100%, 0% 100%, 40% 50%, 10% 50%);
+        }
+
+        .group-title::before {
+            left: 12px;
+        }
+
+        .group-title::after {
+            right: 12px;
+            transform: scaleX(-1);
         }
 
         .group-rail {
             flex: 1 1 auto;
-            height: 0;
-            border-top: 1.5px dashed var(--line-soft);
+            height: 2px;
+            margin: 0 14px 0 10px;
+            background: repeating-linear-gradient(
+                90deg,
+                color-mix(in srgb, var(--tone) 42%, transparent) 0,
+                color-mix(in srgb, var(--tone) 42%, transparent) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .group-rail::after {
+            content: '/';
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            color: var(--tone);
+            padding-left: 6px;
+            opacity: 0.85;
         }
 
         .group-tag {
+            flex: 0 0 auto;
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-            font-size: 8.5px;
-            font-weight: 900;
+            font-size: 9.5px;
+            font-weight: 800;
             letter-spacing: 0.8px;
-            color: var(--text-muted);
+            color: color-mix(in srgb, var(--tone) 85%, #1e293b);
+            background: #ffffff;
+            border: 1.5px solid color-mix(in srgb, var(--tone) 45%, #cbd5e1);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 18%, #e2e8f0);
+            padding: 2.5px 10px;
+            border-radius: 99px;
         }
 
         .cmd-card {
-            padding: 10px 12px;
-            border: 1.5px solid var(--line-soft);
-            border-radius: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+        }
+
+        .cmd-card.aggregate {
             background: #ffffff;
+            border: 2px solid color-mix(in srgb, var(--tone) 40%, var(--line-soft));
+            border-radius: 18px;
+            padding: 14px 16px 14px;
+            box-shadow:
+                0 4px 0 color-mix(in srgb, var(--tone) 28%, var(--line-soft)),
+                0 6px 14px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+
+        .cmd-card.aggregate::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 8px;
+            height: 8px;
+            border-top: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-right: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-radius: 0 4px 0 0;
+            pointer-events: none;
         }
 
         .command-primary {
             display: flex;
             align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 8px;
+            gap: 12px;
+            width: 100%;
+            min-height: 40px;
+            padding: 2px 2px 6px;
+            position: relative;
         }
 
         .command-caption {
             display: inline-flex;
-            align-items: baseline;
-            gap: 5px;
-            padding: 2px 8px;
-            background: #fff7ed;
-            border: 1.5px solid #fed7aa;
-            border-radius: 8px;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            flex: 0 0 auto;
+            gap: 1px;
+            padding: 4px 11px 4px 9px;
+            border-radius: 6px 10px 10px 2px;
+            background: #ffffff;
+            border: 1.5px solid var(--tone);
+            box-shadow: 2px 2px 0 var(--tone-lip);
         }
 
         .command-caption strong {
-            font-size: 10.5px;
-            font-weight: 800;
-            color: var(--brand-deep);
+            font-size: 11px;
+            font-weight: 900;
+            line-height: 1.15;
+            letter-spacing: 0.5px;
+            color: var(--tone-ink);
+            white-space: nowrap;
         }
 
         .command-caption small {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 7.5px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 6.5px;
             font-weight: 800;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
+            line-height: 1;
+            letter-spacing: 0.8px;
+            color: var(--tone);
+            white-space: nowrap;
         }
 
-        code {
-            font-family: 'Orbitron', 'Noto Sans SC', monospace;
-            font-size: 11.5px;
+        .command-primary code {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: 7px;
+            row-gap: 4px;
+            padding: 4px 10px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 13.5px;
             font-weight: 800;
-            color: var(--brand-deep);
+            letter-spacing: 0.2px;
+            color: #0f172a;
+            background: color-mix(in srgb, var(--tone) 6%, #ffffff);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 24%, #cbd5e1);
+            border-radius: 8px;
+            box-shadow: 0 1.5px 0 color-mix(in srgb, var(--tone) 14%, #e2e8f0);
+            white-space: normal;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .command-primary .slot {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0;
+            color: color-mix(in srgb, var(--tone-ink) 80%, #475569);
+            background: color-mix(in srgb, var(--tone) 8%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 40%, #cbd5e1);
+            border-radius: 5px;
+            white-space: nowrap;
         }
 
         .command-note {
-            font-size: 10.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            flex: 1 1 auto;
+            margin: 0;
+            padding: 0 0 0 12px;
+            border-left: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+            text-align: left;
+            font-size: 11px;
             font-weight: 600;
+            line-height: 1.5;
             color: var(--text-sub);
+        }
+
+        .command-note::before {
+            content: 'TIPS';
+            flex: 0 0 auto;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone) 75%, #64748b);
+            background: color-mix(in srgb, var(--tone) 10%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 38%, #cbd5e1);
+            padding: 1px 5px;
+            border-radius: 5px;
+            line-height: 1.2;
         }
 
         .option-list {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 9px 11px;
+            padding-top: 11px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 24%, var(--line-soft));
         }
 
         .option-list.cols-4 {
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(4, minmax(0, 1fr));
         }
 
         .option-item {
-            padding: 8px 10px;
-            border: 1.5px solid #f5e3cb;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            padding: 9px 11px;
             border-radius: 12px;
-            background: #fffdf9;
+            background: color-mix(in srgb, var(--tone) 4%, #f8fafc);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 8%, #f1f5f9);
         }
 
         .option-label {
-            display: block;
-            font-size: 10.5px;
-            font-weight: 800;
-            color: var(--brand-deep);
-            margin-bottom: 3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: color-mix(in srgb, var(--tone-ink) 88%, #1e293b);
+        }
+
+        .option-label::before {
+            content: '';
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--tone);
         }
 
         .option-examples {
-            display: block;
-            font-size: 10px;
-            font-weight: 600;
+            font-size: 10.5px;
+            font-weight: 500;
+            line-height: 1.65;
             color: var(--text-sub);
-            line-height: 1.6;
         }
 
         .examples-section {
-            margin-top: 8px;
-            padding-top: 8px;
-            border-top: 1.5px dashed var(--line-soft);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-top: 12px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 20%, var(--line-soft));
         }
 
         .examples-head {
-            font-size: 10.5px;
-            font-weight: 800;
-            color: var(--brand-deep);
-            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone-ink) 85%, #1e293b);
         }
 
         .examples-head small {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 7.5px;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: color-mix(in srgb, var(--tone) 40%, #94a3b8);
+        }
+
+        .examples-head::after {
+            content: '';
+            flex: 1 1 auto;
+            height: 0;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
         }
 
         .examples-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px 10px;
         }
 
         .example-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 8px;
-            border: 1.5px solid #f5e3cb;
-            border-radius: 10px;
-            background: #ffffff;
+            display: grid;
+            grid-template-columns: 78px minmax(0, 1fr);
+            gap: 8px;
+            align-items: baseline;
+            padding: 6px 10px;
+            border-radius: 9px;
+            background: color-mix(in srgb, var(--tone) 3.5%, #ffffff);
+            border: 1px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+        }
+
+        .example-item.wide,
+        .examples-grid > .example-item:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
         }
 
         .example-label {
-            flex: 0 0 auto;
             font-size: 9.5px;
-            font-weight: 700;
-            color: var(--text-muted);
+            font-weight: 800;
+            color: color-mix(in srgb, var(--tone-ink) 78%, #475569);
         }
 
         .example-code {
+            min-width: 0;
+            font-family: Consolas, 'Courier New', monospace;
             font-size: 10.5px;
-            font-weight: 800;
-            color: var(--brand-deep);
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
         }
 
         .info-grid {
@@ -591,9 +852,9 @@
 
         .info-item {
             padding: 9px 11px;
-            border: 1.5px solid #f5e3cb;
+            border: 1.5px solid var(--tone-card-border);
             border-radius: 12px;
-            background: #fffdf9;
+            background: var(--tone-card-bg);
         }
 
         .info-item b {
@@ -601,7 +862,7 @@
             margin-bottom: 3px;
             font-size: 11px;
             font-weight: 800;
-            color: var(--brand-deep);
+            color: var(--tone-ink);
         }
 
         .info-item span {
@@ -614,27 +875,32 @@
 
         .help-foot {
             display: flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: space-between;
-            gap: 10px;
+            gap: 5px;
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1.5px dashed var(--line-soft);
-            font-size: 10px;
-            font-weight: 600;
-            color: var(--text-muted);
         }
 
         .foot-brand {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1.3px;
+            color: #66748f;
         }
 
         .foot-brand svg {
-            width: 18px;
-            height: 18px;
+            width: 14px;
+            height: 14px;
+            display: block;
+            opacity: 0.9;
         }
+    .project-brand { font-family: "Orbitron", "Noto Sans SC", sans-serif; font-size: 12px; font-weight: 700; }
     </style>
 </head>
 
@@ -645,15 +911,15 @@
             <div class="masthead">
                 <div class="mast-left">
                     <svg class="mascot" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#7c2d12" stroke-width="2.5" />
-                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#ffedd5" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round" />
-                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#ffedd5" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round" />
-                        <path d="M12 8C15 12 11 16 6 15" fill="#fb923c" />
-                        <circle cx="14" cy="20" r="2" fill="#7c2d12" />
-                        <circle cx="26" cy="20" r="2" fill="#7c2d12" />
-                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#fff7ed" stroke="#7c2d12" stroke-width="2" />
-                        <circle cx="16.5" cy="28" r="1.2" fill="#7c2d12" />
-                        <circle cx="23.5" cy="28" r="1.2" fill="#7c2d12" />
+                        <rect x="4" y="8" width="32" height="28" rx="12" fill="#ffffff" stroke="#361568" stroke-width="2.5" />
+                        <path d="M9 9C6 5 3 7 4 11C5 13 8 13 9 13" fill="#e6dcff" stroke="#361568" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M31 9C34 5 37 7 36 11C35 13 32 13 31 13" fill="#e6dcff" stroke="#361568" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M12 8C15 12 11 16 6 15" fill="#7c3aed" />
+                        <circle cx="14" cy="20" r="2" fill="#361568" />
+                        <circle cx="26" cy="20" r="2" fill="#361568" />
+                        <rect x="11" y="24" width="18" height="8" rx="4" fill="#f4f0ff" stroke="#361568" stroke-width="2" />
+                        <circle cx="16.5" cy="28" r="1.2" fill="#361568" />
+                        <circle cx="23.5" cy="28" r="1.2" fill="#361568" />
                     </svg>
                     <div class="brand-stack">
                         <h1 class="brand-line">咕咕牛的秘密基地</h1>
@@ -664,14 +930,380 @@
                         </div>
                     </div>
                 </div>
-                <div class="mast-right">
-                    <span class="tips">7×24 全天候数字资产行情速查</span>
-                    <span class="count-pill">自选上限 {{ watchCap }} 个</span>
-                </div>
+
             </div>
 
-            <div class="banner">
-                <div class="banner-veil"></div>
+            <div class="banner" id="cryptoBanner">
+                <svg class="banner-svg" viewBox="0 0 824 184" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="数字加密货币微场景横幅">
+                    <defs>
+                        <linearGradient id="cb-sky" x1="0" y1="0" x2="824" y2="184" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#27125d" />
+                            <stop offset="44%" stop-color="#3a1c85" />
+                            <stop offset="78%" stop-color="#24155c" />
+                            <stop offset="100%" stop-color="#140c36" />
+                        </linearGradient>
+
+                        <radialGradient id="cb-glow-violet" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.38" />
+                            <stop offset="100%" stop-color="#a78bfa" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="cb-glow-cyan" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="cb-glow-magenta" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#e879f9" stop-opacity="0.26" />
+                            <stop offset="100%" stop-color="#e879f9" stop-opacity="0" />
+                        </radialGradient>
+                        <radialGradient id="cb-glow-gold" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.46" />
+                            <stop offset="60%" stop-color="#a78bfa" stop-opacity="0.16" />
+                            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+                        </radialGradient>
+
+                        <linearGradient id="cb-horizon" x1="0" y1="0" x2="824" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.05" />
+                            <stop offset="48%" stop-color="#38bdf8" stop-opacity="0.48" />
+                            <stop offset="82%" stop-color="#a78bfa" stop-opacity="0.36" />
+                            <stop offset="100%" stop-color="#c084fc" stop-opacity="0.08" />
+                        </linearGradient>
+
+                        <linearGradient id="cb-glass" x1="318" y1="24" x2="510" y2="116" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#2b1768" stop-opacity="0.86" />
+                            <stop offset="100%" stop-color="#170d3e" stop-opacity="0.72" />
+                        </linearGradient>
+                        <linearGradient id="cb-glass-stroke" x1="318" y1="24" x2="510" y2="116" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.65" />
+                            <stop offset="55%" stop-color="#c4b5fd" stop-opacity="0.35" />
+                            <stop offset="100%" stop-color="#e879f9" stop-opacity="0.55" />
+                        </linearGradient>
+                        <linearGradient id="cb-area-fill" x1="0" y1="42" x2="0" y2="112" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34" />
+                            <stop offset="70%" stop-color="#7c3aed" stop-opacity="0.10" />
+                            <stop offset="100%" stop-color="#1e1046" stop-opacity="0" />
+                        </linearGradient>
+                        <linearGradient id="cb-line-grad" x1="328" y1="0" x2="500" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#a78bfa" />
+                            <stop offset="50%" stop-color="#38bdf8" />
+                            <stop offset="100%" stop-color="#a5f3fc" />
+                        </linearGradient>
+                        <linearGradient id="cb-projector-beam" x1="414" y1="128" x2="414" y2="114" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+                        </linearGradient>
+
+                        <linearGradient id="cb-island-top" x1="558" y1="92" x2="754" y2="156" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#5b2ec0" />
+                            <stop offset="52%" stop-color="#3d1e88" />
+                            <stop offset="100%" stop-color="#281461" />
+                        </linearGradient>
+                        <linearGradient id="cb-island-left" x1="558" y1="124" x2="656" y2="169" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#261359" />
+                            <stop offset="100%" stop-color="#140933" />
+                        </linearGradient>
+                        <linearGradient id="cb-island-right" x1="656" y1="156" x2="754" y2="124" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#3c1e82" />
+                            <stop offset="100%" stop-color="#1f104a" />
+                        </linearGradient>
+                        <linearGradient id="cb-core-beam" x1="656" y1="124" x2="656" y2="48" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.44" />
+                            <stop offset="55%" stop-color="#a78bfa" stop-opacity="0.16" />
+                            <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+                        </linearGradient>
+
+                        <linearGradient id="cb-cube-top" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#bae6fd" />
+                            <stop offset="100%" stop-color="#818cf8" />
+                        </linearGradient>
+                        <linearGradient id="cb-cube-left" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#4c289e" />
+                            <stop offset="100%" stop-color="#231254" />
+                        </linearGradient>
+                        <linearGradient id="cb-cube-right" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#6d3cd6" />
+                            <stop offset="100%" stop-color="#361b78" />
+                        </linearGradient>
+
+                        <linearGradient id="cb-btc-face" x1="-26" y1="-26" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#fef3c7" />
+                            <stop offset="22%" stop-color="#fbbf24" />
+                            <stop offset="72%" stop-color="#d97706" />
+                            <stop offset="100%" stop-color="#78350f" />
+                        </linearGradient>
+                        <linearGradient id="cb-btc-rim" x1="-26" y1="-26" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#fffbeb" />
+                            <stop offset="50%" stop-color="#f59e0b" />
+                            <stop offset="100%" stop-color="#451a03" />
+                        </linearGradient>
+                        <linearGradient id="cb-sol-face" x1="-17" y1="-17" x2="17" y2="17" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#fae8ff" />
+                            <stop offset="28%" stop-color="#e879f9" />
+                            <stop offset="76%" stop-color="#6d28d9" />
+                            <stop offset="100%" stop-color="#2e1065" />
+                        </linearGradient>
+
+                        <linearGradient id="cb-hud-bar" x1="22" y1="0" x2="208" y2="0" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8" />
+                            <stop offset="52%" stop-color="#a78bfa" />
+                            <stop offset="100%" stop-color="#a78bfa" stop-opacity="0" />
+                        </linearGradient>
+
+                        <filter id="cb-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+                            <feGaussianBlur stdDeviation="2.6" result="blur" />
+                            <feMerge>
+                                <feMergeNode in="blur" />
+                                <feMergeNode in="SourceGraphic" />
+                            </feMerge>
+                        </filter>
+
+                        <clipPath id="cb-screen-clip">
+                            <rect x="320" y="42" width="188" height="72" rx="8" />
+                        </clipPath>
+                    </defs>
+
+                    <rect width="824" height="184" fill="url(#cb-sky)" />
+                    <circle cx="115" cy="24" r="200" fill="url(#cb-glow-violet)" />
+                    <circle cx="570" cy="48" r="215" fill="url(#cb-glow-cyan)" />
+                    <circle cx="755" cy="148" r="175" fill="url(#cb-glow-magenta)" />
+                    <circle cx="408" cy="176" r="165" fill="url(#cb-glow-violet)" opacity="0.7" />
+
+                    <g opacity="0.9">
+                        <g stroke="#c4b5fd" stroke-opacity="0.16" stroke-width="1">
+                            <line x1="0" y1="126" x2="824" y2="126" />
+                            <line x1="0" y1="135" x2="824" y2="135" />
+                            <line x1="0" y1="147" x2="824" y2="147" />
+                            <line x1="0" y1="162" x2="824" y2="162" />
+                            <line x1="0" y1="180" x2="824" y2="180" />
+                        </g>
+                        <g stroke="#c4b5fd" stroke-opacity="0.13" stroke-width="1">
+                            <line x1="180" y1="122" x2="-120" y2="188" />
+                            <line x1="252" y1="122" x2="10" y2="188" />
+                            <line x1="324" y1="122" x2="145" y2="188" />
+                            <line x1="396" y1="122" x2="280" y2="188" />
+                            <line x1="468" y1="122" x2="412" y2="188" />
+                            <line x1="540" y1="122" x2="540" y2="188" />
+                            <line x1="612" y1="122" x2="668" y2="188" />
+                            <line x1="684" y1="122" x2="800" y2="188" />
+                            <line x1="756" y1="122" x2="932" y2="188" />
+                        </g>
+                        <line x1="0" y1="122" x2="824" y2="122" stroke="url(#cb-horizon)" stroke-width="1.3" />
+                    </g>
+
+                    <g id="cb-left-hud">
+                        <rect x="22" y="20" width="166" height="20" rx="10" fill="#8b5cf6" fill-opacity="0.26" stroke="#c4b5fd" stroke-opacity="0.48" stroke-width="1" />
+                        <circle cx="33" cy="30" r="3" fill="#38bdf8" filter="url(#cb-soft-glow)" />
+                        <text x="43" y="33.5" fill="#e9d5ff" font-family="Orbitron, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.4">LIVE MARKET // 7×24</text>
+
+                        <text x="22" y="72" fill="#ffffff" font-family="Orbitron, 'Noto Sans SC', sans-serif" font-size="24" font-weight="900" letter-spacing="0.6" filter="url(#cb-soft-glow)">区块链数字货币</text>
+
+                        <text x="22" y="95" fill="#ddd6fe" fill-opacity="0.9" font-family="'Noto Sans SC', sans-serif" font-size="11.5" font-weight="600">多源实时行情 · K线趋势 · 群定时播报</text>
+
+                        <rect x="22" y="108" width="186" height="2.6" rx="1.3" fill="url(#cb-hud-bar)" />
+                        <rect x="22" y="108" width="44" height="2.6" rx="1.3" fill="#7dd3fc" opacity="0.85" />
+                    </g>
+
+                    <text x="804" y="24" text-anchor="end" fill="#ddd6fe" fill-opacity="0.58" font-family="Orbitron, sans-serif" font-size="9" font-weight="700" letter-spacing="0.5">USDT / CNY · MULTI-NODE</text>
+
+                    <g id="cb-holo-chart">
+                        <polygon points="348,116 480,116 436,129 392,129" fill="url(#cb-projector-beam)" />
+                        <polygon points="414,122 440,129 414,136 388,129" fill="#3b1d84" stroke="#7dd3fc" stroke-opacity="0.72" stroke-width="1" />
+                        <polygon points="388,129 414,136 414,140 388,133" fill="#1e0f48" />
+                        <polygon points="414,136 440,129 440,133 414,140" fill="#2e1669" />
+                        <ellipse cx="414" cy="129" rx="10" ry="3.2" fill="#38bdf8" opacity="0.65" filter="url(#cb-soft-glow)" />
+
+                        <rect x="318" y="24" width="192" height="92" rx="11" fill="url(#cb-glass)" stroke="url(#cb-glass-stroke)" stroke-width="1.3" />
+
+                        <line x1="319" y1="41" x2="509" y2="41" stroke="#c4b5fd" stroke-opacity="0.24" stroke-width="1" />
+                        <circle cx="330" cy="32.5" r="2.2" fill="#f472b6" />
+                        <circle cx="338" cy="32.5" r="2.2" fill="#fbbf24" />
+                        <circle cx="346" cy="32.5" r="2.2" fill="#38bdf8" />
+                        <text x="356" y="35.5" fill="#e9d5ff" font-family="Orbitron, sans-serif" font-size="8" font-weight="700">BTC/USDT</text>
+                        <rect x="454" y="27.5" width="46" height="10.5" rx="5.2" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="0.8" />
+                        <text x="477" y="35.2" text-anchor="middle" fill="#7dd3fc" font-family="Orbitron, sans-serif" font-size="7" font-weight="700">+4.28%</text>
+
+                        <g clip-path="url(#cb-screen-clip)">
+                            <g stroke="#c4b5fd" stroke-opacity="0.14" stroke-width="0.8" stroke-dasharray="3 3">
+                                <line x1="322" y1="58" x2="506" y2="58" />
+                                <line x1="322" y1="76" x2="506" y2="76" />
+                                <line x1="322" y1="94" x2="506" y2="94" />
+                            </g>
+
+                            <path d="M 326 102 Q 350 96 368 85 T 412 78 T 456 62 T 502 48 L 502 114 L 326 114 Z" fill="url(#cb-area-fill)" />
+
+                            <g stroke-width="1.2" stroke-linecap="round">
+                                <line x1="336" y1="88" x2="336" y2="106" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="332.5" y="92" width="7" height="10" rx="1.8" fill="#38bdf8" fill-opacity="0.82" />
+                                <line x1="353" y1="90" x2="353" y2="104" stroke="#f472b6" stroke-opacity="0.65" />
+                                <rect x="349.5" y="93" width="7" height="7" rx="1.8" fill="#f472b6" fill-opacity="0.72" />
+                                <line x1="370" y1="77" x2="370" y2="97" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="366.5" y="81" width="7" height="12" rx="1.8" fill="#38bdf8" fill-opacity="0.84" />
+                                <line x1="387" y1="71" x2="387" y2="87" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="383.5" y="75" width="7" height="9" rx="1.8" fill="#38bdf8" fill-opacity="0.84" />
+                                <line x1="404" y1="73" x2="404" y2="90" stroke="#f472b6" stroke-opacity="0.65" />
+                                <rect x="400.5" y="76" width="7" height="9" rx="1.8" fill="#f472b6" fill-opacity="0.72" />
+                                <line x1="421" y1="64" x2="421" y2="84" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="417.5" y="68" width="7" height="11" rx="1.8" fill="#38bdf8" fill-opacity="0.86" />
+                                <line x1="438" y1="65" x2="438" y2="79" stroke="#f472b6" stroke-opacity="0.65" />
+                                <rect x="434.5" y="68" width="7" height="7" rx="1.8" fill="#f472b6" fill-opacity="0.74" />
+                                <line x1="455" y1="53" x2="455" y2="73" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="451.5" y="57" width="7" height="11" rx="1.8" fill="#38bdf8" fill-opacity="0.88" />
+                                <line x1="472" y1="48" x2="472" y2="65" stroke="#38bdf8" stroke-opacity="0.65" />
+                                <rect x="468.5" y="51" width="7" height="10" rx="1.8" fill="#38bdf8" fill-opacity="0.90" />
+                                <line x1="489" y1="44" x2="489" y2="59" stroke="#38bdf8" stroke-opacity="0.7" />
+                                <rect x="485.5" y="47" width="7" height="8" rx="1.8" fill="#7dd3fc" fill-opacity="0.94" />
+                            </g>
+
+                            <path d="M 326 102 Q 350 96 368 85 T 412 78 T 456 62 T 502 48" stroke="url(#cb-line-grad)" stroke-width="2" stroke-linecap="round" fill="none" filter="url(#cb-soft-glow)" />
+                            <circle cx="368" cy="85" r="2.4" fill="#e0f2fe" />
+                            <circle cx="456" cy="62" r="2.8" fill="#e0f2fe" filter="url(#cb-soft-glow)" />
+                            <circle cx="489" cy="51" r="2.4" fill="#f0abfc" />
+                        </g>
+                    </g>
+
+                    <g id="cb-blockchain-links">
+                        <path d="M 510 74 C 520 74 524 78 534 79" stroke="#7dd3fc" stroke-opacity="0.65" stroke-width="1.3" stroke-dasharray="3 3" fill="none" />
+                        <path d="M 556 84 C 570 92 578 100 591 106" stroke="#a78bfa" stroke-opacity="0.72" stroke-width="1.3" stroke-dasharray="3 3" fill="none" />
+                        <path d="M 548 68 C 554 55 560 48 566 40" stroke="#c4b5fd" stroke-opacity="0.45" stroke-width="1.1" stroke-dasharray="2.5 3" fill="none" />
+                        <path d="M 718 110 C 738 112 752 108 767 105" stroke="#38bdf8" stroke-opacity="0.62" stroke-width="1.3" stroke-dasharray="3 3" fill="none" />
+                        <circle cx="523" cy="76.5" r="2" fill="#7dd3fc" filter="url(#cb-soft-glow)" />
+                        <circle cx="574" cy="95" r="2" fill="#e879f9" filter="url(#cb-soft-glow)" />
+                        <circle cx="744" cy="109.5" r="2" fill="#7dd3fc" filter="url(#cb-soft-glow)" />
+
+                        <g id="cb-block-a">
+                            <polygon points="546,68 558,73 546,78 534,73" fill="url(#cb-cube-top)" stroke="#e0f2fe" stroke-opacity="0.7" stroke-width="0.8" />
+                            <polygon points="534,73 546,78 546,90 534,85" fill="url(#cb-cube-left)" stroke="#a78bfa" stroke-opacity="0.5" stroke-width="0.8" />
+                            <polygon points="546,78 558,73 558,85 546,90" fill="url(#cb-cube-right)" stroke="#7dd3fc" stroke-opacity="0.55" stroke-width="0.8" />
+                            <line x1="549" y1="81" x2="555" y2="78.5" stroke="#7dd3fc" stroke-width="1.1" stroke-linecap="round" />
+                        </g>
+
+                        <g id="cb-block-b">
+                            <polygon points="778,95 789,99.5 778,104 767,99.5" fill="url(#cb-cube-top)" stroke="#e0f2fe" stroke-opacity="0.65" stroke-width="0.8" />
+                            <polygon points="767,99.5 778,104 778,115 767,110.5" fill="url(#cb-cube-left)" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="0.8" />
+                            <polygon points="778,104 789,99.5 789,110.5 778,115" fill="url(#cb-cube-right)" stroke="#7dd3fc" stroke-opacity="0.5" stroke-width="0.8" />
+                            <circle cx="772.5" cy="106.5" r="1.3" fill="#38bdf8" />
+                        </g>
+
+                        <g id="cb-block-c" opacity="0.82">
+                            <polygon points="570,27 578,30.5 570,34 562,30.5" fill="url(#cb-cube-top)" />
+                            <polygon points="562,30.5 570,34 570,42 562,38.5" fill="url(#cb-cube-left)" />
+                            <polygon points="570,34 578,30.5 578,38.5 570,42" fill="url(#cb-cube-right)" />
+                        </g>
+                    </g>
+
+                    <g id="cb-crypto-island">
+                        <ellipse cx="656" cy="164" rx="84" ry="16" fill="#0f0729" opacity="0.62" />
+                        <ellipse cx="656" cy="160" rx="52" ry="9" fill="#38bdf8" opacity="0.2" filter="url(#cb-soft-glow)" />
+
+                        <polygon points="558,124 656,156 656,169 558,137" fill="url(#cb-island-left)" stroke="#6d28d9" stroke-opacity="0.55" stroke-width="1" />
+                        <polygon points="656,156 754,124 754,137 656,169" fill="url(#cb-island-right)" stroke="#8b5cf6" stroke-opacity="0.55" stroke-width="1" />
+                        <polygon points="656,92 754,124 656,156 558,124" fill="url(#cb-island-top)" stroke="#c4b5fd" stroke-opacity="0.65" stroke-width="1.2" />
+
+                        <polyline points="558,124 656,156 754,124" fill="none" stroke="#7dd3fc" stroke-opacity="0.72" stroke-width="1.3" />
+                        <line x1="656" y1="156" x2="656" y2="169" stroke="#7dd3fc" stroke-opacity="0.45" stroke-width="1" />
+
+                        <g stroke="#a78bfa" stroke-opacity="0.4" stroke-width="1" fill="none">
+                            <polygon points="656,105 712,124 656,143 600,124" stroke-dasharray="4 3" />
+                            <line x1="615" y1="120" x2="632" y2="124" stroke="#38bdf8" stroke-opacity="0.65" />
+                            <line x1="680" y1="124" x2="696" y2="120" stroke="#38bdf8" stroke-opacity="0.65" />
+                        </g>
+                        <polygon points="656,113 688,124 656,135 624,124" fill="#1e104c" stroke="#38bdf8" stroke-width="1.2" />
+                        <ellipse cx="656" cy="124" rx="16" ry="5.5" fill="#38bdf8" fill-opacity="0.35" stroke="#a5f3fc" stroke-width="1" />
+
+                        <g id="cb-mining-rig">
+                            <polygon points="608,90 625,96 608,102 591,96" fill="#a78bfa" stroke="#ede9fe" stroke-opacity="0.75" stroke-width="0.9" />
+                            <polygon points="591,96 608,102 608,124 591,118" fill="#27135d" stroke="#7c3aed" stroke-width="0.9" />
+                            <polygon points="608,102 625,96 625,118 608,124" fill="#3f1f8e" stroke="#8b5cf6" stroke-width="0.9" />
+                            <line x1="594.5" y1="102.5" x2="604.5" y2="106" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+                            <line x1="594.5" y1="107.5" x2="604.5" y2="111" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+                            <line x1="594.5" y1="112.5" x2="602.5" y2="115.3" stroke="#e879f9" stroke-width="1.6" stroke-linecap="round" />
+                            <line x1="612" y1="106" x2="621" y2="103" stroke="#c4b5fd" stroke-opacity="0.55" stroke-width="1" />
+                            <line x1="612" y1="110.5" x2="621" y2="107.5" stroke="#c4b5fd" stroke-opacity="0.55" stroke-width="1" />
+                            <line x1="612" y1="115" x2="621" y2="112" stroke="#c4b5fd" stroke-opacity="0.55" stroke-width="1" />
+                            <circle cx="608" cy="96" r="2" fill="#7dd3fc" filter="url(#cb-soft-glow)" />
+                        </g>
+
+                        <g id="cb-validator-tower">
+                            <polygon points="704,99 718,104 704,109 690,104" fill="#7dd3fc" stroke="#e0f2fe" stroke-opacity="0.8" stroke-width="0.9" />
+                            <polygon points="690,104 704,109 704,123 690,118" fill="#26135a" stroke="#7c3aed" stroke-width="0.9" />
+                            <polygon points="704,109 718,104 718,118 704,123" fill="#442199" stroke="#8b5cf6" stroke-width="0.9" />
+                            <circle cx="697" cy="113" r="1.6" fill="#38bdf8" />
+                            <line x1="708" y1="112" x2="714.5" y2="109.8" stroke="#bae6fd" stroke-width="1.2" stroke-linecap="round" />
+                        </g>
+
+                        <polygon points="640,124 672,124 686,62 626,62" fill="url(#cb-core-beam)" />
+                    </g>
+
+                    <g transform="translate(656 72) rotate(-14)">
+                        <path d="M -92 0 A 92 26 0 0 1 92 0" fill="none" stroke="#c4b5fd" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="4 5" />
+                        <path d="M -64 -4 A 64 18 0 0 1 64 -4" fill="none" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="1.2" />
+                    </g>
+
+                    <g id="cb-coin-btc">
+                        <circle cx="656" cy="68" r="48" fill="url(#cb-glow-gold)" />
+                        <g transform="translate(656 68) rotate(-7)">
+                            <circle cx="2.5" cy="4" r="27" fill="#3b1764" fill-opacity="0.88" />
+                            <circle cx="1.2" cy="2" r="27" fill="url(#cb-btc-rim)" />
+                            <circle cx="0" cy="0" r="26.5" fill="url(#cb-btc-face)" stroke="#fef3c7" stroke-opacity="0.88" stroke-width="1.5" />
+                            <circle cx="0" cy="0" r="21" fill="none" stroke="#fffbeb" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="3 2.5" />
+                            <ellipse cx="-6" cy="-10" rx="12" ry="5.5" transform="rotate(-24 -6 -10)" fill="#ffffff" fill-opacity="0.22" />
+                            <g fill="#ffffff" filter="url(#cb-soft-glow)">
+                                <rect x="-3.6" y="-13.6" width="2.6" height="4.2" rx="0.8" />
+                                <rect x="1.6" y="-13.6" width="2.6" height="4.2" rx="0.8" />
+                                <rect x="-3.6" y="9.8" width="2.6" height="4.2" rx="0.8" />
+                                <rect x="1.6" y="9.8" width="2.6" height="4.2" rx="0.8" />
+                                <path fill-rule="evenodd" d="M -7.5 -10 L 2.2 -10 C 6.8 -10 9.6 -7.8 9.6 -4.5 C 9.6 -2.1 8.1 -0.6 5.9 0 C 8.8 0.6 10.6 2.5 10.6 5.2 C 10.6 8.7 7.6 10.5 2.5 10.5 L -7.5 10.5 L -7.5 7.7 L -5.2 7.7 L -5.2 -7.2 L -7.5 -7.2 Z M -1.4 -6.8 L 1.8 -6.8 C 4.2 -6.8 5.6 -5.7 5.6 -4.0 C 5.6 -2.2 4.2 -1.2 1.8 -1.2 L -1.4 -1.2 Z M -1.4 1.6 L 2.3 1.6 C 5.0 1.6 6.5 2.8 6.5 4.7 C 6.5 6.6 5.0 7.6 2.3 7.6 L -1.4 7.6 Z" />
+                            </g>
+                        </g>
+                    </g>
+
+                    <g transform="translate(656 72) rotate(-14)">
+                        <path d="M 92 0 A 92 26 0 0 1 -92 0" fill="none" stroke="#c4b5fd" stroke-opacity="0.34" stroke-width="1.2" stroke-dasharray="4 5" />
+                        <path d="M 62 3 A 64 18 0 0 1 -58 7" fill="none" stroke="#38bdf8" stroke-opacity="0.72" stroke-width="1.5" filter="url(#cb-soft-glow)" />
+                        <circle cx="-48" cy="11" r="2.8" fill="#e0f2fe" filter="url(#cb-soft-glow)" />
+                    </g>
+
+                    <g id="cb-crystal-eth" transform="translate(752 54)">
+                        <circle cx="0" cy="0" r="30" fill="url(#cb-glow-cyan)" />
+                        <ellipse cx="0" cy="24" rx="13" ry="3.5" fill="none" stroke="#7dd3fc" stroke-opacity="0.55" stroke-width="1" />
+                        <g transform="rotate(6)">
+                            <polygon points="0,-21 -12.5,-1 0,-6" fill="#f0f9ff" />
+                            <polygon points="0,-21 12.5,-1 0,-6" fill="#bae6fd" />
+                            <polygon points="0,-6 -12.5,-1 0,4.5" fill="#7dd3fc" />
+                            <polygon points="0,-6 12.5,-1 0,4.5" fill="#38bdf8" />
+                            <polygon points="0,7.5 -12,2.2 0,20" fill="#bae6fd" />
+                            <polygon points="0,7.5 12,2.2 0,20" fill="#0284c7" />
+                            <polyline points="0,-21 -12.5,-1 0,4.5 12.5,-1 0,-21" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="0.9" />
+                        </g>
+                    </g>
+
+                    <g id="cb-coin-sol" transform="translate(760 150) rotate(-6)">
+                        <circle cx="0" cy="0" r="26" fill="url(#cb-glow-magenta)" />
+                        <circle cx="2" cy="3" r="17" fill="#1d0b42" fill-opacity="0.85" />
+                        <circle cx="0" cy="0" r="17" fill="url(#cb-sol-face)" stroke="#f5d0fe" stroke-opacity="0.82" stroke-width="1.3" />
+                        <circle cx="0" cy="0" r="13.2" fill="none" stroke="#ffffff" stroke-opacity="0.32" stroke-width="0.8" />
+                        <g fill="#ffffff">
+                            <polygon points="-5.5,-7 7.5,-7 5.2,-4 -7.8,-4" />
+                            <polygon points="-7.8,-1.5 5.2,-1.5 7.5,1.5 -5.5,1.5" />
+                            <polygon points="-5.5,4 7.5,4 5.2,7 -7.8,7" />
+                        </g>
+                    </g>
+
+                    <g id="cb-sparkles">
+                        <path d="M 608 24 Q 608 30 614 30 Q 608 30 608 36 Q 608 30 602 30 Q 608 30 608 24 Z" fill="#e0f2fe" opacity="0.9" />
+                        <path d="M 708 22 Q 708 26.5 712.5 26.5 Q 708 26.5 708 31 Q 708 26.5 703.5 26.5 Q 708 26.5 708 22 Z" fill="#fde68a" opacity="0.88" />
+                        <path d="M 526 128 Q 526 132.5 530.5 132.5 Q 526 132.5 526 137 Q 526 132.5 521.5 132.5 Q 526 132.5 526 128 Z" fill="#f0abfc" opacity="0.8" />
+                        <path d="M 294 42 Q 294 46 298 46 Q 294 46 294 50 Q 294 46 290 46 Q 294 46 294 42 Z" fill="#bae6fd" opacity="0.65" />
+
+                        <circle cx="272" cy="74" r="1.6" fill="#c4b5fd" opacity="0.52" />
+                        <circle cx="304" cy="108" r="1.8" fill="#7dd3fc" opacity="0.55" />
+                        <circle cx="518" cy="36" r="1.8" fill="#7dd3fc" opacity="0.62" />
+                        <circle cx="696" cy="78" r="1.6" fill="#fde68a" opacity="0.68" />
+                        <circle cx="792" cy="74" r="1.7" fill="#7dd3fc" opacity="0.62" />
+                        <circle cx="712" cy="158" r="1.9" fill="#f0abfc" opacity="0.56" />
+                        <circle cx="586" cy="156" r="1.6" fill="#a78bfa" opacity="0.5" />
+                    </g>
+                </svg>
+
                 <div class="banner-caption-pill">
                     <span class="banner-caption-tag">注意 // RISK</span>
                     <span>{{ disclaimer }}</span>
@@ -686,18 +1318,18 @@
                 <span class="prefix-chip">#crypto</span>
                 <span class="prefix-chip">#BTC行情</span>
                 <span class="prefix-chip">#ETH行情</span>
-                <span class="prefix-note">多个条件可连写或用空格分隔</span>
+                <span class="prefix-note">指令与参数可连写，或用空格分隔</span>
             </div>
 
             <div class="deck">
 
-                <section class="group">
+                <section class="group tone-market">
                     <div class="group-head">
                         <span class="group-title">行情速览</span>
                         <span class="group-rail"></span>
                         <span class="group-tag">MARKET // 01</span>
                     </div>
-                    <article class="cmd-card">
+                    <article class="cmd-card aggregate">
                         <div class="command-primary">
                             <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
                             <code>#币圈</code>
@@ -735,54 +1367,16 @@
                     </article>
                 </section>
 
-                <section class="group">
-                    <div class="group-head">
-                        <span class="group-title">自选清单</span>
-                        <span class="group-rail"></span>
-                        <span class="group-tag">WATCH // 02</span>
-                    </div>
-                    <article class="cmd-card">
-                        <div class="command-primary">
-                            <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
-                            <code>#币圈 <span>&lt;自选操作&gt; [币种代码]</span></code>
-                            <span class="command-note">每人最多 {{ watchCap }} 个，单次最多添加 {{ addPerCall }} 个；添加与删除支持多个代码。</span>
-                        </div>
-                        <div class="option-list">
-                            <div class="option-item">
-                                <span class="option-label">查看</span>
-                                <span class="option-examples">#币圈自选<br>#币圈我的自选列表</span>
-                            </div>
-                            <div class="option-item">
-                                <span class="option-label">添加</span>
-                                <span class="option-examples">#币圈添加自选 BTC ETH<br>也支持加自选 / 新增自选</span>
-                            </div>
-                            <div class="option-item">
-                                <span class="option-label">删除</span>
-                                <span class="option-examples">删除自选 · 删自选<br>移除自选 · 自选删除</span>
-                            </div>
-                        </div>
-                        <div class="examples-section">
-                            <div class="examples-head">完整指令示例 <small>EXAMPLES</small></div>
-                            <div class="examples-grid">
-                                <div class="example-item"><span class="example-label">查看自选</span><code class="example-code">#币圈自选</code></div>
-                                <div class="example-item"><span class="example-label">添加自选</span><code class="example-code">#币圈添加自选 BTC ETH SOL</code></div>
-                                <div class="example-item"><span class="example-label">删除自选</span><code class="example-code">#币圈删除自选 ETH</code></div>
-                                <div class="example-item"><span class="example-label">清空自选</span><code class="example-code">#币圈删除自选</code></div>
-                            </div>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="group">
+                <section class="group tone-push">
                     <div class="group-head">
                         <span class="group-title">群推送</span>
                         <span class="group-rail"></span>
-                        <span class="group-tag">PUSH // 03</span>
+                        <span class="group-tag">PUSH // 02</span>
                     </div>
-                    <article class="cmd-card">
+                    <article class="cmd-card aggregate">
                         <div class="command-primary">
                             <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
-                            <code>#币圈推送 <span>&lt;开 / 关 / 状态&gt;</span></code>
+                            <code>#币圈推送 <span class="slot">&lt;开 / 关 / 状态&gt;</span></code>
                             <span class="command-note">仅群主或管理员可操作，设置只对当前群生效；每日定时推送全币种行情图。</span>
                         </div>
                         <div class="option-list">
@@ -810,83 +1404,7 @@
                     </article>
                 </section>
 
-                <section class="group">
-                    <div class="group-head">
-                        <span class="group-title">数据来源</span>
-                        <span class="group-rail"></span>
-                        <span class="group-tag">SOURCE // 04</span>
-                    </div>
-                    <article class="cmd-card">
-                        <div class="option-list cols-4">
-                            <div class="option-item">
-                                <span class="option-label">免 Key 容灾池</span>
-                                <span class="option-examples">{{ sources && sources.length ? sources.join(' · ') : 'Binance · OKX · CoinGecko · CoinCap' }}</span>
-                            </div>
-                            <div class="option-item">
-                                <span class="option-label">降级顺序</span>
-                                <span class="option-examples">主源失败自动切换下一个可用源；连续失败会短暂冷却后再试。</span>
-                            </div>
-                            <div class="option-item">
-                                <span class="option-label">网络通道</span>
-                                <span class="option-examples">统一走项目网络核心，自带 UA 池与站点拦截识别，不直连外部。</span>
-                            </div>
-                            <div class="option-item">
-                                <span class="option-label">缓存策略</span>
-                                <span class="option-examples">行情缓存约 120 秒；失败时优先展示库内快照并标记降级。</span>
-                            </div>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="group">
-                    <div class="group-head">
-                        <span class="group-title">字段说明</span>
-                        <span class="group-rail"></span>
-                        <span class="group-tag">FIELDS // 05</span>
-                    </div>
-                    <article class="cmd-card">
-                        <div class="info-grid">
-                            <div class="info-item"><b>价格 / 24h 涨跌幅</b><span>以 USDT 计价的最新价与 24 小时涨跌百分比，红涨绿跌。</span></div>
-                            <div class="info-item"><b>24h 最高 / 最低 / 开盘</b><span>24 小时区间高低价与开盘价，用于观察当日波动区间。</span></div>
-                            <div class="info-item"><b>24h 成交量 / 成交额</b><span>24 小时成交量与折算成交额，部分数据源只提供成交额。</span></div>
-                            <div class="info-item"><b>市值 / 流通量</b><span>按最新价估算的总市值与流通供应量，部分数据源可能缺省为 --。</span></div>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="group">
-                    <div class="group-head">
-                        <span class="group-title">刷新延迟与异常态</span>
-                        <span class="group-rail"></span>
-                        <span class="group-tag">STATUS // 06</span>
-                    </div>
-                    <article class="cmd-card">
-                        <div class="info-grid">
-                            <div class="info-item"><b>正常刷新</b><span>行情缓存约 120 秒，指令冷却 15 秒，避免高频请求堆积。</span></div>
-                            <div class="info-item"><b>延迟态</b><span>响应偏慢或请求排队时会顶部提示，并继续展示缓存行情。</span></div>
-                            <div class="info-item"><b>异常态</b><span>网络请求失败、被站点拦截、系统繁忙排队、刷新占用等会显示整卡状态页。</span></div>
-                            <div class="info-item"><b>空态</b><span>所有数据源都没返回可用币种时提示暂时没有行情，稍后再试。</span></div>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="group">
-                    <div class="group-head">
-                        <span class="group-title">常见问题</span>
-                        <span class="group-rail"></span>
-                        <span class="group-tag">FAQ // 07</span>
-                    </div>
-                    <article class="cmd-card">
-                        <div class="info-grid">
-                            <div class="info-item"><b>为什么价格和交易所不一样？</b><span>不同数据源成交价略有差异，且行情有缓存与延迟，仅供参考。</span></div>
-                            <div class="info-item"><b>为什么有的币种没有市值？</b><span>部分交易所行情源不提供市值与流通量，这类字段会显示 --。</span></div>
-                            <div class="info-item"><b>为什么提示数据源被拦截？</b><span>部分网络环境会触发站点防火墙，已自动尝试备用源；持续失败请稍后再试。</span></div>
-                            <div class="info-item"><b>推送怎么开？</b><span>群主或管理员在本群发送 #币圈推送开，到点会自动推送全币种行情图。</span></div>
-                        </div>
-                    </article>
-                </section>
-
-                <section class="group">
+                <section class="group tone-risk">
                     <div class="group-head">
                         <span class="group-title">风险提示</span>
                         <span class="group-rail"></span>
@@ -904,11 +1422,8 @@
 
             <div class="help-foot">
                 <span class="foot-brand">
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" />
-                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" />
-                    </svg>
-                    <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" /><path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" /></svg>
+                    <span class="project-brand">Miao-Plugin-MBT {{Version}}</span>
                 </span>
             </div>
 
@@ -916,11 +1431,16 @@
     </div>
 
     <script>
-        window.addEventListener('load', function () {
-            requestAnimationFrame(function () {
-                console.log('CowCoo:Morpheus-Ready');
+        (function () {
+            window.addEventListener('load', function () {
+                var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+                ready.then(function () {
+                    requestAnimationFrame(function () {
+                        console.log('CowCoo:Morpheus-Ready');
+                    });
+                });
             });
-        });
+        })();
     </script>
 </body>
 

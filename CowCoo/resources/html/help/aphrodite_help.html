@@ -126,7 +126,7 @@
         .brand-line {
             font-size: 27px;
             font-weight: 900;
-            line-height: 1.12;
+            line-height: 30px;
             letter-spacing: 0.5px;
             color: var(--brand-deep);
             text-shadow: 0 2px 0 #ffffff;
@@ -220,6 +220,7 @@
             top: -8px;
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 10px;
+            line-height: 12px;
             font-weight: 900;
             color: var(--text-muted);
         }
@@ -237,6 +238,7 @@
             gap: 6px;
             padding: 4px 10px;
             font-size: 10.5px;
+            line-height: 15px;
             font-weight: 700;
             letter-spacing: 0.3px;
             color: var(--brand-deep);
@@ -256,6 +258,7 @@
             align-items: center;
             padding: 4px 10px;
             font-size: 10.5px;
+            line-height: 15px;
             font-weight: 800;
             color: var(--text-main);
             background: #ffffff;
@@ -335,6 +338,7 @@
             border-radius: 99px;
             color: #ffffff;
             font-size: 11.5px;
+            line-height: 18px;
             font-weight: 700;
             box-shadow: 0 4px 12px rgba(131, 24, 67, 0.25);
             margin-left: 4px;
@@ -344,6 +348,7 @@
         .banner-caption-tag {
             font-family: 'Noto Sans SC', 'Orbitron', sans-serif;
             font-size: 9.5px;
+            line-height: 14px;
             font-weight: 900;
             color: #831843;
             background: linear-gradient(90deg, #fbcfe8, #f9a8d4);
@@ -394,7 +399,7 @@
             font-family: 'Noto Sans SC', sans-serif;
             font-size: 24px;
             font-weight: 900;
-            line-height: 1.2;
+            line-height: 29px;
             color: var(--brand-deep);
             letter-spacing: 0.4px;
             text-shadow: 0 2px 0 #ffffff;
@@ -412,7 +417,7 @@
             box-shadow: 0 2px 0 #fdf2f8;
             font-size: 12px;
             font-weight: 600;
-            line-height: 1.2;
+            line-height: 14px;
             color: var(--brand-deep);
             white-space: nowrap;
         }
@@ -446,18 +451,437 @@
             overflow: hidden;
         }
 
-        .groups {
-            position: relative;
-            z-index: 1;
+        .deck {
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 26px;
+            padding-top: 8px;
         }
 
         .group {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px;
+            padding: 20px 20px 22px;
+            border: 3px solid transparent;
+            border-radius: 24px;
+            background-color: #ffffff;
+            background-image:
+                url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cg stroke='%2364748b' stroke-width='0.6' stroke-linecap='round' opacity='0.065'%3E%3Cpath d='M3 5L5 4M14 3L16 5M20 11L22 10M7 13L9 15M15 18L17 17M4 20L6 21M11 8L12 10M20 20L21 22'/%3E%3C/g%3E%3Cg stroke='%23ffffff' stroke-width='0.8' stroke-linecap='round' opacity='0.7'%3E%3Cpath d='M4 5L6 4M15 3L17 5M8 13L10 15M16 18L18 17'/%3E%3C/g%3E%3C/svg%3E"),
+                linear-gradient(180deg, color-mix(in srgb, var(--tone) 5%, #ffffff) 0%, color-mix(in srgb, var(--tone) 9%, #f8fafc) 100%),
+                repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tone), transparent 58%) 0px, color-mix(in srgb, var(--tone), transparent 58%) 6px, color-mix(in srgb, var(--tone), transparent 80%) 6px, color-mix(in srgb, var(--tone), transparent 80%) 12px);
+            background-size: 24px 24px, 100% 100%, 100% 100%;
+            background-origin: padding-box, padding-box, border-box;
+            background-clip: padding-box, padding-box, border-box;
+            box-shadow:
+                inset 0 0 14px rgba(255, 255, 255, 0.95),
+                inset 0 2px 5px color-mix(in srgb, var(--tone) 15%, transparent),
+                inset 0 -3px 8px color-mix(in srgb, var(--tone) 12%, transparent),
+                0 5px 0 color-mix(in srgb, var(--tone) 28%, var(--line-soft)),
+                0 8px 20px rgba(15, 23, 42, 0.05);
+        }
+
+        .group::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border-radius: 19px;
+            border: 1.5px dashed color-mix(in srgb, var(--tone) 45%, var(--line-soft));
+            filter: drop-shadow(0 1px 0 #ffffff);
+            pointer-events: none;
+        }
+
+        .group-head {
+            position: relative;
+            z-index: 2;
+            grid-column: span 6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: -14px 0 4px;
+            padding: 0 4px;
+        }
+
+        .group-title {
+            position: relative;
+            z-index: 2;
+            padding: 5px 18px;
+            font-family: 'ZCOOL KuaiLe', 'Noto Sans SC', sans-serif;
+            font-size: 19px;
+            font-weight: 400;
+            line-height: 1.05;
+            letter-spacing: 1px;
+            color: #ffffff;
+            white-space: nowrap;
+            background-color: var(--tone);
+            border: 2.5px solid #ffffff;
+            border-radius: 14px;
+            box-shadow:
+                0 3px 0 color-mix(in srgb, var(--tone) 72%, #000000),
+                0 5px 10px rgba(15, 23, 42, 0.12);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+            margin: 0 4px;
+        }
+
+        .group-title::before,
+        .group-title::after {
+            content: '';
+            position: absolute;
+            top: -13px;
+            z-index: -1;
+            width: 7px;
+            height: 12px;
+            background: var(--tone);
+            clip-path: polygon(70% 0, 100% 0, 60% 50%, 90% 50%, 30% 100%, 0% 100%, 40% 50%, 10% 50%);
+        }
+
+        .group-title::before {
+            left: 12px;
+        }
+
+        .group-title::after {
+            right: 12px;
+            transform: scaleX(-1);
+        }
+
+        .group-rail {
+            flex: 1 1 auto;
+            height: 2px;
+            margin: 0 14px 0 10px;
+            background: repeating-linear-gradient(
+                90deg,
+                color-mix(in srgb, var(--tone) 42%, transparent) 0,
+                color-mix(in srgb, var(--tone) 42%, transparent) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .group-rail::after {
+            content: '/';
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+            color: var(--tone);
+            padding-left: 6px;
+            opacity: 0.85;
+        }
+
+        .group-tag {
+            flex: 0 0 auto;
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: color-mix(in srgb, var(--tone) 85%, #1e293b);
+            background: #ffffff;
+            border: 1.5px solid color-mix(in srgb, var(--tone) 45%, #cbd5e1);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 18%, #e2e8f0);
+            padding: 2.5px 10px;
+            border-radius: 99px;
+        }
+
+        .cmd-card {
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 11px;
+            grid-column: span 3;
+        }
+
+        .cmd-card.aggregate {
+            grid-column: span 6;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: #ffffff;
+            border: 2px solid color-mix(in srgb, var(--tone) 40%, var(--line-soft));
+            border-radius: 18px;
+            padding: 14px 16px 14px;
+            box-shadow:
+                0 4px 0 color-mix(in srgb, var(--tone) 28%, var(--line-soft)),
+                0 6px 14px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+
+        .cmd-card.aggregate::after {
+            content: '';
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 8px;
+            height: 8px;
+            border-top: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-right: 2px solid color-mix(in srgb, var(--tone) 55%, transparent);
+            border-radius: 0 4px 0 0;
+            pointer-events: none;
+        }
+
+        .command-primary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            min-height: 40px;
+            padding: 2px 2px 6px;
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            position: relative;
+        }
+
+        .command-caption {
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            flex: 0 0 auto;
+            gap: 1px;
+            padding: 4px 11px 4px 9px;
+            border-radius: 6px 10px 10px 2px;
+            background: #ffffff;
+            border: 1.5px solid var(--tone);
+            box-shadow: 2px 2px 0 var(--tone-lip);
+        }
+
+        .command-caption strong {
+            font-size: 11px;
+            font-weight: 900;
+            line-height: 1.15;
+            letter-spacing: 0.5px;
+            color: var(--tone-ink);
+            white-space: nowrap;
+        }
+
+        .command-caption small {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 6.5px;
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: 0.8px;
+            color: var(--tone);
+            white-space: nowrap;
+        }
+
+        .command-primary code {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: 7px;
+            row-gap: 4px;
+            padding: 4px 10px;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+            color: #0f172a;
+            background: color-mix(in srgb, var(--tone) 6%, #ffffff);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 24%, #cbd5e1);
+            border-radius: 8px;
+            box-shadow: 0 1.5px 0 color-mix(in srgb, var(--tone) 14%, #e2e8f0);
+            white-space: normal;
+            flex-shrink: 1;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .command-primary .slot {
+            white-space: nowrap;
+        }
+
+        .command-primary .slot {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0;
+            color: color-mix(in srgb, var(--tone-ink) 80%, #475569);
+            background: color-mix(in srgb, var(--tone) 8%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 40%, #cbd5e1);
+            border-radius: 5px;
+        }
+
+        .command-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            flex: 1 1 auto;
+            margin: 0;
+            padding: 0 0 0 12px;
+            border-left: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.5;
+            color: var(--text-sub);
+        }
+
+        .command-note::before {
+            content: 'TIPS';
+            flex: 0 0 auto;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 7.5px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone) 75%, #64748b);
+            background: color-mix(in srgb, var(--tone) 10%, #ffffff);
+            border: 1px dashed color-mix(in srgb, var(--tone) 38%, #cbd5e1);
+            padding: 1px 5px;
+            border-radius: 5px;
+            line-height: 1.2;
+        }
+
+        .command-primary.stacked {
+            flex-wrap: wrap;
+            row-gap: 9px;
+            padding-bottom: 0;
+        }
+
+        .command-primary.stacked .command-note {
+            align-items: center;
+            flex: 1 0 100%;
+            padding: 9px 0 0;
+            border-left: none;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+        }
+
+        .option-list {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 9px 11px;
+            padding-top: 11px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 24%, var(--line-soft));
+        }
+
+        .option-list.quad {
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+
+        .option-list.quad .option-item {
+            grid-column: span 2;
+        }
+
+        .option-list.quad .option-item:nth-child(n+4) {
+            grid-column: span 3;
+        }
+
+        .option-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            padding: 9px 11px;
+            border-radius: 12px;
+            background: color-mix(in srgb, var(--tone) 4%, #f8fafc);
+            border: 1.5px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+            box-shadow: 0 2px 0 color-mix(in srgb, var(--tone) 8%, #f1f5f9);
+        }
+
+        .option-item.wide {
+            grid-column: 1 / -1;
+        }
+
+        .option-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.3px;
+            color: color-mix(in srgb, var(--tone-ink) 88%, #1e293b);
+        }
+
+        .option-label::before {
+            content: '';
+            flex: 0 0 auto;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--tone);
+        }
+
+        .option-examples {
+            font-size: 10.5px;
+            font-weight: 500;
+            line-height: 1.65;
+            color: var(--text-sub);
+        }
+
+        .examples-section {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-top: 12px;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 20%, var(--line-soft));
+        }
+
+        .examples-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 0.6px;
+            color: color-mix(in srgb, var(--tone-ink) 85%, #1e293b);
+        }
+
+        .examples-head small {
+            font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+            font-size: 7px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: color-mix(in srgb, var(--tone) 40%, #94a3b8);
+        }
+
+        .examples-head::after {
+            content: '';
+            flex: 1 1 auto;
+            height: 0;
+            border-top: 1.5px dashed color-mix(in srgb, var(--tone) 30%, var(--line-soft));
+        }
+
+        .examples-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 7px 10px;
+        }
+
+        .example-item {
+            display: grid;
+            grid-template-columns: 78px minmax(0, 1fr);
+            gap: 8px;
+            align-items: baseline;
+            padding: 6px 10px;
+            border-radius: 9px;
+            background: color-mix(in srgb, var(--tone) 3.5%, #ffffff);
+            border: 1px solid color-mix(in srgb, var(--tone) 15%, #e2e8f0);
+        }
+
+        .example-item.wide,
+        .examples-grid > .example-item:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+
+        .example-label {
+            font-size: 9.5px;
+            font-weight: 800;
+            color: color-mix(in srgb, var(--tone-ink) 78%, #475569);
+        }
+
+        .example-code {
+            min-width: 0;
+            font-family: Consolas, 'Courier New', monospace;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-main);
+            white-space: normal;
+            overflow-wrap: anywhere;
+            word-break: break-word;
         }
 
         .tone-rose {
@@ -467,193 +891,24 @@
             --tone-lip: #f9a8d4;
         }
 
-        .group-head {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 0 4px;
-        }
-
         .group-title {
-            font-size: 14px;
-            font-weight: 800;
-            color: var(--tone-ink);
-            letter-spacing: 0.03em;
-            white-space: nowrap;
-        }
-
-        .group-rail {
-            flex: 1;
-            height: 2px;
-            border-radius: 999px;
-            background: linear-gradient(90deg, var(--tone-lip) 0%, transparent 100%);
-        }
-
-        .group-tag {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 10.5px;
-            font-weight: 700;
-            padding: 3px 9px;
-            border-radius: 999px;
-            background: var(--tone-soft);
-            border: 1.5px solid var(--tone-lip);
-            color: var(--tone-ink);
-            letter-spacing: 0.06em;
-        }
-
-        .cmd-card {
-            background: #ffffff;
-            border: 2px solid var(--tone-lip);
-            border-radius: 20px;
-            padding: 16px 18px;
-            box-shadow:
-                0 4px 0 var(--tone-soft),
-                inset 0 1px 0 #ffffff;
-        }
-
-        .command-primary {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .command-caption {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
+            line-height: 26px;
         }
 
         .command-caption strong {
-            font-size: 12.5px;
-            font-weight: 800;
-            color: var(--tone-ink);
-        }
-
-        .command-caption small {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-muted);
-            letter-spacing: 0.08em;
-        }
-
-        .cmd-line {
-            display: block;
-            padding: 9px 13px;
-            border-radius: 12px;
-            background: var(--tone-soft);
-            border: 1.5px solid var(--tone-lip);
-            font-family: 'Consolas', 'Cascadia Code', monospace;
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--tone-ink);
-            overflow-wrap: anywhere;
-            word-break: break-word;
-        }
-
-        .slot {
-            display: inline-block;
-            padding: 1px 6px;
-            border-radius: 6px;
-            background: #ffffff;
-            border: 1px solid var(--tone-lip);
-            color: var(--tone);
-            font-size: 12.5px;
+            line-height: 14px;
         }
 
         .command-note {
-            font-size: 12.5px;
-            color: var(--text-sub);
-            line-height: 1.55;
+            line-height: 16px;
         }
 
-        .option-list {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 8px;
-            margin-top: 12px;
-        }
-
-        .option-item {
-            background: #fff9fb;
-            border: 1.5px solid var(--line-soft);
-            border-radius: 12px;
-            padding: 9px 11px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .option-label {
-            font-size: 11.5px;
-            font-weight: 800;
-            color: var(--tone-ink);
+        .command-note::before {
+            line-height: 12px;
         }
 
         .option-examples {
-            font-size: 11px;
-            color: var(--text-sub);
-            line-height: 1.45;
-        }
-
-        .examples-section {
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1.5px dashed var(--line-soft);
-        }
-
-        .examples-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 11.5px;
-            font-weight: 800;
-            color: var(--tone-ink);
-            margin-bottom: 8px;
-        }
-
-        .examples-head small {
-            font-family: 'Orbitron', sans-serif;
-            font-size: 9.5px;
-            color: var(--text-muted);
-            letter-spacing: 0.08em;
-        }
-
-        .examples-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 8px;
-        }
-
-        .example-item {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 7px 11px;
-            border-radius: 11px;
-            background: #fffafc;
-            border: 1.5px solid var(--line-soft);
-        }
-
-        .example-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--text-sub);
-            white-space: nowrap;
-        }
-
-        .example-code {
-            min-width: 0;
-            font-family: 'Consolas', 'Cascadia Code', monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--tone-ink);
-            text-align: right;
-            white-space: normal;
-            overflow-wrap: anywhere;
-            word-break: break-word;
+            line-height: 18px;
         }
 
         .help-foot {
@@ -666,6 +921,7 @@
             align-items: center;
             justify-content: space-between;
             font-size: 11px;
+            line-height: 17px;
             color: var(--text-muted);
         }
 
@@ -675,6 +931,7 @@
             gap: 7px;
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 12px;
+            line-height: 17px;
             font-weight: 700;
             color: var(--text-sub);
             letter-spacing: 0.4px;
@@ -689,6 +946,7 @@
         .foot-meta {
             font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
             font-size: 11px;
+            line-height: 16px;
             font-weight: 700;
             color: var(--brand-rose);
             letter-spacing: 0.04em;
@@ -757,20 +1015,24 @@
                 </div>
             </div>
 
-            <div class="groups">
+            <div class="deck">
                 <div class="group tone-rose">
                     <div class="group-head">
                         <span class="group-title">图集搜索与作品发现</span>
                         <div class="group-rail"></div>
                         <span class="group-tag">SEARCH // 01</span>
                     </div>
-                    <div class="cmd-card">
-                        <div class="command-primary">
+
+                    <div class="cmd-card aggregate">
+                        <div class="command-primary stacked">
                             <span class="command-caption">
-                                <strong>检索指令</strong>
+                                <strong>功能指令</strong>
                                 <small>COMMAND</small>
                             </span>
-                            <code class="cmd-line">#图站搜索 <span class="slot">&lt;关键词&gt;</span> <span class="slot">[页码]</span></code>                        </div>
+                            <code>#图站搜索 <span class="slot">&lt;关键词&gt;</span> <span class="slot">[页码]</span></code>
+                            <p class="command-note">按关键词检索图站作品合集，单页展示 {{ pageSize || 12 }} 组；命中屏蔽词库的作品会自动隐藏。</p>
+                        </div>
+
                         <div class="option-list">
                             <div class="option-item">
                                 <span class="option-label">关键词要求</span>
@@ -785,6 +1047,7 @@
                                 <span class="option-examples">命中屏蔽词库的作品会在结果中自动隐藏</span>
                             </div>
                         </div>
+
                         <div class="examples-section">
                             <div class="examples-head">
                                 完整指令示例
@@ -804,20 +1067,23 @@
                     </div>
                 </div>
 
-                <div class="group tone-rose">
+                <div class="group tone-indigo">
                     <div class="group-head">
                         <span class="group-title">随机图包速览</span>
                         <div class="group-rail"></div>
                         <span class="group-tag">RANDOM // 02</span>
                     </div>
-                    <div class="cmd-card">
-                        <div class="command-primary">
+
+                    <div class="cmd-card aggregate">
+                        <div class="command-primary stacked">
                             <span class="command-caption">
                                 <strong>随机指令</strong>
                                 <small>COMMAND</small>
                             </span>
-                            <code class="cmd-line">#我要看妹子 <span class="slot">/ #我要看写真 / #来份妹子图</span></code>
+                            <code>#我要看妹子 <span class="slot">/ #我要看写真 / #来份妹子图</span></code>
+                            <p class="command-note">三种触发说法任选一句，从最新与热门列表随机挑一部并翻出全部预览图。</p>
                         </div>
+
                         <div class="option-list">
                             <div class="option-item">
                                 <span class="option-label">触发说法</span>
@@ -832,6 +1098,7 @@
                                 <span class="option-examples">标题、分类或标签带 Ai 标记的图包会被跳过，不会发给你</span>
                             </div>
                         </div>
+
                         <div class="examples-section">
                             <div class="examples-head">
                                 完整指令示例

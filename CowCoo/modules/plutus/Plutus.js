@@ -1,19 +1,22 @@
 import path from "node:path";
 import { Feed, Quote_Name_Map } from "./Feed.js";
-import { Parse_Args, Plutus_Rule_List, Coin_Quote_Match, Normalize_Symbol } from "./Rule.js";
+import { Parse_Args, Plutus_Rule_List, Coin_Quote_Match, Normalize_Symbol, isCryptoHashCommand } from "./Rule.js";
+import { Plutus_Intent_Spec, Valid_Plutus_Intents, Write_Plutus_Intents } from "./IntentSpec.js";
 import { Paint_Heat, Heat_Stage_Inset_Total } from "./Heat.js";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Is_Group_Manager } from "../infra/Primitives.js";
+import { Fetch_News_List } from "../tyche/News.js";
 
-const Disclaimer_Text = "数字资产波动很大，数据仅供参考，不构成投资建议";
-const Chart_Size_Default = 760;
+const Disclaimer_Text = "仅供参考，不构成投资建议。";
+const Chart_Size_Default = 700;
+const Market_Size_Default = 660;
+const Trend_TTL_Ms = 5 * 60 * 1000;
+const Trend_Miss_TTL_Ms = 30 * 60 * 1000;
+const Trend_Concurrency = 3;
+const Transient_Map_Max = 256;
 const Help_Size_Default = 920;
 const Default_Top_N = 60;
-const Default_Refresh_Ms = 120000;
 const Default_Cmd_Cooldown_S = 15;
-const Default_Watch_Cooldown_S = 5;
-const Default_Watch_Cap = 30;
-const Default_Watch_Add_Per_Call = 10;
 const Default_Push_Group_Max = 40;
 const Default_Push_Tick_Ms = 60000;
 const Default_Push_Times = ["10:00", "17:00"];
@@ -25,6 +28,11 @@ const Delayed_Latency_Ms = 4000;
 const Purge_Check_Interval_Ms = 30 * 60 * 1000;
 const Push_Fail_Log_Interval_Ms = 600000;
 const Max_Row_Count = 120;
+const L3_Read_Confidence = 0.78;
+const L3_Write_Confidence = 0.85;
+const L3_Miss_Max = 200;
+const L3_Fallback_Text = "这条币圈指令没看懂，可以发 #币圈帮助 看看，或直接试 #币圈涨幅前50。";
+const L3_Push_Action_Map = { push_open: "open", push_close: "close", push_list: "list" };
 
 const Cooldown_Store = new Map();
 const Push_Fail_Log_Store = new Map();
@@ -35,7 +43,20 @@ const Cooldown_Check = (key, seconds) => {
   const expireAt = Cooldown_Store.get(key) ?? 0;
   const now = Date.now();
   if (expireAt > now) return Math.ceil((expireAt - now) / 1000);
-  if (seconds > 0) Cooldown_Store.set(key, now + seconds * 1000);
+  if (seconds > 0) {
+    if (Cooldown_Store.size >= Transient_Map_Max) {
+      for (const [entryKey, ts] of Cooldown_Store.entries()) {
+        if (ts <= now) Cooldown_Store.delete(entryKey);
+      }
+      while (Cooldown_Store.size >= Transient_Map_Max) {
+        const oldest = Cooldown_Store.keys().next().value;
+        if (oldest === undefined) break;
+        Cooldown_Store.delete(oldest);
+      }
+    }
+    Cooldown_Store.delete(key);
+    Cooldown_Store.set(key, now + seconds * 1000);
+  }
   return 0;
 };
 
@@ -53,6 +74,17 @@ const Push_Fail_Log_Allowed = (key, reason = "") => {
   const cacheKey = String(key ?? "") + "|" + String(reason ?? "");
   const now = Date.now();
   if (now - As_Number(Push_Fail_Log_Store.get(cacheKey), 0) < Push_Fail_Log_Interval_Ms) return false;
+  if (Push_Fail_Log_Store.size >= Transient_Map_Max) {
+    for (const [entryKey, ts] of Push_Fail_Log_Store.entries()) {
+      if (now - ts >= Push_Fail_Log_Interval_Ms) Push_Fail_Log_Store.delete(entryKey);
+    }
+    while (Push_Fail_Log_Store.size >= Transient_Map_Max) {
+      const oldest = Push_Fail_Log_Store.keys().next().value;
+      if (oldest === undefined) break;
+      Push_Fail_Log_Store.delete(oldest);
+    }
+  }
+  Push_Fail_Log_Store.delete(cacheKey);
   Push_Fail_Log_Store.set(cacheKey, now);
   return true;
 };
@@ -160,6 +192,34 @@ const State_Of_Kind = (kind) => {
   return "hermes_failed";
 };
 
+const Map_L3_Intent = (data, rawText) => {
+  if (!data || !Valid_Plutus_Intents.has(data.intent)) return null;
+  const intent = data.intent;
+  if (intent === "help") return { kind: "help" };
+  if (intent === "chart") {
+    return {
+      kind: "chart",
+      sortBy: data.sortBy || "default",
+      topN: data.topN || 0,
+      symbols: Array.isArray(data.symbols) ? data.symbols.filter(Boolean) : []
+    };
+  }
+  if (intent === "detail") {
+    const rawSymbol = data.symbol || (Array.isArray(data.symbols) ? data.symbols[0] : "") || "";
+    const symbol = Normalize_Symbol(rawSymbol);
+    if (!symbol) return null;
+    return { kind: "detail", symbol };
+  }
+  const action = L3_Push_Action_Map[intent];
+  if (!action) return null;
+  const groupId = String(data.groupId ?? "").trim();
+  if (groupId) {
+    if (!/^\d{5,12}$/.test(groupId)) return null;
+    if (Write_Plutus_Intents.has(intent) && !String(rawText ?? "").replace(/\s+/g, "").includes(groupId)) return null;
+  }
+  return { kind: "push", action, groupId };
+};
+
 export function Plutus(ctx = {}) {
   const {
     MiaoPluginMBT = null,
@@ -176,6 +236,9 @@ export function Plutus(ctx = {}) {
     QuantumFlux = null,
     DocHub = null,
     HotModule = null,
+    Ananke = null,
+    Nomos = null,
+    AgentSource = null,
     CowStore: injectedCowStore = null,
     store: injectedAltStore = null,
     yzPath = "",
@@ -203,11 +266,8 @@ export function Plutus(ctx = {}) {
     return Boolean(fallback);
   };
 
-  const Refresh_Ms = () => Math.max(30000, As_Number(Read_Config("Crypto_Refresh_Ms", Default_Refresh_Ms), Default_Refresh_Ms));
-  const Render_Width = () => Math.max(560, As_Number(Read_Config("Crypto_Render_Width", Chart_Size_Default), Chart_Size_Default));
+  const Render_Width = (sizeDefault = Chart_Size_Default) => Math.max(560, As_Number(Read_Config("Crypto_Render_Width", sizeDefault), sizeDefault));
   const Top_N = () => Math.min(Max_Row_Count, Math.max(1, As_Number(Read_Config("Crypto_Top_N", Default_Top_N), Default_Top_N)));
-  const Watch_Cap = () => Math.max(1, As_Number(Read_Config("Crypto_Watch_Cap", Default_Watch_Cap), Default_Watch_Cap));
-  const Watch_Add_Per_Call = () => Math.max(1, As_Number(Read_Config("Crypto_Watch_Add_Per_Call", Default_Watch_Add_Per_Call), Default_Watch_Add_Per_Call));
   const Source_List = () => {
     const configured = Read_Config("Crypto_Sources", null);
     const list = Array.isArray(configured) ? configured.filter((id) => typeof id === "string") : [];
@@ -246,7 +306,6 @@ export function Plutus(ctx = {}) {
   const pushRegId = "Plutus:Push:" + instanceId;
   const purgeRegId = "Plutus:Purge:" + instanceId;
   const Plutus_Runtime_Symbol = Symbol.for("Yz.CowCoo.MBT.Plutus.Runtime.v1");
-  const cache = new Map();
   let pushTimer = null;
   let purgeTimer = null;
   let lastPurgeDay = "";
@@ -257,6 +316,12 @@ export function Plutus(ctx = {}) {
   let currentGen = Moirai?.currentGen ?? 0;
   let started = false;
   let disposed = false;
+  const Handover_Of = () => (typeof ctx.getHandover === "function" ? ctx.getHandover() : null) ?? null;
+  const Handover_TTL_Ms = 10 * 60 * 1000;
+  const activeSlots = new Map();
+  const inflightClaims = new Map();
+  let pushAbort = null;
+  let pushSerial = Promise.resolve();
 
   const Notify_Master = (text) => {
     if (!Config_Bool("Crypto_Notify_Master_On_Fail", true)) return;
@@ -297,45 +362,12 @@ export function Plutus(ctx = {}) {
     }
   };
 
-  const Cache_Key = () => "quotes:v1";
-
-  const Read_Cache = () => {
-    const row = cache.get(Cache_Key());
-    if (!row) return null;
-    const ageMs = Date.now() - row.fetchedAt;
-    if (ageMs > Math.max(Refresh_Ms() * 3, 10 * 60 * 1000)) return null;
-    return { ...row, ageMs };
-  };
-
-  const Write_Cache = (record) => {
-    cache.set(Cache_Key(), record);
-    return record;
-  };
-
   const Fetch_Quotes_Fresh = async () => {
     const scheduleResult = await Schedule_Net(async (meta) => {
       try {
         return await Run_Exclusive("Plutus:Quote:Refresh", Metis_Refresh_TTL_Ms, async () => {
-          const cached = cache.get(Cache_Key());
-          if (cached && Date.now() - cached.fetchedAt < Math.min(Refresh_Ms() / 2, 30000)) {
-            return { ok: true, quoteList: cached.quoteList, source: cached.source, sourceLabel: cached.sourceLabel, latencyMs: cached.latencyMs, failedSources: [], fromLockCache: true, waitedMs: meta?.waitedMs ?? 0 };
-          }
           const result = await feed.Fetch_Quotes({ signal: meta?.signal ?? null });
           if (result.ok && result.quoteList.length > 0) {
-            const record = {
-              quoteList: result.quoteList,
-              source: result.source,
-              sourceLabel: result.sourceLabel,
-              latencyMs: result.latencyMs,
-              failedSources: result.failedSources ?? [],
-              fetchedAt: Date.now()
-            };
-            Write_Cache(record);
-            if (currentGen === (Moirai?.currentGen ?? currentGen) && store) {
-              await store.Pl_Quote_Upsert(result.quoteList).catch(() => false);
-              await store.Pl_Quote_Daily_Upsert(result.quoteList, Beijing_Day()).catch(() => false);
-              await store.Pl_Asset_Replace(result.quoteList).catch(() => false);
-            }
             return { ...result, waitedMs: meta?.waitedMs ?? 0 };
           }
           return { ...result, waitedMs: meta?.waitedMs ?? 0 };
@@ -354,38 +386,7 @@ export function Plutus(ctx = {}) {
     return scheduleResult;
   };
 
-  const Load_Db_Quotes = async () => {
-    if (!store || typeof store.Pl_Quote_List !== "function") return [];
-    try {
-      const rows = await store.Pl_Quote_List();
-      if (!Array.isArray(rows) || rows.length === 0) return [];
-      return rows.map((row) => ({
-        symbol: row.symbol,
-        rank: row.rank,
-        name: row.name,
-        price: row.price,
-        pct: row.pct,
-        chg: row.chg,
-        open: row.open,
-        high: row.high,
-        low: row.low,
-        volume: row.volume,
-        amount: row.amount,
-        marketCap: row.market_cap,
-        circulating: row.circulating,
-        ts: row.ts,
-        src: row.src
-      }));
-    } catch {
-      return [];
-    }
-  };
-
   const Load_Quote_State = async (options = {}) => {
-    const cached = Read_Cache();
-    if (cached && cached.ageMs < Refresh_Ms()) {
-      return { status: "ok", quoteList: cached.quoteList, source: cached.source, sourceLabel: cached.sourceLabel, latencyMs: cached.latencyMs, ageMs: cached.ageMs, stale: false, failedSources: [] };
-    }
     if (refreshFlight) {
       return { status: "loading", quoteList: [], source: "none", sourceLabel: "加载中", latencyMs: 0, ageMs: 0, stale: false, delayed: false, waitedMs: 0, failedSources: [] };
     }
@@ -394,7 +395,6 @@ export function Plutus(ctx = {}) {
     });
     const fetched = await refreshFlight;
     if (fetched?.ok && Array.isArray(fetched.quoteList) && fetched.quoteList.length > 0) {
-      const ageMs = fetched.fromLockCache ? (Read_Cache()?.ageMs ?? 0) : 0;
       const delayed = (fetched.waitedMs ?? 0) >= Backpressure_Delay_Ms || (fetched.latencyMs ?? 0) >= Delayed_Latency_Ms;
       return {
         status: delayed ? "delayed" : "ok",
@@ -403,7 +403,7 @@ export function Plutus(ctx = {}) {
         source: fetched.source,
         sourceLabel: fetched.sourceLabel ?? feed.sourceLabel(fetched.source),
         latencyMs: fetched.latencyMs ?? 0,
-        ageMs,
+        ageMs: 0,
         stale: false,
         delayed,
         waitedMs: fetched.waitedMs ?? 0,
@@ -413,39 +413,6 @@ export function Plutus(ctx = {}) {
     const kind = fetched?.kind ?? fetched?.errorKind ?? "hermes_failed";
     const waitedMs = fetched?.waitedMs ?? 0;
     const delayReason = waitedMs >= Backpressure_Delay_Ms ? "backpressure" : kind;
-    if (cached && cached.quoteList?.length > 0) {
-      return {
-        status: "delayed",
-        stateCode: State_Of_Kind(delayReason),
-        stateKind: delayReason,
-        quoteList: cached.quoteList,
-        source: cached.source,
-        sourceLabel: cached.sourceLabel,
-        latencyMs: cached.latencyMs,
-        ageMs: cached.ageMs,
-        stale: true,
-        delayed: true,
-        waitedMs,
-        failedSources: fetched?.failedSources ?? []
-      };
-    }
-    const dbRows = await Load_Db_Quotes();
-    if (dbRows.length > 0) {
-      return {
-        status: "delayed",
-        stateCode: State_Of_Kind(delayReason),
-        stateKind: delayReason,
-        quoteList: dbRows,
-        source: "db",
-        sourceLabel: "库内快照",
-        latencyMs: 0,
-        ageMs: Math.max(0, Date.now() - As_Number(dbRows[0]?.ts, Date.now())),
-        stale: true,
-        delayed: true,
-        waitedMs,
-        failedSources: fetched?.failedSources ?? []
-      };
-    }
     const stateCode = State_Of_Kind(delayReason);
     return {
       status: stateCode === "empty" ? "empty" : "error",
@@ -456,7 +423,7 @@ export function Plutus(ctx = {}) {
       sourceLabel: "无数据",
       latencyMs: 0,
       ageMs: 0,
-      stale: true,
+      stale: false,
       delayed: false,
       waitedMs,
       failedSources: fetched?.failedSources ?? []
@@ -494,6 +461,251 @@ export function Plutus(ctx = {}) {
       chgText: (As_Number(quote.chg, 0) >= 0 ? "+" : "") + Format_Price(Math.abs(As_Number(quote.chg, 0))),
       timeText: Format_Clock(quote.ts),
       srcLabel: feed.sourceLabel(quote.src || "none")
+    };
+  };
+
+  const Smooth_Interior = (values) => {
+    const count = values.length;
+    if (count < 4) return values;
+    return values.map((val, idx) => {
+      if (idx === 0 || idx === count - 1) return val;
+      return values[idx - 1] * 0.2 + val * 0.6 + values[idx + 1] * 0.2;
+    });
+  };
+
+  const Trend_Of = (closeList) => {
+    if (!Array.isArray(closeList) || closeList.length < 2) {
+      return { hasTrend: false, trendPath: "", trendArea: "", trendEndX: 0, trendEndY: 0, trendBaseY: 36 };
+    }
+    const smoothed = Smooth_Interior(closeList);
+    const min = Math.min(...smoothed);
+    const max = Math.max(...smoothed);
+    const span = max - min || 1;
+    const count = smoothed.length;
+    const scaleX = (index) => 6 + (index / (count - 1)) * 228;
+    const scaleY = (value) => 62 - ((value - min) / span) * 52;
+    const points = smoothed.map((value, index) => ({ x: scaleX(index), y: scaleY(value) }));
+    const secants = [];
+    for (let i = 0; i < count - 1; i += 1) {
+      const dx = points[i + 1].x - points[i].x || 1;
+      secants.push((points[i + 1].y - points[i].y) / dx);
+    }
+    const tangents = new Array(count).fill(0);
+    tangents[0] = secants[0];
+    tangents[count - 1] = secants[count - 2];
+    for (let i = 1; i < count - 1; i += 1) {
+      const prev = secants[i - 1];
+      const next = secants[i];
+      if (prev === 0 || next === 0 || prev * next <= 0) {
+        tangents[i] = 0;
+      } else {
+        tangents[i] = (2 * prev * next) / (prev + next);
+      }
+    }
+    for (let i = 0; i < count - 1; i += 1) {
+      const delta = secants[i];
+      if (delta === 0) {
+        tangents[i] = 0;
+        tangents[i + 1] = 0;
+        continue;
+      }
+      const alpha = tangents[i] / delta;
+      const beta = tangents[i + 1] / delta;
+      const sq = alpha * alpha + beta * beta;
+      if (sq > 9) {
+        const tau = 3 / Math.sqrt(sq);
+        tangents[i] = tau * alpha * delta;
+        tangents[i + 1] = tau * beta * delta;
+      }
+    }
+    const cmdList = ["M" + points[0].x.toFixed(1) + " " + points[0].y.toFixed(1)];
+    for (let i = 0; i < count - 1; i += 1) {
+      const p0 = points[i];
+      const p1 = points[i + 1];
+      const thirdDx = (p1.x - p0.x) / 3;
+      const c1x = p0.x + thirdDx;
+      const c1y = Math.max(4, Math.min(68, p0.y + thirdDx * tangents[i]));
+      const c2x = p1.x - thirdDx;
+      const c2y = Math.max(4, Math.min(68, p1.y - thirdDx * tangents[i + 1]));
+      cmdList.push("C" + c1x.toFixed(1) + " " + c1y.toFixed(1) + " " + c2x.toFixed(1) + " " + c2y.toFixed(1) + " " + p1.x.toFixed(1) + " " + p1.y.toFixed(1));
+    }
+    const trendPath = cmdList.join(" ");
+    const lastPoint = points[count - 1];
+    return {
+      hasTrend: true,
+      trendPath,
+      trendArea: trendPath + " L" + lastPoint.x.toFixed(1) + " 66 L6 66 Z",
+      trendEndX: Number(lastPoint.x.toFixed(1)),
+      trendEndY: Number(lastPoint.y.toFixed(1)),
+      trendBaseY: Number(scaleY(smoothed[0]).toFixed(1))
+    };
+  };
+
+  const Intraday_Series_Map = async (quoteList) => {
+    const map = new Map();
+    const symbolList = [...new Set((Array.isArray(quoteList) ? quoteList : []).map((q) => String(q?.symbol ?? "").toUpperCase()).filter(Boolean))];
+    if (symbolList.length === 0) return map;
+    const storedMap = store && typeof store.PL_Kline_Series === "function"
+      ? await store.PL_Kline_Series(symbolList, { hours: 24, ttlMs: Trend_TTL_Ms, missTtlMs: Trend_Miss_TTL_Ms }).catch(() => new Map())
+      : new Map();
+    const pendingList = [];
+    for (const symbol of symbolList) {
+      const hit = storedMap.get(symbol);
+      if (hit && hit.closeList.length > 1) map.set(symbol, hit.closeList);
+      if (!hit || !hit.fresh) pendingList.push(symbol);
+    }
+    for (let index = 0; index < pendingList.length; index += Trend_Concurrency) {
+      await Promise.all(
+        pendingList.slice(index, index + Trend_Concurrency).map(async (symbol) => {
+          const result = await feed.Fetch_Kline(symbol).catch(() => ({ ok: false, kind: "network_error", series: [] }));
+          const series = result.ok ? result.series : [];
+          const closeList = series.map((row) => Number(row.price)).filter((price) => Number.isFinite(price) && price > 0);
+          if (closeList.length > 1) {
+            map.set(symbol, closeList);
+            if (store && typeof store.PL_Kline_Upsert === "function") {
+              await store.PL_Kline_Upsert(symbol, series, { source: result.source, fetchedAt: Date.now() }).catch(() => false);
+            }
+          } else if (result.kind === "empty" || result.kind === "http_status" || result.kind === "invalid_symbol") {
+            if (store && typeof store.PL_Kline_Upsert === "function") {
+              await store.PL_Kline_Upsert(symbol, [], { miss: true, fetchedAt: Date.now() }).catch(() => false);
+            }
+          }
+        })
+      );
+    }
+    return map;
+  };
+
+  const Format_Cny = (usdValue, fx) => {
+    const numeric = Number(usdValue);
+    const rate = Number(fx?.rate);
+    if (!Number.isFinite(numeric) || !Number.isFinite(rate) || rate <= 0) return "--";
+    return Format_Compact(numeric * rate);
+  };
+
+  const FX_Pref_Caliber = () => {
+    const raw = String(Read_Config("Crypto_FX_Caliber", "market")).trim().toLowerCase();
+    if (raw === "central_parity" || raw === "pboc" || raw === "chinamoney") return "central_parity";
+    if (raw === "reference") return "reference";
+    return "market";
+  };
+
+  const FX_Spec_Map = () => new Map(feed.fxSourceList.map((spec) => [spec.id, spec]));
+
+  const News_Adapter = {
+    Request: (url, headers, init) => feed.Request_Raw(url, headers, { method: init?.method, timeout: init?.timeout })
+  };
+
+  const News_Title_Filter = /比特币|BTC|加密|以太坊|ETH|数字资产|稳定币|Web3|币安|OKX/i;
+
+  const Load_Crypto_News = async (hit) => {
+    const symbol = String(hit?.symbol || "BTC").trim();
+    const queries = [...new Set([symbol, "BTC", "以太坊", "加密货币", "数字资产"])];
+    const context = { feed: News_Adapter, timeoutMs: 8000 };
+    const lists = await Promise.all(
+      queries.map((kw) => Fetch_News_List(context.feed, { marketId: "cn", name: kw, limit: 30, timeoutMs: 8000 }).catch(() => []))
+    );
+    const merged = [];
+    const seen = new Set();
+    for (const list of lists) {
+      for (const item of Array.isArray(list) ? list : []) {
+        const title = String(item?.title || "").trim();
+        if (!title || seen.has(title) || !News_Title_Filter.test(title)) continue;
+        seen.add(title);
+        merged.push({ dateText: String(item.dateText || "").trim(), title, source: String(item.source || "").trim() });
+      }
+    }
+    const dayNum = (d) => {
+      const m = /^(\d{2})-(\d{2})$/.exec(d);
+      return m ? Number(m[1]) * 100 + Number(m[2]) : 0;
+    };
+    merged.sort((a, b) => {
+      const aLong = a.title.length > 48 ? 1 : 0;
+      const bLong = b.title.length > 48 ? 1 : 0;
+      if (aLong !== bLong) return aLong - bLong;
+      return dayNum(b.dateText) - dayNum(a.dateText);
+    });
+    return merged.slice(0, 10);
+  };
+
+  const Load_Fx_Rate = async () => {
+    const now = Date.now();
+    const pref = FX_Pref_Caliber();
+    const fallbackOrder = pref === "central_parity" ? ["market", "reference"] : pref === "reference" ? ["market", "central_parity"] : ["reference", "central_parity"];
+    const specById = FX_Spec_Map();
+    const readCachedCaliber = async (caliber) => {
+      if (!store || typeof store.Pl_Fx_Rate_Get !== "function") return null;
+      const cached = await store.Pl_Fx_Rate_Get("USD", "CNY", { caliber, now }).catch(() => null);
+      const rate = Number(cached?.rate);
+      if (!cached || !Number.isFinite(rate) || rate <= 0) return null;
+      const spec = specById.get(String(cached.source ?? "")) || {};
+      return { ...spec, ...cached, ok: true, rate, caliber: cached.caliber || spec.caliber || caliber };
+    };
+    const saveFx = async (fetched) => {
+      if (!store || typeof store.Pl_Fx_Rate_Upsert !== "function") return;
+      await store
+        .Pl_Fx_Rate_Upsert({
+          base: "USD",
+          quote: "CNY",
+          rate: fetched.rate,
+          source: String(fetched.source ?? ""),
+          caliber: String(fetched.caliber ?? ""),
+          fetched_at: fetched.fetchedAt || now,
+          expires_at: now + fetched.ttlMs
+        })
+        .catch(() => false);
+    };
+    const primaryHit = await readCachedCaliber(pref);
+    if (primaryHit) return { ...primaryHit, isFallback: false };
+    const primaryFetched = await feed.Fetch_Fx_Rate({ calibers: [pref] }).catch(() => ({ ok: false }));
+    if (primaryFetched?.ok && Number.isFinite(Number(primaryFetched.rate)) && Number(primaryFetched.rate) > 0) {
+      await saveFx(primaryFetched);
+      return { ...primaryFetched, isFallback: false };
+    }
+    for (const cal of fallbackOrder) {
+      const fbFetched = await feed.Fetch_Fx_Rate({ calibers: [cal] }).catch(() => ({ ok: false }));
+      if (fbFetched?.ok && Number.isFinite(Number(fbFetched.rate)) && Number(fbFetched.rate) > 0) {
+        await saveFx(fbFetched);
+        return { ...fbFetched, isFallback: true };
+      }
+    }
+    for (const cal of fallbackOrder) {
+      const fbCached = await readCachedCaliber(cal);
+      if (fbCached) return { ...fbCached, isFallback: true };
+    }
+    return { ok: false, rate: NaN, isFallback: false };
+  };
+
+  const FX_View_Of = (fx) => {
+    const valid = Number.isFinite(fx?.rate) && fx.rate > 0;
+    const fxCaliber = valid ? String(fx.caliber || "") : "";
+    const fxCaliberLabel = valid ? String(fx.caliberLabel || (fxCaliber === "central_parity" ? "央行中间价" : fxCaliber === "reference" ? "人民币参考汇率" : "人民币市场汇率")) : "";
+    const fxShortLabel = valid ? (fxCaliber === "central_parity" ? "央行中间价" : fxCaliber === "reference" ? "参考汇率" : "市场汇率") : "";
+    const fxSourceLabel = valid ? String(fx.label || fx.sourceLabel || fx.source || "") : "";
+    const fetchedAt = Number(fx?.fetched_at ?? fx?.fetchedAt) || 0;
+    return {
+      fxLabel: fxCaliberLabel,
+      fxRateText: valid ? fx.rate.toFixed(4) : "--",
+      fxCaliber,
+      fxCaliberLabel,
+      fxShortLabel,
+      fxSourceLabel,
+      fxUpdatedText: valid && fetchedAt > 0 ? Format_Clock(fetchedAt) : "",
+      fxIsFallback: valid ? Boolean(fx.isFallback) : false
+    };
+  };
+
+  const Row_With_Trend = (quote, row, seriesMap, index, fx) => {
+    const closeList = [...(seriesMap.get(quote.symbol) ?? [])];
+    const price = Number(quote.price);
+    if (Number.isFinite(price) && closeList[closeList.length - 1] !== price) closeList.push(price);
+    return {
+      ...row,
+      indexText: "r" + index,
+      ...Trend_Of(closeList),
+      priceCnyText: Format_Cny(quote.price, fx),
+      amountCnyText: Format_Cny(quote.amount, fx),
+      marketCapCnyText: Format_Cny(quote.marketCap, fx)
     };
   };
 
@@ -559,66 +771,26 @@ export function Plutus(ctx = {}) {
     return { ...heat, sizeByLabel: built.sizeByLabel };
   };
 
-  const Build_State_View = (stateCode, options = {}) => {
-    const meta = State_Text_Map[stateCode] ?? State_Text_Map.hermes_failed;
-    const cardState = stateCode === "loading" ? "loading" : stateCode === "empty" ? "empty" : "error";
-    return {
-      state: cardState,
-      stateCard: true,
-      isDegraded: stateCode !== "ok",
-      stateTitle: meta.title,
-      stateMessage: options.message || meta.message,
-      stateCode,
-      stateHint: options.hint || "",
-      ...Phase_Of(cardState),
-      rows: [],
-      summary: { totalCount: 0, upCount: 0, downCount: 0, flatCount: 0, totalMarketCapText: "--", totalAmountText: "--", avgPctText: "--", avgDirection: "flat" },
-      stat: { total: 0, shown: 0, up: 0, down: 0, flat: 0, marketCapText: "--", amountText: "--", avgPctText: "--", avgDirection: "flat" },
-      gauge: { up: 0, down: 0, flat: 0, cover: 0 },
-      hero: null,
-      heat: null,
-      sourceLabel: options.sourceLabel || "无数据",
-      latencyMs: options.latencyMs ?? 0,
-      updatedText: options.updatedText || "--:--:--",
-      delayText: options.delayText || "",
-      disclaimer: Disclaimer_Text,
-      width: Render_Width(),
-      mode: options.mode || "market"
-    };
-  };
-
   const Build_View = async (options = {}) => {
     const mode = options.mode || "market";
-    if (options.forceState) {
-      return { ok: true, viewProps: Build_State_View(options.forceState, { mode, sourceLabel: options.sourceLabel, delayText: options.delayText, message: options.message }) };
-    }
     const state = await Load_Quote_State();
-    if (state.status === "loading") return { ok: true, viewProps: Build_State_View("loading", { mode }) };
+    if (state.status === "loading") return { ok: false, empty: true, reason: "loading", message: "正在获取行情，稍等一下。" };
     if (state.quoteList.length === 0) {
-      const viewProps = Build_State_View(state.stateCode || "empty", { mode, sourceLabel: state.sourceLabel, latencyMs: state.latencyMs });
-      viewProps.delayText = state.waitedMs > 0 ? "请求排队 " + state.waitedMs + "ms" : "";
-      return { ok: true, viewProps, stateCode: state.stateCode };
+      return { ok: false, empty: true, reason: state.stateCode || "empty", stateKind: state.stateKind || "", message: "暂时没有拿到行情数据，稍后再试。" };
     }
-    const delayText = state.waitedMs >= Backpressure_Delay_Ms ? "背压排队 " + state.waitedMs + "ms" : state.latencyMs >= Delayed_Latency_Ms ? "响应偏慢 " + state.latencyMs + "ms" : "";
-    const staleHint = state.stale ? (state.stateCode ? (State_Text_Map[state.stateCode]?.title ?? "降级") + "，先展示缓存行情" : "展示缓存行情") : "";
     if (mode === "detail") {
       const symbol = Normalize_Symbol(options.symbol || options.symbols?.[0] || "");
       const hit = state.quoteList.find((quote) => quote.symbol === symbol);
       if (!hit) {
-        const viewProps = Build_State_View("empty", { mode: "detail", message: "没找到这个币种的行情，看看币种代码对不对，形如 BTC 或 ETH。", sourceLabel: state.sourceLabel, latencyMs: state.latencyMs });
-        return { ok: true, viewProps, missingSymbol: symbol };
+        return { ok: false, empty: true, reason: "missing_symbol", missingSymbol: symbol, message: "没找到这个币种的行情，看看币种代码对不对，形如 BTC 或 ETH。" };
       }
-      const row = Row_Of(hit);
+      const [seriesMap, fx, newsList] = await Promise.all([Intraday_Series_Map([hit]), Load_Fx_Rate(), Load_Crypto_News(hit)]);
+      const row = Row_With_Trend(hit, Row_Of(hit), seriesMap, 0, fx);
+      const amplitude = Number(hit.open) > 0 ? ((Number(hit.high) - Number(hit.low)) / Number(hit.open)) * 100 : NaN;
       const summary = Build_Summary(state.quoteList);
       const viewProps = {
-        state: state.delayed ? "delayed" : "ok",
-        stateCard: false,
-        isDegraded: state.delayed,
-        stateTitle: state.delayed ? (State_Text_Map[state.stateCode]?.title ?? "降级展示") : "",
-        stateMessage: state.delayed ? (State_Text_Map[state.stateCode]?.message ?? "") : "",
-        stateCode: state.stateCode || "",
-        stateHint: staleHint,
         ...Phase_Of(state.delayed ? "delayed" : "ok"),
+        ...FX_View_Of(fx),
         mode: "detail",
         detail: {
           ...row,
@@ -631,9 +803,11 @@ export function Plutus(ctx = {}) {
           marketCapText: Format_Compact(hit.marketCap),
           circulatingText: Format_Compact(hit.circulating),
           timeText: Format_Clock(hit.ts),
+          amplitudeText: Number.isFinite(amplitude) && amplitude >= 0 ? amplitude.toFixed(2) + "%" : "--",
           range: Range_Of(hit)
         },
         rows: [row],
+        newsList,
         summary,
         stat: {
           total: summary.totalCount,
@@ -657,7 +831,6 @@ export function Plutus(ctx = {}) {
         sourceLabel: state.sourceLabel,
         latencyMs: state.latencyMs,
         updatedText: Format_Clock(hit.ts),
-        delayText: delayText || staleHint,
         disclaimer: Disclaimer_Text,
         width: Render_Width()
       };
@@ -668,26 +841,20 @@ export function Plutus(ctx = {}) {
       const wanted = options.symbols.map((item) => Normalize_Symbol(item)).filter(Boolean);
       const picked = quoteList.filter((quote) => wanted.includes(quote.symbol));
       if (picked.length === 0) {
-        const viewProps = Build_State_View("empty", { mode, message: "这些币种暂时没取到行情，换个币种代码再试试。", sourceLabel: state.sourceLabel, latencyMs: state.latencyMs });
-        return { ok: true, viewProps };
+        return { ok: false, empty: true, reason: "missing_symbol", message: "这些币种暂时没取到行情，换个币种代码再试试。" };
       }
       quoteList = picked;
     }
     const sorted = Sort_Quotes(quoteList, options.sortBy || "default");
     const limit = options.topN && options.topN > 0 ? Math.min(Max_Row_Count, options.topN) : Top_N();
     const visibleQuotes = sorted.slice(0, limit);
-    const visibleList = visibleQuotes.map(Row_Of);
+    const [seriesMap, fx] = await Promise.all([Intraday_Series_Map(visibleQuotes), Load_Fx_Rate()]);
+    const visibleList = visibleQuotes.map((quote, index) => Row_With_Trend(quote, Row_Of(quote), seriesMap, index, fx));
     const summary = Build_Summary(sorted);
-    const heroQuote = mode === "watch" ? visibleQuotes[0] : (quoteList.find((quote) => quote.symbol === "BTC") ?? visibleQuotes[0]);
+    const heroQuote = quoteList.find((quote) => quote.symbol === "BTC") ?? visibleQuotes[0];
     const viewProps = {
-      state: state.delayed ? "delayed" : "ok",
-      stateCard: false,
-      isDegraded: state.delayed,
-      stateTitle: state.delayed ? (State_Text_Map[state.stateCode]?.title ?? "降级展示") : "",
-      stateMessage: state.delayed ? (State_Text_Map[state.stateCode]?.message ?? "") : "",
-      stateCode: state.stateCode || "",
-      stateHint: staleHint,
       ...Phase_Of(state.delayed ? "delayed" : "ok"),
+      ...FX_View_Of(fx),
       mode,
       rows: visibleList,
       hiddenCount: Math.max(0, sorted.length - visibleList.length),
@@ -710,19 +877,18 @@ export function Plutus(ctx = {}) {
         cover: Ratio_Of(visibleList.length, sorted.length)
       },
       hero: Hero_Of(heroQuote),
-      heat: Heat_Of(visibleQuotes, Render_Width()),
+      heat: Heat_Of(visibleQuotes, Render_Width(Market_Size_Default)),
       sourceLabel: state.sourceLabel,
       latencyMs: state.latencyMs,
       updatedText: Format_Clock(quoteList[0]?.ts ?? Date.now()),
-      delayText: delayText || staleHint,
       disclaimer: Disclaimer_Text,
-      width: Render_Width(),
+      width: Render_Width(Market_Size_Default),
       sortBy: options.sortBy || "default"
     };
     return { ok: true, viewProps };
   };
 
-  const Render_Shot = async (businessName, tplName, viewProps) => {
+  const Render_Shot = async (businessName, tplName, viewProps, signal = null) => {
     if (typeof Morpheus?.shot !== "function") return { ok: false, reason: "no_morpheus" };
     try {
       const buffer = await Morpheus.shot(businessName, {
@@ -732,11 +898,13 @@ export function Plutus(ctx = {}) {
         logger: Hades,
         pageBoundingRect: { selector: "body" },
         Transparent_Background: true,
-        MorpheusSignal: true
+        MorpheusSignal: true,
+        ...(signal ? { signal } : {})
       });
       if (!buffer) return { ok: false, reason: "render" };
       return { ok: true, buffer, viewProps };
     } catch (err) {
+      if (signal?.aborted || err?.name === "AbortError" || err?.code === "ABORT_ERR" || err?.code === "E_Safepoint_Abort") return { ok: false, reason: "aborted" };
       Hades?.E?.("行情面板渲染失败:", err);
       return { ok: false, reason: "render", error: err };
     }
@@ -745,16 +913,14 @@ export function Plutus(ctx = {}) {
   const Render_Chart = async (options = {}) => {
     const built = await Build_View(options);
     if (!built.ok) return built;
-    const result = await Render_Shot("Plutus-" + (options.mode || "market"), "tools/crypto_market.html", built.viewProps);
+    const result = await Render_Shot("Plutus-" + (options.mode || "market"), "tools/crypto_market.html", built.viewProps, options.signal ?? null);
     if (!result.ok) return result;
-    return { ...result, stateCode: built.stateCode || built.viewProps.stateCode || "", missingSymbol: built.missingSymbol || "" };
+    return { ...result, missingSymbol: built.missingSymbol || "" };
   };
 
   const Render_Help = async () => {
     const viewProps = {
       disclaimer: Disclaimer_Text,
-      watchCap: Watch_Cap(),
-      addPerCall: Watch_Add_Per_Call(),
       topN: Top_N(),
       pushTimes: Read_Config("Crypto_Push_Times", Default_Push_Times),
       sources: feed.sourceList.map((id) => feed.sourceLabel(id)),
@@ -763,6 +929,23 @@ export function Plutus(ctx = {}) {
     const result = await Render_Shot("Plutus-Help", "help/crypto_help.html", viewProps);
     if (!result.ok) return result;
     return result;
+  };
+
+  const Reply_Build_Failure = async (e, result, opName) => {
+    if (result.empty) {
+      await Pheme?.send?.(e, result.message || "暂时没有拿到行情，稍后再试。");
+      return true;
+    }
+    if (DocHub?.report) {
+      try {
+        await DocHub.report(e, opName, new Error(String(result.reason ?? "渲染失败")), result.stateKind || "", Hades);
+      } catch (reportErr) {
+        Hades?.E?.(opName + "执行失败:", reportErr);
+      }
+      return true;
+    }
+    Hades?.E?.(opName + ":" + String(result.reason ?? "渲染失败"));
+    return true;
   };
 
   const Reply_Image = async (e, result) => {
@@ -785,10 +968,7 @@ export function Plutus(ctx = {}) {
       return true;
     }
     const result = await Render_Chart({ mode: "market", sortBy: parsed.sortBy, topN: parsed.topN, symbols: parsed.symbols });
-    if (!result.ok) {
-      await Pheme?.genFail?.(e, "img");
-      return true;
-    }
+    if (!result.ok) return Reply_Build_Failure(e, result, "币圈行情");
     await Reply_Image(e, result);
     return true;
   };
@@ -800,10 +980,7 @@ export function Plutus(ctx = {}) {
       return true;
     }
     const result = await Render_Chart({ mode: "detail", symbol: parsed.symbol });
-    if (!result.ok) {
-      await Pheme?.genFail?.(e, "img");
-      return true;
-    }
+    if (!result.ok) return Reply_Build_Failure(e, result, "币圈单币详情");
     await Reply_Image(e, result);
     return true;
   };
@@ -815,160 +992,6 @@ export function Plutus(ctx = {}) {
       return true;
     }
     await Reply_Image(e, result);
-    return true;
-  };
-
-  const Ensure_Quotes_For_Resolve = async () => {
-    const state = await Load_Quote_State();
-    return state.quoteList ?? [];
-  };
-
-  const Resolve_Watch_Symbol = async (token) => {
-    const normalized = Normalize_Symbol(token);
-    if (!normalized) return null;
-    const quoteList = await Ensure_Quotes_For_Resolve();
-    const hit = quoteList.find((quote) => quote.symbol === normalized);
-    if (hit) return { symbol: hit.symbol, name: hit.name || Quote_Name_Map[hit.symbol] || hit.symbol };
-    if (Quote_Name_Map[normalized]) return { symbol: normalized, name: Quote_Name_Map[normalized] };
-    return { symbol: normalized, name: normalized };
-  };
-
-  const Watch_List_Rows = async (uid) => {
-    if (!store || typeof store.Pl_Watch_List !== "function") return [];
-    const rowList = await store.Pl_Watch_List(String(uid)).catch(() => []);
-    return Array.isArray(rowList) ? rowList : [];
-  };
-
-  const Watch_Count = async (uid) => {
-    if (!store || typeof store.Pl_Watch_Count !== "function") return 0;
-    return Number(await store.Pl_Watch_Count(String(uid)).catch(() => 0)) || 0;
-  };
-
-  const Handle_Watch_Add = async (e, parsed) => {
-    const uid = String(e?.user_id ?? "");
-    if (!uid) return true;
-    const remain = Cooldown_Check(Cooldown_Key(e, "watch"), As_Number(Read_Config("Crypto_Watch_Cooldown_S", Default_Watch_Cooldown_S), Default_Watch_Cooldown_S));
-    if (remain > 0) {
-      await Pheme?.cooldown?.(e, remain);
-      return true;
-    }
-    if (!store || typeof store.Pl_Watch_Add !== "function") {
-      await Pheme?.quote?.(e, "自选功能还没准备好，稍后再试。");
-      return true;
-    }
-    const limit = Watch_Add_Per_Call();
-    const tokenList = (parsed.tokenList ?? []).slice(0, limit);
-    if (tokenList.length === 0) {
-      await Pheme?.quote?.(e, "要加哪个币？例如 #币圈添加自选 BTC ETH。");
-      return true;
-    }
-    const resolvedList = (await Promise.all(tokenList.map((token) => Resolve_Watch_Symbol(token)))).filter(Boolean);
-    if (resolvedList.length === 0) {
-      await Pheme?.quote?.(e, "没认出这些币种代码，形如 BTC 或 ETH。");
-      return true;
-    }
-    const result = await Run_Exclusive("Plutus:Watch:Write", Metis_Watch_TTL_Ms, async () => {
-      const current = await Watch_Count(uid);
-      const addedList = [];
-      const skippedList = [];
-      const seen = new Set();
-      for (const item of resolvedList) {
-        if (seen.has(item.symbol)) continue;
-        seen.add(item.symbol);
-        const has = await store.Pl_Watch_Has(String(uid), item.symbol).catch(() => false);
-        if (has) {
-          skippedList.push({ ...item, reason: "dup" });
-          continue;
-        }
-        if (current + addedList.length >= Watch_Cap()) {
-          skippedList.push({ ...item, reason: "cap" });
-          continue;
-        }
-        addedList.push({ symbol: item.symbol, name: item.name, sort: current + addedList.length, added_at: Date.now() });
-      }
-      if (addedList.length === 0) return { ok: true, addedList, skippedList };
-      const persisted = await store.Pl_Watch_Add(String(uid), addedList).catch(() => false);
-      if (!persisted) return { ok: false, addedList: [], skippedList, reason: "write" };
-      return { ok: true, addedList, skippedList };
-    }).catch(() => ({ ok: false, addedList: [], skippedList: [], reason: "lock" }));
-    if (!result.ok) {
-      await Pheme?.quote?.(e, result.reason === "lock" ? "自选写入在排队等锁，稍后再试。" : "自选没保存成功，稍后再试。");
-      return true;
-    }
-    const lineList = [];
-    for (const row of result.addedList) lineList.push("已添加自选 " + (row.name || row.symbol) + " " + row.symbol);
-    for (const row of result.skippedList) lineList.push(row.reason === "cap" ? "自选最多 " + Watch_Cap() + " 个，" + row.symbol + " 没能加进来" : (row.name || row.symbol) + " " + row.symbol + " 已经在自选里");
-    if (lineList.length === 0) lineList.push("自选没有变化。");
-    lineList.push("当前自选 " + (await Watch_Count(uid)) + " 个，最多 " + Watch_Cap() + " 个。");
-    await Pheme?.send?.(e, lineList.join("\n"));
-    return true;
-  };
-
-  const Handle_Watch_Remove = async (e, parsed) => {
-    const uid = String(e?.user_id ?? "");
-    if (!uid) return true;
-    const remain = Cooldown_Check(Cooldown_Key(e, "watch"), As_Number(Read_Config("Crypto_Watch_Cooldown_S", Default_Watch_Cooldown_S), Default_Watch_Cooldown_S));
-    if (remain > 0) {
-      await Pheme?.cooldown?.(e, remain);
-      return true;
-    }
-    if (!store || typeof store.Pl_Watch_Remove !== "function") {
-      await Pheme?.quote?.(e, "自选功能还没准备好，稍后再试。");
-      return true;
-    }
-    const tokenList = parsed.tokenList ?? [];
-    const removeAll = tokenList.length === 0 || tokenList.some((token) => /^(全部|所有|all)$/i.test(String(token).trim()));
-    const symbolList = removeAll ? [] : [...new Set(tokenList.map((token) => Normalize_Symbol(token)).filter(Boolean))];
-    if (!removeAll && symbolList.length === 0) {
-      await Pheme?.quote?.(e, "没认出这些币种代码，形如 BTC 或 ETH。");
-      return true;
-    }
-    const currentRows = await Watch_List_Rows(uid);
-    const removedRows = removeAll ? currentRows : currentRows.filter((row) => symbolList.includes(row.symbol));
-    const result = await Run_Exclusive("Plutus:Watch:Write", Metis_Watch_TTL_Ms, async () => {
-      const persisted = await store.Pl_Watch_Remove(String(uid), removeAll ? null : symbolList).catch(() => false);
-      return { ok: Boolean(persisted) };
-    }).catch(() => ({ ok: false }));
-    if (!result.ok) {
-      await Pheme?.quote?.(e, "自选没删成功，稍后再试。");
-      return true;
-    }
-    if (removedRows.length === 0) {
-      await Pheme?.quote?.(e, "自选里没有这些币种。");
-      return true;
-    }
-    const lineList = removedRows.map((row) => "已移除 " + (row.name || row.symbol) + " " + row.symbol);
-    lineList.push("当前自选 " + (await Watch_Count(uid)) + " 个。");
-    await Pheme?.send?.(e, lineList.join("\n"));
-    return true;
-  };
-
-  const Handle_Watch_List = async (e) => {
-    const uid = String(e?.user_id ?? "");
-    if (!uid) return true;
-    const remain = Cooldown_Check(Cooldown_Key(e, "watchList"), As_Number(Read_Config("Crypto_Cmd_Cooldown_S", Default_Cmd_Cooldown_S), Default_Cmd_Cooldown_S));
-    if (remain > 0) {
-      await Pheme?.cooldown?.(e, remain);
-      return true;
-    }
-    const rowList = await Watch_List_Rows(uid);
-    if (rowList.length === 0) {
-      await Pheme?.quote?.(e, "自选列表还是空的，发送 #币圈添加自选 BTC 就能加进来。");
-      return true;
-    }
-    const symbols = rowList.map((row) => row.symbol);
-    const result = await Render_Chart({ mode: "watch", symbols, userId: uid });
-    if (result.ok) {
-      await Reply_Image(e, result);
-      return true;
-    }
-    const limit = 15;
-    const lineList = ["我的自选（" + rowList.length + " 个）"];
-    for (let index = 0; index < rowList.length && index < limit; index += 1) {
-      const row = rowList[index];
-      lineList.push(String(index + 1) + ". " + (row.name ? row.name + " " : "") + row.symbol);
-    }
-    await Pheme?.send?.(e, lineList.join("\n"));
     return true;
   };
 
@@ -1078,14 +1101,23 @@ export function Plutus(ctx = {}) {
     return true;
   };
 
-  const Push_Deliver = async (slot, day, seg, targetList) => {
+  const Push_Deliver = async (slot, day, seg, targetList, options = {}) => {
+    const signal = options?.signal ?? null;
     let sentCount = 0;
     let failedCount = 0;
     for (let index = 0; index < targetList.length; index += 1) {
+      if (signal?.aborted) break;
       const target = targetList[index];
       const groupId = target.startsWith("g:") ? target.slice(2) : target;
       const claimed = typeof store.Pl_Push_Claim === "function" ? await store.Pl_Push_Claim(target, slot, day).catch(() => false) : true;
       if (!claimed) continue;
+      const claimKey = `${target}|${slot}|${day}`;
+      inflightClaims.set(claimKey, { target, slot, day });
+      if (signal?.aborted) {
+        if (typeof store.Pl_Push_Release === "function") await store.Pl_Push_Release(target, slot, day).catch(() => false);
+        inflightClaims.delete(claimKey);
+        break;
+      }
       let sent = false;
       try {
         const group = typeof Bot !== "undefined" && typeof Bot.pickGroup === "function" ? Bot.pickGroup(groupId) : null;
@@ -1118,12 +1150,13 @@ export function Plutus(ctx = {}) {
         if (typeof store.Pl_Push_Release === "function") await store.Pl_Push_Release(target, slot, day).catch(() => false);
         failedCount += 1;
       }
+      inflightClaims.delete(claimKey);
       if (targetList.length > 1 && index < targetList.length - 1 && common?.sleep) {
         const jitter = 100 + Math.floor(Math.random() * 201);
         await common.sleep(jitter);
       }
     }
-    if (failedCount > 0) Hades.W(`币圈行情推送失败: ${slot} (成功 ${sentCount} 个, 失败 ${failedCount} 个)`);
+    if (failedCount > 0 && !signal?.aborted) Hades.W(`币圈行情推送失败: ${slot} (成功 ${sentCount} 个, 失败 ${failedCount} 个)`);
     return sentCount;
   };
 
@@ -1152,9 +1185,11 @@ export function Plutus(ctx = {}) {
       settle = resolve;
     });
     pushFlight = flight;
+    const roundAbort = new AbortController();
+    pushAbort = roundAbort;
     try {
       for (const item of dueList) {
-        if (!started || disposed) break;
+        if (!started || disposed || roundAbort.signal.aborted) break;
         const stateRow = typeof store?.Pl_Push_State_Get === "function" ? await store.Pl_Push_State_Get(item.slot).catch(() => null) : null;
         if (String(stateRow?.last_push ?? "") === day) {
           lastPushSlot = item.slotKey;
@@ -1165,16 +1200,24 @@ export function Plutus(ctx = {}) {
           lastPushSlot = item.slotKey;
           continue;
         }
-        const rendered = await Render_Chart({ mode: "market", topN: Max_Row_Count });
+        activeSlots.set(item.slotKey, { slot: item.slot, day, slotKey: item.slotKey });
+        const rendered = await Render_Chart({ mode: "market", topN: Max_Row_Count, signal: roundAbort.signal });
         if (!rendered.ok || !rendered.buffer) {
+          if (roundAbort.signal.aborted || Handover_Of()?.isParking?.()) break;
+          activeSlots.delete(item.slotKey);
           if (Push_Fail_Log_Allowed(item.slot, rendered.reason || "render")) Hades.W(`币圈行情图生成失败: ${item.slot}`);
           if (typeof store?.Pl_Push_State_Save === "function") await store.Pl_Push_State_Save(item.slot, { last_push: String(stateRow?.last_push ?? ""), last_fail: rendered.reason || "render", last_fail_at: Date.now() }).catch(() => false);
           continue;
         }
         const seg = MiaoPluginMBT?.ToImgSeg?.(rendered.buffer);
-        if (!seg) continue;
-        const sentCount = await Push_Deliver(item.slot, day, seg, targetList);
+        if (!seg) {
+          activeSlots.delete(item.slotKey);
+          continue;
+        }
+        const sentCount = await Push_Deliver(item.slot, day, seg, targetList, { signal: roundAbort.signal });
+        if (roundAbort.signal.aborted || Handover_Of()?.isParking?.()) break;
         const pendingLeft = typeof store?.Pl_Push_Pending === "function" ? await store.Pl_Push_Pending(item.slot, day).catch(() => 0) : 0;
+        activeSlots.delete(item.slotKey);
         if (pendingLeft === 0) {
           if (typeof store?.Pl_Push_State_Save === "function") await store.Pl_Push_State_Save(item.slot, { last_push: day, last_fail: "", last_fail_at: 0 }).catch(() => false);
           lastPushSlot = item.slotKey;
@@ -1185,31 +1228,156 @@ export function Plutus(ctx = {}) {
       }
       return true;
     } finally {
+      if (pushAbort === roundAbort) pushAbort = null;
       pushBusy = false;
       settle();
       if (pushFlight === flight) pushFlight = null;
     }
   };
 
-  const Purge_Once = async (now = new Date()) => {
+  const Purge_Core = async (now = new Date()) => {
     const dayText = now.toISOString().slice(0, 10);
     if (dayText === lastPurgeDay) return false;
     lastPurgeDay = dayText;
     if (!store || typeof store.Pl_Purge !== "function") return false;
-    const runPurge = async () => {
-      await store.Pl_Purge({ dailyKeepDays: As_Number(Read_Config("Crypto_Quote_Daily_Keep_D", 60), 60), receiptKeepDays: 30 }).catch(() => 0);
-      return true;
-    };
+    await store.Pl_Purge({ dailyKeepDays: As_Number(Read_Config("Crypto_Quote_Daily_Keep_D", 60), 60), receiptKeepDays: 30 }).catch(() => 0);
+    return true;
+  };
+
+  const Purge_Once = async (now = new Date()) => {
+    const dayText = now.toISOString().slice(0, 10);
+    if (dayText === lastPurgeDay) return false;
+    if (!store || typeof store.Pl_Purge !== "function") return false;
     const scheduleBg = Cerberus?.getInstance?.()?.schedule;
     if (typeof scheduleBg === "function") {
       try {
-        return await scheduleBg({ channel: "periodic_bg", priority: "P3", orderingKey: "plutus:purge", kind: "plutus_purge" }, runPurge);
+        return await scheduleBg({ channel: "periodic_bg", priority: "P3", orderingKey: "plutus:purge", kind: "plutus_purge" }, () => Purge_Core(now));
       } catch (err) {
         if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return false;
         throw err;
       }
     }
-    return runPurge();
+    return Purge_Core(now);
+  };
+
+  let cachedAgent = null;
+  let cachedAgentVersion = null;
+  const l3InflightMap = new Map();
+  const l3MissCache = new Map();
+
+  const Current_Agent_Version = () => {
+    const snap = HotModule?.snapshot?.()?.agents;
+    if (!snap) return null;
+    return `${snap.gen ?? 0}:${snap.moiraiGen ?? 0}:${snap.reloadSeq ?? 0}:${snap.path ?? ""}`;
+  };
+
+  const Resolve_Agent = async () => {
+    if (typeof AgentSource === "function") {
+      try {
+        return await AgentSource();
+      } catch {
+        return null;
+      }
+    }
+    if (!HotModule?.load) return null;
+    const version = Current_Agent_Version() ?? "static";
+    if (cachedAgent && version === cachedAgentVersion) return cachedAgent;
+    try {
+      const mod = await HotModule.load("agents");
+      const factory = mod?.Agent ?? mod?.default?.Agent;
+      if (typeof factory !== "function") {
+        cachedAgent = null;
+        cachedAgentVersion = null;
+        return null;
+      }
+      cachedAgent?.dispose?.();
+      cachedAgent = factory({ Ananke, Nomos, Hermes, Cerberus, getCore: () => MiaoPluginMBT });
+      cachedAgentVersion = version;
+      return cachedAgent;
+    } catch {
+      cachedAgent = null;
+      cachedAgentVersion = null;
+      return null;
+    }
+  };
+
+  const Execute_Parsed = async (e, parsed) => {
+    if (parsed.kind === "help") return Handle_Help(e);
+    if (parsed.kind === "push") {
+      if (parsed.action === "open") return Handle_Push_Open(e, parsed);
+      if (parsed.action === "close") return Handle_Push_Close(e, parsed);
+      return Handle_Push_List(e, parsed);
+    }
+    if (parsed.kind === "detail") return Handle_Detail(e, parsed);
+    return Handle_Chart(e, parsed);
+  };
+
+  const Store_L3_Miss = (cacheKey, missTtlMs) => {
+    if (missTtlMs <= 0) return;
+    while (l3MissCache.size >= L3_Miss_Max) {
+      const oldest = l3MissCache.keys().next().value;
+      if (oldest === undefined) break;
+      l3MissCache.delete(oldest);
+    }
+    l3MissCache.delete(cacheKey);
+    l3MissCache.set(cacheKey, Date.now() + missTtlMs);
+  };
+
+  const Reply_L3_Fallback = async (e, reason = "") => {
+    Hades?.D?.(String(reason || "fallback"));
+    if (typeof Pheme?.quote === "function") await Pheme.quote(e, L3_Fallback_Text);
+    else await e?.reply?.(L3_Fallback_Text);
+    return true;
+  };
+
+  const Resolve_L3 = async (e, rawText) => {
+    const trimmed = String(rawText ?? "").trim();
+    if (!isCryptoHashCommand(trimmed)) return false;
+    const cacheKey = trimmed.toLowerCase();
+    const missTtlMs = Math.max(0, As_Number(Read_Config("Crypto_L3_Miss_S", 5), 5)) * 1000;
+    if (As_Number(l3MissCache.get(cacheKey), 0) > Date.now()) return Reply_L3_Fallback(e, "miss_cache");
+    l3MissCache.delete(cacheKey);
+
+    let inflight = l3InflightMap.get(cacheKey);
+    if (!inflight) {
+      const runVerdict = async () => {
+        const agent = await Resolve_Agent();
+        if (typeof agent?.classifyIntent !== "function") return { kind: "fallback", reason: "no_agent" };
+        try {
+          const res = await agent.classifyIntent(Plutus_Intent_Spec, trimmed, { confidenceThreshold: L3_Read_Confidence, logger: Hades });
+          const data = res?.data;
+          const threshold = data && Write_Plutus_Intents.has(data.intent) ? L3_Write_Confidence : L3_Read_Confidence;
+          const accepted = Boolean(
+            res?.ok &&
+              data &&
+              Valid_Plutus_Intents.has(data.intent) &&
+              data.intent !== "none" &&
+              Number.isFinite(Number(data.confidence)) &&
+              Number(data.confidence) >= threshold
+          );
+          if (!accepted) return { kind: "fallback", reason: String(res?.reason ?? "low_confidence") };
+          return { kind: "ok", data };
+        } catch (err) {
+          return { kind: "throw", error: err };
+        }
+      };
+      const pending = runVerdict().finally(() => {
+        if (l3InflightMap.get(cacheKey) === pending) l3InflightMap.delete(cacheKey);
+      });
+      l3InflightMap.set(cacheKey, pending);
+      inflight = pending;
+    }
+
+    const verdict = await inflight;
+    if (verdict.kind === "throw") throw verdict.error;
+    if (verdict.kind === "ok") {
+      const parsed = Map_L3_Intent(verdict.data, trimmed);
+      if (parsed) return Execute_Parsed(e, parsed);
+      Store_L3_Miss(cacheKey, missTtlMs);
+      return Reply_L3_Fallback(e, "unmapped");
+    }
+    Store_L3_Miss(cacheKey, missTtlMs);
+    return Reply_L3_Fallback(e, verdict.reason);
   };
 
   const Dispatch = async (e) => {
@@ -1222,23 +1390,91 @@ export function Plutus(ctx = {}) {
     }
     if (!Plutus_Rule_List.some((rule) => rule.reg.test(text))) return false;
     const parsed = Parse_Args(text);
-    if (!parsed) {
-      await Pheme?.quote?.(e, "没看懂这条币圈指令，可以发 #币圈帮助 看看支持的写法。");
-      return true;
+    if (parsed) return Execute_Parsed(e, parsed);
+    return Resolve_L3(e, text);
+  };
+
+  const Push_Release_Orphans = async (slot, day) => {
+    if (!store || typeof store.Pl_Push_Sub_List !== "function") return;
+    const subList = await store.Pl_Push_Sub_List().catch(() => []);
+    for (const row of Array.isArray(subList) ? subList : []) {
+      if (Number(row.enabled) !== 1) continue;
+      if (typeof store.Pl_Push_Release === "function") await store.Pl_Push_Release(String(row.target), slot, day).catch(() => false);
     }
-    if (parsed.kind === "help") return Handle_Help(e);
-    if (parsed.kind === "push") {
-      if (parsed.action === "open") return Handle_Push_Open(e, parsed);
-      if (parsed.action === "close") return Handle_Push_Close(e, parsed);
-      return Handle_Push_List(e, parsed);
+  };
+
+  const Run_Resume_Serial = async (taskFn) => {
+    const next = pushSerial.then(async () => {
+      while (pushBusy && pushFlight) await pushFlight.catch(() => {});
+      if (!started || disposed) return false;
+      pushBusy = true;
+      let settleFlight = null;
+      const flight = new Promise((resolve) => {
+        settleFlight = resolve;
+      });
+      pushFlight = flight;
+      try {
+        return await taskFn();
+      } finally {
+        pushBusy = false;
+        settleFlight();
+        if (pushFlight === flight) pushFlight = null;
+      }
+    });
+    pushSerial = next.catch(() => false);
+    return await next.catch(() => false);
+  };
+
+  const Resume_Slot_Push = async (payload = {}) => {
+    if (!started || disposed) return false;
+    if (!Config_Bool("Crypto_Enabled", true)) return false;
+    const slot = String(payload.slot || "");
+    const day = String(payload.day || "");
+    if (!slot || !day) return false;
+    if (Beijing_Day(Date.now()) !== day) return false;
+    const stateRow = typeof store?.Pl_Push_State_Get === "function" ? await store.Pl_Push_State_Get(slot).catch(() => null) : null;
+    if (String(stateRow?.last_push ?? "") === day) return true;
+    await Push_Release_Orphans(slot, day);
+    const targetList = await Push_Target_List(slot, day);
+    if (targetList.length === 0) return false;
+    const roundAbort = new AbortController();
+    const previousAbort = pushAbort;
+    pushAbort = roundAbort;
+    try {
+      const rendered = await Render_Chart({ mode: "market", topN: Max_Row_Count, signal: roundAbort.signal });
+      if (!rendered.ok || !rendered.buffer) {
+        if (roundAbort.signal.aborted) return false;
+        if (Push_Fail_Log_Allowed(slot, rendered.reason || "render")) Hades.W(`币圈行情图生成失败: ${slot}`);
+        if (typeof store?.Pl_Push_State_Save === "function") await store.Pl_Push_State_Save(slot, { last_push: String(stateRow?.last_push ?? ""), last_fail: rendered.reason || "render", last_fail_at: Date.now() }).catch(() => false);
+        return false;
+      }
+      const seg = MiaoPluginMBT?.ToImgSeg?.(rendered.buffer);
+      if (!seg) return false;
+      const sentCount = await Push_Deliver(slot, day, seg, targetList, { signal: roundAbort.signal });
+      const pendingLeft = typeof store?.Pl_Push_Pending === "function" ? await store.Pl_Push_Pending(slot, day).catch(() => 0) : 0;
+      if (pendingLeft === 0) {
+        if (typeof store?.Pl_Push_State_Save === "function") await store.Pl_Push_State_Save(slot, { last_push: day, last_fail: "", last_fail_at: 0 }).catch(() => false);
+        lastPushSlot = String(payload.slotKey || `${day}|${slot}`);
+        return true;
+      }
+      if (roundAbort.signal.aborted) return false;
+      if (Push_Fail_Log_Allowed(slot, "send")) Hades.W(`币圈行情推送未完成: ${slot} (成功 ${sentCount} 个, 共 ${targetList.length} 个)`);
+      if (typeof store?.Pl_Push_State_Save === "function") await store.Pl_Push_State_Save(slot, { last_push: String(stateRow?.last_push ?? ""), last_fail: "send", last_fail_at: Date.now() }).catch(() => false);
+      return false;
+    } finally {
+      if (pushAbort === roundAbort) pushAbort = previousAbort;
     }
-    if (parsed.kind === "watch") {
-      if (parsed.action === "add") return Handle_Watch_Add(e, parsed);
-      if (parsed.action === "remove") return Handle_Watch_Remove(e, parsed);
-      return Handle_Watch_List(e);
+  };
+
+  const Take_Parked_Pushes = async () => {
+    const Handover = Handover_Of();
+    const items = Handover?.take?.("plutus_push") ?? [];
+    for (const item of items) {
+      if (!started || disposed) return;
+      await Run_Resume_Serial(() => Resume_Slot_Push(item?.payload || {}));
     }
-    if (parsed.kind === "detail") return Handle_Detail(e, parsed);
-    return Handle_Chart(e, parsed);
+    const refreshItems = Handover?.take?.("plutus_refresh") ?? [];
+    if (refreshItems.length > 0 && started && !disposed) void Load_Quote_State().catch(() => null);
   };
 
   const start = async () => {
@@ -1255,24 +1491,48 @@ export function Plutus(ctx = {}) {
       pushTimer.unref?.();
       Hestia?.registerStrong?.("Timer", pushRegId, pushTimer, () => clearInterval(pushTimer));
     }
-    if (!purgeTimer) {
+    if (typeof store?.Register_Pruner === "function") {
+      store.Register_Pruner("plutus", (nowDate) => Purge_Core(nowDate));
+    } else if (!purgeTimer) {
       purgeTimer = setInterval(() => {
         Purge_Once().catch(() => {});
       }, Purge_Check_Interval_Ms);
       purgeTimer.unref?.();
       Hestia?.registerStrong?.("Timer", purgeRegId, purgeTimer, () => clearInterval(purgeTimer));
     }
+    setImmediate(() => {
+      void Take_Parked_Pushes().catch(() => {});
+    });
     return true;
   };
 
   const stop = async () => {
     const activePush = pushFlight;
     const activeRefresh = refreshFlight;
+    const Handover = Handover_Of();
+    if (Handover?.isParking?.()) {
+      const today = Beijing_Day(Date.now());
+      for (const record of [...activeSlots.values()]) {
+        if (record.day !== today) continue;
+        try {
+          Handover.park("plutus_push", `${record.slot}:${record.day}`, { slot: record.slot, day: record.day, slotKey: record.slotKey, savedAt: Date.now() }, { ttlMs: Handover_TTL_Ms });
+        } catch {}
+      }
+      if (activeRefresh) {
+        try {
+          Handover.park("plutus_refresh", "quote", { savedAt: Date.now() }, { ttlMs: Handover_TTL_Ms });
+        } catch {}
+      }
+    }
     started = false;
+    try {
+      pushAbort?.abort("Plutus_Stop");
+    } catch {}
     if (pushTimer) {
       clearInterval(pushTimer);
       pushTimer = null;
     }
+    store?.Register_Pruner?.("plutus", null);
     if (purgeTimer) {
       clearInterval(purgeTimer);
       purgeTimer = null;
@@ -1281,12 +1541,18 @@ export function Plutus(ctx = {}) {
     Hestia?.unregister?.(purgeRegId);
     if (activePush) await activePush;
     if (activeRefresh) await activeRefresh.catch(() => null);
+    for (const claim of [...inflightClaims.values()]) {
+      if (typeof store?.Pl_Push_Release === "function") await store.Pl_Push_Release(claim.target, claim.slot, claim.day).catch(() => false);
+    }
+    inflightClaims.clear();
+    activeSlots.clear();
     return true;
   };
 
   const syncGen = (generation) => {
     currentGen = generation ?? Moirai?.currentGen ?? currentGen;
-    cache.clear();
+    l3InflightMap.clear();
+    l3MissCache.clear();
     feed.resetHealth();
     Cooldown_Store.clear();
     return currentGen;
@@ -1302,7 +1568,11 @@ export function Plutus(ctx = {}) {
     if (disposed) return true;
     disposed = true;
     await stop();
-    cache.clear();
+    cachedAgent?.dispose?.();
+    cachedAgent = null;
+    cachedAgentVersion = null;
+    l3InflightMap.clear();
+    l3MissCache.clear();
     feed.resetHealth();
     Cooldown_Store.clear();
     Push_Fail_Log_Store.clear();

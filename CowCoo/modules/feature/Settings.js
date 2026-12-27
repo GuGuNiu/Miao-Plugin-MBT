@@ -1,5 +1,8 @@
 import { Resolve_Hades } from "../infra/Hades.js";
 
+const Mode2_Blocked_Msg = "咕咕牛当前是以非面板图库主导的运行模式，没有面板图库。需要面板图库的话，发 #下载咕咕牛 完整下载就行。";
+const Mode2_Blocked_Keys = new Set(["净化等级", "图源", "图库"]);
+
 const Setting_Parse_Bool = (value) => {
   if (value !== "开启" && value !== "关闭") throw new Error("只认「开启」和「关闭」，例如 #咕咕牛设置ai开启");
   return value === "开启";
@@ -35,6 +38,7 @@ export function Settings(ctx = {}) {
   const panelApiOf = () => (typeof ctx.getPanelApi === "function" ? ctx.getPanelApi() : null) ?? null;
   const panelApiLoader = () => (typeof ctx.loadPanelApi === "function" ? ctx.loadPanelApi() : null);
   const takeoverOf = () => (typeof ctx.getTakeover === "function" ? ctx.getTakeover() : null) ?? null;
+  const argusCallerOf = () => (typeof ctx.getArgusCaller === "function" ? ctx.getArgusCaller() : null) ?? null;
   const docHubOf = () => (typeof ctx.getDocHub === "function" ? ctx.getDocHub() : null) ?? null;
   const docReport = async (...args) => {
     const hub = docHubOf();
@@ -45,7 +49,7 @@ export function Settings(ctx = {}) {
   const refreshList = async (logger, errText, syncRepo = false) => {
     try {
       await MiaoPluginMBT.GenerateList(MiaoPluginMBT._MetaCache, logger);
-      if (syncRepo && MiaoPluginMBT.MBTConfig.Repo_Ops) await MiaoPluginMBT.SCD(logger);
+      if (syncRepo && MiaoPluginMBT.MBTConfig.Repo_Ops && MiaoPluginMBT?.InstallMode?.() !== 2) await MiaoPluginMBT.SCD(logger);
     } catch (err) {
       if (errText) Resolve_Hades(ctx, logger).E(`${errText}:`, err);
     }
@@ -188,12 +192,13 @@ export function Settings(ctx = {}) {
       sideEffect: null
     },
     {
-      key: "解码器",
+      key: "解算器",
+      aliases: ["解码器"],
       cfgKey: "Argus_Solve_Enabled",
-      name: "解码器总开关",
+      name: "滑块验证码自动解算器",
       panel: "advanced",
       parse: Setting_Parse_Bool,
-      sideEffect: null
+      sideEffect: (on) => argusCallerOf()?.Sync_Enabled?.(on === true)
     },
     {
       key: "B站解析",
@@ -358,6 +363,9 @@ export function Settings(ctx = {}) {
     const subMatch = msg.match(Setting_Sub_Reg);
     if (subMatch) {
       const featureKey = subMatch[1].toLowerCase();
+      if (MiaoPluginMBT?.InstallMode?.() === 2 && Mode2_Blocked_Keys.has(featureKey)) {
+        return Pheme.quote(e, Mode2_Blocked_Msg);
+      }
       const valueRaw = subMatch[2];
       return MutateSubState(e, featureKey, valueRaw, rawLogger);
     }
@@ -366,6 +374,9 @@ export function Settings(ctx = {}) {
   }
 
   async function MutateSubState(e, key, valRaw, rawLogger = Hades) {
+    if (MiaoPluginMBT?.InstallMode?.() === 2 && Mode2_Blocked_Keys.has(key)) {
+      return Pheme.quote(e, Mode2_Blocked_Msg);
+    }
     const logger = Resolve_Hades(ctx, rawLogger);
     const strategy = Setting_Rule_Map.get(key);
     if (!strategy) return false;

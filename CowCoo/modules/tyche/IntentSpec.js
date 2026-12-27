@@ -31,7 +31,7 @@ const Tyche_System_Prompt = [
   "- detail：查单只股票或指数K线详情（提取 code 或 stockName，及可选 period）",
   "- watch_list：查看我的自选股列表",
   "- watch_add：添加自选股（提取 tokens 数组，支持代码或名称）",
-  "- watch_remove：删除自选股（提取 tokens 数组或 all: true）",
+  "- watch_remove：删除自选股（只提取用户明确要删的具体标的 tokens，不要主动用 all:true 清空）",
   "- push_open：开启收盘大盘推送（提取可选 market、groupId）",
   "- push_close：关闭收盘大盘推送（提取可选 market、groupId）",
   "- push_list：查看大盘推送状态",
@@ -68,18 +68,17 @@ const Validate_Tyche_Intent = (raw = {}, payload = {}) => {
     return { ok: true, data: { intent: "none", confidence } };
   }
 
-  const defaultMarket = payload.defaultMarket ?? "all";
-  const market = Clean_Market(raw.market, defaultMarket);
+  const market = Clean_Market(raw.market, "");
   const board = Board_Alias_Map[raw.board] ?? Board_Alias_Map[String(raw.board ?? "").toLowerCase()] ?? (["all", "sh", "sz", "cyb", "kcb", "bj", "hk", "us"].includes(raw.board) ? raw.board : "");
-  const sizeBy = Size_Alias_Map[raw.sizeBy] ?? (["amount", "mktcap", "float"].includes(raw.sizeBy) ? raw.sizeBy : payload.defaultSizeBy ?? "amount");
+  const sizeBy = Size_Alias_Map[raw.sizeBy] ?? (["amount", "mktcap", "float"].includes(raw.sizeBy) ? raw.sizeBy : "");
   const universe = Universe_Alias_Map[raw.universe] ?? (["ndx100", "sp500", "top500", "top200", "top100"].includes(raw.universe) ? raw.universe : "");
   const indexCode = Index_Alias_Map[raw.indexCode] ?? (raw.indexCode && /^(?:sh|sz|hk|us)[A-Za-z0-9]+$/.test(raw.indexCode) ? raw.indexCode : "");
   const numericTopN = Number(raw.topN ?? 0);
-  const topN = Number.isFinite(numericTopN) && numericTopN >= 1 && numericTopN <= 5000 ? Math.floor(numericTopN) : payload.defaultTopN ?? 0;
+  const topN = Number.isFinite(numericTopN) && numericTopN >= 1 && numericTopN <= 5000 ? Math.floor(numericTopN) : 0;
   const period = Clean_Period(raw.period);
   const groupId = /^\d{5,12}$/.test(String(raw.groupId ?? "").trim()) ? String(raw.groupId).trim() : "";
 
-  const normalizedCode = raw.code ? Normalize_Code(raw.code, { market }) : null;
+  const normalizedCode = raw.code ? Normalize_Code(raw.code, { market: market || "cn" }) : null;
   const stockName = String(raw.stockName ?? "").trim();
   if (intent === "detail" && !normalizedCode && !stockName) {
     return { ok: false, reason: "missing_detail_target" };
@@ -87,8 +86,15 @@ const Validate_Tyche_Intent = (raw = {}, payload = {}) => {
 
   const rawTokens = Array.isArray(raw.tokens) ? raw.tokens.map((item) => String(item ?? "").trim()).filter(Boolean) : [];
   const tokenList = raw.all === true ? ["全部"] : rawTokens;
-  if (intent === "watch_add" && tokenList.length === 0) {
-    return { ok: false, reason: "missing_watch_tokens" };
+  const compactRaw = String(payload?.text ?? "").replace(/\s+/g, "").toLowerCase();
+  if (intent === "watch_add" || intent === "watch_remove") {
+    if (raw.all === true) return { ok: false, reason: "watch_all_not_allowed" };
+    if (tokenList.length === 0 || tokenList.length > 20) return { ok: false, reason: "missing_watch_tokens" };
+    if (tokenList.some((token) => /^(?:全部|所有|all)$/i.test(token))) return { ok: false, reason: "missing_watch_tokens" };
+    if (compactRaw && tokenList.some((token) => !compactRaw.includes(token.toLowerCase()))) return { ok: false, reason: "param_not_in_raw_text" };
+  }
+  if (String(raw.groupId ?? "").trim() && groupId && compactRaw && !compactRaw.includes(groupId)) {
+    return { ok: false, reason: "param_not_in_raw_text" };
   }
 
   return {
@@ -146,7 +152,7 @@ const Tyche_Intent_Spec = {
   candidateMinScore: 0.16,
   validate: Validate_Tyche_Intent,
   confidenceThreshold: 0.78,
-  maxTokens: 256,
+  maxTokens: 498,
   temperature: 0,
   timeoutMs: 4500,
   cacheTTLMs: 60_000
