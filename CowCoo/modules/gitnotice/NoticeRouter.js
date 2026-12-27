@@ -9,6 +9,40 @@ const Config_File_Name = "config.json";
 const Lock_File_Name = "gitnotice.lock";
 const Group_Jitter_Min_Ms = 100;
 const Group_Jitter_Max_Ms = 300;
+const Send_Timeout_Ms = 15000;
+
+const Send_With_Signal = (promise, signal = null, timeoutMs = Send_Timeout_Ms) => {
+  const timeoutSignal = AbortSignal.timeout(Math.max(100, Number(timeoutMs) || Send_Timeout_Ms));
+  const combined = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  if (combined.aborted) {
+    const reason = combined.reason instanceof Error ? combined.reason : new Error("发送已取消");
+    return Promise.reject(reason);
+  }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      const reason = combined.reason instanceof Error ? combined.reason : new Error("发送已取消");
+      reject(reason);
+    };
+    combined.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        combined.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        combined.removeEventListener("abort", onAbort);
+        reject(error);
+      }
+    );
+  });
+};
 
 export const Event_Kind_List = ["commit", "release", "pull_request", "build", "ci"];
 
@@ -179,8 +213,9 @@ export function NoticeRouter(ctx = {}) {
     if (store) {
       await Persist_Repo(key, existing);
       for (const group of existing.groups) await store.Gn_Sub_Add(key, String(group));
+    } else {
+      await Persist_Config_Mirror();
     }
-    await Persist_Config_Mirror();
     return existing;
   };
 
@@ -251,14 +286,14 @@ export function NoticeRouter(ctx = {}) {
     if (removeAll || !groupId) {
       delete state.repos[key];
       if (store) await store.Gn_Repo_Remove(key);
-      await Persist_Config_Mirror();
+      else await Persist_Config_Mirror();
       return { ok: true, removedRepo: key };
     }
 
     const current = state.repos[key];
     current.groups = current.groups.filter((group) => String(group) !== String(groupId));
     if (store) await store.Gn_Sub_Remove(key, String(groupId));
-    await Persist_Config_Mirror();
+    else await Persist_Config_Mirror();
     return { ok: true, remainingGroups: current.groups };
   };
 
@@ -266,7 +301,7 @@ export function NoticeRouter(ctx = {}) {
     if (!keyOrUrl || keyOrUrl === "global") {
       state.masterNotify = Boolean(enabled);
       if (store) await store.Meta_Set("gitnotice", "master_notify", state.masterNotify ? "1" : "0");
-      await Persist_Config_Mirror();
+      else await Persist_Config_Mirror();
       return { ok: true, scope: "global", masterNotify: state.masterNotify };
     }
 
@@ -276,7 +311,7 @@ export function NoticeRouter(ctx = {}) {
     state.repos[key].notifyMaster = enabled === "default" ? "default" : Boolean(enabled);
     state.repos[key].updatedAt = Date.now();
     if (store) await Persist_Repo(key, state.repos[key]);
-    await Persist_Config_Mirror();
+    else await Persist_Config_Mirror();
     return { ok: true, scope: key, notifyMaster: state.repos[key].notifyMaster };
   };
 
@@ -287,7 +322,7 @@ export function NoticeRouter(ctx = {}) {
 
     for (const kind of targetKinds) state.eventSwitches[kind] = Boolean(enabled);
     if (store) await store.Meta_Set("gitnotice", "event_switches", JSON.stringify(state.eventSwitches));
-    await Persist_Config_Mirror();
+    else await Persist_Config_Mirror();
     return { ok: true, eventSwitches: { ...state.eventSwitches }, changed: targetKinds };
   };
 
@@ -315,52 +350,84 @@ export function NoticeRouter(ctx = {}) {
     };
   };
 
-  const DispatchToGroups = async (groups = [], msg) => {
+  const DispatchToGroups = async (groups = [], msg, signal = null) => {
     if (typeof Bot === "undefined" || !groups.length) return { sentCount: 0 };
     let sentCount = 0;
+    let ambiguousCount = 0;
 
     for (const groupId of groups) {
+      if (signal?.aborted) break;
       try {
         const group = typeof Bot.pickGroup === "function" ? Bot.pickGroup(groupId) : null;
         if (group && typeof group.sendMsg === "function") {
-          await group.sendMsg(msg);
+          await Send_With_Signal(group.sendMsg(msg), signal);
           sentCount++;
         }
       } catch (err) {
-        Hades?.W?.(`群 ${groupId} 推送失败: ${err?.message ?? err}`);
+        const isAbort = err?.name === "AbortError" || signal?.aborted;
+        const isTimeout = err?.name === "TimeoutError";
+        if (isAbort || isTimeout) {
+          ambiguousCount += 1;
+        } else {
+          Hades?.W?.(`群 ${groupId} 推送失败: ${err?.message ?? err}`);
+        }
       }
 
-      if (groups.length > 1 && common?.sleep) {
+      if (groups.length > 1 && common?.sleep && !signal?.aborted) {
         const jitter = Math.floor(Math.random() * (Group_Jitter_Max_Ms - Group_Jitter_Min_Ms + 1)) + Group_Jitter_Min_Ms;
-        await common.sleep(jitter);
+        try {
+          await Send_With_Signal(common.sleep(jitter), signal);
+        } catch {
+          break;
+        }
       }
     }
 
-    return { sentCount };
+    return ambiguousCount > 0 ? { sentCount, ambiguousCount } : { sentCount };
   };
 
   const DispatchToMaster = async (msg, options = {}) => {
     if (!MasterMsg?.oshirase) return { ok: false, reason: "mastermsg_unavailable" };
+    const { signal = null, ...rest } = options;
     try {
-      const res = await MasterMsg.oshirase(msg, null, 0, options);
+      const res = await MasterMsg.oshirase(msg, null, 0, { ...rest, signal });
       return res;
     } catch (err) {
+      if (signal?.aborted || err?.name === "AbortError" || err?.name === "TimeoutError") {
+        return { ok: false, reason: "delivery_unknown", ambiguous: true };
+      }
       Hades?.W?.(`主人私聊推送失败: ${err?.message ?? err}`);
       return { ok: false, reason: err.message };
     }
   };
 
-  const RouteEvent = async (repoKey, eventType, msgPayload) => {
+  const RouteEvent = async (repoKey, eventType, msgPayload, options = {}) => {
+    const { signal = null } = options;
     if (!msgPayload) return { ok: false, reason: "render_failed" };
     const config = state.repos[repoKey];
     if (!config) return { ok: false, reason: "untracked_repo" };
+    if (signal?.aborted) return { ok: false, reason: "cancelled", ambiguous: false, groupResult: { sentCount: 0 }, masterResult: null };
 
     if (state.eventSwitches[eventType] === false) {
       return { ok: false, reason: "switch_off", groupResult: { sentCount: 0 }, masterResult: null, dispatchedGroups: 0, dispatchedMaster: false };
     }
 
     const targetGroups = config.groups || [];
-    const groupResult = await DispatchToGroups(targetGroups, msgPayload);
+    const groupResult = await DispatchToGroups(targetGroups, msgPayload, signal);
+    if (signal?.aborted) {
+      const ambiguous = Number(groupResult?.ambiguousCount || 0) > 0;
+      return {
+        ok: false,
+        reason: ambiguous ? "delivery_unknown" : "cancelled",
+        ambiguous,
+        deliveredCount: Number(groupResult?.sentCount || 0),
+        totalTargets: targetGroups.length,
+        groupResult,
+        masterResult: null,
+        dispatchedGroups: targetGroups.length,
+        dispatchedMaster: false
+      };
+    }
 
     let masterResult = null;
     const isMasterGloballyOn = state.masterNotify !== false;
@@ -368,17 +435,19 @@ export function NoticeRouter(ctx = {}) {
     const shouldNotifyMaster = repoMasterSetting === "default" ? isMasterGloballyOn : Boolean(repoMasterSetting);
 
     if (shouldNotifyMaster) {
-      masterResult = await DispatchToMaster(msgPayload, { one: false });
+      masterResult = await DispatchToMaster(msgPayload, { one: false, signal });
     }
 
     const masterOk = Boolean(shouldNotifyMaster && masterResult !== false && masterResult?.ok !== false);
+    const ambiguous = Boolean(Number(groupResult?.ambiguousCount || 0) > 0 || masterResult?.ambiguous);
     const totalTargets = targetGroups.length + (shouldNotifyMaster ? 1 : 0);
     const deliveredCount = Number(groupResult?.sentCount || 0) + (masterOk ? 1 : 0);
     const ok = totalTargets === 0 || deliveredCount > 0;
 
     return {
       ok,
-      ...(ok ? {} : { reason: "delivery_failed" }),
+      ...(ok ? {} : { reason: ambiguous ? "delivery_unknown" : "delivery_failed" }),
+      ambiguous,
       deliveredCount,
       totalTargets,
       groupResult,

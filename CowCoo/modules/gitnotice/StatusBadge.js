@@ -37,18 +37,20 @@ export function Parse_Badge_Svg(svgText = "") {
 }
 
 export async function Fetch_Workflow_Badge(badgeUrl = "", options = {}) {
-  const { timeoutMs = Badge_Timeout_Ms, Hermes = null, Hades: HadesInjected = null } = options;
+  const { timeoutMs = Badge_Timeout_Ms, Hermes = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const unknown = { status: "unknown", text: "", isPassing: false, isFailing: false };
-  if (!badgeUrl || !Hermes?.request) return unknown;
+  if (!badgeUrl || !Hermes?.request || signal?.aborted) return unknown;
   try {
-    const res = await Hermes.request(badgeUrl, {
+    const reqOpts = {
       headers: { Accept: "image/svg+xml,text/plain,*/*" },
       timeout: timeoutMs,
       buffer: false,
       max_body_bytes: Max_Badge_Bytes,
       retries: 0
-    });
+    };
+    if (signal) reqOpts.signal = signal;
+    const res = await Hermes.request(badgeUrl, reqOpts);
     if (res?.success && res.status >= 200 && res.status < 300 && res.body) return Parse_Badge_Svg(String(res.body));
     return unknown;
   } catch (err) {
@@ -90,16 +92,18 @@ function Shape_Gitea_Payload(text) {
 }
 
 async function Fetch_Gitea_Status(targetUrl, options = {}) {
-  const { timeoutMs = Badge_Timeout_Ms, Hermes = null } = options;
-  if (!targetUrl || !Hermes?.request) return null;
+  const { timeoutMs = Badge_Timeout_Ms, Hermes = null, signal = null } = options;
+  if (!targetUrl || !Hermes?.request || signal?.aborted) return null;
   try {
-    const res = await Hermes.request(targetUrl, {
+    const reqOpts = {
       headers: { Accept: "application/json" },
       timeout: timeoutMs,
       buffer: false,
       max_body_bytes: Max_Badge_Bytes,
       retries: 0
-    });
+    };
+    if (signal) reqOpts.signal = signal;
+    const res = await Hermes.request(targetUrl, reqOpts);
     if (res?.success && res.status >= 200 && res.status < 300 && res.body) return Shape_Gitea_Payload(String(res.body));
     return null;
   } catch {
@@ -108,16 +112,16 @@ async function Fetch_Gitea_Status(targetUrl, options = {}) {
 }
 
 export async function Fetch_Ci_Badge(options = {}) {
-  const { provider = "github", repoName = "", url = "", branch = "", ref = "", Hermes = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", branch = "", ref = "", Hermes = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
-  if (!repoName) {
+  if (!repoName || signal?.aborted) {
     return null;
   }
 
   const host = Resolve_Host(url);
 
   if (provider === "gitea") {
-    return Fetch_Gitea_Status(Gitea_Status_Builder(host, repoName, ref || branch || "main"), { Hermes });
+    return Fetch_Gitea_Status(Gitea_Status_Builder(host, repoName, ref || branch || "main"), { Hermes, signal });
   }
 
   const buildEndpoint = Badge_Endpoint_Builder[provider];
@@ -125,13 +129,13 @@ export async function Fetch_Ci_Badge(options = {}) {
     return null;
   }
 
-  const badge = await Fetch_Workflow_Badge(buildEndpoint(host, repoName, branch), { Hermes, Hades });
-  if (badge.status !== "unknown") {
-    return badge;
+  const badge = await Fetch_Workflow_Badge(buildEndpoint(host, repoName, branch), { Hermes, Hades, signal });
+  if (badge.status !== "unknown" || signal?.aborted) {
+    return badge.status === "unknown" ? null : badge;
   }
 
   if (provider === "cnb" && branch) {
-    const fallback = await Fetch_Workflow_Badge(buildEndpoint(host, repoName, ""), { Hermes, Hades });
+    const fallback = await Fetch_Workflow_Badge(buildEndpoint(host, repoName, ""), { Hermes, Hades, signal });
     return fallback.status === "unknown" ? null : fallback;
   }
 

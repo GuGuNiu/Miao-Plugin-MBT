@@ -117,6 +117,14 @@ export function Generate_Pixel_Avatar(seed = "") {
   return `data:image/svg+xml;base64,${Buffer.from(Render_Pixel_Svg(grid), "utf8").toString("base64")}`;
 }
 
+export function Generate_Bot_Avatar(seed = "") {
+  const accents = ["#6366f1", "#3b82f6", "#0ea5e9", "#8b5cf6", "#14b8a6"];
+  const accent = accents[Hash_Seed(seed) % accents.length] || accents[0];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${Avatar_Canvas_Size}" height="${Avatar_Canvas_Size}"><rect width="24" height="24" rx="12" fill="#f1f5f9"/><line x1="12" y1="4.5" x2="12" y2="7.5" stroke="${accent}" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="4" r="1.4" fill="${accent}"/><rect x="6" y="7.5" width="12" height="10" rx="3" fill="#ffffff" stroke="${accent}" stroke-width="1.6"/><circle cx="9.7" cy="12.2" r="1.35" fill="${accent}"/><circle cx="14.3" cy="12.2" r="1.35" fill="${accent}"/><rect x="9.5" y="14.8" width="5" height="1.4" rx="0.7" fill="#94a3b8"/><rect x="4" y="10.8" width="2" height="3.6" rx="1" fill="${accent}"/><rect x="18" y="10.8" width="2" height="3.6" rx="1" fill="${accent}"/></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
+}
+
 export default {
-  Generate_Pixel_Avatar
+  Generate_Pixel_Avatar,
+  Generate_Bot_Avatar
 };

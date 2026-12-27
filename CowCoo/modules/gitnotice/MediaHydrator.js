@@ -5,6 +5,9 @@ const Max_Images_Count = 4;
 const Max_Image_Bytes = 3 * 1024 * 1024;
 const Max_Avatar_Bytes = 512 * 1024;
 const Fetch_Timeout_Ms = 5000;
+const Avatar_Cache_Ttl_Ms = 30 * 60 * 1000;
+const Avatar_Cache_Limit = 200;
+const Avatar_Cache_Map = new Map();
 
 const Image_Magic_List = [
   { mime: "image/png", bytes: [0x89, 0x50, 0x4e, 0x47] },
@@ -21,6 +24,12 @@ function Detect_Image_Mime(buffer = null) {
   if (matched) {
     return matched.mime;
   }
+  if (buffer.length >= 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp") {
+    const brand = buffer.subarray(8, 12).toString("ascii").toLowerCase();
+    if (brand === "avif" || brand === "avis" || brand === "mif1" || brand === "heic") {
+      return "image/avif";
+    }
+  }
   const head = buffer.subarray(0, 128).toString("utf8").trimStart().toLowerCase();
   return head.startsWith("<svg") || head.startsWith("<?xml") ? "image/svg+xml" : "";
 }
@@ -36,6 +45,7 @@ function Resolve_Mime_Type(url = "", buffer = null) {
   if (clean.endsWith(".jpg") || clean.endsWith(".jpeg")) return "image/jpeg";
   if (clean.endsWith(".gif")) return "image/gif";
   if (clean.endsWith(".webp")) return "image/webp";
+  if (clean.endsWith(".avif")) return "image/avif";
   if (clean.endsWith(".svg")) return "image/svg+xml";
   return "image/png";
 }
@@ -50,10 +60,11 @@ async function Fetch_Single_Image(imageUrl, options = {}) {
     Hades: HadesInjected = null,
     timeoutMs = Fetch_Timeout_Ms,
     maxBytes = Max_Image_Bytes,
-    requireImage = false
+    requireImage = false,
+    signal = null
   } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
-  if (!Hermes?.request) return null;
+  if (!Hermes?.request || signal?.aborted) return null;
   try {
     const useRouter = Boolean((DFC?.F2Pool?.length > 0 && isGithubHost(imageUrl)) || Morpheus?.withPage);
     const res = useRouter
@@ -69,13 +80,15 @@ async function Fetch_Single_Image(imageUrl, options = {}) {
           maxBodyBytes: maxBytes + 1024,
           stealth: "",
           profile: "",
-          requireRawCap: true
+          requireRawCap: true,
+          signal
         })
       : await Hermes.request(imageUrl, {
           timeout: timeoutMs,
           buffer: true,
           max_body_bytes: maxBytes + 1024,
-          retries: 0
+          retries: requireImage ? 1 : 0,
+          signal
         });
     const isOk = useRouter ? Boolean(res?.ok && res.body) : Boolean(res?.success && res.status >= 200 && res.status < 300 && res.body);
     if (!isOk) return null;
@@ -125,8 +138,21 @@ export async function Hydrate_Avatar_Image(imageUrl = "", options = {}) {
   if (!imageUrl) {
     return null;
   }
+  const now = Date.now();
+  const cached = Avatar_Cache_Map.get(imageUrl);
+  if (cached && cached.expiresAt > now) {
+    return { base64: cached.base64, originalUrl: imageUrl };
+  }
   const base64 = await Fetch_Single_Image(imageUrl, { ...options, maxBytes: Max_Avatar_Bytes, requireImage: true });
-  return base64 ? { base64, originalUrl: imageUrl } : null;
+  if (!base64) {
+    return null;
+  }
+  if (Avatar_Cache_Map.size >= Avatar_Cache_Limit) {
+    const oldestKey = Avatar_Cache_Map.keys().next().value;
+    if (oldestKey) Avatar_Cache_Map.delete(oldestKey);
+  }
+  Avatar_Cache_Map.set(imageUrl, { base64, expiresAt: now + Avatar_Cache_Ttl_Ms });
+  return { base64, originalUrl: imageUrl };
 }
 
 export default {

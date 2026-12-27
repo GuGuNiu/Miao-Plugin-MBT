@@ -391,10 +391,9 @@
 
     .trail-edge {
       position: relative;
-      flex: 1 1 auto;
-      min-width: 28px;
+      flex: 0 0 280px;
       height: 2px;
-      margin: 0 10px;
+      margin: 0 12px;
       background: repeating-linear-gradient(90deg, #d3e0f2 0px, #d3e0f2 4px, transparent 4px, transparent 8px);
     }
 
@@ -418,45 +417,68 @@
     }
 
     .trail-stamp {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 9.5px;
-      font-weight: 500;
-      color: #bcc8d9;
-      margin-left: 9px;
+      position: absolute;
+      left: 50%;
+      bottom: 6px;
+      transform: translateX(-50%);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      line-height: 1;
+      color: #94a3b8;
+      white-space: nowrap;
       flex-shrink: 0;
     }
 
     .diff-add {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      height: 16px;
+      font-family: 'Rajdhani', 'Orbitron', sans-serif;
+      font-size: 14.5px;
       font-weight: 700;
+      line-height: 1;
       color: #16a34a;
+      transform: translateY(1.5px);
     }
 
     .diff-del {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      height: 16px;
+      font-family: 'Rajdhani', 'Orbitron', sans-serif;
+      font-size: 14.5px;
       font-weight: 700;
+      line-height: 1;
       color: #dc2626;
+      transform: translateY(1.5px);
     }
 
     .diff-compact-label {
+      display: inline-flex;
+      align-items: center;
+      height: 16px;
       font-family: 'Orbitron', sans-serif;
       font-size: 9.5px;
       font-weight: 700;
       letter-spacing: 1px;
+      line-height: 1;
       color: #94a3b8;
+      transform: translateY(0.5px);
     }
 
     .diff-compact-files {
+      display: inline-flex;
+      align-items: center;
+      height: 16px;
       font-size: 11px;
       font-weight: 800;
       color: #475569;
-      background: #f1f5f9;
-      border-radius: 6px;
-      padding: 3px 7px;
+      padding-left: 2px;
       line-height: 1;
       white-space: nowrap;
+      transform: translateY(-0.5px);
     }
 
     .hero-banner-box {
@@ -930,9 +952,11 @@
     }
 
     .file-stat {
-      font-family: 'Orbitron', sans-serif;
-      font-size: 9.5px;
+      font-family: 'Rajdhani', 'Orbitron', sans-serif;
+      font-size: 12px;
       font-weight: 700;
+      line-height: 1;
+      padding-top: 1px;
       flex-shrink: 0;
     }
 
@@ -1355,12 +1379,12 @@
       display: inline-flex;
       align-items: center;
       height: 26px;
-      padding: 0 10px;
+      padding: 2px 10px 0;
       line-height: 1;
-      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
-      font-size: 11px;
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      font-size: 13px;
       font-weight: 700;
-      letter-spacing: 0.6px;
+      letter-spacing: 0.4px;
       color: #1e293b;
       background: #ffffff;
       border: 1.5px solid #dbe4f0;
@@ -1424,6 +1448,17 @@
       margin-bottom: 9px;
     }
 
+    .headline-text--flex {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .headline-text--flex .headline-main {
+      flex: 1;
+      min-width: 0;
+    }
+
     .headline-text .commit-type,
     .headline-text .commit-badge-pair {
       vertical-align: 2px;
@@ -1439,7 +1474,7 @@
       position: absolute;
       left: 6px;
       top: -16px;
-      width: 17px;
+      width: 18px;
       height: 30px;
       border-left: 1.5px dashed #c3d3e8;
       border-bottom: 1.5px dashed #c3d3e8;
@@ -1594,16 +1629,40 @@
       position: absolute;
       left: 8px;
       top: 0;
-      width: 16px;
-      height: 19px;
+      width: 19px;
+      height: 18px;
       border-left: 1.5px dashed #c3d3e8;
       border-bottom: 1.5px dashed #c3d3e8;
       border-bottom-left-radius: 9px;
       z-index: 1;
     }
 
-    .timeline-node--child.timeline-node--has-head::after {
+    .timeline-node:first-child.timeline-node--child::after {
+      top: 16px;
       height: 12px;
+      border-top: 1.5px dashed #c3d3e8;
+      border-bottom: none;
+      border-bottom-left-radius: 0;
+      border-top-left-radius: 8px;
+    }
+
+    .timeline-node:first-child.timeline-node--child > .timeline-axis-link {
+      top: 28px;
+    }
+
+    .timeline-node:first-child.timeline-node--child.timeline-node--has-head::after {
+      top: 9px;
+      height: 12px;
+      border-top-left-radius: 8px;
+    }
+
+    .timeline-node:first-child.timeline-node--child.timeline-node--has-head > .timeline-axis-link {
+      top: 21px;
+    }
+
+    .timeline-node--child.timeline-node--has-head::after {
+      height: 11px;
+      border-bottom-left-radius: 7px;
     }
 
     .timeline-node--nested {
@@ -1628,41 +1687,62 @@
       margin-bottom: 7px;
     }
 
+    .timeline-branch-head .ref-pill {
+      max-width: 100%;
+    }
+
+    .timeline-group-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 7px;
+    }
+
+    .timeline-group-foot .timeline-diff {
+      margin-left: auto;
+    }
+
     .timeline-range {
+      display: inline-flex;
+      align-items: center;
       font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 700;
-      color: #64748b;
+      color: #475569;
+      line-height: 1;
       white-space: nowrap;
-      padding-top: 2px;
     }
 
     .timeline-diff {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 2px 8px;
-      border-radius: 7px;
-      background: #ffffff;
-      border: 1.5px solid #dce6f5;
-      box-shadow: 0 1.5px 0 #e6edf8;
+      margin-left: auto;
       white-space: nowrap;
     }
 
     .timeline-diff .diff-add,
     .timeline-diff .diff-del {
+      height: auto;
+      font-size: 11.5px;
+      line-height: 1;
+      transform: none;
+    }
+
+    .timeline-diff-sep {
+      color: #cbd5e1;
       font-size: 10.5px;
+      font-weight: 700;
       line-height: 1;
     }
 
     .timeline-diff-files {
       font-family: 'Noto Sans SC', sans-serif;
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 800;
-      color: #475569;
-      background: #f1f5f9;
-      border-radius: 5px;
-      padding: 2px 6px;
+      color: #64748b;
+      padding-left: 2px;
       line-height: 1;
     }
 
@@ -1699,10 +1779,11 @@
     }
 
     .timeline-entry--past {
+      --entry-pad-top: 6px;
       background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
       border-color: #e8eef8;
       box-shadow: 0 2px 0 #eef3fa, inset 0 1px 0 #ffffff;
-      padding: 6px 11px 7px;
+      padding: var(--entry-pad-top) 11px 7px;
     }
 
     .timeline-entry--past.timeline-entry--pr {
@@ -1717,13 +1798,14 @@
     }
 
     .timeline-entry--pr-line {
-      --entry-pad-top: 20px;
+      --entry-pad-top: 22px;
     }
 
     .timeline-pr-line {
       position: absolute;
       top: 0;
       left: 12px;
+      max-width: calc(100% - 24px);
       transform: translateY(-50%);
       display: flex;
       align-items: center;
@@ -1850,7 +1932,7 @@
       align-items: center;
       height: 100%;
       min-width: 0;
-      max-width: 260px;
+      max-width: 480px;
       padding: 2px 9px 0 6px;
       color: #6d28d9;
       font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
@@ -1875,7 +1957,7 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 5px 9px;
-      margin-top: 5px;
+      margin-top: 9px;
       color: #94a3b8;
       font-size: 10px;
       font-weight: 600;
@@ -1911,6 +1993,26 @@
       padding: 1px 5px;
       line-height: 1.2;
       white-space: nowrap;
+    }
+
+    .timeline-author-bot {
+      font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 1px 4px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .actor-stack-names .timeline-author-bot,
+    .actor-info .timeline-author-bot {
+      margin-left: 4px;
+      vertical-align: middle;
     }
 
     .timeline-author-avatar {
@@ -2019,23 +2121,18 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 10px;
-      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
-      border: 1.5px solid #dbe4f0;
-      border-radius: 11px;
-      box-shadow: 0 2.5px 0 #e6edf8, inset 0 1px 0 #ffffff;
       max-width: 100%;
       min-width: 0;
       flex: 0 1 auto;
-      overflow: hidden;
     }
 
     .ref-pill {
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 4px;
       height: 24px;
-      max-width: 230px;
+      max-width: 320px;
       min-width: 0;
       padding: 0 9px;
       border-radius: 7px;
@@ -2049,6 +2146,13 @@
       white-space: nowrap;
       flex-shrink: 1;
       overflow: hidden;
+    }
+
+    .ref-branch-icon {
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
+      opacity: 0.9;
     }
 
     .ref-flow-pill .ref-pill--head {
@@ -2127,11 +2231,12 @@
       display: inline-flex;
       align-items: center;
       gap: 9px;
-      padding: 5px 11px;
-      background: linear-gradient(180deg, #ffffff 0%, #f7faff 100%);
-      border: 1.5px solid #dbe4f0;
-      border-radius: 11px;
-      box-shadow: 0 2.5px 0 #e6edf8, inset 0 1px 0 #ffffff;
+      height: 24px;
+      padding: 0 10px;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 7px;
+      box-shadow: inset 0 1px 0 #ffffff;
       margin-left: auto;
     }
 
@@ -2180,8 +2285,8 @@
       color: #3b639f;
       border-top: 1.5px solid #cbe0fa;
       border-bottom: 1.5px solid #cbe0fa;
-      font-family: 'Orbitron', 'Consolas', monospace;
-      font-size: 9px;
+      font-family: 'Rajdhani', 'Consolas', monospace;
+      font-size: 11px;
       font-weight: 700;
       overflow-wrap: anywhere;
       white-space: pre-wrap;
@@ -2196,6 +2301,7 @@
       background: #ffffff;
       box-shadow: 0 2px 0 #cbe0fa;
       color: #4784c7;
+      font-family: 'Orbitron', sans-serif;
       font-size: 7.5px;
       letter-spacing: 0.5px;
       line-height: 1.2;
@@ -2225,8 +2331,9 @@
       color: #8291a7;
       background: rgba(248, 250, 252, 0.72);
       border-right: 1px solid #dbe4f3;
-      font-family: 'Orbitron', sans-serif;
-      font-size: 8.5px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
       text-align: right;
       user-select: none;
     }
@@ -2295,7 +2402,7 @@
     .actor-trail {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 6px;
       margin: 14px 0 2px;
       padding: 13px 6px 0 0;
@@ -2305,7 +2412,29 @@
       border-right: none;
       border-bottom: none;
       box-shadow: none;
-    }</style>
+    }      .footer-copyright {
+        gap: 7px;
+        font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+      }
+      .footer-copyright svg {
+        width: 15px;
+        height: 15px;
+      }
+        .footer-copyright {
+        gap: 7px;
+        font-family: 'Orbitron', 'Noto Sans SC', sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+      }
+      .footer-copyright svg {
+        width: 15px;
+        height: 15px;
+      }
+  </style>
 </head>
 
 <body style="{{RenderMatrix}}">
@@ -2383,10 +2512,7 @@
       </main>
 
       <footer class="footer">
-        <div class="footer-copyright">
-          {{@OctocatIcon}}
-          <span>Github库: Miao-Plugin-MBT &amp; 咕咕牛面板图库 © 2026</span>
-        </div>
+        <div class="footer-copyright"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="#e2e8f0" stroke="#64748b" stroke-width="1.6" /><path fill-rule="evenodd" clip-rule="evenodd" d="M12 4.2C7.58 4.2 4 7.78 4 12.2C4 15.74 6.29 18.73 9.47 19.79C9.87 19.86 10.02 19.62 10.02 19.41C10.02 19.22 10.01 18.6 10.01 17.94C7.78 18.42 7.31 16.99 7.31 16.99C6.95 16.07 6.42 15.82 6.42 15.82C5.7 15.32 6.48 15.33 6.48 15.33C7.28 15.39 7.7 16.15 7.7 16.15C8.41 17.37 9.57 17.02 10.03 16.81C10.1 16.3 10.31 15.95 10.54 15.75C8.76 15.55 6.89 14.86 6.89 11.79C6.89 10.91 7.2 10.2 7.72 9.64C7.64 9.44 7.36 8.62 7.8 7.52C7.8 7.52 8.47 7.3 10 8.34C10.64 8.16 11.32 8.07 12 8.07C12.68 8.07 13.36 8.16 14 8.34C15.53 7.3 16.2 7.52 16.2 7.52C16.64 8.62 16.36 9.44 16.28 9.64C16.8 10.2 17.11 10.91 17.11 11.79C17.11 14.87 15.24 15.55 13.45 15.74C13.74 15.99 14 16.48 14 17.24C14 18.32 13.99 19.19 13.99 19.41C13.99 19.62 14.14 19.87 14.55 19.79C17.71 18.73 20 15.74 20 12.2C20 7.78 16.42 4.2 12 4.2Z" fill="#475569" /></svg><span class="project-brand">Miao-Plugin-MBT {{Version}}</span></div>
       </footer>
     </div>
   </div>

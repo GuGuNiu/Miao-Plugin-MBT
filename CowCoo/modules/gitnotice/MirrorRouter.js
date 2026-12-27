@@ -100,14 +100,14 @@ async function Sync_Page_Fides(page, pageUrl, cookieJar, argus = null) {
 }
 
 export async function Solve_Waf_Fides(options = {}) {
-  const { targetUrl = "", Hermes = null, Morpheus = null, Hades = null } = options;
-  if (!targetUrl || typeof Morpheus?.withPage !== "function" || typeof Hermes?.createCookieJar !== "function") {
+  const { targetUrl = "", Hermes = null, Morpheus = null, Hades = null, signal = null } = options;
+  if (!targetUrl || signal?.aborted || typeof Morpheus?.withPage !== "function" || typeof Hermes?.createCookieJar !== "function") {
     return { ok: false, fides: null };
   }
   const host = Resolve_Host_Name(targetUrl);
   if (!host) return { ok: false, fides: null };
   const argus = Argus_Of(Hermes);
-  const solved = await argus.Ensure_Clearance({ url: targetUrl, Hermes, Morpheus, Hades, priority: "P3", kind: "gitnotice_mirror" });
+  const solved = await argus.Ensure_Clearance({ url: targetUrl, Hermes, Morpheus, Hades, priority: "P3", kind: "gitnotice_mirror", signal });
   const fides = Read_Host_Fides(host, Hermes);
   if (!solved.ok) return { ok: false, fides };
   return { ok: true, fides, html: solved.html || "", url: solved.url || targetUrl };
@@ -276,10 +276,11 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
     maxMirrors = Max_Mirror_Probes,
     requireRawCap = true,
     wafTargetUrl = "",
-    allowMirror = true
+    allowMirror = true,
+    signal = null
   } = options;
 
-  if (!Hermes?.request) return { ok: false, status: 0, body: buffer ? null : "", headers: null };
+  if (!Hermes?.request || signal?.aborted) return { ok: false, status: 0, body: buffer ? null : "", headers: null };
 
   const host = Resolve_Host_Name(targetUrl);
   const fides = isLoopbackHost(targetUrl) ? null : Read_Host_Fides(host, Hermes);
@@ -287,12 +288,14 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
   const effectiveHeaders = Build_Request_Headers(headers, fides);
 
   const callHermes = async (url, reqHeaders, jar) => {
+    if (signal?.aborted) return { success: false, status: 0, error: signal.reason || new Error("请求已取消") };
     const reqOpts = {
       headers: reqHeaders,
       timeout: timeoutMs,
       buffer,
       retries: 0
     };
+    if (signal) reqOpts.signal = signal;
     if (stealth) reqOpts.stealth = stealth;
     if (profile) reqOpts.profile = profile;
     if (jar) reqOpts.cookieJar = jar;
@@ -325,6 +328,7 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
     let lastStatus = 0;
     let lastHeaders = null;
     for (const node of nodes) {
+      if (signal?.aborted) break;
       const mirrorUrl = Build_HTTP_Mirror_Url(node, targetUrl);
       if (!mirrorUrl) continue;
       const startedAt = Date.now();
@@ -364,9 +368,9 @@ export async function Request_With_Mirror(targetUrl, options = {}) {
     return { ok: true, status: directHit.status, body: directHit.body, headers: directHit.headers };
   }
 
-  if (directHit.waf && Morpheus?.withPage) {
-    const solved = await Solve_Waf_Fides({ targetUrl: wafTargetUrl || targetUrl, Hermes, Morpheus, Hades });
-    if (solved.ok && solved.fides?.cookieJar) {
+  if (directHit.waf && Morpheus?.withPage && !signal?.aborted) {
+    const solved = await Solve_Waf_Fides({ targetUrl: wafTargetUrl || targetUrl, Hermes, Morpheus, Hades, signal });
+    if (solved.ok && solved.fides?.cookieJar && !signal?.aborted) {
       const retryHeaders = Build_Request_Headers(headers, solved.fides);
       const retryRes = await callHermes(targetUrl, retryHeaders, solved.fides.cookieJar).catch(() => null);
       if (isUsableTextResponse(retryRes) || (buffer && retryRes?.success && retryRes.status >= 200 && retryRes.status < 300)) {

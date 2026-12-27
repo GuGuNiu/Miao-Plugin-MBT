@@ -4,6 +4,9 @@ const Quota_State_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.QuotaLedger.v1");
 const Cache_TTL_Ms = 5 * 60 * 1000;
 const Cooldown_Ms = 10 * 60 * 1000;
 const Max_Inline_Wait_Ms = 3000;
+const Host_Entry_Max = 200;
+const Cache_Entry_Max = 500;
+const Cooldown_KV_Prefix = "gn:cooldown:";
 
 const Host_Quota_Table = {
   [Unseal_Text(["MJfE6grf", "wt87N40A", "FIcqsA"])]: { limit: 60, windowMs: 60 * 60 * 1000, minIntervalMs: 1200 },
@@ -16,45 +19,53 @@ const Quota_Default = { limit: 60, windowMs: 60 * 1000, minIntervalMs: 800 };
 
 const Sleep_Ms = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let attachedStore = null;
-
-function Persist_Host(hostKey, hostState) {
-  if (!attachedStore || !hostKey) return;
-  void attachedStore
-    .Gn_Runtime_Save({
-      repoKey: "host:" + hostKey,
-      nextPollAt: Number(hostState.cooldownUntil) || 0,
-      lastSuccessAt: Number(hostState.lastAt) || 0,
-      etag: JSON.stringify({ hits: hostState.hits || [] })
-    })
-    .catch(() => {});
+function Persist_Cooldown(hostKey, cooldownUntil) {
+  const store = Read_State().store;
+  if (!store || !hostKey) return;
+  const until = Number(cooldownUntil) || 0;
+  const now = Date.now();
+  if (until <= now) return;
+  if (typeof store.KV_Set === "function") {
+    void store.KV_Set(Cooldown_KV_Prefix + hostKey, String(until), { expiresAt: until }).catch(() => {});
+  }
 }
 
 export async function Attach_Store(store = null) {
-  attachedStore = store;
+  Read_State().store = store;
   if (!store) return;
-  const rows = await store.Gn_Runtime_All().catch(() => []);
-  for (const row of rows || []) {
-    const repoKey = String(row.repo_key ?? row.repoKey ?? "");
-    if (!repoKey.startsWith("host:")) continue;
-    const hostState = Read_Host_State(repoKey.slice(5));
-    try {
-      const parsed = JSON.parse(row.etag || "{}");
-      hostState.hits = Array.isArray(parsed?.hits) ? parsed.hits.map(Number).filter(Number.isFinite) : [];
-    } catch {
-      hostState.hits = [];
+  const now = Date.now();
+  if (typeof store.KV_List_Prefix === "function") {
+    const kvRows = await store.KV_List_Prefix(Cooldown_KV_Prefix, now).catch(() => []);
+    for (const row of kvRows || []) {
+      const hostKey = String(row.kv_key ?? "").slice(Cooldown_KV_Prefix.length);
+      if (!hostKey) continue;
+      const until = Number(row.value_text) || Number(row.expires_at) || 0;
+      if (until > now) {
+        const hostState = Read_Host_State(hostKey);
+        hostState.cooldownUntil = Math.max(hostState.cooldownUntil, until);
+      }
     }
-    hostState.lastAt = Number(row.last_success_at) || 0;
-    hostState.cooldownUntil = Number(row.next_poll_at) || 0;
+  }
+  if (typeof store.Gn_Runtime_All === "function") {
+    const rows = await store.Gn_Runtime_All().catch(() => []);
+    for (const row of rows || []) {
+      const repoKey = String(row.repo_key ?? row.repoKey ?? "");
+      if (!repoKey.startsWith("host:")) continue;
+      const until = Number(row.next_poll_at) || 0;
+      if (until > now) {
+        const hostKey = repoKey.slice(5);
+        const hostState = Read_Host_State(hostKey);
+        hostState.cooldownUntil = Math.max(hostState.cooldownUntil, until);
+        Persist_Cooldown(hostKey, hostState.cooldownUntil);
+      }
+    }
   }
 }
 
 function Read_State() {
   const existing = globalThis[Quota_State_Symbol];
-  if (existing) {
-    return existing;
-  }
-  const created = { hosts: new Map(), cache: new Map() };
+  if (existing) return existing;
+  const created = { hosts: new Map(), cache: new Map(), store: null };
   globalThis[Quota_State_Symbol] = created;
   return created;
 }
@@ -79,8 +90,11 @@ function Resolve_Host_Key(targetUrl = "") {
 function Read_Host_State(hostKey) {
   const state = Read_State();
   const existing = state.hosts.get(hostKey);
-  if (existing) {
-    return existing;
+  if (existing) return existing;
+  while (state.hosts.size >= Host_Entry_Max) {
+    const oldest = state.hosts.keys().next().value;
+    if (oldest === undefined) break;
+    state.hosts.delete(oldest);
   }
   const created = { hits: [], lastAt: 0, cooldownUntil: 0 };
   state.hosts.set(hostKey, created);
@@ -89,16 +103,32 @@ function Read_Host_State(hostKey) {
 
 export function Read_Cached_Payload(cacheKey = "") {
   if (!cacheKey) return null;
-  const entry = Read_State().cache.get(cacheKey);
-  if (!entry) {
+  const cache = Read_State().cache;
+  const entry = cache.get(cacheKey);
+  if (!entry) return null;
+  if (entry.expireAt <= Date.now()) {
+    cache.delete(cacheKey);
     return null;
   }
-  return entry.expireAt > Date.now() ? entry.value : null;
+  return entry.value;
 }
 
 export function Write_Cached_Payload(cacheKey = "", value = null) {
   if (!cacheKey) return;
-  Read_State().cache.set(cacheKey, { value, expireAt: Date.now() + Cache_TTL_Ms });
+  const cache = Read_State().cache;
+  const now = Date.now();
+  if (cache.has(cacheKey)) cache.delete(cacheKey);
+  else if (cache.size >= Cache_Entry_Max) {
+    for (const [entryKey, item] of cache.entries()) {
+      if (item.expireAt <= now) cache.delete(entryKey);
+    }
+    while (cache.size >= Cache_Entry_Max) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
+    }
+  }
+  cache.set(cacheKey, { value, expireAt: now + Cache_TTL_Ms });
 }
 
 export async function Acquire_Request_Slot(targetUrl = "") {
@@ -124,29 +154,28 @@ export async function Acquire_Request_Slot(targetUrl = "") {
     await Sleep_Ms(waitMs);
   }
 
-  hostState.hits.push(Date.now());
-  hostState.lastAt = Date.now();
-  Persist_Host(Resolve_Host_Key(targetUrl), hostState);
+  const doneAt = Date.now();
+  hostState.hits.push(doneAt);
+  hostState.lastAt = doneAt;
   return { allowed: true, reason: "ok", waitMs: 0 };
 }
 
 export function Note_Request_Outcome(targetUrl = "", status = 0, headers = null) {
-  const hostState = Read_Host_State(Resolve_Host_Key(targetUrl));
+  const hostKey = Resolve_Host_Key(targetUrl);
+  const hostState = Read_Host_State(hostKey);
   const remaining = Number(headers?.get?.("x-ratelimit-remaining") ?? NaN);
   const resetAt = Number(headers?.get?.("x-ratelimit-reset") ?? NaN) * 1000;
   const now = Date.now();
 
-  const hostKey = Resolve_Host_Key(targetUrl);
-
   if (status === 403 || status === 429) {
     hostState.cooldownUntil = Math.max(now + Cooldown_Ms, Number.isFinite(resetAt) ? resetAt : 0);
-    Persist_Host(hostKey, hostState);
+    Persist_Cooldown(hostKey, hostState.cooldownUntil);
     return;
   }
 
   if (Number.isFinite(remaining) && remaining <= 0 && Number.isFinite(resetAt) && resetAt > now) {
     hostState.cooldownUntil = resetAt;
-    Persist_Host(hostKey, hostState);
+    Persist_Cooldown(hostKey, hostState.cooldownUntil);
   }
 }
 

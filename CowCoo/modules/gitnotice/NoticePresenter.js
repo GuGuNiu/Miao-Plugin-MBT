@@ -2,23 +2,33 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Resolve_Event_Rule, Resolve_Provider_Rule, Create_Provider_Adapter, Load_Octocat_Icon } from "./Rules.js";
-import { Generate_Pixel_Avatar } from "./AvatarPainter.js";
+import { Generate_Pixel_Avatar, Generate_Bot_Avatar } from "./AvatarPainter.js";
 import { Parse_Diff_Preview } from "./DiffPreview.js";
 import { Resolve_Hades } from "../infra/Hades.js";
+
+const Bot_Author_Pattern = /(?:^\[bot\]$|\[bot\]$|-bot$|^dependabot|^renovate|^github-actions|^pre-commit-ci|^greenkeeper|^snyk-bot|^allcontributors|^imgbot|^codefactor|^deepsource)/i;
+
+function Is_Bot_Author(name = "") {
+  return Bot_Author_Pattern.test(String(name ?? "").trim());
+}
+
+function Resolve_Fallback_Avatar(name = "") {
+  return Is_Bot_Author(name) ? Generate_Bot_Avatar(name) : Generate_Pixel_Avatar(name);
+}
 
 const Max_Summary_Chars = 260;
 const Max_Timeline_Commits = 15;
 const Max_Commit_Files = 20;
 const Max_Diff_Preview_Files = 2;
-const Max_Branch_Label_Chars = 16;
+const Max_Branch_Label_Chars = 32;
 const Max_Stacked_Branch_Chars = 255;
 const Max_Timeline_Head_Chars = 28;
-const Max_Pr_Source_Chars = 32;
+const Max_Pr_Source_Chars = 64;
 const Max_File_Branch_Chars = 18;
 const Max_Path_Dir_Segments = 5;
 const Max_Actor_Stack = 6;
 const Max_Meta_Branch_Pills = 2;
-const Stacked_Branch_Threshold = 26;
+const Stacked_Branch_Threshold = 38;
 
 const Res_Base_Url = pathToFileURL(
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../resources") + path.sep
@@ -77,7 +87,7 @@ function Format_Pr_Source_Label(sourceRef = "") {
   if (!text) return "";
   if (text.includes(" → ")) {
     const [left = "", right = ""] = text.split(" → ");
-    return `${Cut_Branch_Label(left, 16)} → ${Cut_Branch_Label(right, 16)}`;
+    return `${Cut_Branch_Label(left, 28)} → ${Cut_Branch_Label(right, 28)}`;
   }
   return Cut_Branch_Label(text, Max_Pr_Source_Chars);
 }
@@ -99,10 +109,12 @@ function Is_Primary_Branch(branch = "") {
   return /^(?:main|master)$/i.test(String(branch ?? "").trim());
 }
 
-function Render_Branch_Pill(branch = "", primaryOverride = null, maxChars = Max_Branch_Label_Chars) {
+const Branch_Icon_Svg = `<svg class="ref-branch-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="4.5" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="11.5" cy="5.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5v6M11.5 7c0 2.2-1.8 2.8-7 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+
+function Render_Branch_Pill(branch = "", primaryOverride = null, maxChars = Max_Branch_Label_Chars, prefix = "") {
   const raw = String(branch || "main").trim() || "main";
   const primary = primaryOverride === null ? Is_Primary_Branch(raw) : primaryOverride;
-  return `<span title="${Escape_Html(raw)}" class="ref-pill ${primary ? "ref-pill--base" : "ref-pill--child"}"><span>${Cut_Branch_Label(raw, maxChars)}</span></span>`;
+  return `<span title="${Escape_Html(raw)}" class="ref-pill ${primary ? "ref-pill--base" : "ref-pill--child"}">${Branch_Icon_Svg}<span>${prefix ? Escape_Html(prefix) : ""}${Cut_Branch_Label(raw, maxChars)}</span></span>`;
 }
 
 const Event_Time_Label_Table = {
@@ -154,7 +166,7 @@ function Resolve_Event_Time(eventType, data = {}) {
   const timestamp = sourceTime || Date.now();
   const stamp = Format_Event_Stamp(timestamp);
   return {
-    verb: sourceTime ? Event_Time_Label_Table[eventType] ?? "更新" : "检测",
+    verb: sourceTime || eventType === "release" ? Event_Time_Label_Table[eventType] ?? "更新" : "检测",
     date: stamp.date,
     clock: stamp.clock,
     ago: Format_Event_Age(timestamp)
@@ -276,12 +288,7 @@ function Resolve_Gitmoji_Type(text = "") {
   return { type, scope: (tailMatched[1] ?? "").trim(), message };
 }
 
-export function Split_Commit_Type(text = "") {
-  const source = String(text ?? "");
-  const gitmojiParts = Resolve_Gitmoji_Type(source);
-  if (gitmojiParts) {
-    return gitmojiParts;
-  }
+function Match_Commit_Type_Resolver(source = "") {
   for (const [pattern, resolveType] of Commit_Type_Resolver_List) {
     const matched = pattern.exec(source);
     if (!matched) {
@@ -297,7 +304,27 @@ export function Split_Commit_Type(text = "") {
       message
     };
   }
-  return { type: "", scope: "", message: source.trim() };
+  return null;
+}
+
+export function Split_Commit_Type(text = "") {
+  const source = String(text ?? "");
+  const gitmojiParts = Resolve_Gitmoji_Type(source);
+  if (gitmojiParts) {
+    const matched = Commit_Type_Reg.exec(gitmojiParts.message);
+    if (matched) {
+      const message = gitmojiParts.message.slice(matched[0].length).trim();
+      if (message) {
+        return {
+          type: matched[1].toLowerCase(),
+          scope: (matched[2] ?? "").trim(),
+          message
+        };
+      }
+    }
+    return gitmojiParts;
+  }
+  return Match_Commit_Type_Resolver(source) || { type: "", scope: "", message: source.trim() };
 }
 
 function Resolve_Badge_Tone(eventType = "", data = {}) {
@@ -350,6 +377,7 @@ function Format_Plain_Body(text = "") {
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/#{2,6}\s*/g, " ")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
     .replace(/(^|\s)[*_]([^*_]+)[*_]/g, "$1$2")
     .replace(/^\s*[-*+]\s+/gm, "· ")
     .replace(/^\s*>\s?/gm, "")
@@ -360,9 +388,12 @@ function Format_Plain_Body(text = "") {
 }
 
 function Render_Actor_Html(label, name, avatarImage) {
-  const avatarSource = avatarImage?.base64 || Generate_Pixel_Avatar(name);
-  const pixelStyle = avatarSource.startsWith("data:image/svg+xml") ? "image-rendering:pixelated;" : "";
-  return `<div class="actor-info"><img src="${avatarSource}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid #e2e8f0;background:#f8fafc;${pixelStyle}">${Escape_Html(label)}: <span class="actor-name">${Escape_Html(name)}</span></div>`;
+  const isBot = Is_Bot_Author(name);
+  const displayName = isBot ? String(name ?? "").replace(/(?:\[bot\]|-bot)$/i, "").trim() || name : name;
+  const botBadgeHtml = isBot ? `<span class="timeline-author-bot">BOT</span>` : "";
+  const avatarSource = avatarImage?.base64 || Resolve_Fallback_Avatar(name);
+  const pixelStyle = avatarSource.startsWith("data:image/svg+xml") && !isBot ? "image-rendering:pixelated;" : "";
+  return `<div class="actor-info"><img src="${avatarSource}" style="width:26px;height:26px;border-radius:50%;object-fit:cover;border:1.5px solid #e2e8f0;background:#f8fafc;${pixelStyle}">${Escape_Html(label)}: <span class="actor-name">${Escape_Html(displayName)}</span>${botBadgeHtml}</div>`;
 }
 
 function Collect_Card_Authors(groups = [], fallback = {}) {
@@ -376,12 +407,12 @@ function Collect_Card_Authors(groups = [], fallback = {}) {
       const commit = commits[index] || {};
       const name = String(commit.author || "").trim();
       if (!name || seen.has(name)) continue;
-      seen.set(name, commit.avatarImage?.base64 || Generate_Pixel_Avatar(name));
+      seen.set(name, commit.avatarImage?.base64 || Resolve_Fallback_Avatar(name));
     }
   }
   if (seen.size === 0) {
     const name = String(fallback.author || "").trim();
-    if (name) seen.set(name, fallback.avatarImage?.base64 || Generate_Pixel_Avatar(name));
+    if (name) seen.set(name, fallback.avatarImage?.base64 || Resolve_Fallback_Avatar(name));
   }
   return [...seen.entries()];
 }
@@ -395,13 +426,17 @@ function Render_Actor_Stack(entries = [], options = {}) {
   const rest = list.length - shown.length;
   const avatars = shown
     .map(([name, source], index) => {
-      const pixelStyle = String(source || "").startsWith("data:image/svg+xml") ? "image-rendering:pixelated;" : "";
+      const pixelStyle = String(source || "").startsWith("data:image/svg+xml") && !Is_Bot_Author(name) ? "image-rendering:pixelated;" : "";
       return `<img class="actor-stack-avatar" src="${source}" alt="${Escape_Html(name)}" title="${Escape_Html(name)}" style="z-index:${shown.length - index};${pixelStyle}">`;
     })
     .join("");
   const moreHtml = rest > 0 ? `<span class="actor-stack-more">+${rest}</span>` : "";
   const namesHtml = list.length <= 2
-    ? `<span class="actor-stack-names">${list.map(([name]) => Escape_Html(name)).join(" and ")}</span>`
+    ? `<span class="actor-stack-names">${list.map(([name]) => {
+        const isBot = Is_Bot_Author(name);
+        const displayName = isBot ? name.replace(/(?:\[bot\]|-bot)$/i, "").trim() || name : name;
+        return isBot ? `${Escape_Html(displayName)}<span class="timeline-author-bot">BOT</span>` : Escape_Html(displayName);
+      }).join("、")}</span>`
     : "";
   const tailLabel = list.length > 1 ? "参与提交" : "提交";
   return `<div class="actor-stack-info"><span class="actor-stack-label">由</span><span class="actor-stack">${avatars}${moreHtml}</span>${namesHtml}<span class="actor-stack-label">${tailLabel}</span></div>`;
@@ -491,7 +526,7 @@ function shouldStack_Meta_Bar(branches = []) {
   if (list.length === 0) return false;
   const maxChars = list.reduce((max, item) => Math.max(max, item.length), 0);
   const totalChars = list.reduce((sum, item) => sum + item.length, 0);
-  return maxChars > 24 || totalChars > Stacked_Branch_Threshold;
+  return maxChars > 34 || totalChars > Stacked_Branch_Threshold;
 }
 
 function Render_Meta_Bar(leftHtml = "", rightHtml = "", stacked = false) {
@@ -574,12 +609,10 @@ function Render_File_Shelf(files = [], title = "变更文件", totalCount = 0, a
       const additions = Number(file.additions) || 0;
       const deletions = Number(file.deletions) || 0;
       const pathText = String(file.path ?? file.filename ?? "");
-      const branchHtml = file.branch ? `<span title="${Escape_Html(file.branch)}" class="file-branch">${Format_File_Branch(file.branch)}</span>` : "";
       const diffHtml = showDiffPreview ? Render_Diff_Preview(file) : "";
       return `<div class="file-shelf-item">
         <span class="file-op file-op--${status}">${status}</span>
         <span class="file-path" title="${Escape_Html(pathText)}">${Escape_Html(Shorten_File_Path(pathText))}</span>
-        ${branchHtml}
         ${additions > 0 ? `<span class="file-stat" style="color:#16a34a;">+${additions}</span>` : ""}
         ${deletions > 0 ? `<span class="file-stat" style="color:#dc2626;">-${deletions}</span>` : ""}
         ${diffHtml}
@@ -604,14 +637,13 @@ function Render_Actor_Trail(author, avatarImage, merger, mergerAvatarImage, merg
     waiting
       ? `<span class="trail-avatar trail-avatar-empty"></span>`
       : `<img class="trail-avatar" src="${image?.base64 || Generate_Pixel_Avatar(name)}">`;
-  const mergedStamp = Number(mergedAt) > 0 ? `<span class="trail-stamp">${Format_Event_Stamp(mergedAt).date}</span>` : "";
-  const nodeHtml = (role, name, image, waiting, stamp = "") =>
-    `<div class="trail-node">${avatarOf(image, name, waiting)}<span class="trail-meta"><span class="trail-name${waiting ? " trail-name-wait" : ""}">${Escape_Html(name)}</span><span class="trail-sub"><span class="trail-role">${Escape_Html(role)}</span>${stamp}</span></span></div>`;
+  const nodeHtml = (role, name, image, waiting) =>
+    `<div class="trail-node">${avatarOf(image, name, waiting)}<span class="trail-meta"><span class="trail-name${waiting ? " trail-name-wait" : ""}">${Escape_Html(name)}</span><span class="trail-sub"><span class="trail-role">${Escape_Html(role)}</span></span></span></div>`;
   const mergeNode =
     merger && merger !== author
-      ? nodeHtml("合并人", merger, mergerAvatarImage, false, mergedStamp)
+      ? nodeHtml("合并人", merger, mergerAvatarImage, false)
       : merged
-        ? nodeHtml("合并人", "已合并", null, true, mergedStamp)
+        ? nodeHtml("合并人", "已合并", null, true)
         : nodeHtml("合并人", "等待合并", null, true);
   return `<div class="actor-trail">
         ${nodeHtml("提议人", author, avatarImage, false)}
@@ -752,7 +784,10 @@ function Render_Timeline_Diff(group = {}) {
     parts.push(`<span class="diff-del">-${deletions}</span>`);
   }
   if (fileCount > 0) {
-    parts.push(`<span class="timeline-diff-files">${fileCount} 文件</span>`);
+    if (parts.length > 0) {
+      parts.push(`<span class="timeline-diff-sep">/</span>`);
+    }
+    parts.push(`<span class="timeline-diff-files">${fileCount} 个文件</span>`);
   }
   return `<span class="timeline-diff">${parts.join("")}</span>`;
 }
@@ -779,9 +814,10 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
   const list = Array.isArray(groups) ? groups.filter(Boolean) : [];
   if (list.length === 0) return "";
   const hasPrimary = list.some((group) => Is_Primary_Branch(group.branch));
-  const multiGroup = list.length > 1;
+  const uniqueBranchCount = new Set(list.map((group) => String(group.branch || "main"))).size;
+  const multiGroup = uniqueBranchCount > 1;
   const displayList = list.slice().reverse();
-  const headShaByGroup = new Map(displayList.map((group, index) => [index, Resolve_Group_Head_Sha(group)]));
+  const primaryHeadSha = Resolve_Group_Head_Sha(displayList[0] || {});
   const records = displayList.flatMap((group, groupIndex) => {
     const commits = Array.isArray(group.commits) && group.commits.length > 0
       ? group.commits
@@ -796,6 +832,7 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
     return Boolean(Render_Pr_Pill(Parse_Merge_Commit_Meta(rawTitle, commit.content || "")));
   });
   let previousGroupIndex = -1;
+  let latestAssigned = false;
   const rows = visible.map(({ group, groupIndex, commit, isPrChild }, rowIndex) => {
     const startsGroup = groupIndex !== previousGroupIndex;
     previousGroupIndex = groupIndex;
@@ -805,27 +842,34 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
     const rawTitle = String(commit.title || group.title || "代码更新提交");
     const mergeMeta = Parse_Merge_Commit_Meta(rawTitle, commit.content || "");
     const parts = Split_Commit_Type(mergeMeta.displayTitle);
-    const oldSha = Escape_Html(String(group.oldSha || "").slice(0, 7));
-    const newSha = Escape_Html(String(group.fullSha || group.sha || "").slice(0, 7));
-    const rangeHtml = startsGroup && oldSha && newSha ? `<span class="timeline-range">${oldSha} → ${newSha}</span>` : "";
+    const oldSha = Escape_Html(String(group.oldSha || "").slice(0, 8));
+    const newSha = Escape_Html(String(group.fullSha || group.sha || "").slice(0, 8));
+    const shaPillText = startsGroup && oldSha && newSha
+      ? `${oldSha} → ${newSha}`
+      : Escape_Html(String(commit.sha || group.sha || "HEAD").slice(0, 8));
     const diffHtml = startsGroup && multiGroup ? Render_Timeline_Diff(group) : "";
+    const branchPrefix = Is_Primary_Branch(group.branch) ? "主分支：" : "分支：";
     const branchHtml = startsGroup && multiGroup
-      ? `<div class="timeline-branch-head">${Render_Branch_Pill(group.branch, null, Max_Timeline_Head_Chars)}${rangeHtml}${diffHtml}${Render_Ci_Badge(group.ciBadge)}</div>`
+      ? `<div class="timeline-branch-head">${Render_Branch_Pill(group.branch, null, Max_Stacked_Branch_Chars, branchPrefix)}${Render_Ci_Badge(group.ciBadge)}</div>`
       : "";
     const prBadgeHtml = Render_Pr_Pill(mergeMeta);
     const stamp = Number(commit.committedAt) > 0 ? Format_Event_Stamp(commit.committedAt) : null;
     const authorName = String(commit.author || "").trim();
-    const authorAvatar = authorName ? commit.avatarImage?.base64 || Generate_Pixel_Avatar(authorName) : "";
-    const roleHtml = mergeMeta.isPrMerge ? `<span class="timeline-author-role">合并人</span>` : "";
+    const authorIsBot = Is_Bot_Author(authorName);
+    const displayAuthorName = authorIsBot ? authorName.replace(/(?:\[bot\]|-bot)$/i, "").trim() || authorName : authorName;
+    const authorAvatar = authorName ? commit.avatarImage?.base64 || Resolve_Fallback_Avatar(authorName) : "";
+    const botBadgeHtml = authorIsBot ? `<span class="timeline-author-bot">BOT</span>` : "";
+    const avatarClass = `timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") && !authorIsBot ? " is-pixel" : ""}`;
     const authorHtml = authorName
       ? mergeMeta.isPrMerge
-        ? `<span class="timeline-author">${roleHtml}<img class="timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") ? " is-pixel" : ""}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(authorName)}</span></span>`
-        : `<span class="timeline-author"><span class="timeline-author-lead">由</span><img class="timeline-author-avatar${authorAvatar.startsWith("data:image/svg+xml") ? " is-pixel" : ""}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(authorName)}</span><span class="timeline-author-tail">提交</span></span>`
+        ? `<span class="timeline-author"><img class="${avatarClass}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(displayAuthorName)}</span>${botBadgeHtml}<span class="timeline-author-tail">${stamp ? "合并于" : "合并"}</span></span>`
+        : `<span class="timeline-author"><span class="timeline-author-lead">由</span><img class="${avatarClass}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(displayAuthorName)}</span>${botBadgeHtml}<span class="timeline-author-tail">${stamp ? "提交于" : "提交"}</span></span>`
       : "";
     const timeHtml = stamp ? `<span>${stamp.date} ${stamp.clock}</span>` : "";
     const body = showDescriptions ? Format_Plain_Body(mergeMeta.body) : "";
     const isLastRow = rowIndex === visible.length - 1;
-    const isHeadRow = Is_Same_Sha(commit.sha, headShaByGroup.get(groupIndex));
+    const isHeadRow = !latestAssigned && groupIndex === 0 && Is_Same_Sha(commit.sha, primaryHeadSha);
+    if (isHeadRow) latestAssigned = true;
     const nodeClasses = [
       "timeline-node",
       child ? "timeline-node--child" : "",
@@ -851,7 +895,7 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
         ${latestHtml}
         ${prLineHtml}
         <div class="timeline-commit-title">${Render_Badge_Pair(parts.type, parts.scope)}<span>${Escape_Html(parts.message || mergeMeta.displayTitle)}</span></div>
-        <div class="timeline-commit-meta"><span class="commit-sha">${Escape_Html(String(commit.sha || group.sha || "HEAD").slice(0, 8))}</span>${authorHtml}${timeHtml}</div>
+        <div class="timeline-commit-meta"><span class="commit-sha">${shaPillText}</span>${authorHtml}${timeHtml}${diffHtml}</div>
         ${body ? `<div class="timeline-commit-body">${Escape_Html(body)}</div>` : ""}
       </div>
     </div>`;
@@ -937,7 +981,7 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
           </div>
         </div>
         <div class="headline-text">${Escape_Html(headline)}</div>
-        <div class="summary-box">${Escape_Html(summary)}</div>
+        ${summary ? `<div class="summary-box">${Escape_Html(summary)}</div>` : ""}
         ${heroImgHtml}
         ${galleryHtml}
         ${assetItems}
@@ -1041,27 +1085,36 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
       : closed
         ? Render_Status_Pill("fail", "已关闭")
         : Render_Status_Pill("warn", "待评审");
-    const stateTag = data.merged ? "MERGED" : closed ? "CLOSED" : "OPEN";
     const cardClass = data.merged ? "event-card event-card--merge" : "event-card event-card--pr";
-    const summaryHtml = !summary || summary.startsWith("分支变更") ? "" : `<div class="summary-box">${Escape_Html(summary)}</div>`;
+    const isDegradedSummary = !summary
+      || summary.startsWith("分支变更")
+      || /^变更\s+\d+\s*个文件/.test(summary)
+      || /^状态[:：]\s*(?:open|closed|merged|opened|synchronize)$/i.test(summary)
+      || /^目标分支有变动/.test(summary);
+    const summaryHtml = isDegradedSummary ? "" : `<div class="summary-box">${Escape_Html(summary)}</div>`;
     const prParts = Split_Commit_Type(headline);
-    const prHeadline = `${Render_Badge_Pair(prParts.type, prParts.scope)} ${Escape_Html(prParts.message)}`.trim();
+    const prBadgeHtml = Render_Badge_Pair(prParts.type, prParts.scope);
+    const prHeadlineHtml = prBadgeHtml
+      ? `<div class="headline-text headline-text--flex">${prBadgeHtml}<span class="headline-main">${Escape_Html(prParts.message)}</span></div>`
+      : `<div class="headline-text">${Escape_Html(prParts.message)}</div>`;
     const sourceBranch = data.sourceBranch || "";
     const targetBranch = data.targetBranch || "";
     const prStacked = shouldStack_Meta_Bar([sourceBranch, targetBranch]);
-    const prBranchLimit = prStacked ? Max_Stacked_Branch_Chars : sourceBranch && targetBranch ? 16 : Max_Branch_Label_Chars;
+    const prBranchLimit = prStacked ? Max_Stacked_Branch_Chars : Max_Branch_Label_Chars;
     const refPills = [
-      sourceBranch ? `<span title="${Escape_Html(sourceBranch)}" class="ref-pill ref-pill--head"><span>${Cut_Branch_Label(sourceBranch, prBranchLimit)}</span></span>` : "",
+      sourceBranch ? `<span title="${Escape_Html(sourceBranch)}" class="ref-pill ref-pill--head">${Branch_Icon_Svg}<span>${Cut_Branch_Label(sourceBranch, prBranchLimit)}</span></span>` : "",
       sourceBranch && targetBranch ? `<span class="ref-arrow">-&gt;</span>` : "",
-      targetBranch ? `<span title="${Escape_Html(targetBranch)}" class="ref-pill ref-pill--base"><span>${Cut_Branch_Label(targetBranch, prBranchLimit)}</span></span>` : "",
-      `<span class="ref-state-tag">${stateTag}</span>`
+      targetBranch ? `<span title="${Escape_Html(targetBranch)}" class="ref-pill ref-pill--base">${Branch_Icon_Svg}<span>${Cut_Branch_Label(targetBranch, prBranchLimit)}</span></span>` : ""
     ].filter(Boolean).join("");
+    const rawPrSha = String(data.fullSha || data.sha || "").trim();
+    const prSha = rawPrSha && rawPrSha.toUpperCase() !== "HEAD" ? rawPrSha.slice(0, 16) : "";
     return `
       <section class="${cardClass}">
         <div class="card-top-row">
           <div class="card-top-left">
             <span class="event-badge event-badge--${badgeTone}">${theme.badgeLabel}</span>
             <span class="tag-identifier">PR #${Escape_Html(data.prId || "0")}</span>
+            ${prSha ? `<span class="tag-identifier">当前SHA: ${Escape_Html(prSha)}</span>` : ""}
           </div>
           <div class="card-top-right">
             ${statePill}
@@ -1070,7 +1123,7 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
         </div>
         <div class="pr-body">
           <div class="pr-panel">
-            <div class="headline-text">${prHeadline}</div>
+            ${prHeadlineHtml}
             ${Render_Label_Chips(data.labels)}
             ${Render_File_Shelf(data.files, "变更文件", data.changedFiles, data.apiFilesCapped)}
             ${Render_Meta_Bar(refPills, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles, data.apiFilesCapped), prStacked)}
@@ -1086,31 +1139,27 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
   const groups = Array.isArray(data.groups) ? data.groups.filter(Boolean) : [];
   if (groups.length > 0) {
     const onlyGroup = groups.length === 1 ? groups[0] : null;
-    const oldShort = Escape_Html(String(onlyGroup?.oldSha || data.oldSha || "").slice(0, 7));
-    const newShort = Escape_Html(String(onlyGroup?.fullSha || onlyGroup?.sha || data.fullSha || data.sha || "").slice(0, 7));
     const uniqueBranches = [...new Set(groups.map((group) => String(group.branch || "main")))];
-    const visibleBranches = uniqueBranches.slice(0, Max_Meta_Branch_Pills);
-    const hiddenBranchCount = uniqueBranches.length - visibleBranches.length;
-    const timelineStacked = shouldStack_Meta_Bar(onlyGroup ? [onlyGroup.branch || "main"] : visibleBranches);
+    const hasBranchHeads = uniqueBranches.length > 1;
+    const oldShort = Escape_Html(String(onlyGroup?.oldSha || data.oldSha || "").slice(0, 8));
+    const newShort = Escape_Html(String(onlyGroup?.fullSha || onlyGroup?.sha || data.fullSha || data.sha || "").slice(0, 8));
+    const timelineStacked = hasBranchHeads ? false : shouldStack_Meta_Bar([onlyGroup?.branch || uniqueBranches[0] || "main"]);
     const timelinePillLimit = timelineStacked ? Max_Stacked_Branch_Chars : Max_Branch_Label_Chars;
-    const timelineMetaLeft = onlyGroup
-      ? [
-          Render_Branch_Pill(onlyGroup.branch || "main", null, timelinePillLimit),
+    const timelineMetaLeft = hasBranchHeads
+      ? [`<span class="ref-state-tag">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMITS</span>`]
+      : [
+          Render_Branch_Pill(onlyGroup?.branch || uniqueBranches[0] || "main", null, timelinePillLimit),
           oldShort && newShort ? `<span class="ref-state-tag">${oldShort} ➔ ${newShort}</span>` : "",
           `<span class="ref-state-tag">${commitCount} COMMIT${commitCount > 1 ? "S" : ""}</span>`
-        ].filter(Boolean).join("")
-      : [
-          ...visibleBranches.map((branch) => Render_Branch_Pill(branch, null, timelinePillLimit)),
-          hiddenBranchCount > 0 ? `<span class="ref-state-tag">+${hiddenBranchCount}</span>` : "",
-          `<span class="ref-state-tag">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMITS</span>`
-        ].filter(Boolean).join("");
+        ].filter(Boolean);
+    const timelineMetaLeftHtml = timelineMetaLeft.join("");
     const timelineCountLabel = `${data.commitCountApproximate === true ? "约 " : ""}${commitCount} 条提交`;
     return `
       <section class="event-card event-card--push">
         <div class="card-top-row">
           <div class="card-top-left">
             <span class="event-badge event-badge--push">${theme.badgeLabel}</span>
-            ${onlyGroup && data.sha ? `<span class="tag-identifier">当前SHA: ${Escape_Html(data.sha.slice(0, 8))}</span>` : ""}
+            ${onlyGroup && (data.fullSha || data.sha) ? `<span class="tag-identifier">当前SHA: ${Escape_Html(String(data.fullSha || data.sha).slice(0, 16))}</span>` : ""}
           </div>
           <div class="card-top-right">
             ${Render_Ci_Badge(data.ciBadge)}
@@ -1121,7 +1170,7 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
           ${Render_Shelf_Head("提交记录", timelineCountLabel)}
           ${Render_Commit_Timeline(groups, commitCount, data.showDescriptions === true, data.commitCountApproximate === true)}
         </div>
-        ${Render_Meta_Bar(timelineMetaLeft, Render_Diff_Compact(data.additions, data.deletions, data.fileTotal || data.changedFiles, data.apiFilesCapped), timelineStacked)}
+        ${Render_Meta_Bar(timelineMetaLeftHtml, Render_Diff_Compact(data.additions, data.deletions, data.fileTotal || data.changedFiles, data.apiFilesCapped), timelineStacked)}
         ${Render_File_Shelf(data.files, "变更文件", data.fileTotal || data.changedFiles, data.apiFilesCapped)}
       </section>
     `;
@@ -1143,14 +1192,14 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
       <div class="card-top-row">
         <div class="card-top-left">
           <span class="event-badge event-badge--push">${theme.badgeLabel}</span>
-          <span class="tag-identifier">当前SHA: ${Escape_Html(data.sha ? data.sha.slice(0, 8) : "HEAD")}</span>
+          <span class="tag-identifier">当前SHA: ${Escape_Html(data.fullSha || data.sha ? String(data.fullSha || data.sha).slice(0, 16) : "HEAD")}</span>
         </div>
         <div class="card-top-right">
           ${Render_Ci_Badge(data.ciBadge)}
           ${Render_Actor_Stack(Collect_Card_Authors([], { author: data.author || "committer", avatarImage: data.avatarImage }))}
         </div>
       </div>
-      <div class="headline-text">${singlePrPill}${Render_Badge_Pair(commitParts.type, commitParts.scope)} ${Escape_Html(commitParts.message || singleMergeMeta.displayTitle)}</div>
+      <div class="headline-text headline-text--flex">${singlePrPill}${Render_Badge_Pair(commitParts.type, commitParts.scope)}<span class="headline-main">${Escape_Html(commitParts.message || singleMergeMeta.displayTitle)}</span></div>
       ${singleBody ? `<div class="summary-box">${Escape_Html(singleBody)}</div>` : ""}
       ${Render_Meta_Bar(metaLeft, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles, data.apiFilesCapped), singleStacked)}
       ${Render_File_Shelf(data.files, "变更文件", data.changedFiles, data.apiFilesCapped, {
@@ -1284,12 +1333,18 @@ function Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoN
 }
 
 export async function Render_Event_Card(eventData = {}, options = {}) {
-  const { Morpheus = null, Hades: HadesInjected = null, segment = null, resourcesRoot = "", MiaoPluginMBT = null } = options;
+  const { Morpheus = null, Hades: HadesInjected = null, segment = null, resourcesRoot = "", MiaoPluginMBT = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
 
   if (!Morpheus?.shot) {
     Hades?.W?.("画报渲染器未就绪，跳过推送卡片渲染");
     return null;
+  }
+  if (signal?.aborted) {
+    const err = new Error("渲染已取消");
+    err.name = "AbortError";
+    err.code = "ABORT_ERR";
+    throw err;
   }
 
   const card = Build_Card_Template_Data(eventData, { resourcesRoot });
@@ -1300,9 +1355,10 @@ export async function Render_Event_Card(eventData = {}, options = {}) {
       width: 760,
       pageBoundingRect: { selector: "body" },
       Transparent_Background: true,
-      logger: Hades
+      logger: Hades,
+      signal
     });
-    if (!img && resourcesRoot) {
+    if (!img && resourcesRoot && !signal?.aborted) {
       const templatePath = Locate_Template_Path(resourcesRoot);
       if (templatePath) {
         img = await Morpheus.shot("Git-Notice", {
@@ -1311,7 +1367,8 @@ export async function Render_Event_Card(eventData = {}, options = {}) {
           width: 760,
           pageBoundingRect: { selector: "body" },
           Transparent_Background: true,
-          logger: Hades
+          logger: Hades,
+          signal
         });
       }
     }
@@ -1320,6 +1377,7 @@ export async function Render_Event_Card(eventData = {}, options = {}) {
     if (Buffer.isBuffer(img) && typeof segment?.image === "function") return segment.image(`base64://${img.toString("base64")}`);
     return img || null;
   } catch (err) {
+    if (err?.name === "AbortError" || signal?.aborted) throw err;
     Hades?.E?.("画报渲染失败:", err);
     return null;
   }
@@ -1417,6 +1475,23 @@ function Format_Last_Poll(timestamp) {
   return `${date.slice(5)} ${clock}`;
 }
 
+function Format_Last_Poll_Full(timestamp) {
+  const numeric = Number(timestamp);
+  if (!(numeric > 0)) return "";
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  }).formatToParts(new Date(numeric));
+  const pick = (type) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}:${pick("second")}`;
+}
+
 export function Build_Target_Board_Data(options = {}) {
   const {
     targetBoard = {},
@@ -1490,6 +1565,7 @@ export function Build_Target_Board_Data(options = {}) {
       pullWatch: repo?.pullWatch !== false,
       nobodyReceives: isNobodyReceiving,
       lastSuccessText: Format_Last_Poll(runtime?.lastSuccessAt),
+      lastSuccessFullText: Format_Last_Poll_Full(runtime?.lastSuccessAt),
       failCount
     };
   });
@@ -1532,7 +1608,7 @@ export async function Render_Target_Board_Panel(options = {}) {
 
   try {
     const data = Build_Target_Board_Data(options);
-    const width = options.width ?? (data.isCompactLayout ? 920 : 760);
+    const width = options.width ?? (data.isCompactLayout ? 800 : 680);
     return await Morpheus.shot("Git-Push-List", {
       tplName: "push/git_push_list.html",
       data,

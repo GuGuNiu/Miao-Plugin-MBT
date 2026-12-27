@@ -27,15 +27,17 @@ const Feed_Endpoint_Table = {
 };
 
 async function Request_Raw(targetUrl, options = {}) {
-  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null } = options;
-  if (!Hermes?.request) return { ok: false, status: 0, text: "" };
+  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, signal = null } = options;
+  if (!Hermes?.request || signal?.aborted) return { ok: false, status: 0, text: "" };
   try {
-    const res = await Hermes.request(targetUrl, {
+    const reqOpts = {
       headers: { Accept: "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8", ...headers },
       timeout: timeoutMs,
       buffer: false,
       retries: 0
-    });
+    };
+    if (signal) reqOpts.signal = signal;
+    const res = await Hermes.request(targetUrl, reqOpts);
     if (res?.success && res.status >= 200 && res.status < 300) return { ok: true, status: res.status, text: String(res.body ?? "") };
     return { ok: false, status: Number(res?.status) || 0, text: "" };
   } catch {
@@ -54,8 +56,8 @@ function Is_Usable_Mirror_Text(text = "") {
 }
 
 async function Fetch_Mirror_Text(targetUrl, options = {}) {
-  const { headers = {}, timeoutMs = Html_Timeout_Ms, Hermes = null, DFC = null, PoseidonSpear = null, Proteus = null, Morpheus = null, Hades = null, wafTargetUrl = "", allowMirror = true } = options;
-  if (!targetUrl || !Hermes?.request) return { ok: false, status: 0, text: "" };
+  const { headers = {}, timeoutMs = Html_Timeout_Ms, Hermes = null, DFC = null, PoseidonSpear = null, Proteus = null, Morpheus = null, Hades = null, wafTargetUrl = "", allowMirror = true, signal = null } = options;
+  if (!targetUrl || !Hermes?.request || signal?.aborted) return { ok: false, status: 0, text: "" };
   const requestOnce = (mirrorAllowed) =>
     Request_With_Mirror(targetUrl, {
       Hermes,
@@ -71,7 +73,8 @@ async function Fetch_Mirror_Text(targetUrl, options = {}) {
       profile: "browser-modern",
       requireRawCap: true,
       wafTargetUrl,
-      allowMirror: mirrorAllowed
+      allowMirror: mirrorAllowed,
+      signal
     });
   let res = await requestOnce(allowMirror);
   let text = String(res?.body ?? "");
@@ -239,7 +242,7 @@ function Release_Candidate(tag, sha) {
   return {
     tag,
     title: `新版本发布 ${tag}`,
-    body: `已发布版本 (SHA: ${sha ? sha.slice(0, 8) : "LATEST"})`,
+    body: "",
     author: "maintainer",
     avatarImage: null,
     heroImage: null,
@@ -569,15 +572,16 @@ export async function Fetch_Release_Detail(options = {}) {
     PoseidonSpear = null,
     Proteus = null,
     Morpheus = null,
-    Hades: HadesInjected = null
+    Hades: HadesInjected = null,
+    signal = null
   } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const host = Resolve_Host(url);
   const candidate = Release_Candidate(tag, sha);
-  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades };
+  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades, signal };
   const wafTargetUrl = url ? url.replace(/\.git$/i, "") : "";
 
-  const enrichment = await Fetch_Release_Enrichment({ provider, repoName, url, tag, Hades, Hermes, Morpheus });
+  const enrichment = await Fetch_Release_Enrichment({ provider, repoName, url, tag, Hades, Hermes, Morpheus, signal });
   if (enrichment.resolved) {
     const media = await Build_Media(enrichment.body, mediaOpts);
     const avatarImage = await Hydrate_Avatar_Image(enrichment.avatarUrl, mediaOpts);
@@ -657,15 +661,16 @@ export async function Fetch_Commit_Detail(options = {}) {
     PoseidonSpear = null,
     Proteus = null,
     Morpheus = null,
-    Hades: HadesInjected = null
+    Hades: HadesInjected = null,
+    signal = null
   } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const host = Resolve_Host(url);
   const candidate = Commit_Candidate(branch, newSha, oldSha);
-  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades };
+  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades, signal };
   const wafTargetUrl = url ? url.replace(/\.git$/i, "") : "";
 
-  const bundle = await Fetch_Compare_Bundle({ provider, repoName, url, oldSha, newSha, Hades, Hermes, Morpheus });
+  const bundle = await Fetch_Compare_Bundle({ provider, repoName, url, oldSha, newSha, Hades, Hermes, Morpheus, signal });
   const isEmptyCompare =
     bundle &&
     bundle.totalCommits === 0 &&
@@ -684,14 +689,15 @@ export async function Fetch_Commit_Detail(options = {}) {
       have: oldSha || "",
       deepen: oldSha ? Commit_Batch_Limit + 1 : 1,
       Hermes,
-      Hades
+      Hades,
+      signal
     });
     if (objects && objects.length > 0) {
       const truncated = objects.length > Commit_Batch_Limit;
       const limited = truncated ? objects.slice(-Commit_Batch_Limit) : objects;
       const fallbackBundle = Build_Git_Commit_Bundle(limited, { truncated });
       const ranged = await Build_Commit_Range(candidate, fallbackBundle, newSha, oldSha, mediaOpts);
-      const stats = await Fetch_Commit_Stats({ provider, repoName, url, sha: newSha || ranged.fullSha, Hades, Hermes, Morpheus });
+      const stats = await Fetch_Commit_Stats({ provider, repoName, url, sha: newSha || ranged.fullSha, Hades, Hermes, Morpheus, signal });
       if (stats) {
         ranged.additions = stats.additions;
         ranged.deletions = stats.deletions;
@@ -700,6 +706,16 @@ export async function Fetch_Commit_Detail(options = {}) {
         ranged.files = Array.isArray(stats.files) ? stats.files : [];
         if (!ranged.avatarImage) {
           ranged.avatarImage = await Hydrate_Avatar_Image(stats.avatarUrl, mediaOpts);
+        }
+        if (ranged.avatarImage && Array.isArray(ranged.commits)) {
+          const targetSha = String(newSha || ranged.fullSha || "").toLowerCase();
+          const targetAuthor = String(stats.author || "").trim();
+          for (const commit of ranged.commits) {
+            if (!commit || commit.avatarImage) continue;
+            const sameSha = targetSha && String(commit.sha || "").toLowerCase().startsWith(targetSha.slice(0, 8));
+            const sameAuthor = targetAuthor && String(commit.author || "").trim() === targetAuthor;
+            if (sameSha || sameAuthor) commit.avatarImage = ranged.avatarImage;
+          }
         }
       }
       return ranged;
@@ -727,7 +743,7 @@ export async function Fetch_Commit_Detail(options = {}) {
     }
   }
 
-  const stats = await Fetch_Commit_Stats({ provider, repoName, url, sha: newSha || candidate.fullSha, Hades, Hermes, Morpheus });
+  const stats = await Fetch_Commit_Stats({ provider, repoName, url, sha: newSha || candidate.fullSha, Hades, Hermes, Morpheus, signal });
   if (stats) {
     candidate.sha = stats.sha ? stats.sha.slice(0, 8) : candidate.sha;
     candidate.fullSha = stats.sha || candidate.fullSha;
@@ -768,7 +784,14 @@ export async function Fetch_Commit_Detail(options = {}) {
   }
 
   if (candidate.commits.length === 0 && candidate.title) {
-    candidate.commits = [Normalize_Commit_Record({ sha: candidate.fullSha, title: candidate.title, body: `${candidate.title}\n${candidate.content}`, author: candidate.author, committedAt: candidate.committedAt })];
+    candidate.commits = [Normalize_Commit_Record({ sha: candidate.fullSha, title: candidate.title, body: `${candidate.title}\n${candidate.content}`, author: candidate.author, committedAt: candidate.committedAt, avatarImage: candidate.avatarImage })];
+  } else if (candidate.avatarImage && Array.isArray(candidate.commits)) {
+    const targetAuthor = String(candidate.author || "").trim();
+    for (const commit of candidate.commits) {
+      if (commit && !commit.avatarImage && (!targetAuthor || String(commit.author || "").trim() === targetAuthor)) {
+        commit.avatarImage = candidate.avatarImage;
+      }
+    }
   }
   if (candidate.commitShas.length === 0) candidate.commitShas = candidate.commits.map((commit) => String(commit?.sha || "").trim()).filter(Boolean);
   return candidate;
@@ -797,15 +820,16 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
     PoseidonSpear = null,
     Proteus = null,
     Morpheus = null,
-    Hades: HadesInjected = null
+    Hades: HadesInjected = null,
+    signal = null
   } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const host = Resolve_Host(url);
   const prUrl = Resolve_Pull_Url(provider, host, repoName, prId);
-  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades };
+  const mediaOpts = { Hermes, DFC, PoseidonSpear, Proteus, Morpheus, Hades, signal };
   const wafTargetUrl = url ? url.replace(/\.git$/i, "") : "";
 
-  const apiMetadata = await Fetch_Pull_Metadata({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus });
+  const apiMetadata = await Fetch_Pull_Metadata({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus, signal });
   let metadata = apiMetadata;
   if (!metadata && prUrl) {
     const webRes = await Fetch_Mirror_Text(prUrl, { ...mediaOpts, wafTargetUrl });
@@ -820,7 +844,7 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
   if (apiMetadata && includeFiles) {
     const shouldFetchFiles = changedFiles > 0 || (additions === 0 && deletions === 0);
     if (shouldFetchFiles) {
-      const pullFiles = await Fetch_Pull_Files({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus });
+      const pullFiles = await Fetch_Pull_Files({ provider, repoName, url, prId, headSha, Hades, Hermes, Morpheus, signal });
       if (pullFiles) {
         files = pullFiles.files;
         if (changedFiles === 0 && pullFiles.changedFiles > 0) changedFiles = pullFiles.changedFiles;
@@ -846,11 +870,7 @@ export async function Fetch_Pull_Request_Detail(options = {}) {
   const mergerAvatarImage = metadata?.mergerAvatarUrl ? await Hydrate_Avatar_Image(metadata.mergerAvatarUrl, mediaOpts) : null;
 
   const actionText = metadata?.merged ? "已合并" : metadata?.state === "closed" ? "已关闭" : action === "synchronize" ? "已更新提交" : "待评审";
-  const summary = metadata
-    ? changedFiles > 0
-      ? `变更 ${changedFiles} 个文件 · +${additions} / -${deletions}`
-      : `状态：${metadata.state || action}`
-    : `目标分支有变动 (${action}) · HEAD SHA: ${headSha ? headSha.slice(0, 8) : "HEAD"}`;
+  const summary = "";
 
   return {
     prId,

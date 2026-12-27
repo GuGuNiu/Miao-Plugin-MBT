@@ -24,7 +24,7 @@ export const Event_Rule_Table = [
       cardBg: "linear-gradient(180deg,#ffffff 0%,#fffdf5 100%)"
     }),
     Format_Headline: (facts) => facts.data?.title || `新版本发布 ${facts.data?.tag || ""}`,
-    Format_Summary: (facts) => facts.data?.body || facts.data?.content || "还没有发布日志"
+    Format_Summary: (facts) => facts.data?.body || facts.data?.content || ""
   },
   {
     name: "commit-rule",
@@ -66,10 +66,7 @@ export const Event_Rule_Table = [
       cardBg: "linear-gradient(180deg,#ffffff 0%,#f9f6fe 100%)"
     }),
     Format_Headline: (facts) => facts.data?.title || `合并请求 #${facts.data?.prId || ""}`,
-    Format_Summary: (facts) =>
-      facts.data?.sourceBranch || facts.data?.targetBranch
-        ? `分支变更: ${facts.data?.sourceBranch || "branch"} ➔ ${facts.data?.targetBranch || "master"}`
-        : facts.data?.summary || ""
+    Format_Summary: (facts) => facts.data?.summary || ""
   },
   {
     name: "ci-build-rule",

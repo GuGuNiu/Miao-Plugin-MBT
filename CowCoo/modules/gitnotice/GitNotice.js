@@ -39,7 +39,7 @@ const GitNotice_Explicit_Command_Reg = new RegExp(
   "i"
 );
 const GitNotice_Natural_Domain_Reg = new RegExp(
-  `^${Command_Prefix}\\s*.*(?:订阅|监听|退订|推送|事件|仓库|github|gitee|commit|release|build|workflow|pr|issue).*$`,
+  `^${Command_Prefix}(?!\\s*(?:安装|更新|卸载|安|更))\\s*.*(?:订阅|监听|退订|推送|事件|仓库|\\b(?:github|gitee|commit|release|build|workflow|pr|issue)\\b).*$`,
   "i"
 );
 const GitNotice_L3_Min_Confidence = 0.78;
@@ -71,12 +71,39 @@ function GitNotice_Server_Ref() {
   return runtime && typeof runtime.Dispatch === "function" ? runtime : null;
 }
 
-async function Run_Concurrent_Pool(items = [], limit = Concurrency_Limit, taskFn = async () => {}) {
+const Create_Abort_Error = (message, code = "ABORT_ERR") => {
+  const err = new Error(message);
+  err.name = "AbortError";
+  err.code = code;
+  return err;
+};
+
+const Is_Abort_Error = (err) =>
+  Boolean(
+    err &&
+      (err.name === "AbortError" ||
+        err.code === "ABORT_ERR" ||
+        err.code === "E_Safepoint_Abort" ||
+        err.code === "E_Safepoint_Cancelled" ||
+        err.code === "E_Safepoint_Suspended" ||
+        err.code === "E_Safepoint_Paused" ||
+        err.code === "E_Generation_Mismatch" ||
+        err.code === "GitNotice_Stop")
+  );
+
+const Throw_If_Aborted = (signal) => {
+  if (!signal?.aborted) return;
+  if (signal.reason instanceof Error) throw signal.reason;
+  throw Create_Abort_Error(String(signal.reason ?? "任务已取消"));
+};
+
+async function Run_Concurrent_Pool(items = [], limit = Concurrency_Limit, taskFn = async () => {}, signal = null) {
   const queue = Array.from(items);
   const results = new Array(queue.length);
   const executing = new Set();
   const runOne = async (item, index) => {
     try {
+      Throw_If_Aborted(signal);
       const value = await taskFn(item);
       results[index] = { status: "fulfilled", value };
     } catch (reason) {
@@ -85,6 +112,7 @@ async function Run_Concurrent_Pool(items = [], limit = Concurrency_Limit, taskFn
   };
 
   for (let index = 0; index < queue.length; index += 1) {
+    if (signal?.aborted) break;
     const task = runOne(queue[index], index);
     executing.add(task);
     task.then(() => executing.delete(task));
@@ -97,7 +125,23 @@ async function Run_Concurrent_Pool(items = [], limit = Concurrency_Limit, taskFn
   return results;
 }
 
-const Sleep_Ms = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const Sleep_Ms = (ms, signal = null) =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason instanceof Error ? signal.reason : Create_Abort_Error("任务已取消"));
+      return;
+    }
+    let timer = null;
+    const onAbort = () => {
+      if (timer) clearTimeout(timer);
+      reject(signal?.reason instanceof Error ? signal.reason : Create_Abort_Error("任务已取消"));
+    };
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    timer = setTimeout(() => {
+      if (signal) signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+  });
 
 export function GitNotice(ctx = {}) {
   const {
@@ -155,6 +199,7 @@ export function GitNotice(ctx = {}) {
     starting: null,
     stopPromise: null,
     pollPromise: null,
+    pollBodyPromise: null,
     timer: null,
     busy: false,
     gen: typeof Moirai?.currentGen === "number" ? Moirai.currentGen : 0,
@@ -174,13 +219,14 @@ export function GitNotice(ctx = {}) {
   });
 
   const presenter = {
-    Render_Event_Card: (eventData) =>
+    Render_Event_Card: (eventData, renderOptions = {}) =>
       Render_Event_Card(eventData, {
         Morpheus,
         Hades,
         segment,
         MiaoPluginMBT,
-        resourcesRoot: resolvedOpsPath || process.cwd()
+        resourcesRoot: resolvedOpsPath || process.cwd(),
+        signal: renderOptions.signal ?? null
       }),
     Render_Help_Panel: () =>
       Render_Help_Panel({
@@ -309,9 +355,10 @@ export function GitNotice(ctx = {}) {
 
   const isEventSwitchOn = (kind) => router.ListTargets().eventSwitches?.[kind] !== false;
 
-  const Attach_Ci_Badge = async (eventData = {}, branchOrRef = "") => {
+  const Attach_Ci_Badge = async (eventData = {}, branchOrRef = "", signal = null) => {
     if (!isEventSwitchOn("ci")) return eventData;
     if (!Ci_Badge_Provider_List.includes(eventData.provider)) return eventData;
+    Throw_If_Aborted(signal);
     try {
       const badge = await Fetch_Ci_Badge({
         provider: eventData.provider,
@@ -320,37 +367,59 @@ export function GitNotice(ctx = {}) {
         branch: branchOrRef,
         ref: branchOrRef,
         Hermes,
-        Hades
+        Hades,
+        signal
       });
       if (!badge) return eventData;
       return { ...eventData, data: { ...(eventData.data || {}), ciBadge: badge } };
-    } catch {
+    } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) throw err;
       return eventData;
     }
   };
 
   const Build_Plain_Notice = (eventData = {}) => {
     const data = eventData.data || {};
-    const title = data.title || data.tag || "";
-    const summary = data.content || data.summary || data.body || "";
-    const lines = [title, summary].map((item) => String(item || "").trim()).filter(Boolean);
-    return lines.join("\n");
+    const title = String(data.title || data.tag || "").trim();
+    const summary = String(data.content || data.summary || data.body || "").trim();
+    const lines = [title, summary].filter(Boolean);
+    if (lines.length === 1 && lines[0] === "代码更新提交") lines.length = 0;
+    if (lines.length === 0) {
+      const typeLabelMap = {
+        commit: "代码提交",
+        release: "新版本发布",
+        pull_request: "合并请求",
+        bot_pr_digest: "机器人合并请求",
+        build: "构建任务",
+        ci: "持续集成"
+      };
+      const typeLabel = typeLabelMap[eventData.eventType] || "仓库动态";
+      const sha = String(data.sha || data.fullSha || data.prId || "").slice(0, 8);
+      const fallbackLine = [String(eventData.repoName || "").trim(), typeLabel, sha].filter(Boolean).join(" · ");
+      if (fallbackLine) lines.push(fallbackLine);
+    }
+    if (lines.length === 0) return "";
+    return `图没生成出来，改成文字。\n${lines.join("\n")}`;
   };
 
-  const Render_Event_Safe = async (repoKey, eventData) => {
+  const Render_Event_Safe = async (repoKey, eventData, signal = null) => {
+    Throw_If_Aborted(signal);
     try {
-      const card = await presenter.Render_Event_Card(eventData);
+      const card = await presenter.Render_Event_Card(eventData, { signal });
       if (card) return card;
     } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) throw err;
       Hades?.W?.(`画报渲染失败: ${repoKey} ${err?.message ?? err}`);
     }
+    Throw_If_Aborted(signal);
     const plainText = Build_Plain_Notice(eventData);
     if (!plainText) return null;
     return typeof segment?.text === "function" ? segment.text(plainText) : plainText;
   };
 
-  const Route_Event_Safe = async (repoKey, eventType, payload) => {
-    const deliverDirect = () => router.RouteEvent(repoKey, eventType, payload);
+  const Route_Event_Safe = async (repoKey, eventType, payload, signal = null) => {
+    Throw_If_Aborted(signal);
+    const deliverDirect = () => router.RouteEvent(repoKey, eventType, payload, { signal });
     try {
       const deliverOutbox = Cerberus?.getInstance?.()?.deliverOutbox;
       if (typeof deliverOutbox === "function") {
@@ -374,6 +443,7 @@ export function GitNotice(ctx = {}) {
       const directRes = await deliverDirect();
       return directRes;
     } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) return { ok: false, reason: "cancelled" };
       Hades?.W?.(`仓库推送分发失败: ${repoKey} ${err?.message ?? err}`);
       return { ok: false, reason: "dispatch_failed" };
     }
@@ -388,12 +458,15 @@ export function GitNotice(ctx = {}) {
     return `\n还有版本：${shownList.join("、")}${suffix}`;
   };
 
-  const Dispatch_Tag_Events = async (repoConfig, tagChanges = []) => {
-    if (state.stopping || !isEventSwitchOn("release")) return;
+  const Dispatch_Tag_Events = async (repoConfig, tagChanges = [], signal = null) => {
+    if (state.stopping || signal?.aborted || !isEventSwitchOn("release")) return;
     const claimedTags = [];
     const claimedKeys = [];
     for (const item of tagChanges) {
-      if (state.stopping) return;
+      if (state.stopping || signal?.aborted) {
+        await Unclaim_Receipts(claimedKeys);
+        return;
+      }
       if (item?.tag && (await Claim_Event(repoConfig.key, "release", item.tag, item.sha))) {
         claimedKeys.push(Build_Event_Receipt_Key(repoConfig.key, "release", item.tag, item.sha));
         if (item?.sha && (await Claim_Sha_Event(repoConfig.key, item.sha))) {
@@ -402,7 +475,10 @@ export function GitNotice(ctx = {}) {
         claimedTags.push(item);
       }
     }
-    if (claimedTags.length === 0 || state.stopping) return;
+    if (claimedTags.length === 0 || state.stopping || signal?.aborted) {
+      await Unclaim_Receipts(claimedKeys);
+      return;
+    }
 
     try {
       const primary = claimedTags[0];
@@ -417,9 +493,13 @@ export function GitNotice(ctx = {}) {
         PoseidonSpear,
         Proteus,
         Morpheus,
-        Hades
+        Hades,
+        signal
       });
-      if (state.stopping) return;
+      if (state.stopping || signal?.aborted) {
+        await Unclaim_Receipts(claimedKeys);
+        return;
+      }
       const eventData = await Attach_Ci_Badge(
         {
           provider: repoConfig.provider,
@@ -428,33 +508,41 @@ export function GitNotice(ctx = {}) {
           eventType: "release",
           data: detail
         },
-        primary.tag
+        primary.tag,
+        signal
       );
 
-      if (state.stopping) return;
-      const card = await Render_Event_Safe(repoConfig.key, eventData);
-      if (!card || state.stopping) {
+      if (state.stopping || signal?.aborted) {
+        await Unclaim_Receipts(claimedKeys);
+        return;
+      }
+      const card = await Render_Event_Safe(repoConfig.key, eventData, signal);
+      if (!card || state.stopping || signal?.aborted) {
         if (!state.stopping) await Unclaim_Receipts(claimedKeys);
         return;
       }
 
       const note = Build_Tag_Note(claimedTags.slice(1));
-      const routeRes = await Route_Event_Safe(repoConfig.key, "release", note ? [card, note] : card);
+      const routeRes = await Route_Event_Safe(repoConfig.key, "release", note ? [card, note] : card, signal);
       if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
         await Unclaim_Receipts(claimedKeys);
       }
     } catch (err) {
       await Unclaim_Receipts(claimedKeys);
+      if (Is_Abort_Error(err) || signal?.aborted) return;
       Hades?.W?.(`仓库推送标签事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
     }
   };
 
-  const Dispatch_Commit_Events = async (repoConfig, commitChanges = [], tagShaSet = new Set()) => {
-    if (state.stopping || !isEventSwitchOn("commit")) return;
+  const Dispatch_Commit_Events = async (repoConfig, commitChanges = [], tagShaSet = new Set(), signal = null) => {
+    if (state.stopping || signal?.aborted || !isEventSwitchOn("commit")) return;
     const commitDetails = [];
     const claimedKeys = [];
     for (const commitChange of commitChanges) {
-      if (state.stopping) return;
+      if (state.stopping || signal?.aborted) {
+        await Unclaim_Receipts(claimedKeys);
+        return;
+      }
       if (commitChange?.newSha && tagShaSet.has(commitChange.newSha)) continue;
       const commitKey = Build_Event_Receipt_Key(repoConfig.key, "commit", "", commitChange?.newSha);
       const shaKey = Build_Sha_Receipt_Key(repoConfig.key, commitChange?.newSha);
@@ -477,9 +565,13 @@ export function GitNotice(ctx = {}) {
           PoseidonSpear,
           Proteus,
           Morpheus,
-          Hades
+          Hades,
+          signal
         });
-        if (state.stopping) return;
+        if (state.stopping || signal?.aborted) {
+          await Unclaim_Receipts(claimedKeys);
+          return;
+        }
         const eventData = await Attach_Ci_Badge(
           {
             provider: repoConfig.provider,
@@ -488,16 +580,24 @@ export function GitNotice(ctx = {}) {
             eventType: "commit",
             data: detail
           },
-          commitChange?.branch || commitChange?.newSha || ""
+          commitChange?.branch || commitChange?.newSha || "",
+          signal
         );
-        if (state.stopping) return;
+        if (state.stopping || signal?.aborted) {
+          await Unclaim_Receipts(claimedKeys);
+          return;
+        }
         commitDetails.push(eventData.data);
       } catch (err) {
         await Unclaim_Receipts([commitKey, shaKey]);
+        if (Is_Abort_Error(err) || signal?.aborted) {
+          await Unclaim_Receipts(claimedKeys);
+          return;
+        }
         Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
-    if (state.stopping || commitDetails.length === 0) return;
+    if (state.stopping || signal?.aborted || commitDetails.length === 0) return;
     try {
       const singleDetail = commitDetails[0];
       const singleCommitCount = Number(singleDetail?.commitCount) || (Array.isArray(singleDetail?.commits) ? singleDetail.commits.length : 0) || 1;
@@ -506,23 +606,28 @@ export function GitNotice(ctx = {}) {
         await Unclaim_Receipts(claimedKeys);
         return;
       }
-      const card = await Render_Event_Safe(repoConfig.key, {
-        provider: repoConfig.provider,
-        repoName: repoConfig.repoName,
-        url: repoConfig.url,
-        eventType: "commit",
-        data: detail
-      });
-      if (!card || state.stopping) {
+      const card = await Render_Event_Safe(
+        repoConfig.key,
+        {
+          provider: repoConfig.provider,
+          repoName: repoConfig.repoName,
+          url: repoConfig.url,
+          eventType: "commit",
+          data: detail
+        },
+        signal
+      );
+      if (!card || state.stopping || signal?.aborted) {
         if (!state.stopping) await Unclaim_Receipts(claimedKeys);
         return;
       }
-      const routeRes = await Route_Event_Safe(repoConfig.key, "commit", card);
+      const routeRes = await Route_Event_Safe(repoConfig.key, "commit", card, signal);
       if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
         await Unclaim_Receipts(claimedKeys);
       }
     } catch (err) {
       await Unclaim_Receipts(claimedKeys);
+      if (Is_Abort_Error(err) || signal?.aborted) return;
       Hades?.W?.(`仓库推送提交事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
     }
   };
@@ -638,8 +743,8 @@ export function GitNotice(ctx = {}) {
     return `\n还有 ${botDetails.length} 个机器人合并请求：${shownList.join("、")}${restCount > 0 ? ` 等 ${restCount} 个` : ""}`;
   };
 
-  const Send_Bot_Digest = async (repoConfig, entries = []) => {
-    if (state.stopping || entries.length === 0) return false;
+  const Send_Bot_Digest = async (repoConfig, entries = [], signal = null) => {
+    if (state.stopping || signal?.aborted || entries.length === 0) return false;
     try {
       const digest = Build_Bot_Digest_Data(entries);
       const eventData = await Attach_Ci_Badge(
@@ -650,15 +755,16 @@ export function GitNotice(ctx = {}) {
           eventType: digest.eventType,
           data: digest.data
         },
-        ""
+        "",
+        signal
       );
-      if (state.stopping) return false;
-      const card = await Render_Event_Safe(repoConfig.key, eventData);
+      if (state.stopping || signal?.aborted) return false;
+      const card = await Render_Event_Safe(repoConfig.key, eventData, signal);
       const note = Build_Bot_Digest_Note(entries);
       const payload = card ? (note ? [card, note] : card) : note.trim();
-      if (!payload) return false;
-      const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", payload);
-      if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
+      if (!payload || signal?.aborted) return false;
+      const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", payload, signal);
+      if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo" && routeRes.reason !== "cancelled") {
         await Write_Bot_Queue(repoConfig.key, entries);
         return false;
       }
@@ -667,28 +773,29 @@ export function GitNotice(ctx = {}) {
 
       return true;
     } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) return false;
       Hades?.W?.(`仓库推送机器人合并请求汇总失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       return false;
     }
   };
 
-  const Flush_Pending_Bot_Digest = async (repoConfig) => {
-    if (state.stopping || !isEventSwitchOn("pull_request")) return false;
+  const Flush_Pending_Bot_Digest = async (repoConfig, signal = null) => {
+    if (state.stopping || signal?.aborted || !isEventSwitchOn("pull_request")) return false;
     const queued = await Read_Bot_Queue(repoConfig.key);
     if (queued.length === 0) return false;
     const lastSentAt = await Read_Bot_Last_Sent_At(repoConfig.key);
     if (Bot_Digest_Cooldown_Ms > 0 && lastSentAt > 0 && Date.now() - lastSentAt < Bot_Digest_Cooldown_Ms) {
       return false;
     }
-    return Send_Bot_Digest(repoConfig, queued);
+    return Send_Bot_Digest(repoConfig, queued, signal);
   };
 
-  const Dispatch_Pull_Events = async (repoConfig, pullChanges = []) => {
-    if (state.stopping || !isEventSwitchOn("pull_request")) return;
+  const Dispatch_Pull_Events = async (repoConfig, pullChanges = [], signal = null) => {
+    if (state.stopping || signal?.aborted || !isEventSwitchOn("pull_request")) return;
     const humanList = [];
     const botList = [];
     for (const pullChange of pullChanges) {
-      if (state.stopping) return;
+      if (state.stopping || signal?.aborted) return;
       const prReceiptKey = Build_Event_Receipt_Key(repoConfig.key, "pull_request", pullChange?.prId, pullChange?.headSha);
       if (!(await Claim_Event(repoConfig.key, "pull_request", pullChange?.prId, pullChange?.headSha))) continue;
       try {
@@ -705,9 +812,13 @@ export function GitNotice(ctx = {}) {
           PoseidonSpear,
           Proteus,
           Morpheus,
-          Hades
+          Hades,
+          signal
         });
-        if (state.stopping) return;
+        if (state.stopping || signal?.aborted) {
+          await Unclaim_Receipts([prReceiptKey]);
+          return;
+        }
         if (isBot_Pull(detail)) {
           if (isSuppressed_Bot_Sync(pullChange, detail)) {
             continue;
@@ -718,13 +829,14 @@ export function GitNotice(ctx = {}) {
         humanList.push({ pullChange, detail, receiptKey: prReceiptKey });
       } catch (err) {
         await Unclaim_Receipts([prReceiptKey]);
+        if (Is_Abort_Error(err) || signal?.aborted) return;
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
-    if (state.stopping) return;
+    if (state.stopping || signal?.aborted) return;
 
     for (const { pullChange, detail, receiptKey } of humanList) {
-      if (state.stopping) return;
+      if (state.stopping || signal?.aborted) return;
       try {
         let enrichedDetail = detail;
         if (
@@ -740,16 +852,24 @@ export function GitNotice(ctx = {}) {
             headSha: pullChange?.headSha || "",
             Hermes,
             Morpheus,
-            Hades
+            Hades,
+            signal
           });
-          if (state.stopping) return;
+          if (state.stopping || signal?.aborted) {
+            await Unclaim_Receipts([receiptKey]);
+            return;
+          }
           if (pullFiles) {
+            const nextChangedFiles = detail.changedFiles > 0 ? detail.changedFiles : pullFiles.changedFiles;
+            const nextAdditions = detail.additions > 0 || detail.deletions > 0 ? detail.additions : pullFiles.additions;
+            const nextDeletions = detail.additions > 0 || detail.deletions > 0 ? detail.deletions : pullFiles.deletions;
             enrichedDetail = {
               ...detail,
               files: pullFiles.files,
-              changedFiles: detail.changedFiles > 0 ? detail.changedFiles : pullFiles.changedFiles,
-              additions: detail.additions > 0 || detail.deletions > 0 ? detail.additions : pullFiles.additions,
-              deletions: detail.additions > 0 || detail.deletions > 0 ? detail.deletions : pullFiles.deletions
+              changedFiles: nextChangedFiles,
+              additions: nextAdditions,
+              deletions: nextDeletions,
+              summary: ""
             };
           }
         }
@@ -761,25 +881,30 @@ export function GitNotice(ctx = {}) {
             eventType: "pull_request",
             data: enrichedDetail
           },
-          enrichedDetail?.sourceBranch || pullChange?.headSha || ""
+          enrichedDetail?.sourceBranch || pullChange?.headSha || "",
+          signal
         );
-        if (state.stopping) return;
-        const card = await Render_Event_Safe(repoConfig.key, eventData);
-        if (!card) {
+        if (state.stopping || signal?.aborted) {
+          await Unclaim_Receipts([receiptKey]);
+          return;
+        }
+        const card = await Render_Event_Safe(repoConfig.key, eventData, signal);
+        if (!card || signal?.aborted) {
           await Unclaim_Receipts([receiptKey]);
           continue;
         }
-        const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", card);
+        const routeRes = await Route_Event_Safe(repoConfig.key, "pull_request", card, signal);
         if (routeRes?.ok === false && routeRes.reason !== "switch_off" && routeRes.reason !== "untracked_repo") {
           await Unclaim_Receipts([receiptKey]);
         }
       } catch (err) {
         await Unclaim_Receipts([receiptKey]);
+        if (Is_Abort_Error(err) || signal?.aborted) return;
         Hades?.W?.(`仓库推送拉取请求事件处理失败: ${Repo_Label_Of(repoConfig)} ${err?.message ?? err}`);
       }
     }
 
-    if (state.stopping) return;
+    if (state.stopping || signal?.aborted) return;
     const queued = await Read_Bot_Queue(repoConfig.key);
     const mergedBots = Merge_Bot_Entries(queued, botList);
     if (mergedBots.length === 0) {
@@ -792,7 +917,7 @@ export function GitNotice(ctx = {}) {
       await Write_Bot_Queue(repoConfig.key, mergedBots);
       return;
     }
-    await Send_Bot_Digest(repoConfig, mergedBots);
+    await Send_Bot_Digest(repoConfig, mergedBots, signal);
   };
 
   const Repo_Label_Of = (repoConfig) => String(repoConfig?.repoName || repoConfig?.key || "未知仓库");
@@ -801,21 +926,32 @@ export function GitNotice(ctx = {}) {
     try {
       await stageFn();
     } catch (err) {
+      if (Is_Abort_Error(err) || state.stopping) return;
       Hades?.W?.(`仓库推送事件分发失败: ${Repo_Label_Of(repoConfig)} ${stageName} ${err?.message ?? err}`);
     }
   };
 
-  const Dispatch_Changes = async (repoConfig, changes) => {
+  const Dispatch_Changes = async (repoConfig, changes, signal = null) => {
     const tagShaSet = isEventSwitchOn("release") ? new Set(changes.tags.map((item) => item?.sha).filter(Boolean)) : new Set();
-    await Run_Dispatch_Stage(repoConfig, "release", () => Dispatch_Tag_Events(repoConfig, changes.tags));
-    if (state.stopping) return;
-    await Sleep_Ms(Dispatch_Throttle_Ms);
-    if (state.stopping) return;
-    await Run_Dispatch_Stage(repoConfig, "commit", () => Dispatch_Commit_Events(repoConfig, changes.commits, tagShaSet));
-    if (state.stopping) return;
-    await Sleep_Ms(Dispatch_Throttle_Ms);
-    if (state.stopping) return;
-    await Run_Dispatch_Stage(repoConfig, "pull", () => Dispatch_Pull_Events(repoConfig, changes.pulls));
+    await Run_Dispatch_Stage(repoConfig, "release", () => Dispatch_Tag_Events(repoConfig, changes.tags, signal));
+    if (state.stopping || signal?.aborted) return;
+    try {
+      await Sleep_Ms(Dispatch_Throttle_Ms, signal);
+    } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) return;
+      throw err;
+    }
+    if (state.stopping || signal?.aborted) return;
+    await Run_Dispatch_Stage(repoConfig, "commit", () => Dispatch_Commit_Events(repoConfig, changes.commits, tagShaSet, signal));
+    if (state.stopping || signal?.aborted) return;
+    try {
+      await Sleep_Ms(Dispatch_Throttle_Ms, signal);
+    } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) return;
+      throw err;
+    }
+    if (state.stopping || signal?.aborted) return;
+    await Run_Dispatch_Stage(repoConfig, "pull", () => Dispatch_Pull_Events(repoConfig, changes.pulls, signal));
   };
 
   const Parse_Snapshot = (raw) => {
@@ -870,7 +1006,12 @@ export function GitNotice(ctx = {}) {
 
         if (meta.nextPollAt && Date.now() < meta.nextPollAt) return undefined;
 
-        await Sleep_Ms(Math.floor(Math.random() * Poll_Jitter_Max_Ms));
+        try {
+          await Sleep_Ms(Math.floor(Math.random() * Poll_Jitter_Max_Ms), pollSignal);
+        } catch (err) {
+          if (Is_Abort_Error(err) || pollSignal?.aborted) return undefined;
+          throw err;
+        }
         if (state.stopping || pollSignal?.aborted) return undefined;
 
         const lastSnapshot = Parse_Snapshot(meta.etag);
@@ -892,6 +1033,9 @@ export function GitNotice(ctx = {}) {
           if (state.stopping || pollSignal?.aborted) return undefined;
           meta.failCount = (Number(meta.failCount) || 0) + 1;
           meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
+          if (!quiet && (meta.failCount === 1 || meta.failCount % 10 === 0)) {
+            Hades?.W?.(`仓库连通性检查没通过: ${repoName} (连续 ${meta.failCount} 次) ${err?.message ?? err}`);
+          }
           await Persist_Meta(key, meta, lastSnapshot);
           return undefined;
         }
@@ -913,7 +1057,7 @@ export function GitNotice(ctx = {}) {
               };
             }
           }
-          if (dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
+          if (dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key }, pollSignal);
           meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
           await Persist_Meta(key, meta, nextSnapshot);
           return undefined;
@@ -921,7 +1065,7 @@ export function GitNotice(ctx = {}) {
 
         const changes = Diff_Snapshot(lastSnapshot, currentRefs);
         if (changes.isInitial || !changes.hasChanges) {
-          if (!changes.isInitial && dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key });
+          if (!changes.isInitial && dispatch) await Flush_Pending_Bot_Digest({ ...repoConfig, key }, pollSignal);
           meta.nextPollAt = Date.now() + (intervalMs || Resolve_Next_Poll_Interval(meta));
           await Persist_Meta(key, meta, Serialize_Snapshot(currentRefs));
           return undefined;
@@ -933,23 +1077,25 @@ export function GitNotice(ctx = {}) {
 
         if (dispatch) {
           try {
-            await Dispatch_Changes({ ...repoConfig, key }, changes);
+            await Dispatch_Changes({ ...repoConfig, key }, changes, pollSignal);
           } catch (err) {
+            if (Is_Abort_Error(err) || pollSignal?.aborted) return undefined;
             Hades?.E?.(`仓库推送事件分发失败: ${repoName} ${err?.message ?? err}:`, err);
           }
         }
 
         return changes;
       },
-      { instant: true }
+      { instant: true, signal: pollSignal }
     );
   };
 
   const Resolve_Self_Repos = () => {
     const config = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
     const branch = config.RepoBranch || DFC?.RepoBranch || "main";
+    const targetIds = MiaoPluginMBT?.InstallMode?.() === 2 ? [1] : Self_Repo_Id_List;
     const list = [];
-    for (const id of Self_Repo_Id_List) {
+    for (const id of targetIds) {
       const rawUrl = Nomos?.getRepoUrl?.(id, config);
       if (!rawUrl) continue;
       const parsed = Normalize_Url(rawUrl, { yzPath: resolvedYzPath });
@@ -994,9 +1140,10 @@ export function GitNotice(ctx = {}) {
 
   const Poll_Self_Repos = async (signal = null) => {
     const repos = Resolve_Self_Repos();
-    if (repos.length === 0) return;
+    if (repos.length === 0 || signal?.aborted) return;
     try {
-      const results = await Run_Concurrent_Pool(repos, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { dispatch: false, intervalMs: Interval_Active_Ms, quiet: true, signal }));
+      const results = await Run_Concurrent_Pool(repos, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { dispatch: false, intervalMs: Interval_Active_Ms, quiet: true, signal }), signal);
+      if (signal?.aborted) return;
       const hit = repos.some((repo, index) => {
         const entry = results[index];
         const changes = entry?.status === "fulfilled" ? entry.value : null;
@@ -1005,14 +1152,24 @@ export function GitNotice(ctx = {}) {
       });
       if (hit) void Trigger_Self_Update().catch(() => {});
     } catch (err) {
+      if (Is_Abort_Error(err) || signal?.aborted) return;
       Report_To_DocHub("仓库推送自仓库巡检", err);
     }
   };
 
   const Plan_Poll_Round = async (repos = []) => {
     const metaByKey = new Map();
-    for (const repo of repos) {
-      metaByKey.set(repo.key, await store.Gn_Runtime_Get(repo.key));
+    if (typeof store.Gn_Runtime_All === "function") {
+      const runtimeRows = await store.Gn_Runtime_All().catch(() => []);
+      for (const row of runtimeRows || []) {
+        const key = String(row?.repo_key ?? "");
+        if (!key || key.startsWith("host:")) continue;
+        metaByKey.set(key, row);
+      }
+    } else {
+      for (const repo of repos) {
+        metaByKey.set(repo.key, await store.Gn_Runtime_Get(repo.key));
+      }
     }
     let pollList = repos.slice();
     if (state.coldStart) {
@@ -1034,18 +1191,31 @@ export function GitNotice(ctx = {}) {
     if (state.busy) return;
     state.busy = true;
     const task = (async () => {
+      let bodyPromise = null;
       try {
         const runPollBody = async (taskCtx = null) => {
-          const pollSignal = taskCtx?.signal ?? state.controller?.signal ?? null;
-          if (pollSignal?.aborted || state.stopping) return;
-          const list = router.ListTargets();
-          const repos = Array.isArray(list?.repos) ? list.repos.filter((repo) => repo?.key && repo?.url) : [];
-          const pollList = await Plan_Poll_Round(repos);
-          if (pollList.length > 0 && !state.stopping && !pollSignal?.aborted) {
-            await Run_Concurrent_Pool(pollList, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { signal: pollSignal }));
-          }
-          if (!state.stopping && !pollSignal?.aborted) {
-            await Poll_Self_Repos(pollSignal);
+          const sources = [taskCtx?.signal, state.controller?.signal].filter(Boolean);
+          const pollSignal = sources.length > 1 && typeof AbortSignal.any === "function" ? AbortSignal.any(sources) : sources[0] ?? null;
+          const body = (async () => {
+            Throw_If_Aborted(pollSignal);
+            if (state.stopping) return;
+            const list = router.ListTargets();
+            const repos = Array.isArray(list?.repos) ? list.repos.filter((repo) => repo?.key && repo?.url) : [];
+            const pollList = await Plan_Poll_Round(repos);
+            Throw_If_Aborted(pollSignal);
+            if (pollList.length > 0 && !state.stopping && !pollSignal?.aborted) {
+              await Run_Concurrent_Pool(pollList, Concurrency_Limit, (repo) => Poll_Single_Repo(repo, { signal: pollSignal }), pollSignal);
+            }
+            if (!state.stopping && !pollSignal?.aborted) {
+              await Poll_Self_Repos(pollSignal);
+            }
+          })();
+          bodyPromise = body;
+          state.pollBodyPromise = body;
+          try {
+            return await body;
+          } finally {
+            if (state.pollBodyPromise === body) state.pollBodyPromise = null;
           }
         };
         const schedulePoll = Cerberus?.getInstance?.()?.schedule;
@@ -1064,12 +1234,16 @@ export function GitNotice(ctx = {}) {
           await runPollBody();
         }
       } catch (err) {
-        if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError") return;
+        if (err?.code === "E_Safepoint_Paused" || err?.code === "ABORT_ERR" || err?.name === "AbortError" || Is_Abort_Error(err)) return;
         const advice = Diagnose_Advice("仓库推送巡检", err);
         Hades?.E?.(`仓库推送巡检失败${advice ? `，可尝试 ${advice}` : ""}:`, err);
       } finally {
-        state.busy = false;
-        if (state.pollPromise === task) state.pollPromise = null;
+        try {
+          if (bodyPromise) await bodyPromise.catch(() => {});
+        } finally {
+          state.busy = false;
+          if (state.pollPromise === task) state.pollPromise = null;
+        }
       }
     })();
     state.pollPromise = task;
@@ -1220,9 +1394,12 @@ export function GitNotice(ctx = {}) {
       }
       state.running = false;
 
-      state.controller?.abort("GitNotice_Stop");
+      state.controller?.abort(Create_Abort_Error("仓库推送停止", "GitNotice_Stop"));
       if (state.pollPromise) {
         await state.pollPromise.catch(() => {});
+      }
+      if (state.pollBodyPromise) {
+        await state.pollBodyPromise.catch(() => {});
       }
 
       if (state.regId) {

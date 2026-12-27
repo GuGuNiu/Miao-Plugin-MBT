@@ -88,17 +88,19 @@ export function Resolve_Host(repoUrl = "") {
 }
 
 async function Request_Json(targetUrl, options = {}) {
-  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, Hades = null, Morpheus = null, repoUrl = "", cacheable = true, cacheKey = "" } = options;
+  const { headers = {}, timeoutMs = Request_Timeout_Ms, Hermes = null, Hades = null, Morpheus = null, repoUrl = "", cacheable = true, cacheKey = "", signal = null } = options;
   const resolvedCacheKey = cacheable ? cacheKey || targetUrl : "";
   const cached = resolvedCacheKey ? Read_Cached_Payload(resolvedCacheKey) : null;
   if (cached) {
     return { ok: true, status: 200, data: cached, cached: true };
   }
+  if (signal?.aborted) return { ok: false, status: 0, data: null, reason: "cancelled" };
 
   const slot = await Acquire_Request_Slot(targetUrl);
   if (!slot.allowed) {
     return { ok: false, status: 0, data: null, reason: slot.reason };
   }
+  if (signal?.aborted) return { ok: false, status: 0, data: null, reason: "cancelled" };
 
   try {
     const hermes = Require_Hermes(Hermes, Hades);
@@ -109,6 +111,7 @@ async function Request_Json(targetUrl, options = {}) {
         ? Build_Request_Headers({ Accept: "application/json", ...headers }, activeFides)
         : { Accept: "application/json", ...headers };
       const reqOpts = { headers: reqHeaders, timeout: timeoutMs, buffer: false, retries: 0 };
+      if (signal) reqOpts.signal = signal;
       if (activeFides?.cookieJar?.size > 0) reqOpts.cookieJar = activeFides.cookieJar;
       return hermes.request(targetUrl, reqOpts);
     };
@@ -116,13 +119,13 @@ async function Request_Json(targetUrl, options = {}) {
     let res = await sendOnce(isCookieReady ? fides : null);
     let status = Number(res?.status) || 0;
     const isWafBlocked = (!res?.success || status < 200 || status >= 300) && isWafChallenge(status, res?.body, res?.headers);
-    if (isWafBlocked && Morpheus?.withPage && !isLoopbackHost(targetUrl)) {
+    if (isWafBlocked && Morpheus?.withPage && !isLoopbackHost(targetUrl) && !signal?.aborted) {
       let originUrl = targetUrl;
       try {
         originUrl = repoUrl ? repoUrl.replace(/\.git$/i, "") : new URL(targetUrl).origin;
       } catch {}
-      const solved = await Solve_Waf_Fides({ targetUrl: originUrl, Hermes: hermes, Morpheus, Hades });
-      if (solved.ok && solved.fides?.cookieJar) {
+      const solved = await Solve_Waf_Fides({ targetUrl: originUrl, Hermes: hermes, Morpheus, Hades, signal });
+      if (solved.ok && solved.fides?.cookieJar && !signal?.aborted) {
         res = await sendOnce(solved.fides);
         status = Number(res?.status) || 0;
       }
@@ -494,17 +497,18 @@ const Compare_Shape_Table = {
     const commits = (Array.isArray(raw.commits) ? raw.commits : []).slice().reverse().map(Normalize_Compare_Commit);
     const totalCommits = Number(raw.total_commits) || commits.length;
     const truncated = raw.truncated === true;
+    const files = Normalize_Commit_Files(raw.files);
     return {
       compareStatus: "",
       totalCommits,
       commitsTruncated: totalCommits > commits.length,
       commits,
-      additions: Sum_File_Stats(raw.files, "additions"),
-      deletions: Sum_File_Stats(raw.files, "deletions"),
-      changedFiles: Array.isArray(raw.files) ? raw.files.length : 0,
+      additions: Sum_File_Stats(files, "additions"),
+      deletions: Sum_File_Stats(files, "deletions"),
+      changedFiles: files.length,
       apiFilesCapped: truncated,
       filesTruncated: truncated,
-      files: Normalize_Commit_Files(raw.files)
+      files
     };
   },
   gitlab: (raw) => {
@@ -536,7 +540,7 @@ function Report_Failure(res, Hades, label) {
 }
 
 export async function Fetch_Release_Enrichment(options = {}) {
-  const { provider = "github", repoName = "", url = "", tag = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", tag = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Release_Endpoint_Builder[provider];
   const shapeOf = Release_Shape_Table[provider];
@@ -544,7 +548,7 @@ export async function Fetch_Release_Enrichment(options = {}) {
     return Empty_Release(tag);
   }
 
-  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, tag), { Hermes, Morpheus, Hades, repoUrl: url });
+  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, tag), { Hermes, Morpheus, Hades, repoUrl: url, signal });
   if (!res.ok || !res.data) {
     Report_Failure(res, Hades, "版本信息");
     return Empty_Release(tag);
@@ -559,7 +563,7 @@ export async function Fetch_Release_Enrichment(options = {}) {
 }
 
 export async function Fetch_Commit_Stats(options = {}) {
-  const { provider = "github", repoName = "", url = "", sha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", sha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Commit_Endpoint_Builder[provider];
   const shapeOf = Commit_Shape_Table[provider];
@@ -568,7 +572,7 @@ export async function Fetch_Commit_Stats(options = {}) {
   }
 
   const host = Resolve_Host(url);
-  const res = await Request_Json(buildEndpoint(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url });
+  const res = await Request_Json(buildEndpoint(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url, signal });
   if (!res.ok || !res.data || typeof res.data !== "object") {
     Report_Failure(res, Hades, "提交统计");
     return null;
@@ -577,7 +581,7 @@ export async function Fetch_Commit_Stats(options = {}) {
   const shaped = shapeOf(res.data);
   const diffBuilder = Commit_Diff_Endpoint_Builder[provider];
   if (diffBuilder && shaped.files.length === 0) {
-    const diffRes = await Request_Json(diffBuilder(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url });
+    const diffRes = await Request_Json(diffBuilder(host, repoName, sha), { Hermes, Morpheus, Hades, repoUrl: url, signal });
     if (diffRes.ok && Array.isArray(diffRes.data)) {
       shaped.files = Normalize_Commit_Files(diffRes.data);
       shaped.changedFiles = diffRes.data.length;
@@ -593,7 +597,7 @@ export async function Fetch_Commit_Stats(options = {}) {
 }
 
 export async function Fetch_Compare_Bundle(options = {}) {
-  const { provider = "github", repoName = "", url = "", oldSha = "", newSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", oldSha = "", newSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Compare_Endpoint_Builder[provider];
   const shapeOf = Compare_Shape_Table[provider];
@@ -601,7 +605,7 @@ export async function Fetch_Compare_Bundle(options = {}) {
     return null;
   }
 
-  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, oldSha, newSha), { Hermes, Morpheus, Hades, repoUrl: url });
+  const res = await Request_Json(buildEndpoint(Resolve_Host(url), repoName, oldSha, newSha), { Hermes, Morpheus, Hades, repoUrl: url, signal });
   if (!res.ok || !res.data || typeof res.data !== "object") {
     Report_Failure(res, Hades, "提交区间");
     return null;
@@ -611,7 +615,7 @@ export async function Fetch_Compare_Bundle(options = {}) {
 }
 
 export async function Fetch_Pull_Metadata(options = {}) {
-  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Pull_Endpoint_Builder[provider];
   const shapeOf = Pull_Shape_Table[provider];
@@ -626,7 +630,8 @@ export async function Fetch_Pull_Metadata(options = {}) {
     Hades,
     repoUrl: url,
     cacheable: Boolean(headSha),
-    cacheKey: headSha ? `${endpoint}#${headSha}` : ""
+    cacheKey: headSha ? `${endpoint}#${headSha}` : "",
+    signal
   });
   if (!res.ok || !res.data || typeof res.data !== "object") {
     Report_Failure(res, Hades, "合并请求信息");
@@ -637,7 +642,7 @@ export async function Fetch_Pull_Metadata(options = {}) {
 }
 
 export async function Fetch_Pull_Files(options = {}) {
-  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null } = options;
+  const { provider = "github", repoName = "", url = "", prId = "", headSha = "", Hermes = null, Morpheus = null, Hades: HadesInjected = null, signal = null } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
   const buildEndpoint = Pull_Files_Endpoint_Builder[provider];
   if (!buildEndpoint || !repoName || !prId) {
@@ -651,7 +656,8 @@ export async function Fetch_Pull_Files(options = {}) {
     Hades,
     repoUrl: url,
     cacheable: Boolean(headSha),
-    cacheKey: headSha ? `${endpoint}#${headSha}` : ""
+    cacheKey: headSha ? `${endpoint}#${headSha}` : "",
+    signal
   });
   if (!res.ok || !Array.isArray(res.data)) {
     Report_Failure(res, Hades, "合并请求文件");
