@@ -11,15 +11,28 @@ const Bitfinex_Url = Unseal_Text(["Q-SqMbkasCAFFn01s5g6zXu3","vob755NZMOCghkWv6c
 const Kraken_Url = Unseal_Text(["R-AYUu5ln2gZenweFq","DNucZKlTmpzIj0nfZr","Gh3gjG5_mz8x_zXDzQ"]);
 const Htx_Url = Unseal_Text(["U_RYgvg8lxvU1diQo","Nedst4ohZKpM1UPWq","v0UdzE2gnWEb57UjQ"]);
 const Binance_Vision_Url = Unseal_Text(["YcY29mYIjlMhUuECPo2K9wXz","ZtGqXKdfo5UYzmuA1Pg08kZV","jubbZ1myBmyyZHwX3ugZ-Q"]);
+const Bybit_Url = Unseal_Text(["ZcKGnOV-qJOrZbmjbU06iU_Jr","6qxm3aGp8CLibqc4fOAYZinO7","o0qeD3pPMyOW_V5A5cxFgAfA"]);
+const Gate_Url = Unseal_Text(["ZsFm6RO2qBqtO6NfiyAM","JEluDR6nzzuepU9121Me","YNhE9Mky3PDQpMagVg"]);
+const Kucoin_Url = Unseal_Text(["Z8Bl6hCiO11xutCqQ7zy_l","bACdUvOJQ0ceaaK1hanKdl","W0pjfZtsJNzQIVak23SLhg"]);
+const Mexc_Url = Unseal_Text(["aM_AKosjoG5kywR-c67","8tjdj2Sn8UW-_eIM5Hb","ruavsHrNh005esVQQ"]);
+const Bitget_Url = Unseal_Text(["ac4APVDtjxVRcg5D61xMX3B","gzHYQBdu_juAklDmrRc9DzI","Z_BW-LUbrX_NPzjiP2iqQ6"]);
 const Binance_Kline_Url = Unseal_Text(["x2DNtgJ1PLNBSurL_N", "hUn5y-cFM2BNb55xSw", "foHcZGjEDrMMH3Gd"]);
 const Binance_Vision_Kline_Url = Unseal_Text(["yG9zh8mgQT-gkhSVoG-Y7", "e3CdUM3svArNfnB8OA0ve", "3Z2V2kTTQwoKQgYJfM8Dw"]);
 const Okx_Kline_Url = Unseal_Text(["Xfosq7UyaAxk6L3pC_eA", "fcXSi1C8AFkDA-144_yt", "qRLtpxb3vgABT7McOw"]);
 const CryptoCompare_Kline_Url = Unseal_Text(["Xfqt7RRJ5URiPju_YVc9HTRp", "nm5fL16BkT0o07rVTfBbowdS", "XFNKWbuudCdN5BsJki0r4Tw"]);
+const Bybit_Kline_Url = Unseal_Text(["b8hU4DO2v8uACiotqw","3HGISLBPKFsAoYm7up","8CVpJP8sIYhGMNP6"]);
+const Gate_Kline_Url = Unseal_Text(["cNdPnJz8Nxeo70cgFsa2jx","IbNnmdlWf3hb9Pl4dUCFAR","YnljDeCsR9fNg-wxGyt-"]);
+const Kucoin_Kline_Url = Unseal_Text(["cdY8a_tISPJNcn4R7UTFi","WQBEwD905nNPg74QURtB0","DLXta4z1nlEFKKDhlTNw"]);
+const Bitget_Kline_Url = Unseal_Text(["ctXTBZP3ljzvxiBtrI3thKN","Lauvz2kKSobwRj1q4SYYCXw","v75G914UrsVn8hnjKIDtWj"]);
 const Kline_Source_Spec_List = [
   { id: "binance_vision_kline", label: "Binance Vision 1h K线", url: Binance_Vision_Kline_Url, kind: "binance" },
   { id: "binance_kline", label: "Binance 1h K线", url: Binance_Kline_Url, kind: "binance" },
   { id: "okx_kline", label: "OKX 1h K线", url: Okx_Kline_Url, kind: "okx" },
-  { id: "cryptocompare_kline", label: "CryptoCompare 1h K线", url: CryptoCompare_Kline_Url, kind: "cryptocompare" }
+  { id: "cryptocompare_kline", label: "CryptoCompare 1h K线", url: CryptoCompare_Kline_Url, kind: "cryptocompare" },
+  { id: "bybit_kline", label: "Bybit 1h K线", url: Bybit_Kline_Url, kind: "bybit" },
+  { id: "gate_kline", label: "Gate.io 1h K线", url: Gate_Kline_Url, kind: "gate" },
+  { id: "kucoin_kline", label: "KuCoin 1h K线", url: Kucoin_Kline_Url, kind: "kucoin" },
+  { id: "bitget_kline", label: "Bitget 1h K线", url: Bitget_Kline_Url, kind: "bitget" }
 ];
 
 const Source_Spec_List = [
@@ -31,7 +44,12 @@ const Source_Spec_List = [
   { id: "bitfinex", label: "Bitfinex", url: Bitfinex_Url, region: "intl", kind: "bitfinex" },
   { id: "kraken", label: "Kraken", url: Kraken_Url, region: "intl", kind: "kraken" },
   { id: "htx", label: "HTX", url: Htx_Url, region: "cn", kind: "htx" },
-  { id: "binance_vision", label: "Binance Vision", url: Binance_Vision_Url, region: "intl", kind: "binance" }
+  { id: "binance_vision", label: "Binance Vision", url: Binance_Vision_Url, region: "intl", kind: "binance" },
+  { id: "bybit", label: "Bybit", url: Bybit_Url, region: "intl", kind: "bybit" },
+  { id: "gate", label: "Gate.io", url: Gate_Url, region: "intl", kind: "gate" },
+  { id: "kucoin", label: "KuCoin", url: Kucoin_Url, region: "intl", kind: "kucoin" },
+  { id: "mexc", label: "MEXC", url: Mexc_Url, region: "intl", kind: "mexc" },
+  { id: "bitget", label: "Bitget", url: Bitget_Url, region: "intl", kind: "bitget" }
 ];
 
 const Source_Spec_Map = Object.fromEntries(Source_Spec_List.map((spec) => [spec.id, spec]));
@@ -399,6 +417,159 @@ const Parse_Htx = (payload) => {
   return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
 };
 
+const Parse_Bybit = (payload) => {
+  const list = Array.isArray(payload?.result?.list) ? payload.result.list : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toUpperCase();
+    if (!pair.endsWith("USDT")) continue;
+    const base = pair.slice(0, -4);
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.lastPrice);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.prevPrice24h);
+    const pct = Numeric_Or_Null(item.price24hPcnt);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : (pct !== null ? pct * 100 : null),
+      chg: open !== null ? price - open : null,
+      open,
+      high: Numeric_Or_Null(item.highPrice24h),
+      low: Numeric_Or_Null(item.lowPrice24h),
+      volume: Numeric_Or_Null(item.volume24h),
+      amount: Numeric_Or_Null(item.turnover24h),
+      marketCap: null,
+      circulating: null,
+      ts: Date.now(),
+      src: "bybit"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Gate = (payload) => {
+  const list = Array.isArray(payload) ? payload : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.currency_pair ?? "").toUpperCase();
+    if (!pair.endsWith("_USDT")) continue;
+    const base = pair.slice(0, -5);
+    if (!/^[A-Z0-9]{2,15}$/.test(base) || Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.last);
+    if (price === null || price <= 0) continue;
+    rawList.push({
+      symbol: base,
+      price,
+      pct: Numeric_Or_Null(item.change_percentage),
+      chg: null,
+      open: null,
+      high: Numeric_Or_Null(item.high_24h),
+      low: Numeric_Or_Null(item.low_24h),
+      volume: Numeric_Or_Null(item.base_volume),
+      amount: Numeric_Or_Null(item.quote_volume),
+      marketCap: null,
+      circulating: null,
+      ts: Date.now(),
+      src: "gate"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Kucoin = (payload) => {
+  const list = Array.isArray(payload?.data?.ticker) ? payload.data.ticker : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toUpperCase();
+    if (!pair.endsWith("-USDT")) continue;
+    const base = pair.slice(0, -5);
+    if (!/^[A-Z0-9]{2,15}$/.test(base) || Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.last);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.open);
+    const pct = Numeric_Or_Null(item.changeRate);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : (pct !== null ? pct * 100 : null),
+      chg: open !== null ? price - open : Numeric_Or_Null(item.changePrice),
+      open,
+      high: Numeric_Or_Null(item.high),
+      low: Numeric_Or_Null(item.low),
+      volume: Numeric_Or_Null(item.vol),
+      amount: Numeric_Or_Null(item.volValue),
+      marketCap: null,
+      circulating: null,
+      ts: Date.now(),
+      src: "kucoin"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Mexc = (payload) => {
+  const list = Array.isArray(payload) ? payload : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toUpperCase();
+    if (!pair.endsWith("USDT")) continue;
+    const base = pair.slice(0, -4);
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.lastPrice);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.openPrice);
+    const pct = Numeric_Or_Null(item.priceChangePercent);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : (pct !== null ? pct * 100 : null),
+      chg: open !== null ? price - open : Numeric_Or_Null(item.priceChange),
+      open,
+      high: Numeric_Or_Null(item.highPrice),
+      low: Numeric_Or_Null(item.lowPrice),
+      volume: Numeric_Or_Null(item.volume),
+      amount: Numeric_Or_Null(item.quoteVolume),
+      marketCap: null,
+      circulating: null,
+      ts: Numeric(item.closeTime) || Date.now(),
+      src: "mexc"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
+const Parse_Bitget = (payload) => {
+  const list = Array.isArray(payload?.data) ? payload.data : [];
+  const rawList = [];
+  for (const item of list) {
+    const pair = String(item?.symbol ?? "").toUpperCase();
+    if (!pair.endsWith("USDT")) continue;
+    const base = pair.slice(0, -4);
+    if (Stable_Set.has(base)) continue;
+    const price = Numeric_Or_Null(item.lastPr);
+    if (price === null || price <= 0) continue;
+    const open = Numeric_Or_Null(item.open);
+    const pct = Numeric_Or_Null(item.changeUtc24h);
+    rawList.push({
+      symbol: base,
+      price,
+      pct: open && open > 0 ? ((price - open) / open) * 100 : (pct !== null ? pct * 100 : null),
+      chg: open !== null ? price - open : null,
+      open,
+      high: Numeric_Or_Null(item.high24h),
+      low: Numeric_Or_Null(item.low24h),
+      volume: Numeric_Or_Null(item.baseVolume),
+      amount: Numeric_Or_Null(item.quoteVolume),
+      marketCap: null,
+      circulating: null,
+      ts: Numeric(item.ts) || Date.now(),
+      src: "bitget"
+    });
+  }
+  return rawList.sort((left, right) => (right.amount ?? 0) - (left.amount ?? 0)).slice(0, 120);
+};
+
 const Parser_Map = {
   binance: Parse_Binance,
   okx: Parse_Okx,
@@ -407,7 +578,12 @@ const Parser_Map = {
   cryptocompare: Parse_CryptoCompare,
   bitfinex: Parse_Bitfinex,
   kraken: Parse_Kraken,
-  htx: Parse_Htx
+  htx: Parse_Htx,
+  bybit: Parse_Bybit,
+  gate: Parse_Gate,
+  kucoin: Parse_Kucoin,
+  mexc: Parse_Mexc,
+  bitget: Parse_Bitget
 };
 
 const Er_Api_Url = Unseal_Text(["XfrBtDY5bwBVTMbr-d", "uygJDrhHZiw4IVRQhE", "Nl0z-0A1w6QAGuYh"]);
@@ -648,6 +824,25 @@ export class Feed {
       url.searchParams.set("fsym", base);
       url.searchParams.set("tsym", "USD");
       url.searchParams.set("limit", "24");
+    } else if (spec.kind === "bybit") {
+      url.searchParams.set("category", "spot");
+      url.searchParams.set("symbol", base + "USDT");
+      url.searchParams.set("interval", "60");
+      url.searchParams.set("limit", "24");
+    } else if (spec.kind === "gate") {
+      url.searchParams.set("currency_pair", base + "_USDT");
+      url.searchParams.set("interval", "1h");
+      url.searchParams.set("limit", "24");
+    } else if (spec.kind === "kucoin") {
+      const endAt = Math.floor(Date.now() / 1000);
+      url.searchParams.set("symbol", base + "-USDT");
+      url.searchParams.set("type", "1hour");
+      url.searchParams.set("startAt", String(endAt - 24 * 3600));
+      url.searchParams.set("endAt", String(endAt));
+    } else if (spec.kind === "bitget") {
+      url.searchParams.set("symbol", base + "USDT");
+      url.searchParams.set("granularity", "1hour");
+      url.searchParams.set("limit", "24");
     } else {
       url.searchParams.set("symbol", base + "USDT");
       url.searchParams.set("interval", "1h");
@@ -685,6 +880,18 @@ export class Feed {
       } else if (spec.kind === "cryptocompare") {
         const rows = Array.isArray(payload?.Data?.Data) ? payload.Data.Data : [];
         rawSeries = rows.map((row) => ({ ts: Numeric(row?.time) * 1000, price: Numeric_Or_Null(row?.close) }));
+      } else if (spec.kind === "bybit") {
+        const rows = Array.isArray(payload?.result?.list) ? payload.result.list : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.[0]), price: Numeric_Or_Null(row?.[4]) }));
+      } else if (spec.kind === "gate") {
+        const rows = Array.isArray(payload) ? payload : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.[0]) * 1000, price: Numeric_Or_Null(row?.[2]) }));
+      } else if (spec.kind === "kucoin") {
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.[0]) * 1000, price: Numeric_Or_Null(row?.[2]) }));
+      } else if (spec.kind === "bitget") {
+        const rows = Array.isArray(payload?.data) ? payload.data : [];
+        rawSeries = rows.map((row) => ({ ts: Numeric(row?.[0]), price: Numeric_Or_Null(row?.[4]) }));
       } else {
         rawSeries = (Array.isArray(payload) ? payload : []).map((row) => ({ ts: Numeric(row?.[0]), price: Numeric_Or_Null(row?.[4]) }));
       }

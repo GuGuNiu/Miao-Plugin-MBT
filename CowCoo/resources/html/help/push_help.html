@@ -1097,7 +1097,7 @@
                                 <small>COMMAND</small>
                             </span>
                             <code>#咕咕牛订阅 <span class="slot">[仓库地址/别名]</span> <span class="slot">[群号1 群号2...]</span></code>
-                            <p class="command-note">群聊只发 #咕咕牛订阅 会自动关联本地仓库到本群；填了仓库但不填群号默认推本群，填多个群号可一次绑多个群；主人私聊不填群号时仅私聊接收。</p>
+                            <p class="command-note">群聊只发 #咕咕牛订阅 会自动关联本地仓库到本群；填了仓库但不填群号默认推本群；群主或管理员只操作本群，跨群与全部退订仅主人可用；主人私聊不填群号时仅私聊接收。</p>
                         </div>
 
                         <div class="option-list">
@@ -1111,7 +1111,7 @@
                             </div>
                             <div class="option-item">
                                 <span class="option-label">权限要求</span>
-                                <span class="option-examples">群主 · 群管理员 · 机器人主人</span>
+                                <span class="option-examples">群主 · 群管理员（仅本群） · 机器人主人（可指定其他群号/全部退订）</span>
                             </div>
                             <div class="option-item wide">
                                 <span class="option-label">只发 #咕咕牛订阅（本群自动关联）</span>
@@ -1134,7 +1134,7 @@
                                     <span class="example-code">#咕咕牛订阅 github.com/yo1001/miao-plugin</span>
                                 </div>
                                 <div class="example-item">
-                                    <span class="example-label">指定群号</span>
+                                    <span class="example-label">主人指定群号</span>
                                     <span class="example-code">#咕咕牛订阅 github.com/vuejs/core 123456789</span>
                                 </div>
                                 <div class="example-item">
@@ -1146,7 +1146,7 @@
                                     <span class="example-code">#咕咕牛退订 yo1001/miao-plugin 123456789</span>
                                 </div>
                                 <div class="example-item">
-                                    <span class="example-label">全局彻底退订</span>
+                                    <span class="example-label">主人全局退订</span>
                                     <span class="example-code">#咕咕牛退订 yo1001/miao-plugin 全部</span>
                                 </div>
                             </div>

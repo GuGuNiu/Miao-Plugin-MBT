@@ -120,6 +120,8 @@ const Split_Group_Tokens = (tokens = []) => {
   return { groupIds, otherTokens };
 };
 
+const Current_Group_Id = (e) => (e?.group_id ? String(e.group_id) : "");
+
 const Subscribe_Target = async (e, args, deps) => {
   const { router, yzPath } = deps;
 
@@ -134,35 +136,45 @@ const Subscribe_Target = async (e, args, deps) => {
   }
 
   const parsed = Normalize_Url(inputTarget, { yzPath });
-  const existing = !parsed.ok && typeof router?.FindTarget === "function" ? router.FindTarget(inputTarget) : null;
+  const aliasExisting = !parsed.ok && typeof router?.FindTarget === "function" ? router.FindTarget(inputTarget) : null;
   const normalized = parsed.ok
     ? parsed
-    : existing
-      ? { ok: true, url: existing.url, provider: existing.provider, repoName: existing.repoName }
+    : aliasExisting
+      ? { ok: true, url: aliasExisting.url, provider: aliasExisting.provider, repoName: aliasExisting.repoName }
       : parsed;
   if (!normalized.ok) {
     await e.reply(`没认出这个地址：${inputTarget}\n可以发 owner/repo 或完整链接`);
     return true;
   }
 
+  const currentGroupId = Current_Group_Id(e);
+  if (!e.isMaster && !currentGroupId) return true;
+
+  const existing = typeof router?.FindTarget === "function"
+    ? (router.FindTarget(normalized.url) ?? router.FindTarget(normalized.repoName) ?? aliasExisting)
+    : null;
+
   let targetGroups = explicitGroups;
 
-  if (!targetGroups.length && e.group_id) {
-    targetGroups = [String(e.group_id)];
+  if (!e.isMaster) {
+    targetGroups = [currentGroupId];
+  } else if (!targetGroups.length && currentGroupId) {
+    targetGroups = [currentGroupId];
   }
 
-  if (!targetGroups.length && !e.isMaster) {
-    await e.reply("私聊订阅要带上群号，比如：#咕咕牛订阅<仓库> <群号>");
-    return true;
-  }
+  const nextNotifyMaster = e.isMaster
+    ? (!targetGroups.length ? true : "default")
+    : existing?.notifyMaster ?? "default";
 
   const saved = await router.AddTarget(normalized, {
     groups: targetGroups,
     alias: existing ? existing.alias : normalized.repoName,
-    notifyMaster: !targetGroups.length && e.isMaster ? true : "default"
+    notifyMaster: nextNotifyMaster
   });
 
-  const groupsDesc = saved.groups?.length ? `群 ${saved.groups.join(", ")}` : "仅私聊";
+  const savedGroups = Array.isArray(saved.groups) ? saved.groups.map(String) : [];
+  const visibleGroups = e.isMaster ? savedGroups : savedGroups.filter((groupId) => groupId === currentGroupId);
+  const groupsDesc = visibleGroups.length ? `群 ${visibleGroups.join(", ")}` : "仅私聊";
   await e.reply(`✅ 已订阅【${saved.alias}】\n平台：${saved.provider.toUpperCase()} · 推送：${groupsDesc}`);
   return true;
 };
@@ -206,10 +218,19 @@ const Unsubscribe_Target = async (e, args, deps) => {
     return true;
   }
 
-  if (!removeAll && explicitGroups.length === 0 && !e.group_id && e.isMaster) {
+  const currentGroupId = Current_Group_Id(e);
+  if (!e.isMaster) {
+    if (!currentGroupId) return true;
+    explicitGroups.length = 0;
+    removeAll = false;
+  }
+
+  if (!removeAll && explicitGroups.length === 0 && !currentGroupId && e.isMaster) {
     removeAll = true;
   }
-  const targetGroups = explicitGroups.length > 0 ? explicitGroups : e.group_id ? [String(e.group_id)] : [];
+  const targetGroups = e.isMaster
+    ? (explicitGroups.length > 0 ? explicitGroups : currentGroupId ? [currentGroupId] : [])
+    : [currentGroupId];
 
   let res = null;
   if (removeAll || targetGroups.length <= 1) {
