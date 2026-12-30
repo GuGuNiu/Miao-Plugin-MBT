@@ -1,6 +1,6 @@
 import { Probe_Repo_Refs, Diff_Snapshot, Serialize_Snapshot } from "./GitSentinel.js";
 import { Fetch_Release_Detail, Fetch_Commit_Detail, Fetch_Pull_Request_Detail, Build_Commit_Digest_Data } from "./ContentFetcher.js";
-import { Fetch_Pull_Files } from "./ForgeAdapter.js";
+import { Fetch_Pull_Files, Fetch_Release_Enrichment, Fetch_Commit_Stats } from "./ForgeAdapter.js";
 import { Fetch_Ci_Badge } from "./StatusBadge.js";
 import { NoticeRouter } from "./NoticeRouter.js";
 import { Render_Event_Card, Render_Help_Panel, Render_Event_Switch_Panel, Render_Target_Board_Panel, Split_Commit_Type } from "./NoticePresenter.js";
@@ -17,7 +17,7 @@ import { Resolve_Hades } from "../infra/Hades.js";
 
 const Tick_Interval_Default_Ms = 60000;
 const Interval_Active_Ms = 3 * 60 * 1000;
-const Interval_Standard_Ms = 5 * 60 * 1000;
+const Interval_Standard_Ms = 15 * 60 * 1000;
 const Interval_Cold_Ms = 20 * 60 * 1000;
 const Max_Backoff_Ms = 60 * 60 * 1000;
 const Active_Window_Ms = 24 * 60 * 60 * 1000;
@@ -27,6 +27,10 @@ const Poll_Jitter_Max_Ms = 300;
 const Tag_Merge_Limit = 3;
 const Cold_Start_Jitter_Max_Ms = 120000;
 const Dispatch_Throttle_Ms = 500;
+const Release_Settle_Attempts = 4;
+const Release_Settle_Delay_Ms = 3000;
+const Release_Mirror_Window_Ms = 30 * 60 * 1000;
+const Release_Mark_Keep_Count = 16;
 const Config_Lock_TTL_Ms = 5000;
 const Ci_Badge_Provider_List = ["cnb", "gitlab", "gitea"];
 const GitNotice_Lock_Symbol = Symbol.for("Yz.CowCoo.MBT.GitNotice.Lock.v1");
@@ -471,6 +475,56 @@ export function GitNotice(ctx = {}) {
     return `\n还有版本：${shownList.join("、")}${suffix}`;
   };
 
+  const Parse_Release_Marks = (repoKey) => {
+    const meta = runtimeMap.get(repoKey);
+    const snapshot = Parse_Snapshot(meta?.etag);
+    const cutoff = Date.now() - Release_Mirror_Window_Ms;
+    return (Array.isArray(snapshot?.releaseMarks) ? snapshot.releaseMarks : []).filter((item) => Number(item?.at) >= cutoff);
+  };
+
+  const Remember_Release_Marks = async (repoConfig, tagList = [], signal = null) => {
+    if (!repoConfig?.key || state.stopping || signal?.aborted) return;
+    const freshMarks = [];
+    for (const item of tagList) {
+      if (!item?.sha) continue;
+      try {
+        const stats = await Fetch_Commit_Stats({
+          provider: repoConfig.provider,
+          repoName: repoConfig.repoName,
+          url: repoConfig.url,
+          sha: item.sha,
+          Hermes,
+          Morpheus,
+          Hades,
+          signal
+        });
+        const title = String(stats?.title ?? "").trim();
+        if (title) freshMarks.push({ sha: String(item.sha), title, tag: String(item.tag ?? ""), at: Date.now() });
+      } catch (err) {
+        if (Is_Abort_Error(err) || signal?.aborted) return;
+      }
+    }
+    if (freshMarks.length === 0 || state.stopping || signal?.aborted) return;
+    const meta = runtimeMap.get(repoConfig.key);
+    if (!meta) return;
+    const snapshot = Parse_Snapshot(meta.etag) || {};
+    const cutoff = Date.now() - Release_Mirror_Window_Ms;
+    const existing = (Array.isArray(snapshot.releaseMarks) ? snapshot.releaseMarks : []).filter((item) => Number(item?.at) >= cutoff);
+    const merged = [...existing.filter((old) => !freshMarks.some((item) => item.sha === old.sha && item.title === old.title)), ...freshMarks].slice(-Release_Mark_Keep_Count);
+    await Persist_Meta(repoConfig.key, meta, { ...snapshot, releaseMarks: merged });
+  };
+
+  const Is_Release_Mirror_Commit = (repoKey, detail = {}) => {
+    const marks = Parse_Release_Marks(repoKey);
+    if (marks.length === 0) return false;
+    const commits = Array.isArray(detail?.commits) ? detail.commits : [];
+    const totalCommits = Number(detail?.commitCount) || commits.length || 1;
+    if (totalCommits > 1) return false;
+    const title = String(detail?.title ?? "").trim();
+    if (!title) return false;
+    return marks.some((mark) => String(mark?.title ?? "").trim() === title);
+  };
+
   const Dispatch_Tag_Events = async (repoConfig, tagChanges = [], signal = null) => {
     if (state.stopping || signal?.aborted || !isEventSwitchOn("release")) return;
     const claimedTags = [];
@@ -495,7 +549,7 @@ export function GitNotice(ctx = {}) {
 
     try {
       const primary = claimedTags[0];
-      const detail = await Fetch_Release_Detail({
+      const fetchReleaseArgs = {
         provider: repoConfig.provider,
         repoName: repoConfig.repoName,
         url: repoConfig.url,
@@ -508,7 +562,33 @@ export function GitNotice(ctx = {}) {
         Morpheus,
         Hades,
         signal
-      });
+      };
+      let detail = await Fetch_Release_Detail(fetchReleaseArgs);
+      if (!detail.resolved && repoConfig.provider === "github" && !state.stopping && !signal?.aborted) {
+        const latestRelease = await Fetch_Release_Enrichment({
+          provider: repoConfig.provider,
+          repoName: repoConfig.repoName,
+          url: repoConfig.url,
+          tag: "",
+          Hades,
+          Hermes,
+          Morpheus,
+          signal
+        });
+        for (let attempt = 0; attempt < Release_Settle_Attempts && latestRelease.resolved && !detail.resolved; attempt += 1) {
+          try {
+            await Sleep_Ms(Release_Settle_Delay_Ms, signal);
+          } catch {
+            await Unclaim_Receipts(claimedKeys);
+            return;
+          }
+          if (state.stopping || signal?.aborted) {
+            await Unclaim_Receipts(claimedKeys);
+            return;
+          }
+          detail = await Fetch_Release_Detail(fetchReleaseArgs);
+        }
+      }
       if (state.stopping || signal?.aborted) {
         await Unclaim_Receipts(claimedKeys);
         return;
@@ -541,6 +621,7 @@ export function GitNotice(ctx = {}) {
         await Unclaim_Receipts(claimedKeys);
       } else {
         Commit_Claims(claimedKeys);
+        await Remember_Release_Marks(repoConfig, claimedTags.slice(0, Tag_Merge_Limit), signal);
       }
     } catch (err) {
       await Unclaim_Receipts(claimedKeys);
@@ -586,6 +667,10 @@ export function GitNotice(ctx = {}) {
         if (state.stopping || signal?.aborted) {
           await Unclaim_Receipts(claimedKeys);
           return;
+        }
+        if (Is_Release_Mirror_Commit(repoConfig.key, detail)) {
+          await Unclaim_Receipts([commitKey, shaKey]);
+          continue;
         }
         const eventData = await Attach_Ci_Badge(
           {
@@ -987,7 +1072,10 @@ export function GitNotice(ctx = {}) {
 
   const Persist_Meta = async (repoKey, meta, snapshot = null) => {
     if (snapshot) {
-      meta.etag = JSON.stringify(snapshot);
+      const previousMarks = Parse_Snapshot(meta.etag)?.releaseMarks;
+      const marks = Array.isArray(snapshot.releaseMarks) ? snapshot.releaseMarks : Array.isArray(previousMarks) ? previousMarks : null;
+      const persisted = marks ? { ...snapshot, releaseMarks: marks } : snapshot;
+      meta.etag = JSON.stringify(persisted);
       meta.lastModified = snapshot.lastModified || meta.lastModified || "";
     }
     runtimeMap.set(repoKey, meta);
@@ -997,7 +1085,7 @@ export function GitNotice(ctx = {}) {
       nextPollAt: meta.nextPollAt,
       lastSuccessAt: meta.lastSuccessAt,
       lastChangeAt: meta.lastChangeAt,
-      etag: snapshot ? JSON.stringify(snapshot) : meta.etag || "",
+      etag: meta.etag || "",
       lastModified: snapshot?.lastModified || meta.lastModified || ""
     });
   };

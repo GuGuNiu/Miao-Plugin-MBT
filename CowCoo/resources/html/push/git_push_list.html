@@ -1593,7 +1593,7 @@
         </div>
 
         <div class="header-right">
-          <span class="tips">{{if autoCheck}}每 {{checkInterval || 5}} 分钟自动巡检{{else}}自动巡检已暂停{{/if}}</span>
+          <span class="tips">{{if autoCheck}}每 {{checkInterval || 15}} 分钟自动巡检{{else}}自动巡检已暂停{{/if}}</span>
         </div>
       </header>
 
@@ -1682,7 +1682,7 @@
               </div>
               <div class="stat-body">
                 <span class="state-badge {{if autoCheck}}is-on{{else}}is-warn{{/if}}">{{if autoCheck}}运行中{{else}}已暂停{{/if}}</span>
-                <span class="stat-note">每 {{checkInterval || 5}} 分钟</span>
+                <span class="stat-note">每 {{checkInterval || 15}} 分钟</span>
               </div>
             </div>
           </div>

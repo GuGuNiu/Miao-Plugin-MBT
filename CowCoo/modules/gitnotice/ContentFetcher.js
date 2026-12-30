@@ -240,6 +240,7 @@ function Parse_Pull_Html(html = "", prId = "") {
 
 function Release_Candidate(tag, sha) {
   return {
+    resolved: false,
     tag,
     title: `新版本发布 ${tag}`,
     body: "",
@@ -323,7 +324,6 @@ export function Build_Commit_Digest_Data(details = []) {
     const availableCount = Array.isArray(detail.commitShas) && detail.commitShas.length > 0 ? detail.commitShas.length : commits.length;
     return (Number(detail.commitCount) || commits.length) > availableCount;
   });
-  let hasOverlappingCommits = false;
   const groups = orderedGroups
     .map(({ sequence, ...detail }) => {
       const commits = Array.isArray(detail.commits) ? detail.commits : [];
@@ -343,9 +343,7 @@ export function Build_Commit_Digest_Data(details = []) {
       const originalCount = Number(detail.commitCount) || commitShas.length;
       const duplicateCount = commitShas.map((sha) => String(sha || "").trim().toLowerCase()).filter(Boolean).filter((sha) => !acceptedShas.has(sha)).length;
       const commitCount = Math.max(0, originalCount - duplicateCount);
-      if (duplicateCount > 0 && commitCount > 0) hasOverlappingCommits = true;
-      const overlapRatio = duplicateCount > 0 && originalCount > 0 ? commitCount / originalCount : 1;
-      return commitCount > 0 ? { ...detail, commitShas: [...acceptedShas], commits: uniqueCommits, commitCount, _overlapRatio: overlapRatio } : null;
+      return commitCount > 0 ? { ...detail, commitShas: [...acceptedShas], commits: uniqueCommits, commitCount } : null;
     })
     .filter(Boolean);
   if (groups.length === 0) return null;
@@ -370,34 +368,12 @@ export function Build_Commit_Digest_Data(details = []) {
     }
   }
   const filesTruncated = groups.some((detail) => Boolean(detail.filesTruncated) || (Number(detail.changedFiles) || 0) > (Array.isArray(detail.files) ? detail.files.length : 0));
-  const changedFiles = groups.reduce((total, detail) => {
-    const rawCount = Number(detail.changedFiles) || 0;
-    const ratio = hasOverlappingCommits && filesTruncated ? detail._overlapRatio ?? 1 : 1;
-    return total + Math.round(rawCount * ratio);
-  }, 0);
+  const changedFiles = groups.reduce((total, detail) => total + (Number(detail.changedFiles) || 0), 0);
   const fileTotal = filesTruncated ? Math.max(fileRows.length, changedFiles) : fileRows.length;
   const files = fileRows.slice(0, Commit_File_Limit);
-  let additions = 0;
-  let deletions = 0;
-  if (hasOverlappingCommits && !filesTruncated && fileRows.length > 0) {
-    const perPathStats = new Map();
-    for (const file of fileRows) {
-      const pathKey = String(file.path || file.filename || "");
-      const prev = perPathStats.get(pathKey) || { additions: 0, deletions: 0 };
-      perPathStats.set(pathKey, {
-        additions: Math.max(prev.additions, Number(file.additions) || 0),
-        deletions: Math.max(prev.deletions, Number(file.deletions) || 0)
-      });
-    }
-    for (const stat of perPathStats.values()) {
-      additions += stat.additions;
-      deletions += stat.deletions;
-    }
-  } else {
-    additions = groups.reduce((total, detail) => total + Math.round((Number(detail.additions) || 0) * (hasOverlappingCommits ? detail._overlapRatio ?? 1 : 1)), 0);
-    deletions = groups.reduce((total, detail) => total + Math.round((Number(detail.deletions) || 0) * (hasOverlappingCommits ? detail._overlapRatio ?? 1 : 1)), 0);
-  }
-  const cleanedGroups = groups.map(({ _overlapRatio, ...detail }) => detail);
+  const additions = groups.reduce((total, detail) => total + (Number(detail.additions) || 0), 0);
+  const deletions = groups.reduce((total, detail) => total + (Number(detail.deletions) || 0), 0);
+  const cleanedGroups = groups;
   const fallbackRecords = cleanedGroups.flatMap((group) => {
     const commits = Array.isArray(group.commits) && group.commits.length > 0 ? group.commits : [group];
     return commits.map((commit) => ({ branch: group.branch || "", title: commit.title || group.title || "代码更新提交", content: commit.content || "" }));
@@ -586,6 +562,7 @@ export async function Fetch_Release_Detail(options = {}) {
     const media = await Build_Media(enrichment.body, mediaOpts);
     const avatarImage = await Hydrate_Avatar_Image(enrichment.avatarUrl, mediaOpts);
     return {
+      resolved: true,
       tag: enrichment.tag || tag,
       title: enrichment.title || `版本发布 ${tag}`,
       body: Strip_Html_Tags(enrichment.body) || candidate.body,
@@ -605,21 +582,28 @@ export async function Fetch_Release_Detail(options = {}) {
     if (res.ok && res.text) {
       const entries = Parse_Atom_Entries(res.text);
       if (entries.length > 0) {
-        const matched = entries.find((entry) => entry.title.includes(tag) || entry.id.includes(tag)) || entries[0];
-        const media = await Hydrate_Release_Images(matched.images, mediaOpts);
-        const avatarImage = await Hydrate_Avatar_Image(matched.avatarUrl, mediaOpts);
-        return {
-          tag,
-          title: matched.title || `版本发布 ${tag}`,
-          body: matched.content || candidate.body,
-          author: matched.author || "maintainer",
-          avatarImage,
-          heroImage: media.heroImage,
-          gallery: media.gallery,
-          overflowCount: media.overflowCount,
-          assets: [],
-          publishedAt: matched.updatedAt || 0
-        };
+        const targetTag = String(tag ?? "");
+        const encodedTag = encodeURIComponent(targetTag);
+        const matched = entries.find(
+          (entry) => targetTag && (entry.title.includes(targetTag) || entry.id.includes(targetTag) || entry.link.includes(targetTag) || entry.link.includes(encodedTag))
+        );
+        if (matched) {
+          const media = await Hydrate_Release_Images(matched.images, mediaOpts);
+          const avatarImage = await Hydrate_Avatar_Image(matched.avatarUrl, mediaOpts);
+          return {
+            resolved: true,
+            tag,
+            title: matched.title || `版本发布 ${tag}`,
+            body: matched.content || candidate.body,
+            author: matched.author || "maintainer",
+            avatarImage,
+            heroImage: media.heroImage,
+            gallery: media.gallery,
+            overflowCount: media.overflowCount,
+            assets: [],
+            publishedAt: matched.updatedAt || 0
+          };
+        }
       }
     }
   }
@@ -631,6 +615,7 @@ export async function Fetch_Release_Detail(options = {}) {
     if (parsed) {
       const media = await Hydrate_Release_Images(parsed.images, mediaOpts);
       return {
+        resolved: true,
         tag,
         title: parsed.title,
         body: parsed.body || candidate.body,

@@ -59,7 +59,7 @@ export function NoticeRouter(ctx = {}) {
 
   let state = {
     autoCheck: true,
-    cron: "0 */5 * * * *",
+    cron: "0 */15 * * * *",
     masterNotify: true,
     eventSwitches: { ...Event_Switch_Defaults },
     repos: {}
@@ -335,7 +335,7 @@ export function NoticeRouter(ctx = {}) {
 
   const Resolve_Interval_Minutes = () => {
     const matched = /\*\/(\d+)/.exec(String(state.cron ?? ""));
-    return matched ? Number(matched[1]) || 5 : 5;
+    return matched ? Number(matched[1]) || 15 : 15;
   };
 
   const ListTargets = () => {

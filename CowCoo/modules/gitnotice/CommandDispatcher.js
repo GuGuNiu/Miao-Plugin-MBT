@@ -407,7 +407,7 @@ const Parse_Board_Page = (args = []) => {
   return parsed > 0 ? parsed : 1;
 };
 
-const Describe_Target_Board = (list = {}, checkInterval = 5, page = 1) => {
+const Describe_Target_Board = (list = {}, checkInterval = 15, page = 1) => {
   const allRepos = list.repos || [];
   const totalPages = Math.max(1, Math.ceil(allRepos.length / Target_Board_Page_Size));
   const currentPage = Math.min(totalPages, Math.max(1, Number(page) || 1));
@@ -461,7 +461,7 @@ const Render_Target_Board = async (e, args, deps) => {
     }
   }
 
-  const interval = typeof router.Interval_Minutes === "function" ? router.Interval_Minutes() : 5;
+  const interval = typeof router.Interval_Minutes === "function" ? router.Interval_Minutes() : 15;
   await e.reply(Describe_Target_Board(list, interval, page));
   return true;
 };

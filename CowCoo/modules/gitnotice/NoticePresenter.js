@@ -109,12 +109,31 @@ function Is_Primary_Branch(branch = "") {
   return /^(?:main|master)$/i.test(String(branch ?? "").trim());
 }
 
+const Release_Channel_Table = {
+  release: { tone: "release", label: "正式发布" },
+  preview: { tone: "preview", label: "预览发布" }
+};
+
+function Resolve_Release_Channel(branch = "") {
+  const key = String(branch ?? "").trim().toLowerCase();
+  return Release_Channel_Table[key] ?? null;
+}
+
 const Branch_Icon_Svg = `<svg class="ref-branch-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="4.5" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="4.5" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><circle cx="11.5" cy="5.5" r="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5v6M11.5 7c0 2.2-1.8 2.8-7 3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+
+const Release_Tag_Icon_Svg = `<svg class="release-channel-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.1 2.1h4.2a1.6 1.6 0 0 1 1.6 1.6v4.2a1.6 1.6 0 0 1-.47 1.13l-4.2 4.2a1.6 1.6 0 0 1-2.26 0L2.77 8.03a1.6 1.6 0 0 1 0-2.26l4.2-4.2a1.6 1.6 0 0 1 1.13-.47Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="10.7" cy="5.3" r="1.1" fill="currentColor"/></svg>`;
 
 function Render_Branch_Pill(branch = "", primaryOverride = null, maxChars = Max_Branch_Label_Chars, prefix = "") {
   const raw = String(branch || "main").trim() || "main";
   const primary = primaryOverride === null ? Is_Primary_Branch(raw) : primaryOverride;
   return `<span title="${Escape_Html(raw)}" class="ref-pill ${primary ? "ref-pill--base" : "ref-pill--child"}">${Branch_Icon_Svg}<span>${prefix ? Escape_Html(prefix) : ""}${Cut_Branch_Label(raw, maxChars)}</span></span>`;
+}
+
+function Render_Release_Channel_Pill(branch = "") {
+  const channel = Resolve_Release_Channel(branch);
+  if (!channel) return "";
+  const raw = String(branch ?? "").trim();
+  return `<span title="${Escape_Html(raw)}" class="release-channel-pill release-channel-pill--${channel.tone}">${Release_Tag_Icon_Svg}<span class="release-channel-label">${channel.label}</span></span>`;
 }
 
 const Event_Time_Label_Table = {
@@ -385,6 +404,124 @@ function Format_Plain_Body(text = "") {
     .replace(/\n{2,}/g, "\n")
     .trim();
   return flattened.length > Max_Summary_Chars ? `${flattened.slice(0, Max_Summary_Chars).trimEnd()}…` : flattened;
+}
+
+function Render_Markdown_Inline(text = "") {
+  const codeSpans = [];
+  let html = Escape_Html(text)
+    .replace(/`([^`\n]+)`/g, (_, code) => {
+      const slot = codeSpans.length;
+      codeSpans.push(`<code class="md-code">${code}</code>`);
+      return `\u0000${slot}\u0000`;
+    })
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, '<a class="md-link" href="$2">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>")
+    .replace(/(^|[^*\w])\*([^*\n]+)\*(?![\w*])/g, "$1<em>$2</em>")
+    .replace(/(^|[^_\w])_([^_\n]+)_(?![\w_])/g, "$1<em>$2</em>");
+  return html.replace(/\u0000(\d+)\u0000/g, (_, slot) => codeSpans[Number(slot)] ?? "");
+}
+
+function Render_Markdown_Body(text = "", maxChars = Max_Summary_Chars) {
+  const cleaned = String(text ?? "")
+    .replace(/\r\n/g, "\n")
+    .replace(/^\s*(?:Co-Authored-By|Signed-off-by|Reviewed-by|Change-Id)\s*:.*$/gim, "")
+    .replace(/!\[([^\]]*)\]\([^)\n]*\)/g, "$1")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  if (!cleaned) return "";
+
+  let budget = maxChars;
+  const keptLines = [];
+  for (const line of cleaned.split("\n")) {
+    const plainLength = line.replace(/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/, "").replace(/[*_`~]/g, "").length;
+    if (plainLength <= budget) {
+      keptLines.push(line);
+      budget -= plainLength;
+    } else {
+      keptLines.push(`${line.slice(0, Math.max(budget, 1)).trimEnd()}…`);
+      if (keptLines.filter((item) => /^\s*```/.test(item)).length % 2 === 1) keptLines.push("```");
+      break;
+    }
+  }
+
+  const lines = keptLines.join("\n").trim().split("\n");
+  const isSpecialLine = (line) => /^\s*(?:```|#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>)/.test(line);
+  const blocks = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) {
+      index += 1;
+      continue;
+    }
+    if (/^\s*```/.test(line)) {
+      const codeLines = [];
+      index += 1;
+      while (index < lines.length && !/^\s*```/.test(lines[index])) {
+        codeLines.push(lines[index]);
+        index += 1;
+      }
+      if (index < lines.length) index += 1;
+      blocks.push(`<pre class="md-pre"><code>${Escape_Html(codeLines.join("\n"))}</code></pre>`);
+      continue;
+    }
+    const headingMatch = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (headingMatch) {
+      blocks.push(`<div class="md-h">${Render_Markdown_Inline(headingMatch[2])}</div>`);
+      index += 1;
+      continue;
+    }
+    const ulMatch = /^\s*[-*+]\s+(.+)$/.exec(line);
+    if (ulMatch) {
+      const items = [];
+      while (index < lines.length) {
+        const itemMatch = /^\s*[-*+]\s+(.+)$/.exec(lines[index]);
+        if (!itemMatch) break;
+        const taskMatch = /^\[([ xX])\]\s+([\s\S]+)$/.exec(itemMatch[1]);
+        const prefix = taskMatch ? `<span class="md-check">${taskMatch[1].toLowerCase() === "x" ? "✓" : "○"}</span>` : "";
+        items.push(`<li${taskMatch ? ' class="md-task"' : ""}>${prefix}${Render_Markdown_Inline(taskMatch ? taskMatch[2] : itemMatch[1])}</li>`);
+        index += 1;
+      }
+      blocks.push(`<ul class="md-ul">${items.join("")}</ul>`);
+      continue;
+    }
+    if (/^\s*\d+[.)]\s+(.+)$/.test(line)) {
+      const items = [];
+      while (index < lines.length) {
+        const itemMatch = /^\s*\d+[.)]\s+(.+)$/.exec(lines[index]);
+        if (!itemMatch) break;
+        items.push(`<li>${Render_Markdown_Inline(itemMatch[1])}</li>`);
+        index += 1;
+      }
+      blocks.push(`<ol class="md-ol">${items.join("")}</ol>`);
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const quoteLines = [];
+      while (index < lines.length) {
+        const quoteMatch = /^\s*>\s?(.*)$/.exec(lines[index]);
+        if (!quoteMatch) break;
+        quoteLines.push(Render_Markdown_Inline(quoteMatch[1]));
+        index += 1;
+      }
+      blocks.push(`<blockquote class="md-quote">${quoteLines.join("<br>")}</blockquote>`);
+      continue;
+    }
+    const paraLines = [];
+    while (index < lines.length && lines[index].trim() && !isSpecialLine(lines[index])) {
+      paraLines.push(Render_Markdown_Inline(lines[index].trim()));
+      index += 1;
+    }
+    if (paraLines.length === 0) {
+      paraLines.push(Render_Markdown_Inline(line.trim()));
+      index += 1;
+    }
+    blocks.push(`<div class="md-p">${paraLines.join("<br>")}</div>`);
+  }
+  return blocks.join("");
 }
 
 function Render_Actor_Html(label, name, avatarImage) {
@@ -836,7 +973,9 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
   const rows = visible.map(({ group, groupIndex, commit, isPrChild }, rowIndex) => {
     const startsGroup = groupIndex !== previousGroupIndex;
     previousGroupIndex = groupIndex;
-    const isBranchChild = hasPrimary ? !Is_Primary_Branch(group.branch) : groupIndex !== 0;
+    const releaseChannel = Resolve_Release_Channel(group.branch);
+    const isReleaseGroup = Boolean(releaseChannel);
+    const isBranchChild = isReleaseGroup ? false : hasPrimary ? !Is_Primary_Branch(group.branch) : groupIndex !== 0;
     const child = isBranchChild || isPrChild;
     const nested = isBranchChild && isPrChild;
     const rawTitle = String(commit.title || group.title || "代码更新提交");
@@ -849,8 +988,10 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
       : Escape_Html(String(commit.sha || group.sha || "HEAD").slice(0, 8));
     const diffHtml = startsGroup && multiGroup ? Render_Timeline_Diff(group) : "";
     const branchPrefix = Is_Primary_Branch(group.branch) ? "主分支：" : "分支：";
-    const branchHtml = startsGroup && multiGroup
-      ? `<div class="timeline-branch-head">${Render_Branch_Pill(group.branch, null, Max_Stacked_Branch_Chars, branchPrefix)}${Render_Ci_Badge(group.ciBadge)}</div>`
+    const branchHtml = startsGroup && (multiGroup || isReleaseGroup)
+      ? isReleaseGroup
+        ? `<div class="timeline-release-head timeline-release-head--${releaseChannel.tone}">${Render_Release_Channel_Pill(group.branch)}${Render_Ci_Badge(group.ciBadge)}</div>`
+        : `<div class="timeline-branch-head">${Render_Branch_Pill(group.branch, null, Max_Stacked_Branch_Chars, branchPrefix)}${Render_Ci_Badge(group.ciBadge)}</div>`
       : "";
     const prBadgeHtml = Render_Pr_Pill(mergeMeta);
     const stamp = Number(commit.committedAt) > 0 ? Format_Event_Stamp(commit.committedAt) : null;
@@ -866,7 +1007,7 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
         : `<span class="timeline-author"><span class="timeline-author-lead">由</span><img class="${avatarClass}" src="${authorAvatar}"><span class="timeline-author-name">${Escape_Html(displayAuthorName)}</span>${botBadgeHtml}<span class="timeline-author-tail">${stamp ? "提交于" : "提交"}</span></span>`
       : "";
     const timeHtml = stamp ? `<span>${stamp.date} ${stamp.clock}</span>` : "";
-    const body = showDescriptions ? Format_Plain_Body(mergeMeta.body) : "";
+    const body = showDescriptions ? Render_Markdown_Body(mergeMeta.body) : "";
     const isLastRow = rowIndex === visible.length - 1;
     const isHeadRow = !latestAssigned && groupIndex === 0 && Is_Same_Sha(commit.sha, primaryHeadSha);
     if (isHeadRow) latestAssigned = true;
@@ -874,6 +1015,7 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
       "timeline-node",
       child ? "timeline-node--child" : "",
       nested ? "timeline-node--nested" : "",
+      isReleaseGroup ? `timeline-node--release timeline-node--release-${releaseChannel.tone}` : "",
       branchHtml ? "timeline-node--has-head" : "",
       mergeMeta.isPrMerge ? "timeline-node--pr" : "",
       prBadgeHtml ? "timeline-node--pr-line" : "",
@@ -882,9 +1024,14 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
     const entryClasses = [
       "timeline-entry",
       mergeMeta.isPrMerge ? "timeline-entry--pr" : "",
+      isReleaseGroup ? `timeline-entry--release timeline-entry--release-${releaseChannel.tone}` : "",
       isHeadRow ? "timeline-entry--head" : "timeline-entry--past",
       prBadgeHtml ? "timeline-entry--pr-line" : ""
     ].filter(Boolean).join(" ");
+    const titleBadgeHtml = isReleaseGroup ? "" : Render_Badge_Pair(parts.type, parts.scope);
+    const titleMessage = isReleaseGroup
+      ? String(parts.message || mergeMeta.displayTitle).replace(/^release\s+(?=\S)/i, "").trim()
+      : parts.message || mergeMeta.displayTitle;
     const prLineHtml = prBadgeHtml ? `<div class="timeline-pr-line">${prBadgeHtml}</div>` : "";
     const latestHtml = isHeadRow ? `<span class="timeline-latest">最新</span>` : "";
     const spineHtml = isLastRow ? "" : `<i class="timeline-axis-link"></i>`;
@@ -894,9 +1041,9 @@ function Render_Commit_Timeline(groups = [], totalCommits = 0, showDescriptions 
       <div class="${entryClasses}">
         ${latestHtml}
         ${prLineHtml}
-        <div class="timeline-commit-title">${Render_Badge_Pair(parts.type, parts.scope)}<span>${Escape_Html(parts.message || mergeMeta.displayTitle)}</span></div>
+        <div class="timeline-commit-title">${titleBadgeHtml}<span>${Escape_Html(titleMessage || mergeMeta.displayTitle)}</span></div>
         <div class="timeline-commit-meta"><span class="commit-sha">${shaPillText}</span>${authorHtml}${timeHtml}${diffHtml}</div>
-        ${body ? `<div class="timeline-commit-body">${Escape_Html(body)}</div>` : ""}
+        ${body ? `<div class="timeline-commit-body md-body">${body}</div>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -1145,14 +1292,19 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
     const newShort = Escape_Html(String(onlyGroup?.fullSha || onlyGroup?.sha || data.fullSha || data.sha || "").slice(0, 8));
     const timelineStacked = hasBranchHeads ? false : shouldStack_Meta_Bar([onlyGroup?.branch || uniqueBranches[0] || "main"]);
     const timelinePillLimit = timelineStacked ? Max_Stacked_Branch_Chars : Max_Branch_Label_Chars;
-    const timelineMetaLeft = hasBranchHeads
-      ? [`<span class="ref-state-tag">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMITS</span>`]
-      : [
-          Render_Branch_Pill(onlyGroup?.branch || uniqueBranches[0] || "main", null, timelinePillLimit),
-          oldShort && newShort ? `<span class="ref-state-tag">${oldShort} ➔ ${newShort}</span>` : "",
-          `<span class="ref-state-tag">${commitCount} COMMIT${commitCount > 1 ? "S" : ""}</span>`
-        ].filter(Boolean);
-    const timelineMetaLeftHtml = timelineMetaLeft.join("");
+    const timelineMetaBranch = onlyGroup?.branch || uniqueBranches[0] || "main";
+    const timelineMetaBranchHtml = Resolve_Release_Channel(timelineMetaBranch)
+      ? Render_Release_Channel_Pill(timelineMetaBranch)
+      : Render_Branch_Pill(timelineMetaBranch, null, timelinePillLimit);
+    const timelineMetaLeftHtml = (
+      hasBranchHeads
+        ? [`<span class="ref-state-tag">${data.commitCountApproximate === true ? "≈" : ""}${commitCount} COMMITS</span>`]
+        : [
+            timelineMetaBranchHtml,
+            oldShort && newShort ? `<span class="ref-state-tag">${oldShort} ➔ ${newShort}</span>` : "",
+            `<span class="ref-state-tag">${commitCount} COMMIT${commitCount > 1 ? "S" : ""}</span>`
+          ].filter(Boolean)
+    ).join("");
     const timelineCountLabel = `${data.commitCountApproximate === true ? "约 " : ""}${commitCount} 条提交`;
     return `
       <section class="event-card event-card--push">
@@ -1170,14 +1322,14 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
           ${Render_Shelf_Head("提交记录", timelineCountLabel)}
           ${Render_Commit_Timeline(groups, commitCount, data.showDescriptions === true, data.commitCountApproximate === true)}
         </div>
-        ${Render_Meta_Bar(timelineMetaLeftHtml, Render_Diff_Compact(data.additions, data.deletions, data.fileTotal || data.changedFiles, data.apiFilesCapped), timelineStacked)}
+        ${Render_Meta_Bar(timelineMetaLeftHtml, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles || data.fileTotal, data.apiFilesCapped), timelineStacked)}
         ${Render_File_Shelf(data.files, "变更文件", data.fileTotal || data.changedFiles, data.apiFilesCapped)}
       </section>
     `;
   }
-  const singleMergeMeta = Parse_Merge_Commit_Meta(headline, summary);
+  const singleMergeMeta = Parse_Merge_Commit_Meta(headline, eventRule.summary);
   const commitParts = Split_Commit_Type(singleMergeMeta.displayTitle);
-  const singleBody = Format_Plain_Body(singleMergeMeta.body);
+  const singleBody = Render_Markdown_Body(singleMergeMeta.body);
   const singlePrPill = singleMergeMeta.isPrMerge ? `${Render_Pr_Pill(singleMergeMeta)} ` : "";
   const singleBranch = data.branch || "main";
   const singleStacked = shouldStack_Meta_Bar([singleBranch]);
@@ -1200,7 +1352,7 @@ function Format_Card_Inner_Html(eventRule, data, eventType) {
         </div>
       </div>
       <div class="headline-text headline-text--flex">${singlePrPill}${Render_Badge_Pair(commitParts.type, commitParts.scope)}<span class="headline-main">${Escape_Html(commitParts.message || singleMergeMeta.displayTitle)}</span></div>
-      ${singleBody ? `<div class="summary-box">${Escape_Html(singleBody)}</div>` : ""}
+      ${singleBody ? `<div class="summary-box md-body">${singleBody}</div>` : ""}
       ${Render_Meta_Bar(metaLeft, Render_Diff_Compact(data.additions, data.deletions, data.changedFiles, data.apiFilesCapped), singleStacked)}
       ${Render_File_Shelf(data.files, "变更文件", data.changedFiles, data.apiFilesCapped, {
         diffPreview: eventType === "commit" && commitCount === 1 && !singleMergeMeta.isPrMerge && data.compareStatus !== "behind" && data.commitCountApproximate !== true
@@ -1384,7 +1536,7 @@ export async function Render_Event_Card(eventData = {}, options = {}) {
 }
 
 export async function Render_Help_Panel(options = {}) {
-  const { Morpheus = null, Hades: HadesInjected = null, width = 920, checkInterval = 5 } = options;
+  const { Morpheus = null, Hades: HadesInjected = null, width = 920, checkInterval = 15 } = options;
   const Hades = Resolve_Hades(options, HadesInjected);
 
   if (!Morpheus?.shot) {
@@ -1421,7 +1573,7 @@ function Format_Switch_Stamp() {
 }
 
 export function Build_Event_Switch_Data(options = {}) {
-  const { switches = {}, checkInterval = 5 } = options;
+  const { switches = {}, checkInterval = 15 } = options;
   const events = Event_Switch_Board.map((item) => ({ ...item, enabled: switches?.[item.kind] !== false }));
   const totalCount = events.length;
   const openCount = events.filter((item) => item.enabled).length;
@@ -1495,7 +1647,7 @@ function Format_Last_Poll_Full(timestamp) {
 export function Build_Target_Board_Data(options = {}) {
   const {
     targetBoard = {},
-    checkInterval = 5,
+    checkInterval = 15,
     runtimeMap = null,
     page = 1,
     pageSize = Board_Page_Size
