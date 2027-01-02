@@ -14,6 +14,7 @@ import {
 } from "./Parser.js";
 import { Detect_Waf, Should_Fallback_Browser } from "./Waf.js";
 import { Argus } from "../argus/Argus.js";
+import { Assert_Public_HTTP_Url, Guard_Browser_Page } from "../infra/Hermes_NetGuard.js";
 
 const Recent_Picks_Max = 100;
 const Default_Recent_Picks = [];
@@ -321,6 +322,7 @@ async function Scrape_Gallery_HTTP({ articleId, candidateDomains, preferredUrl =
 }
 
 async function Navigate_Browser_Page(page, targetUrl, pollMaxMs = 0, pollStepMs = 300) {
+  await Assert_Public_HTTP_Url(targetUrl);
   await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
   await page.waitForSelector("article", { timeout: 10000 }).catch(() => {});
   if (pollMaxMs > 0) {
@@ -353,6 +355,7 @@ async function Scrape_Gallery_Page1_Browser({ articleId, candidateDomains, prefe
   const pageProxy = await Page_Proxy_Option(Hermes, preferredUrl || (candidateDomains[0] ? Build_Article_Page_Url(candidateDomains[0], articleId, 1) : ""));
 
   return await Morpheus.withPage(async (page) => {
+    await Guard_Browser_Page(page);
     page.setDefaultNavigationTimeout(25000);
     const page1Hit = await Rotate_Domain_Execution({
       domains: candidateDomains,
@@ -386,6 +389,7 @@ async function Scrape_Remaining_Pages_Browser({ startPage, totalPages, articleId
   const pageProxy = await Page_Proxy_Option(Hermes, activeDomain || "");
 
   return await Morpheus.withPage(async (page) => {
+    await Guard_Browser_Page(page);
     page.setDefaultNavigationTimeout(25000);
     const pages = [];
     let currentDomain = activeDomain;

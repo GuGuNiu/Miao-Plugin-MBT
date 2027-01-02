@@ -1,5 +1,5 @@
 import { Resolve_Providers } from "./Providers.js";
-import { Find_Gap, Find_Alpha_Bounds, Gap_Confidence_Threshold } from "./Image.js";
+import { Find_Gap, Find_Alpha_Bounds, Gap_Confidence_Threshold } from "./Pic.js";
 import { Build_Trajectory, Build_Human_Trajectory } from "./Track.js";
 import { Confirm_Gap_Page } from "./Visual.js";
 
@@ -299,7 +299,8 @@ export async function Solve_Slider_Page(page, options = {}) {
     settleMs = Slider_Settle_Ms,
     getAgent = null,
     Agent = null,
-    Hades: Hades_Opt = null
+    Hades: Hades_Opt = null,
+    algo = undefined
   } = options;
   const startedAt = Date.now();
   const providers = Resolve_Providers(provider, selectors);
@@ -341,7 +342,7 @@ export async function Solve_Slider_Page(page, options = {}) {
         lastReason = "image_unreadable";
       } else {
         context.pics = pics;
-        const gap = Find_Gap(pics);
+        const gap = Find_Gap(algo ? { ...pics, algo } : pics);
         let resolvedGap = gap;
         if (gap && gap.confidence < Gap_Confidence_Threshold && (Agent || typeof getAgent === "function")) {
           const backgroundBox = await context.background.boundingBox().catch(() => null);
@@ -410,6 +411,10 @@ export async function Solve_Slider(options = {}) {
     deadlineMs = 45000,
     signal = null,
     proxy = undefined,
+    proxyKey = undefined,
+    isolation = "context",
+    netGuard = true,
+    blockAssets = undefined,
     ...solveOptions
   } = options;
   let targetUrl = null;
@@ -434,7 +439,18 @@ export async function Solve_Slider(options = {}) {
       const outcome = await Solve_Slider_Page(page, { ...solveOptions, signal });
       if (outcome?.ok && typeof onSolvedPage === "function") await onSolvedPage(page, page.url?.() || targetUrl?.href || "").catch(() => {});
       return outcome;
-    }, Hades || undefined, { priority, kind, deadlineMs, signal, proxy });
+    }, Hades || undefined, {
+      lane: "argus-interactive",
+      isolation,
+      netGuard: netGuard !== false,
+      ...(proxyKey ? { proxyKey } : {}),
+      ...(blockAssets ? { blockAssets } : {}),
+      priority,
+      kind,
+      deadlineMs,
+      signal,
+      proxy
+    });
   } catch (err) {
     if (err?.name === "AbortError" || signal?.aborted) return Result(false, { reason: "aborted", durationMs: Date.now() - startedAt });
     return Result(false, { reason: String(err?.code || "browser_failed"), durationMs: Date.now() - startedAt });

@@ -24,6 +24,54 @@ const Min_Compress_Bytes = 512;
 const Compression_Algos = ["br", "gzip", "deflate"];
 const Compression_Map = { br: buffer => zlib.brotliCompressSync(buffer), gzip: buffer => zlib.gzipSync(buffer), deflate: buffer => zlib.deflateSync(buffer) };
 const PanelApi_Server_Symbol = Symbol.for("Yz.CowCoo.MBT.PanelApi.Server.v1");
+const Rate_Limit_Capacity = 20;
+const Rate_Limit_Per_Min = 60;
+const Rate_Limit_Max_Keys = 4096;
+const Allowed_Query_Keys = new Set([
+  "game",
+  "games",
+  "num",
+  "count",
+  "panel",
+  "panels",
+  "safe",
+  "source",
+  "repo",
+  "storageBox",
+  "seed",
+  "gen",
+  "pfl",
+  "balance",
+  "fair",
+  "file",
+  "fileName",
+  "img",
+  "urlPath",
+  "char",
+  "chars",
+  "name",
+  "exact",
+  "ai",
+  "egg",
+  "layout",
+  "distinct",
+  "antirepeat",
+  "noRepeat"
+]);
+
+const isLoopbackIp = remoteAddr => {
+  const addr = String(remoteAddr ?? "").trim().toLowerCase();
+  if (!addr) return false;
+  if (addr === "::1" || addr === "127.0.0.1" || addr === "::ffff:127.0.0.1") return true;
+  if (/^127(?:\.\d{1,3}){3}$/.test(addr)) return true;
+  if (addr.startsWith("::ffff:127.")) return /^::ffff:127(?:\.\d{1,3}){3}$/.test(addr);
+  return false;
+};
+
+const isLoopbackHost = host => {
+  const trimmed = String(host ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return trimmed === "localhost" || isLoopbackIp(trimmed);
+};
 
 const compressPayload = (buffer, acceptEncoding) => {
   if (!buffer || buffer.length < Min_Compress_Bytes) return { body: buffer, encoding: null };
@@ -247,8 +295,35 @@ export function PanelApi(ctx = {}) {
         repo: Number.isFinite(ratioRepo) && ratioRepo >= 1 ? Math.round(ratioRepo) : 7,
         community: Number.isFinite(ratioCommunity) && ratioCommunity >= 1 ? Math.round(ratioCommunity) : 3
       },
-      debug: cfg.PanelApiDebug === true
+      debug: cfg.PanelApiDebug === true,
+      allowRemote: cfg.PanelApiAllowRemote === true
     };
+  };
+
+  const rateBuckets = new Map();
+
+  const takeRateToken = remoteAddr => {
+    const key = String(remoteAddr ?? "").trim() || "unknown";
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket) {
+      if (rateBuckets.size >= Rate_Limit_Max_Keys) {
+        const oldestKey = rateBuckets.keys().next().value;
+        if (oldestKey !== undefined) rateBuckets.delete(oldestKey);
+      }
+      bucket = { tokens: Rate_Limit_Capacity - 1, updatedAt: now };
+      rateBuckets.set(key, bucket);
+      return true;
+    }
+    const elapsedMs = Math.max(0, now - bucket.updatedAt);
+    const refilled = Math.min(Rate_Limit_Capacity, bucket.tokens + (elapsedMs * Rate_Limit_Per_Min) / 60000);
+    bucket.updatedAt = now;
+    if (refilled < 1) {
+      bucket.tokens = refilled;
+      return false;
+    }
+    bucket.tokens = refilled - 1;
+    return true;
   };
 
   const Policy = () => {
@@ -476,7 +551,7 @@ export function PanelApi(ctx = {}) {
     return picked;
   };
 
-  const toItem = cand => {
+  const toItem = (cand, allowFullPath = false) => {
     let size = 0;
     let mtime = 0;
     try {
@@ -501,11 +576,11 @@ export function PanelApi(ctx = {}) {
       url: Prefix + "/image",
       size,
       mtime,
-      ...(ApiConfig().debug ? { fullPath: cand.absolute } : {})
+      ...(allowFullPath && ApiConfig().debug ? { fullPath: cand.absolute } : {})
     };
   };
 
-  const pickInternal = raw => {
+  const pickInternal = (raw, allowFullPath = false) => {
     const cfg = ApiConfig();
     const query = parseQuery(raw);
     const policy = effectivePolicy(query);
@@ -539,13 +614,13 @@ export function PanelApi(ctx = {}) {
           antirepeat: antiRepeat,
           balance: query.balance
         },
-        items: picked.map(toItem)
+        items: picked.map(item => toItem(item, allowFullPath))
       },
       picked
     };
   };
 
-  const pick = raw => pickInternal(raw).payload;
+  const pick = (raw, allowFullPath = false) => pickInternal(raw, allowFullPath).payload;
 
   const overview = () => {
     const cfg = ApiConfig();
@@ -584,7 +659,8 @@ export function PanelApi(ctx = {}) {
   };
 
   const endpointMap = {
-    "/diag": () => {
+    "/diag": ({ loopback }) => {
+      if (!loopback) return { status: 403, payload: { success: false, error: "诊断接口仅限本机回环地址访问" } };
       const provider = typeof ctx.DiagSource === "function" ? ctx.DiagSource() : null;
       const source = provider ?? {};
       return {
@@ -660,14 +736,14 @@ export function PanelApi(ctx = {}) {
     },
     "/games": () => (isMode2() ? { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } } : { status: 200, payload: { success: true, data: overview() } }),
     "/chars": () => (isMode2() ? { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } } : { status: 200, payload: { success: true, data: chars() } }),
-    "/random": ({ rawQuery }) => {
+    "/random": ({ rawQuery, loopback }) => {
       if (isMode2()) return { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } };
-      const result = pick(rawQuery);
+      const result = pick(rawQuery, loopback);
       return { status: 200, payload: { success: true, data: result } };
     },
-    "/image": ({ rawQuery, headers }) => {
+    "/image": ({ rawQuery, headers, loopback }) => {
       if (isMode2()) return { status: 403, payload: { success: false, error: Mode2_Blocked_Msg } };
-      const { payload, picked } = pickInternal({ ...rawQuery, num: 1, count: 1 });
+      const { payload, picked } = pickInternal({ ...rawQuery, num: 1, count: 1 }, loopback);
       const chosen = picked[0];
       const { size = 0, mtime = 0 } = payload.items[0] ?? {};
       const ext = path.extname(chosen.absolute).slice(1).toLowerCase();
@@ -702,15 +778,16 @@ export function PanelApi(ctx = {}) {
     res.end(body);
   };
 
-  const route = async (method, urlPath, rawQuery = {}, headers = {}) => {
+  const route = async (method, urlPath, rawQuery = {}, headers = {}, meta = {}) => {
     const target = String(urlPath ?? "");
     const at = target.indexOf(Prefix);
     const subRoute = at >= 0 ? target.slice(at + Prefix.length) : target;
     const clean = subRoute.split("?")[0].replace(/\/+$/, "") || "/";
     const endpoint = Object.prototype.hasOwnProperty.call(endpointMap, clean) ? endpointMap[clean] : null;
     if (!endpoint) return { status: 404, payload: { success: false, error: "没有「" + clean + "」这个接口，可用接口有 /diag、/health、/games、/chars、/random、/image" } };
+    const loopback = meta.loopback ?? true;
     try {
-      return await endpoint({ rawQuery, headers });
+      return await endpoint({ rawQuery, headers, loopback });
     } catch (err) {
       return { status: err.statusCode ?? 500, payload: { success: false, error: err.message } };
     }
@@ -718,9 +795,17 @@ export function PanelApi(ctx = {}) {
 
   const onRequest = async (req, res) => {
     const acceptEncoding = req.headers["accept-encoding"] ?? "";
+    const remoteAddress = req.socket?.remoteAddress ?? "";
+    const loopback = isLoopbackIp(remoteAddress);
+    if (!takeRateToken(remoteAddress)) {
+      jsonOf(res, 429, { success: false, error: "请求太频繁了，请稍后再试" }, acceptEncoding);
+      return;
+    }
     const url = new URL(req.url ?? "/", "http://localhost");
-    const raw = {};
-    for (const [key, value] of url.searchParams) raw[key] = value;
+    const raw = Object.create(null);
+    for (const [key, value] of url.searchParams) {
+      if (Allowed_Query_Keys.has(key)) raw[key] = value;
+    }
     if (req.method === "POST") {
       try {
         const chunks = [];
@@ -735,13 +820,21 @@ export function PanelApi(ctx = {}) {
           chunks.push(chunk);
         }
         const body = Buffer.concat(chunks).toString("utf8");
-        if (body.trim()) Object.assign(raw, JSON.parse(body));
+        if (body.trim()) {
+          const parsed = JSON.parse(body);
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid body");
+          for (const key of Object.keys(parsed)) {
+            if (!Allowed_Query_Keys.has(key)) continue;
+            if (!Object.hasOwn(parsed, key)) continue;
+            raw[key] = parsed[key];
+          }
+        }
       } catch {
         jsonOf(res, 400, { success: false, error: "请求内容的格式对不上，可以提交标准 JSON" }, acceptEncoding);
         return;
       }
     }
-    const result = await route(req.method ?? "GET", req.url ?? "/", raw, req.headers ?? {});
+    const result = await route(req.method ?? "GET", req.url ?? "/", raw, req.headers ?? {}, { loopback });
     if (result.status === 304) {
       res.writeHead(304, result.headers ?? {});
       res.end();
@@ -765,6 +858,13 @@ export function PanelApi(ctx = {}) {
     armFollow();
     const cfg = ApiConfig();
     if (!cfg.enabled) return { ok: false, reason: "面板图 API 还没启用，可以在设置里打开" };
+    if (!isLoopbackHost(cfg.host)) {
+      if (!cfg.allowRemote) {
+        Hades?.W?.(`面板图接口拒绝对非回环地址监听 (${cfg.host})，需显式开启 PanelApiAllowRemote`);
+        return { ok: false, reason: "面板图 API 默认只监听本机回环地址，如需对外监听请在配置里开启 PanelApiAllowRemote" };
+      }
+      Hades?.W?.(`面板图接口正在监听非回环地址 (${cfg.host}:${cfg.port})，请做好网络访问隔离`);
+    }
     if (state.server) return { ok: true, host: state.host, port: state.port, reused: true };
 
     const staleServer = global[PanelApi_Server_Symbol];

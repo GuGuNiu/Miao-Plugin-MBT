@@ -186,7 +186,7 @@ async function Solve_Proof_Tria(ticket = {}, ctx = {}) {
             if (!clickAttempted) {
               try {
                 await Wait_Proof_Slider_Ready(page, Math.min(Proof_Slider_Ready_Ms, Math.max(0, deadline - Date.now())), signal);
-                const slider = await Solve_Slider_Page(page, { provider: "eigisu", signal, timeoutMs: Math.min(Proof_Slider_Timeout_Ms, Math.max(3000, deadline - Date.now())), getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades });
+                const slider = await Solve_Slider_Page(page, { provider: "eigisu", signal, timeoutMs: Math.min(Proof_Slider_Timeout_Ms, Math.max(3000, deadline - Date.now())), getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades, ...(ctx.algo ? { algo: ctx.algo } : {}) });
                 if (slider?.ok) clickAttempted = true;
                 const afterSlider = await Read_Proof_State(page);
                 const afterOutcome = Proof_Outcome(version, afterSlider, startedAt);
@@ -226,7 +226,16 @@ async function Solve_Proof_Tria(ticket = {}, ctx = {}) {
         return { ok: false, code: "failed", reason: "proof_timeout", challengeType: solveType, durationMs: Date.now() - startedAt };
       },
       Hades || undefined,
-      { priority: ticket.priority || "P3", kind: ticket.kindName || "argus_proof", deadlineMs: Math.max(5000, Number(deadlineMs) || 45000), signal, proxy: ticket.proxy }
+      {
+        lane: "argus-utility",
+        isolation: !ticket.proxy || ticket.proxy.direct === true ? "warm-page" : "context",
+        netGuard: ticket.netGuard !== false,
+        priority: ticket.priority || "P3",
+        kind: ticket.kindName || "argus_proof",
+        deadlineMs: Math.max(5000, Number(deadlineMs) || 45000),
+        signal,
+        proxy: ticket.proxy
+      }
     );
   } catch (err) {
     if (err?.name === "AbortError" || signal?.aborted) return { ok: false, code: "aborted", reason: "aborted", durationMs: Date.now() - startedAt };

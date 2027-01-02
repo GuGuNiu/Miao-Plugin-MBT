@@ -466,11 +466,13 @@ export async function Ensure_Sparse_Windows(filePath, execRunner = Run_Process) 
   return { supported: false, reason: "queryflag_unconfirmed" };
 }
 
+const Ffmpeg_Protocol_Whitelist = "file,pipe,http,https,tcp,tls";
+
 export async function Probe_Local_Media(ffprobe, filePath, fallbackS = 0, onSpawn = null, signal = null, execRunner = Run_Process) {
   if (/^https?:\/\//i.test(String(filePath || ""))) {
     return { durationS: fallbackS, bytes: 0, bitRate: 0, videoBps: 0, audioBps: 0, width: 0, height: 0, codecName: "", probed: false, reason: "remote_forbidden" };
   }
-  const args = ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath];
+  const args = ["-protocol_whitelist", Ffmpeg_Protocol_Whitelist, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", filePath];
   const res = await execRunner(ffprobe, args, Iris_Probe_Timeout_Ms, onSpawn, signal);
   if (!res.ok) return { durationS: fallbackS, bytes: 0, bitRate: 0, videoBps: 0, audioBps: 0, width: 0, height: 0, codecName: "", probed: false, reason: res.reason };
   const parsed = Iris_Parse_Probe(res.stdout);
@@ -486,6 +488,8 @@ export async function Probe_Local_Media(ffprobe, filePath, fallbackS = 0, onSpaw
 
 export function Iris_Cut_Args(inputFile, seconds = Iris_Max_Send_S, options = {}) {
   const args = [
+    "-protocol_whitelist",
+    Ffmpeg_Protocol_Whitelist,
     "-v",
     "error",
     "-y",
@@ -512,7 +516,7 @@ export function Iris_Compress_Args(inputFile, seconds, targetBytes, options = {}
   const maxrate = Math.round(video * 1.08);
   const bufsize = Math.round(video * 2);
   const encoder = String(options.encoder || "libx264").toLowerCase();
-  const args = ["-v", "error", "-y", "-i", inputFile, "-t", String(seconds), "-pix_fmt", "yuv420p"];
+  const args = ["-protocol_whitelist", Ffmpeg_Protocol_Whitelist, "-v", "error", "-y", "-i", inputFile, "-t", String(seconds), "-pix_fmt", "yuv420p"];
   if (encoder === "libx265") {
     let x265Params = "pools=1:frame-threads=1";
     if (options.pass === 1 || options.pass === 2) x265Params = `${x265Params}:pass=${options.pass}:stats=${options.passLog || "x265.log"}`;

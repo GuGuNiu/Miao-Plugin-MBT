@@ -869,7 +869,7 @@ const Ensure_Esm_Resolve_Hook = () => {
   const roots = Collect_Esm_Module_Roots();
   let state = Moirai.slot(Esm_Hook_Slot);
   if (!state || typeof state !== "object") {
-    state = Moirai.setSlot(Esm_Hook_Slot, { installed: false, failed: false, mode: null, roots: [] });
+    state = Moirai.setSlot(Esm_Hook_Slot, { installed: false, failed: false, mode: null, roots: [], hmrGraph: null, granularFullMode: false });
   }
   state.roots = roots;
   if (state.installed || state.failed) return state;
@@ -879,6 +879,10 @@ const Ensure_Esm_Resolve_Hook = () => {
         resolve(specifier, context, nextResolve) {
           const res = nextResolve(specifier, context);
           if (!res?.url || !context?.parentURL) return res;
+          if (!state.granularFullMode && state.hmrGraph && (MiaoPluginMBT?.MBTConfig?.HmrGranularGraph ?? DFC?.HmrGranularGraph) !== false) {
+            const granularUrl = state.hmrGraph.resolveModuleUrl(res.url, context.parentURL, state.roots);
+            return granularUrl ? { ...res, url: granularUrl } : res;
+          }
           const nextUrl = Propagate_Esm_Version(res.url, context.parentURL, state.roots);
           return nextUrl ? { ...res, url: nextUrl } : res;
         }
@@ -4048,6 +4052,7 @@ const DFC = {
   VideoParse_Douyin: true,
   Argus_Solve_Enabled: false,
   Argus_Vision_LongTail_Enabled: false,
+  ArgusSliderAlgo: "v2",
   logPrefix: Charon,
   logDateFormat: "format:%m-%d %H:%M",
   DockerMode: false,
@@ -4076,6 +4081,11 @@ const DFC = {
   MorpheusHelpCache_Max_Bytes: 16777216,
   MorpheusHelpCache_TTL_Ms: 600000,
   Morpheus_Render_Pool_Enabled: false,
+  MorpheusDynamicPool: true,
+  JanusDeclarativeRegistry: true,
+  HmrGranularGraph: true,
+  HmrDiskJournalRollback: true,
+  HostAdapterMode: "auto",
   RenderWorker_Pool_Max: 4,
   IRMs: -1,
   FileUrl_Threshold: 2097152,
@@ -5207,52 +5217,53 @@ const getFactory = (mod, name) => mod?.[name] ?? mod?.default?.[name];
 
 let JanusSource = null;
 const Janus_Slots = {
-  get DocHub() { return DocHub; }, set DocHub(value) { DocHub = value; },
-  get ErrDoc() { return ErrDoc; }, set ErrDoc(value) { ErrDoc = value; },
-  get DockerMod() { return DockerMod; }, set DockerMod(value) { DockerMod = value; },
-  get ProtocolMod() { return ProtocolMod; }, set ProtocolMod(value) { ProtocolMod = value; },
-  get Sentinel() { return Sentinel; }, set Sentinel(value) { Sentinel = value; },
-  get MasterMsg() { return MasterMsg; }, set MasterMsg(value) { MasterMsg = value; },
-  get NoticeMod() { return NoticeMod; }, set NoticeMod(value) { NoticeMod = value; },
-  get CreFaceMod() { return CreFaceMod; }, set CreFaceMod(value) { CreFaceMod = value; },
-  get FetcherMBT() { return FetcherMBT; }, set FetcherMBT(value) { FetcherMBT = value; },
-  get FetcherRules() { return FetcherRules; }, set FetcherRules(value) { FetcherRules = value; },
-  get FaultRulesMod() { return FaultRulesMod; }, set FaultRulesMod(value) { FaultRulesMod = value; },
-  get MBTMapTileAss() { return MBTMapTileAss; }, set MBTMapTileAss(value) { MBTMapTileAss = value; },
-  get MBTCapsuleAss() { return MBTCapsuleAss; }, set MBTCapsuleAss(value) { MBTCapsuleAss = value; },
-  get PanelMod() { return PanelMod; }, set PanelMod(value) { PanelMod = value; },
-  get PanelApiMod() { return PanelApiMod; }, set PanelApiMod(value) { PanelApiMod = value; },
-  get SettingsMod() { return SettingsMod; }, set SettingsMod(value) { SettingsMod = value; },
-  get SettingsIntentMod() { return SettingsIntentMod; }, set SettingsIntentMod(value) { SettingsIntentMod = value; },
-  get DepsMod() { return DepsMod; }, set DepsMod(value) { DepsMod = value; },
-  get AuthMod() { return AuthMod; }, set AuthMod(value) { AuthMod = value; },
-  get StudioMod() { return StudioMod; }, set StudioMod(value) { StudioMod = value; },
-  get CommandsMod() { return CommandsMod; }, set CommandsMod(value) { CommandsMod = value; },
-  get Studio_Min_Version() { return Studio_Min_Version; }, set Studio_Min_Version(value) { Studio_Min_Version = value; },
-  get TakeoverMod() { return TakeoverMod; }, set TakeoverMod(value) { TakeoverMod = value; },
-  get QuantumFluxMod() { return QuantumFluxMod; }, set QuantumFluxMod(value) { QuantumFluxMod = value; },
-  get GitNoticeMod() { return GitNoticeMod; }, set GitNoticeMod(value) { GitNoticeMod = value; },
-  get ArgusMod() { return ArgusMod; }, set ArgusMod(value) { ArgusMod = value; },
-  get IrisMod() { return IrisMod; }, set IrisMod(value) { IrisMod = value; },
-  get NemesisMod() { return NemesisMod; }, set NemesisMod(value) { NemesisMod = value; },
-  get TycheMod() { return TycheMod; }, set TycheMod(value) { TycheMod = value; },
-  get PlutusMod() { return PlutusMod; }, set PlutusMod(value) { PlutusMod = value; },
-  get KairosMod() { return KairosMod; }, set KairosMod(value) { KairosMod = value; },
-  get WeatherMod() { return WeatherMod; }, set WeatherMod(value) { WeatherMod = value; },
-  get AphroditeMod() { return AphroditeMod; }, set AphroditeMod(value) { AphroditeMod = value; },
-  get FilterMod() { return FilterMod; }, set FilterMod(value) { FilterMod = value; },
-  get ShowcaseMod() { return ShowcaseMod; }, set ShowcaseMod(value) { ShowcaseMod = value; },
-  get HermesClientMod() { return HermesClientMod; }, set HermesClientMod(value) { HermesClientMod = value; },
-  get CerberusStoreMod() { return CerberusStoreMod; }, set CerberusStoreMod(value) { CerberusStoreMod = value; },
-  get CerberusOutboxMod() { return CerberusOutboxMod; }, set CerberusOutboxMod(value) { CerberusOutboxMod = value; },
-  get CerberusAdaptiveMod() { return CerberusAdaptiveMod; }, set CerberusAdaptiveMod(value) { CerberusAdaptiveMod = value; },
-  get CerberusSchedulerMod() { return CerberusSchedulerMod; }, set CerberusSchedulerMod(value) { CerberusSchedulerMod = value; },
-  get Harma_Limit_Applied() { return Harma_Limit_Applied; }, set Harma_Limit_Applied(value) { Harma_Limit_Applied = value; },
-  get MorpheusPoolMod() { return MorpheusPoolMod; }, set MorpheusPoolMod(value) { MorpheusPoolMod = value; },
-  get IrisMounted() { return IrisMounted; }, set IrisMounted(value) { IrisMounted = value; },
-  get FetcherMounted() { return FetcherMounted; }, set FetcherMounted(value) { FetcherMounted = value; },
-  get Nyx() { return Nyx; }, set Nyx(value) { Nyx = value; },
-  get Tianshu() { return Tianshu; }, set Tianshu(value) { Tianshu = value; },
+  get DocHub() { return DocHub; }, set DocHub(v) { DocHub = v; },
+  get ErrDoc() { return ErrDoc; }, set ErrDoc(v) { ErrDoc = v; },
+  get DockerMod() { return DockerMod; }, set DockerMod(v) { DockerMod = v; },
+  get ProtocolMod() { return ProtocolMod; }, set ProtocolMod(v) { ProtocolMod = v; },
+  get Sentinel() { return Sentinel; }, set Sentinel(v) { Sentinel = v; },
+  get MagpieMod() { return MagpieMod; }, set MagpieMod(v) { MagpieMod = v; },
+  get MasterMsg() { return MasterMsg; }, set MasterMsg(v) { MasterMsg = v; },
+  get NoticeMod() { return NoticeMod; }, set NoticeMod(v) { NoticeMod = v; },
+  get CreFaceMod() { return CreFaceMod; }, set CreFaceMod(v) { CreFaceMod = v; },
+  get FetcherMBT() { return FetcherMBT; }, set FetcherMBT(v) { FetcherMBT = v; },
+  get FetcherRules() { return FetcherRules; }, set FetcherRules(v) { FetcherRules = v; },
+  get FaultRulesMod() { return FaultRulesMod; }, set FaultRulesMod(v) { FaultRulesMod = v; },
+  get MBTMapTileAss() { return MBTMapTileAss; }, set MBTMapTileAss(v) { MBTMapTileAss = v; },
+  get MBTCapsuleAss() { return MBTCapsuleAss; }, set MBTCapsuleAss(v) { MBTCapsuleAss = v; },
+  get PanelMod() { return PanelMod; }, set PanelMod(v) { PanelMod = v; },
+  get PanelApiMod() { return PanelApiMod; }, set PanelApiMod(v) { PanelApiMod = v; },
+  get SettingsMod() { return SettingsMod; }, set SettingsMod(v) { SettingsMod = v; },
+  get SettingsIntentMod() { return SettingsIntentMod; }, set SettingsIntentMod(v) { SettingsIntentMod = v; },
+  get DepsMod() { return DepsMod; }, set DepsMod(v) { DepsMod = v; },
+  get AuthMod() { return AuthMod; }, set AuthMod(v) { AuthMod = v; },
+  get StudioMod() { return StudioMod; }, set StudioMod(v) { StudioMod = v; },
+  get CommandsMod() { return CommandsMod; }, set CommandsMod(v) { CommandsMod = v; },
+  get Studio_Min_Version() { return Studio_Min_Version; }, set Studio_Min_Version(v) { Studio_Min_Version = v; },
+  get TakeoverMod() { return TakeoverMod; }, set TakeoverMod(v) { TakeoverMod = v; },
+  get QuantumFluxMod() { return QuantumFluxMod; }, set QuantumFluxMod(v) { QuantumFluxMod = v; },
+  get GitNoticeMod() { return GitNoticeMod; }, set GitNoticeMod(v) { GitNoticeMod = v; },
+  get ArgusMod() { return ArgusMod; }, set ArgusMod(v) { ArgusMod = v; },
+  get IrisMod() { return IrisMod; }, set IrisMod(v) { IrisMod = v; },
+  get NemesisMod() { return NemesisMod; }, set NemesisMod(v) { NemesisMod = v; },
+  get TycheMod() { return TycheMod; }, set TycheMod(v) { TycheMod = v; },
+  get PlutusMod() { return PlutusMod; }, set PlutusMod(v) { PlutusMod = v; },
+  get KairosMod() { return KairosMod; }, set KairosMod(v) { KairosMod = v; },
+  get WeatherMod() { return WeatherMod; }, set WeatherMod(v) { WeatherMod = v; },
+  get AphroditeMod() { return AphroditeMod; }, set AphroditeMod(v) { AphroditeMod = v; },
+  get FilterMod() { return FilterMod; }, set FilterMod(v) { FilterMod = v; },
+  get ShowcaseMod() { return ShowcaseMod; }, set ShowcaseMod(v) { ShowcaseMod = v; },
+  get HermesClientMod() { return HermesClientMod; }, set HermesClientMod(v) { HermesClientMod = v; },
+  get CerberusStoreMod() { return CerberusStoreMod; }, set CerberusStoreMod(v) { CerberusStoreMod = v; },
+  get CerberusOutboxMod() { return CerberusOutboxMod; }, set CerberusOutboxMod(v) { CerberusOutboxMod = v; },
+  get CerberusAdaptiveMod() { return CerberusAdaptiveMod; }, set CerberusAdaptiveMod(v) { CerberusAdaptiveMod = v; },
+  get CerberusSchedulerMod() { return CerberusSchedulerMod; }, set CerberusSchedulerMod(v) { CerberusSchedulerMod = v; },
+  get Harma_Limit_Applied() { return Harma_Limit_Applied; }, set Harma_Limit_Applied(v) { Harma_Limit_Applied = v; },
+  get MorpheusPoolMod() { return MorpheusPoolMod; }, set MorpheusPoolMod(v) { MorpheusPoolMod = v; },
+  get IrisMounted() { return IrisMounted; }, set IrisMounted(v) { IrisMounted = v; },
+  get FetcherMounted() { return FetcherMounted; }, set FetcherMounted(v) { FetcherMounted = v; },
+  get Nyx() { return Nyx; }, set Nyx(v) { Nyx = v; },
+  get Tianshu() { return Tianshu; }, set Tianshu(v) { Tianshu = v; },
 };
 const PanelPatch = {
   install: (provider) => JanusSource?.PanelPatch.install(provider) ?? false,
@@ -5264,25 +5275,7 @@ async function NyxModule() { return JanusSource?.NyxModule(); }
 async function TianshuModule() { return JanusSource?.TianshuModule(); }
 async function DockerModule() { return JanusSource?.DockerModule(); }
 async function ProtocolModule() { return JanusSource?.ProtocolModule(); }
-async function MagpieModule() {
-  if (!Nomos.isDeployed) return null;
-  try {
-    const fn = getFactory(await HotModule.load("llm_gateway"), "Magpie");
-    if (!fn) return null;
-    const previous = MagpieMod;
-    const runtime = fn({
-      getPaths: () => MiaoPluginMBT.Paths,
-      getStore: () => CowStoreModule().catch(() => null),
-      platform: process.platform,
-      isDocker: () => DockerMod?.isDockerEnv?.() === true,
-      Version
-    });
-    await runtime.init?.();
-    MagpieMod = runtime;
-    if (previous && previous !== MagpieMod) try { await (previous.dispose ?? previous.terminate)?.call(previous); } catch {}
-    return MagpieMod;
-  } catch (err) { Hades.E("Magpie网关加载失败:", err); return null; }
-}
+async function MagpieModule() { return JanusSource?.MagpieModule(); }
 async function MasterMsgModule() { return JanusSource?.MasterMsgModule(); }
 async function NoticeModule() { return JanusSource?.NoticeModule(); }
 async function CreFaceModule() { return JanusSource?.CreFaceModule(); }
@@ -5452,7 +5445,12 @@ class HotModule {
 
       let mod;
       try {
-        mod = await import(`${toFileUrl(modulePath)}?v=${curGen}_${targetSeq}_${Math.floor(mtime)}`);
+        const hookState = typeof Esm_Hook_Slot !== "undefined" ? Moirai.slot(Esm_Hook_Slot) : null;
+        const granularEnabled = (typeof MiaoPluginMBT !== "undefined" ? MiaoPluginMBT?.MBTConfig?.HmrGranularGraph : undefined) ?? (typeof DFC !== "undefined" ? DFC?.HmrGranularGraph : undefined) ?? true;
+        const dirtyHash = granularEnabled !== false && !hookState?.granularFullMode ? hookState?.hmrGraph?.getDirtyHash?.(modulePath) : "";
+        const importUrl = dirtyHash ? `${toFileUrl(modulePath)}?h=${dirtyHash}` : `${toFileUrl(modulePath)}?v=${curGen}_${targetSeq}_${Math.floor(mtime)}`;
+        mod = await import(importUrl);
+        if (dirtyHash) hookState?.hmrGraph?.recordEsmImport?.(importUrl);
       } catch (err) {
         if (previous) {
           return previous;
@@ -5503,7 +5501,12 @@ class HotModule {
             mtime = fs.statSync(modulePath).mtimeMs;
           } catch {}
           try {
-            await import(`${toFileUrl(modulePath)}?v=${curGen}_${nextSeq}_${Math.floor(mtime)}`);
+            const hookState = typeof Esm_Hook_Slot !== "undefined" ? Moirai.slot(Esm_Hook_Slot) : null;
+            const granularEnabled = (typeof MiaoPluginMBT !== "undefined" ? MiaoPluginMBT?.MBTConfig?.HmrGranularGraph : undefined) ?? (typeof DFC !== "undefined" ? DFC?.HmrGranularGraph : undefined) ?? true;
+            const dirtyHash = granularEnabled !== false && !hookState?.granularFullMode ? hookState?.hmrGraph?.getDirtyHash?.(modulePath) : "";
+            const reloadUrl = dirtyHash ? `${toFileUrl(modulePath)}?h=${dirtyHash}` : `${toFileUrl(modulePath)}?v=${curGen}_${nextSeq}_${Math.floor(mtime)}`;
+            await import(reloadUrl);
+            if (dirtyHash) hookState?.hmrGraph?.recordEsmImport?.(reloadUrl);
           } catch {
             return false;
           }
@@ -5580,9 +5583,14 @@ class HotModule {
   }
 }
 
-HotModule.register({ name: "llm_gateway", resolvePath: () => modPath("adapter", "Magpie.js") });
+let ProteusHostMod = null;
 
 const Unmount_Plugin = async (loader, cls) => {
+  const hostAdapter = typeof ProteusHostMod === "object" ? ProteusHostMod : null;
+  if (hostAdapter && hostAdapter.getMode?.() !== "legacy") {
+    await hostAdapter.unmountPlugin(loader, cls);
+    return;
+  }
   const entries = loader.priority.filter((entry) => entry.class === cls);
   if (!entries.length) return;
   const names = new Set(entries.map((entry) => entry.name));
@@ -5640,6 +5648,10 @@ const Unmount_Plugin = async (loader, cls) => {
 const Mount_Plugin = async (cls, { createTask = false, replace = false, owner = null } = {}) => {
   if (!cls) return false;
   const loader = (await import("../../lib/plugins/loader.js")).default;
+  const hostAdapter = typeof ProteusHostMod === "object" ? ProteusHostMod : null;
+  if (hostAdapter && hostAdapter.getMode?.() !== "legacy") {
+    return await hostAdapter.mountPlugin(cls, { createTask, replace, owner, loader });
+  }
   if (replace) {
     let pluginName = "";
     try {
@@ -5671,330 +5683,152 @@ const Mount_Plugin = async (cls, { createTask = false, replace = false, owner = 
 
 const Extension_Mount = (cls) => Mount_Plugin(cls, { createTask: true, replace: true });
 
+let Pending_Reload_Opts = null;
 async function reloadModules() {
+  Pending_Reload_Opts = arguments[0] ?? null;
   let settleRelease = null;
   Morpheus_Settle = new Promise((resolve) => { settleRelease = resolve; });
   try {
     return await Reload_Modules_Core();
   } finally {
+    Pending_Reload_Opts = null;
     Morpheus_Settle = null;
     if (settleRelease) settleRelease();
   }
 }
 
 async function Reload_Modules_Core() {
+  const options = Pending_Reload_Opts ?? {};
   const Hades = getHades();
+  const cfg = MiaoPluginMBT?.MBTConfig ?? DFC ?? {};
+  if (options?.full !== true && cfg.HmrGranularGraph !== false && Nomos.isDeployed) {
+    try {
+      const journalFile = path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Moirai_Journal.js");
+      if (fs.existsSync(journalFile)) {
+        const { Run_Granular_Shadow_Reload } = await import(toFileUrl(journalFile));
+        const res = await Run_Granular_Shadow_Reload({
+          options,
+          opsPath: MiaoPluginMBT.Paths.OpsPath,
+          hookState: Ensure_Esm_Resolve_Hook(),
+          janusSource: JanusSource,
+          janusSlots: Janus_Slots,
+          hotModule: HotModule,
+          moirai: Moirai,
+          hestia: Hestia,
+          hades: Hades,
+          storeSlot: Store_Slot,
+          prepareSafePoint: () => MiaoPluginMBT.prepareSafePoint(true, Hades),
+          reloadMorpheus: async () => { Morpheus_Instance = null; await Load_Morpheus(); },
+          syncPanelSource: () => MiaoPluginMBT._syncPanelSource(Hades),
+          extensionModule: ExtensionModule
+        });
+        if (res) return res;
+      }
+    } catch (err) {
+      Hades?.W?.(`局部热更降级为全量重载: ${err?.message ?? err}`);
+    }
+  }
+
+  if (options?.full === true) Moirai.bump("HMR_Full");
   const prepare = await MiaoPluginMBT.prepareSafePoint(true, Hades);
   if (!prepare.ok) return { ok: false, resourceReady: false, entryActive: false, restartRequired: true, stage: "prepare", failed: prepare.failed, receipts: prepare.receipts };
   HotModule.bumpReloadSeq();
-  Ensure_Esm_Resolve_Hook();
-  const sharedStore = Moirai.slot(Store_Slot);
-  if (sharedStore?.Backend === "sql" && typeof sharedStore.Checkpoint === "function") {
-    try {
-      sharedStore.Checkpoint();
-    } catch {}
-  }
-  const failed = [];
-  const runIsolated = async (label, fn) => {
-    try {
-      return await fn();
-    } catch (err) {
-      Hades?.E?.(`模块 ${label} 热重载失败:`, err);
-      failed.push({ resource: label, failed: [String(err?.message ?? err)] });
-      return false;
-    }
-  };
+  const hookState = Ensure_Esm_Resolve_Hook();
+  hookState.granularFullMode = true;
   try {
-    await reloadExtensions();
-  } catch (err) {
-    Hades?.W?.(`扩展模块重载失败: ${err?.message ?? err}`);
+    const sharedStore = Moirai.slot(Store_Slot);
+    if (sharedStore?.Backend === "sql" && typeof sharedStore.Checkpoint === "function") {
+      try { sharedStore.Checkpoint(); } catch {}
+    }
+    const failed = [];
+    const runIsolated = async (label, fn) => {
+      try { return await fn(); } catch (err) { Hades?.E?.(`模块 ${label} 热重载失败:`, err); failed.push({ resource: label, failed: [String(err?.message ?? err)] }); return false; }
+    };
+    try { await reloadExtensions(); } catch (err) { Hades?.W?.(`扩展模块重载失败: ${err?.message ?? err}`); }
+
+    await runIsolated("cerberus", async () => {
+      for (const n of ["cerberus_store", "cerberus_outbox", "cerberus_adaptive", "cerberus_scheduler"]) if (!(await HotModule.reload(n))) return false;
+      try { CerberusAdaptiveMod?.Stop?.(); } catch {}
+      await CerberusSchedulerMod?.Prepare_Safepoint?.().catch?.(() => {});
+      CerberusSchedulerMod = CerberusAdaptiveMod = CerberusOutboxMod = CerberusStoreMod = null;
+      await CerberusModule().catch(() => null);
+      return true;
+    });
+    const coreSteps = [
+      ["docker", DockerModule], ["protocol", ProtocolModule], ["agents", () => HotModule.load("agents")],
+      ["dochub", DocHubModule], ["creface", CreFaceModule], ["maptile", MapTileModule], ["sentinel", SentinelModule],
+      ["notice", NoticeModule, () => { NoticeMod = null; }],
+      ["quantum_flux", QuantumFluxModule, () => { QuantumFluxMod = null; }], ["cowstore", CowStoreModule],
+      ["hermes_client", HermesClientModule, () => { HermesClientMod = null; }], ["argus", ArgusModule, () => { ArgusMod = null; }],
+      ["nyx", NyxModule], ["tianshu", TianshuModule], ["llm_gateway", MagpieModule, null, () => Nomos.isDeployed],
+      ["mastermsg", MasterMsgModule], ["capsule", CapsuleModule], ["filter", FilterModule, () => { FilterMod = null; }],
+      ["settings", SettingsModule], ["settings_intent", SettingsIntentModule, () => { SettingsIntentMod = null; }],
+      ["showcase", ShowcaseModule, () => { ShowcaseMod = null; }], ["deps", DepsModule, () => { DepsMod = null; }],
+      ["harma"], ["takeover", TakeoverModule, () => { TakeoverMod = null; }],
+      ["gitnotice", GitNoticeModule, () => { GitNoticeMod = null; }, null, true],
+      ["tyche", TycheModule, () => { TycheMod = null; }, null, true],
+      ["plutus", PlutusModule, () => { PlutusMod = null; }, null, true],
+      ["kairos", KairosModule, () => { KairosMod = null; }, null, true],
+      ["aphrodite", AphroditeModule, () => { AphroditeMod = null; }, null, true],
+      ["iris", IrisModule, () => { IrisMod = null; IrisMounted = false; }],
+      ["nemesis", NemesisModule, () => { const cur = NemesisMod; NemesisMod = null; cur?.dispose?.(); }]
+    ];
+    await runIsolated("panelapi", async () => { const ok = await HotModule.reload("panelapi"); if (!ok) return false; await stopPanelApi(); await PanelApiModule(); return true; });
+    await runIsolated("morpheus", async () => { if (await HotModule.reload("morpheus")) { Morpheus_Instance = null; await Load_Morpheus(); } });
+    await runIsolated("fault_rules", async () => { await HotModule.reload("fault_rules"); await FaultRulesModule(); });
+    await runIsolated("queues", async () => { if (!(await HotModule.reload("queues"))) return false; FetcherMBT = null; FetcherRules = []; FetcherMounted = false; return Boolean(await FetcherModule()); });
+    await runIsolated("auster", async () => { if (!(await HotModule.reload("auster"))) return false; WeatherMod = null; const m = await WeatherModule(); m?.syncGen?.(Moirai.currentGen); return Boolean(m); });
+    await runIsolated("moirai_handover", async () => { Janus_Slots.MoiraiHandoverMod = null; if (!(await HotModule.reload("moirai_handover"))) return false; const m = await JanusSource?.MoiraiHandoverModule?.(); m?.finish?.(); return Boolean(m); });
+    await runIsolated("ananke_core", async () => { Janus_Slots.AnankeCoreMod = null; if (!(await HotModule.reload("ananke_core"))) return false; return Boolean(await JanusSource?.AnankeCoreModule?.()); });
+    for (const [name, fn, preFn, gate, syncFlag] of coreSteps) {
+      await runIsolated(name, async () => {
+        if (gate && !gate()) return false;
+        if (!(await HotModule.reload(name))) return false;
+        await preFn?.();
+        if (!fn) return true;
+        const m = await fn();
+        if (syncFlag && m) m?.syncGen?.(Moirai.currentGen);
+        return Boolean(m);
+      });
+    }
+    await runIsolated("morpheus_pool", async () => { await MorpheusPoolMod?.dispose?.().catch?.(() => {}); MorpheusPoolMod = null; await HotModule.reload("morpheus_pool"); });
+    await runIsolated("argus_caller", async () => { if (!Nomos.isDeployed) return false; await Janus_Slots.ArgusCallerMod?.dispose?.(); Janus_Slots.ArgusCallerMod = null; return (await HotModule.reload("argus_caller")) && Boolean(await JanusSource?.ArgusCallerModule?.()); });
+    await runIsolated("panel", async () => { if (!(await HotModule.reload("panel"))) return false; PanelMod = null; await PanelModule(); await MiaoPluginMBT._syncPanelSource(Hades); });
+    await runIsolated("extensions", () => ExtensionModule(Hades));
+
+    const mounts = [
+      ["argus", ArgusMod], ["gitnotice", GitNoticeMod], ["tyche", TycheMod], ["plutus", PlutusMod], ["kairos", KairosMod],
+      ["aphrodite", AphroditeMod], ["iris", IrisMod], ["nemesis", NemesisMod], ["commands", CommandsMod]
+    ].map(([n, m]) => HotModule.assessMount(n, { entryActive: Boolean(m) })).concat(
+      HotModule.assessMount("auster", { entryActive: Boolean(WeatherMod) }),
+      HotModule.assessMount("queues", { entryActive: Boolean(FetcherMBT), restartRequired: Boolean(FetcherMBT && !FetcherMounted) })
+    );
+    return {
+      ok: failed.length === 0,
+      resourceReady: mounts.every((m) => m.resourceReady),
+      entryActive: mounts.some((m) => m.entryActive),
+      restartRequired: mounts.some((m) => m.restartRequired),
+      modules: mounts,
+      failed,
+      receipts: []
+    };
+  } finally {
+    hookState.granularFullMode = false;
   }
-  await runIsolated("quantum_flux", async () => {
-    if (!(await HotModule.reload("quantum_flux"))) return false;
-    QuantumFluxMod = null;
-    const nextMod = await QuantumFluxModule();
-    return Boolean(nextMod);
-  });
-  await runIsolated("cowstore", async () => {
-    await HotModule.reload("cowstore");
-    await CowStoreModule().catch(() => null);
-  });
-  await runIsolated("cerberus", async () => {
-    const okStore = await HotModule.reload("cerberus_store");
-    const okOutbox = await HotModule.reload("cerberus_outbox");
-    const okAdaptive = await HotModule.reload("cerberus_adaptive");
-    const okSched = await HotModule.reload("cerberus_scheduler");
-    if (!okStore || !okOutbox || !okAdaptive || !okSched) return false;
-    try {
-      CerberusAdaptiveMod?.Stop?.();
-    } catch {}
-    await CerberusSchedulerMod?.Prepare_Safepoint?.().catch?.(() => {});
-    CerberusSchedulerMod = null;
-    CerberusAdaptiveMod = null;
-    CerberusOutboxMod = null;
-    CerberusStoreMod = null;
-    await CerberusModule().catch(() => null);
-    return true;
-  });
-  await runIsolated("morpheus_pool", async () => {
-    await MorpheusPoolMod?.dispose?.().catch?.(() => {});
-    MorpheusPoolMod = null;
-    await HotModule.reload("morpheus_pool");
-    return true;
-  });
-  await runIsolated("morpheus", async () => {
-    if (await HotModule.reload("morpheus")) {
-      Morpheus_Instance = null;
-      await Load_Morpheus();
-    }
-    return true;
-  });
-  await runIsolated("hermes_client", async () => {
-    if (!(await HotModule.reload("hermes_client"))) return false;
-    const oldMod = HermesClientMod;
-    HermesClientMod = null;
-    const nextMod = await HermesClientModule();
-    if (!nextMod && oldMod) HermesClientMod = oldMod;
-  });
-  await runIsolated("argus", async () => {
-    if (!(await HotModule.reload("argus"))) return false;
-    const oldMod = ArgusMod;
-    ArgusMod = null;
-    const nextMod = await ArgusModule();
-    if (!nextMod && oldMod) ArgusMod = oldMod;
-  });
-  await runIsolated("argus_caller", async () => {
-    if (!Nomos.isDeployed) return false;
-    await Janus_Slots.ArgusCallerMod?.dispose?.();
-    Janus_Slots.ArgusCallerMod = null;
-    const reloaded = await HotModule.reload("argus_caller");
-    const nextMod = await JanusSource?.ArgusCallerModule?.();
-    return reloaded && Boolean(nextMod);
-  });
-  await runIsolated("nyx", async () => {
-    if (await HotModule.reload("nyx")) await NyxModule();
-  });
-  await runIsolated("tianshu", async () => {
-    if (await HotModule.reload("tianshu")) await TianshuModule();
-  });
-  await runIsolated("fault_rules", async () => {
-    if (await HotModule.reload("fault_rules")) await FaultRulesModule();
-  });
-  await runIsolated("docker", async () => {
-    if (await HotModule.reload("docker")) await DockerModule();
-  });
-  await runIsolated("protocol", async () => {
-    if (await HotModule.reload("protocol")) await ProtocolModule();
-  });
-  await runIsolated("model_gateway", async () => {
-    if (!Nomos.isDeployed) return false;
-    if (!(await HotModule.reload("llm_gateway"))) return false;
-    return Boolean(await MagpieModule());
-  });
-  await runIsolated("agents", async () => {
-    if (await HotModule.reload("agents")) await HotModule.load("agents");
-  });
-  await runIsolated("dochub", async () => {
-    if (await HotModule.reload("dochub")) await DocHubModule();
-  });
-  await runIsolated("mastermsg", async () => {
-    if (await HotModule.reload("mastermsg")) await MasterMsgModule();
-  });
-  await runIsolated("notice", async () => {
-    if (!(await HotModule.reload("notice"))) return false;
-    NoticeMod = null;
-    const nextMod = await NoticeModule();
-    return Boolean(nextMod);
-  });
-  await runIsolated("creface", async () => {
-    if (await HotModule.reload("creface")) await CreFaceModule();
-  });
-  await runIsolated("maptile", async () => {
-    if (await HotModule.reload("maptile")) await MapTileModule();
-  });
-  await runIsolated("capsule", async () => {
-    if (await HotModule.reload("capsule")) await CapsuleModule();
-  });
-  await runIsolated("filter", async () => {
-    if (!(await HotModule.reload("filter"))) return false;
-    const oldMod = FilterMod;
-    FilterMod = null;
-    const nextMod = await FilterModule();
-    if (!nextMod && oldMod) FilterMod = oldMod;
-  });
-  await runIsolated("panel", async () => {
-    if (!(await HotModule.reload("panel"))) return false;
-    PanelMod = null;
-    await PanelModule();
-    await MiaoPluginMBT._syncPanelSource(Hades);
-  });
-  await runIsolated("panelapi", async () => {
-    const preloaded = await HotModule.reload("panelapi");
-    if (!preloaded) return false;
-    await stopPanelApi();
-    await PanelApiModule();
-  });
-  await runIsolated("settings", async () => {
-    if (await HotModule.reload("settings")) await SettingsModule();
-  });
-  await runIsolated("settings_intent", async () => {
-    if (!(await HotModule.reload("settings_intent"))) return false;
-    const oldMod = SettingsIntentMod;
-    SettingsIntentMod = null;
-    const nextMod = await SettingsIntentModule();
-    if (!nextMod && oldMod) SettingsIntentMod = oldMod;
-  });
-  await runIsolated("showcase", async () => {
-    if (!(await HotModule.reload("showcase"))) return false;
-    const oldMod = ShowcaseMod;
-    ShowcaseMod = null;
-    const nextMod = await ShowcaseModule();
-    if (!nextMod && oldMod) ShowcaseMod = oldMod;
-  });
-  await runIsolated("deps", async () => {
-    if (!(await HotModule.reload("deps"))) return false;
-    DepsMod = null;
-    await DepsModule();
-  });
-  await runIsolated("queues", async () => {
-    if (!(await HotModule.reload("queues"))) return false;
-    const oldMod = FetcherMBT;
-    const oldRules = FetcherRules;
-    const oldMounted = FetcherMounted;
-    FetcherMBT = null;
-    FetcherRules = [];
-    FetcherMounted = false;
-    const nextMod = await FetcherModule();
-    if (!nextMod && oldMod) {
-      FetcherMBT = oldMod;
-      FetcherRules = oldRules;
-      FetcherMounted = oldMounted;
-      return false;
-    }
-    return true;
-  });
-  await runIsolated("sentinel", async () => {
-    if (await HotModule.reload("sentinel")) await SentinelModule();
-  });
-  await runIsolated("harma", async () => {
-    await HotModule.reload("harma");
-  });
-  await runIsolated("takeover", async () => {
-    if (!(await HotModule.reload("takeover"))) return false;
-    TakeoverMod = null;
-    await TakeoverModule();
-  });
-  const swapPlugin = async (label, preloaded, setMod, initFn) => {
-    if (!preloaded) return false;
-    setMod(null);
-    const nextMod = await initFn();
-    if (!nextMod) {
-      Hades?.W?.(`模块 ${label} 重装未就绪`);
-      return false;
-    }
-    nextMod?.syncGen?.(Moirai.currentGen);
-    return true;
-  };
-  await runIsolated("gitnotice", async () => {
-    const preloaded = await HotModule.reload("gitnotice");
-    return swapPlugin("gitnotice", preloaded, (v) => { GitNoticeMod = v; }, GitNoticeModule);
-  });
-  await runIsolated("tyche", async () => {
-    const preloaded = await HotModule.reload("tyche");
-    return swapPlugin("tyche", preloaded, (v) => { TycheMod = v; }, TycheModule);
-  });
-  await runIsolated("plutus", async () => {
-    const preloaded = await HotModule.reload("plutus");
-    return swapPlugin("plutus", preloaded, (v) => { PlutusMod = v; }, PlutusModule);
-  });
-  await runIsolated("kairos", async () => {
-    const preloaded = await HotModule.reload("kairos");
-    return swapPlugin("kairos", preloaded, (v) => { KairosMod = v; }, KairosModule);
-  });
-  await runIsolated("auster", async () => {
-    const preloaded = await HotModule.reload("auster");
-    return swapPlugin("auster", preloaded, (v) => { WeatherMod = v; }, WeatherModule);
-  });
-  await runIsolated("aphrodite", async () => {
-    const preloaded = await HotModule.reload("aphrodite");
-    return swapPlugin("aphrodite", preloaded, (v) => { AphroditeMod = v; }, AphroditeModule);
-  });
-  await runIsolated("iris", async () => {
-    const preloaded = await HotModule.reload("iris");
-    if (!preloaded) return false;
-    IrisMod = null;
-    IrisMounted = false;
-    const nextMod = await IrisModule();
-    if (!nextMod) {
-      return false;
-    }
-    return true;
-  });
-  await runIsolated("nemesis", async () => {
-    const preloaded = await HotModule.reload("nemesis");
-    if (!preloaded) return false;
-    const current = NemesisMod;
-    NemesisMod = null;
-    current?.dispose?.();
-    const nextMod = await NemesisModule();
-    return Boolean(nextMod);
-  });
-  await runIsolated("extensions", () => ExtensionModule(Hades));
-  await runIsolated("ananke_core", async () => {
-    Janus_Slots.AnankeCoreMod = null;
-    if (!(await HotModule.reload("ananke_core"))) return false;
-    return Boolean(await JanusSource?.AnankeCoreModule?.());
-  });
-  await runIsolated("moirai_handover", async () => {
-    Janus_Slots.MoiraiHandoverMod = null;
-    if (!(await HotModule.reload("moirai_handover"))) return false;
-    const nextMod = await JanusSource?.MoiraiHandoverModule?.();
-    nextMod?.finish?.();
-    return Boolean(nextMod);
-  });
-  const mounts = [
-    HotModule.assessMount("argus", { entryActive: Boolean(ArgusMod) }),
-    HotModule.assessMount("gitnotice", { entryActive: Boolean(GitNoticeMod) }),
-    HotModule.assessMount("tyche", { entryActive: Boolean(TycheMod) }),
-    HotModule.assessMount("plutus", { entryActive: Boolean(PlutusMod) }),
-    HotModule.assessMount("kairos", { entryActive: Boolean(KairosMod) }),
-    HotModule.assessMount("auster", { entryActive: Boolean(WeatherMod) }),
-    HotModule.assessMount("aphrodite", { entryActive: Boolean(AphroditeMod) }),
-    HotModule.assessMount("iris", { entryActive: Boolean(IrisMod) }),
-    HotModule.assessMount("nemesis", { entryActive: Boolean(NemesisMod) }),
-    HotModule.assessMount("commands", { entryActive: Boolean(CommandsMod) }),
-    HotModule.assessMount("queues", { entryActive: Boolean(FetcherMBT), restartRequired: Boolean(FetcherMBT && !FetcherMounted) })
-  ];
-  return {
-    ok: failed.length === 0,
-    resourceReady: mounts.every((m) => m.resourceReady),
-    entryActive: mounts.some((m) => m.entryActive),
-    restartRequired: mounts.some((m) => m.restartRequired),
-    modules: mounts,
-    failed,
-    receipts: []
-  };
 }
 
 const _wFallback = {
   async SYNC_BATCH(payload) {
-    let success = 0,
-      fail = 0;
-    const limit = 100;
-    const executing = [];
+    let success = 0; let fail = 0; const executing = [];
     for (const { src, dest } of payload) {
       const p = Promise.resolve().then(async () => {
         const [srcStat, destStat] = await Promise.all([Ananke.stat(src), Ananke.stat(dest)]);
-        if (srcStat?.isFile() && destStat?.isFile() && srcStat.size === destStat.size) {
-          success++;
-          return;
-        }
+        if (srcStat?.isFile() && destStat?.isFile() && srcStat.size === destStat.size) { success++; return; }
         const syncRes = await Ananke.syncCoreFile(src, dest);
-        if (syncRes?.ok) success++;
-        else fail++;
+        if (syncRes?.ok) success++; else fail++;
       });
       executing.push(p);
-      if (executing.length >= limit) await Promise.race(executing);
+      if (executing.length >= 100) await Promise.race(executing);
     }
     await Promise.allSettled(executing);
     return { success, fail };
@@ -6005,33 +5839,20 @@ const _wFallback = {
     for (const repo of payload?.repos || payload || []) {
       const targetDirs = dirNames.length > 0 ? dirNames : ["gs-character", "sr-character", "zzz-character", "waves-character"];
       const result = { summary: { size: 0, gitSize: 0, filesSize: 0 }, games: {} };
-      const gamePromises = targetDirs.map(async (dirName) => {
+      const gameResults = await Promise.all(targetDirs.map(async (dirName) => {
         const gamePath = path.join(repo.path, dirName);
-        const entries = await Ananke.readDir(gamePath);
-        const validEntries = entries.filter((e) => e.isDirectory() && !e.name.startsWith("."));
-        const charPromises = validEntries.map(async (entry) => {
+        const validEntries = (await Ananke.readDir(gamePath)).filter((e) => e.isDirectory() && !e.name.startsWith("."));
+        const charStats = await Promise.all(validEntries.map(async (entry) => {
           const charDir = path.join(gamePath, entry.name);
-          const files = await Ananke.readDir(charDir);
-          const imgFiles = files.filter((f) => f.isFile() && /\.(webp|png|jpg|jpeg|bmp)$/i.test(f.name));
-          const stats = await Ananke.parallel(imgFiles, async (f) => {
-            try { return (await fsPromises.stat(path.join(charDir, f.name))).size; } catch { return 0; }
-          }, 32);
-          const size = stats.reduce((a, s) => a + s, 0);
-          return { images: imgFiles.length, size };
-        });
-        const charStats = await Promise.all(charPromises);
+          const imgFiles = (await Ananke.readDir(charDir)).filter((f) => f.isFile() && /\.(webp|png|jpg|jpeg|bmp)$/i.test(f.name));
+          const stats = await Ananke.parallel(imgFiles, async (f) => { try { return (await fsPromises.stat(path.join(charDir, f.name))).size; } catch { return 0; } }, 32);
+          return { images: imgFiles.length, size: stats.reduce((a, s) => a + s, 0) };
+        }));
         const gameStats = { roles: validEntries.length, images: 0, size: 0 };
-        for (const cs of charStats) {
-          gameStats.images += cs.images;
-          gameStats.size += cs.size;
-        }
+        for (const cs of charStats) { gameStats.images += cs.images; gameStats.size += cs.size; }
         return { dirName, stats: gameStats };
-      });
-      const gameResults = await Promise.all(gamePromises);
-      for (const { dirName, stats } of gameResults) {
-        result.games[dirName] = stats;
-        result.summary.filesSize += stats.size;
-      }
+      }));
+      for (const { dirName, stats } of gameResults) { result.games[dirName] = stats; result.summary.filesSize += stats.size; }
       result.summary.size = result.summary.filesSize;
       results[repo.name] = result;
     }
@@ -6040,18 +5861,13 @@ const _wFallback = {
   async MEASURE_DIR(payload) {
     const targets = Array.isArray(payload) ? payload : Array.isArray(payload?.targets) ? payload.targets : [];
     const results = {};
-    await Promise.all(targets.map(async ({ key, dir }) => {
-      results[key] = { size: await Ananke.measure(dir), files: 0, dirs: 0 };
-    }));
+    await Promise.all(targets.map(async ({ key, dir }) => { results[key] = { size: await Ananke.measure(dir), files: 0, dirs: 0 }; }));
     return results;
   },
   async HASH_BATCH(payload) {
     const files = Array.isArray(payload) ? payload : Array.isArray(payload?.files) ? payload.files : [];
     const hashes = {};
-    await Promise.all(files.map(async (file) => {
-      const digest = await Ananke.fileMD5(file).catch(() => "");
-      if (digest) hashes[file] = digest;
-    }));
+    await Promise.all(files.map(async (file) => { const d = await Ananke.fileMD5(file).catch(() => ""); if (d) hashes[file] = d; }));
     return { hashes };
   }
 };
@@ -6900,6 +6716,7 @@ class Ananke {
       "VideoParse_Kuaishou",
       "VideoParse_Douyin",
       "Argus_Solve_Enabled",
+      "ArgusSliderAlgo",
       "Weather_Enabled",
       "Weather_Pool_Mode",
       "Weather_Browser_Fallback",
@@ -6947,6 +6764,11 @@ class Ananke {
       "MorpheusHelpCache_Max_Bytes",
       "MorpheusHelpCache_TTL_Ms",
       "Morpheus_Render_Pool_Enabled",
+      "MorpheusDynamicPool",
+      "JanusDeclarativeRegistry",
+      "HmrGranularGraph",
+      "HmrDiskJournalRollback",
+      "HostAdapterMode",
       "RenderWorker_Pool_Max"
     ];
     return Object.fromEntries(allowedKeys.filter((k) => Object.hasOwn(data ?? {}, k) || Object.hasOwn(DFC ?? {}, k)).map((k) => [k, data?.[k] ?? DFC[k]]));
@@ -10306,6 +10128,17 @@ class MiaoPluginMBT extends plugin {
     await Ananke.writeText(MiaoPluginMBT.Paths.ProvisionPath, hasAss ? new Date().toISOString() : "mode=2").catch(() => {});
   }
 
+  static async recoverUpdateJournal(logger = Hades) {
+    const cfg = MiaoPluginMBT.MBTConfig ?? DFC ?? {};
+    if (cfg.HmrDiskJournalRollback === false || !MiaoPluginMBT.Paths?.OpsPath) return { recovered: false };
+    const f = path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Moirai_Journal.js");
+    if (!fs.existsSync(f)) return { recovered: false };
+    try {
+      const { Run_Reconcile_Wal } = await import(toFileUrl(f));
+      return await Run_Reconcile_Wal("recover", { tempNiuPath: MiaoPluginMBT.Paths.TempNiuPath, hades: getHades(logger), enabled: true });
+    } catch { return { recovered: false }; }
+  }
+
   async ReconcileTask() {
     if (!this.logger) this.logger = Hades;
     const zzzIns = await Ananke.Audit(MiaoPluginMBT.Paths.ZZZPluginPath);
@@ -11516,6 +11349,17 @@ class MiaoPluginMBT extends plugin {
       const activeRepos = Nomos.ActiveScope(MiaoPluginMBT.MBTConfig, repoContext);
       const activeRepoIds = new Set(activeRepos.map((r) => r.id));
 
+      const walEnabled = (MiaoPluginMBT.MBTConfig?.HmrDiskJournalRollback ?? DFC.HmrDiskJournalRollback) !== false;
+      const walModPath = path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Moirai_Journal.js");
+      const walRun = async (action, extra = {}) => {
+        if (!walEnabled || !fs.existsSync(walModPath)) return;
+        try {
+          const { Run_Reconcile_Wal } = await import(toFileUrl(walModPath));
+          await Run_Reconcile_Wal(action, { tempNiuPath: MiaoPluginMBT.Paths.TempNiuPath, repoPath: MiaoPluginMBT.Paths.MountRepoPath, configPath: MiaoPluginMBT.Paths.ConfigFilePath, hades: Hades, ...extra });
+        } catch {}
+      };
+      await walRun("begin");
+
       reportResults.push(await deployRepoResult(1, MiaoPluginMBT.Paths.MountRepoPath, Repo1, "Main_Github_URL", "Main_Github_URL", branch, true, globalSenseChain));
 
       const repo1Result = reportResults.find((r) => r.name === Repo1);
@@ -11572,6 +11416,7 @@ class MiaoPluginMBT extends plugin {
       const mainPluginChanged = Boolean(repo1Result?.success && changedFiles.includes("咕咕牛图库管理器.js"));
       const moduleChanged = Boolean(repo1Result?.success && changedFiles.some((filePath) => filePath.startsWith("CowCoo/modules/")));
       const runtimeChanged = mainPluginChanged || moduleChanged;
+      if (runtimeChanged) await walRun("applying", { newCommit: repo1Result?.commitSha });
       const reporter = showcase ?? ShowcaseMod ?? (await ShowcaseModule().catch(() => null));
       if (reporter?.DeliverUpdateReport) {
         await reporter.DeliverUpdateReport({ e, isScheduled, duration, reportResults, allSuccess, isAnyChanged, failedRepos, preIndex, javaScriptSyncStatus: JavaScriptSyncStatus, autoReload: runtimeChanged, logger: Hades });
@@ -11593,10 +11438,18 @@ class MiaoPluginMBT extends plugin {
         const syncResult = await MiaoPluginMBT.SSF({ defer: false, force: true });
         if (syncResult && syncResult.ok === false) Hades.W("更新后同步主插件失败");
       }
+      await walRun(allSuccess ? "commit" : "abort", { newCommit: repo1Result?.commitSha });
 
       if (isAnyChanged) void MiaoPluginMBT._refreshPanelSource(Hades, true).catch(() => {});
       return isAnyChanged;
     } catch (error) {
+      try {
+        const f = path.join(MiaoPluginMBT.Paths.OpsPath, "modules", "infra", "Moirai_Journal.js");
+        if (fs.existsSync(f) && (MiaoPluginMBT.MBTConfig?.HmrDiskJournalRollback ?? DFC.HmrDiskJournalRollback) !== false) {
+          const { Run_Reconcile_Wal } = await import(toFileUrl(f));
+          await Run_Reconcile_Wal("recover", { tempNiuPath: MiaoPluginMBT.Paths.TempNiuPath, hades: Hades });
+        }
+      } catch {}
       Hades.E(`更新流程顶层异常:`, error);
       if (!isScheduled && e) await DocHub.report(e, "更新咕咕牛", error, `耗时: ${duration}s`, Hades);
       return false;
@@ -12000,6 +11853,9 @@ async function Run_Boot_Sequence(logger = Hades) {
       return false;
     }
   }
+  if (Nomos.isDeployed) {
+    await MiaoPluginMBT?.recoverUpdateJournal?.(logger);
+  }
   await initModules();
   await MagpieModule();
   try {
@@ -12073,77 +11929,35 @@ HotModule.register({
   resolvePath: () => [modPath("infra", "Janus.js"), path.join(__dirname, "CowCoo", "modules", "infra", "Janus.js")]
 });
 try {
+  const hostAdapterPath = modPath("adapter", "Proteus_Host.js");
+  if ((MiaoPluginMBT?.MBTConfig?.HostAdapterMode ?? DFC.HostAdapterMode) !== "legacy" && fs.existsSync(hostAdapterPath)) {
+    const { ProteusHost } = await import(toFileUrl(hostAdapterPath));
+    ProteusHostMod = ProteusHost({
+      MiaoPluginMBT,
+      DFC,
+      Hades,
+      HadesEntry,
+      getCore,
+      getHades,
+      legacyMount: Mount_Plugin,
+      legacyUnmount: Unmount_Plugin
+    });
+  }
+} catch {}
+try {
   const Janus_Module = await HotModule.load("janus");
   const Create_Janus = Janus_Module?.Create_Janus ?? Janus_Module?.default?.Create_Janus;
   if (typeof Create_Janus !== "function") throw new Error("Janus 缺少 Create_Janus");
   JanusSource = Create_Janus({
-    HotModule,
-    Moirai,
-    Hestia,
-    Proteus,
-    Nomos,
-    Hermes,
-    Hades,
-    HadesEntry,
-    getCore,
-    getHades,
-    Ananke,
-    MiaoPluginMBT,
-    Morpheus,
-    Pheme,
+    HotModule, Moirai, Hestia, Proteus, Nomos, Hermes, Hades, HadesEntry, getCore, getHades, Ananke, MiaoPluginMBT,
+    Morpheus, Pheme, PoseidonSpear, Cerberus, DFC, Valid_Tags, toPosix, toFileUrl, toBase64Url, common, yaml,
     Version,
-    PoseidonSpear,
-    Cerberus,
-    DFC,
-    Valid_Tags,
-    toPosix,
-    toFileUrl,
-    toBase64Url,
-    common,
-    yaml,
-    MBTSignalTrap,
-    Themis,
-    MBTPipeControl,
-    Metis,
-    YzPath,
-    MBTProcPool,
-    Store_Slot,
-    isCapabilityOn,
-    isStudioAvailable,
-    segment,
-    MetisError,
-    MBTAdapterEnv,
-    MBTPagination,
-    PFL,
-    Commit_Prefix_Map,
-    Commit_Game_Prefixes,
-    Img_Re,
-    Repo1,
-    Repo2,
-    Repo3,
-    Repo4,
-    getCreTargets,
-    RuntimeCtx,
-    Disabled_Hot_Module_Set,
-    Trace_Limit_For_Api,
-    Mount_Plugin,
-    Unmount_Plugin,
-    Extension_Mount,
-    modPath,
-    _NyxStub,
-    _TianshuStub,
-    _DocHubStub,
-    _ErrDocStub,
-    _CreFaceStub,
-    _MapTileStub,
-    _CapsuleStub,
-    _PanelFallback,
-    _DepsFallback,
-    _FilterStub,
-    mainDirname: __dirname,
-    harmaFactory: _wFactory,
-    harmaFallback: _wFallback,
-    slots: Janus_Slots
+    MBTSignalTrap, Themis, MBTPipeControl, Metis, YzPath, MBTProcPool, Store_Slot, isCapabilityOn, isStudioAvailable,
+    segment, MetisError, MBTAdapterEnv, MBTPagination, PFL, Commit_Prefix_Map, Commit_Game_Prefixes, Img_Re, Repo1,
+    Repo2, Repo3, Repo4, getCreTargets, RuntimeCtx, Disabled_Hot_Module_Set, Trace_Limit_For_Api, Mount_Plugin,
+    Unmount_Plugin, Extension_Mount, modPath, _NyxStub, _TianshuStub, _DocHubStub, _ErrDocStub, _CreFaceStub,
+    _MapTileStub, _CapsuleStub, _PanelFallback, _DepsFallback, _FilterStub, mainDirname: __dirname,
+    harmaFactory: _wFactory, harmaFallback: _wFallback, ProteusHost: ProteusHostMod, slots: Janus_Slots
   });
 } catch (err) {
   JanusSource = null;

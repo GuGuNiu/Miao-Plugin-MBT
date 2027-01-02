@@ -119,6 +119,26 @@ const tokenMatches = supplied => {
   return crypto.timingSafeEqual(a, b)
 }
 
+const tokenFromHeaders = req => {
+  const direct = req?.headers?.["x-cowstudio-token"]
+  if (typeof direct === "string" && direct.trim()) return direct.trim()
+  const authHeader = req?.headers?.authorization
+  if (typeof authHeader === "string") {
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim())
+    if (match?.[1]) return match[1].trim()
+  }
+  const wsProto = req?.headers?.["sec-websocket-protocol"]
+  if (typeof wsProto === "string" && wsProto.trim()) {
+    for (const part of wsProto.split(",")) {
+      const candidate = part.trim()
+      if (candidate && candidate !== "cowstudio") return candidate
+    }
+  }
+  return null
+}
+
+let queryTokenWarned = false
+
 const tokenFromUrl = req => {
   try {
     return new URL(req?.url ?? "ws://cowstudio", `ws://${req?.headers?.host ?? "cowstudio"}`).searchParams.get("token")
@@ -449,7 +469,13 @@ const wsRegistry = safe(() => Bot.wsf) ?? safe(() => globalThis.wsf) ?? null
 
 if (wsRegistry && typeof wsRegistry === "object") {
   ;(wsRegistry["cowstudio"] ??= []).push((conn, req) => {
-    const supplied = safe(() => req?.headers?.["x-cowstudio-token"]) ?? safe(() => tokenFromUrl(req))
+    const headerToken = safe(() => tokenFromHeaders(req))
+    const queryToken = headerToken ? null : safe(() => tokenFromUrl(req))
+    if (queryToken && !queryTokenWarned) {
+      queryTokenWarned = true
+      safe(() => Bot.makeLog?.("warn", "CowStudio 连接仍在使用 URL 参数携带令牌，建议改为请求头或子协议传递", Cow_Identity))
+    }
+    const supplied = headerToken ?? queryToken
     if (!tokenMatches(supplied)) {
       safe(() => Bot.makeLog?.("warn", "CowStudio 连接校验失败: 令牌对不上，已拒绝连接", Cow_Identity))
       safe(() => conn.close(4001, "unauthorized"))

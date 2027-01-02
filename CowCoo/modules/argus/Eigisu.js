@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Unseal_Text } from "../infra/Calypso.js";
 import { Build_Board_Track, Build_Slide_Track } from "./Track.js";
-import { Detect_Image_Mime, Find_Alpha_Bounds, Find_Gap_Gradient, Find_Gap_Template, Gap_Confidence_Threshold, Gap_Y_Tolerance_Max } from "./Image.js";
+import { Detect_Image_Mime, Find_Alpha_Bounds, Find_Gap_Gradient, Find_Gap_Template, Gap_Confidence_Threshold, Gap_Y_Tolerance_Max } from "./Pic.js";
 import { Read_Board_Matrix, Solve_Match_Board, Solve_Winlinze_Board } from "./Board.js";
 import { Identity_Headers, Identity_Profile_Map, Resolve_Identity } from "./Identity.js";
 import { Evidence_Level } from "./Evidence.js";
@@ -383,19 +383,42 @@ const Decode_Image_Browser = async (buffer, ticket = {}, ctx = {}) => {
         const raw = await page
           .evaluate(async (source) => {
             try {
-              const image = new Image();
-              image.src = source;
-              await image.decode();
-              const canvas = document.createElement("canvas");
-              canvas.width = image.naturalWidth;
-              canvas.height = image.naturalHeight;
-              const context = canvas.getContext("2d", { willReadFrequently: true });
-              if (!context || canvas.width < 8 || canvas.height < 8) return null;
-              context.drawImage(image, 0, 0);
-              const bytes = context.getImageData(0, 0, canvas.width, canvas.height).data;
+              const decodeFastOrDom = async () => {
+                if (typeof createImageBitmap === "function" && typeof OffscreenCanvas === "function" && typeof fetch === "function") {
+                  try {
+                    const res = await fetch(source);
+                    const blob = await res.blob();
+                    const bitmap = await createImageBitmap(blob);
+                    try {
+                      if (bitmap.width < 8 || bitmap.height < 8) return null;
+                      const offscreen = new OffscreenCanvas(bitmap.width, bitmap.height);
+                      const offCtx = offscreen.getContext("2d", { willReadFrequently: true });
+                      if (offCtx) {
+                        offCtx.drawImage(bitmap, 0, 0);
+                        return { width: offscreen.width, height: offscreen.height, bytes: offCtx.getImageData(0, 0, offscreen.width, offscreen.height).data };
+                      }
+                    } finally {
+                      bitmap.close?.();
+                    }
+                  } catch {}
+                }
+                const image = new Image();
+                image.src = source;
+                await image.decode();
+                const canvas = document.createElement("canvas");
+                canvas.width = image.naturalWidth;
+                canvas.height = image.naturalHeight;
+                const context = canvas.getContext("2d", { willReadFrequently: true });
+                if (!context || canvas.width < 8 || canvas.height < 8) return null;
+                context.drawImage(image, 0, 0);
+                return { width: canvas.width, height: canvas.height, bytes: context.getImageData(0, 0, canvas.width, canvas.height).data };
+              };
+              const decoded = await decodeFastOrDom();
+              if (!decoded?.bytes || decoded.width < 8 || decoded.height < 8) return null;
+              const bytes = decoded.bytes;
               let binary = "";
               for (let offset = 0; offset < bytes.length; offset += 32768) binary += String.fromCharCode(...bytes.subarray(offset, offset + 32768));
-              return { width: canvas.width, height: canvas.height, data: btoa(binary) };
+              return { width: decoded.width, height: decoded.height, data: btoa(binary) };
             } catch {
               return null;
             }
@@ -405,7 +428,16 @@ const Decode_Image_Browser = async (buffer, ticket = {}, ctx = {}) => {
         return { width: raw.width, height: raw.height, data: new Uint8ClampedArray(Buffer.from(raw.data, "base64")) };
       },
       ctx.Hades || undefined,
-      { priority: ticket.priority || "P3", kind: ticket.kindName || "argus_eigisu_image", deadlineMs: Math.max(5000, Number(ticket.deadlineMs) || 45000), signal: ticket.signal || null, proxy: ticket.proxy }
+      {
+        lane: "argus-utility",
+        isolation: "warm-page",
+        netGuard: false,
+        priority: ticket.priority || "P3",
+        kind: ticket.kindName || "argus_eigisu_image",
+        deadlineMs: Math.max(5000, Number(ticket.deadlineMs) || 45000),
+        signal: ticket.signal || null,
+        proxy: ticket.proxy
+      }
     );
   } catch {
     return null;
@@ -599,10 +631,15 @@ export async function Solve_Eigisu_Protocol(ticket = {}, ctx = {}) {
     if (!background || !slice) {
       return { ok: false, code: "unsupported", reason: "image_decode_failed", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };
     }
+    const algo = ticket.algo ?? ctx.algo;
     const ypos = Number(data.ypos) || 0;
-    let gap = Find_Gap_Gradient(background, slice, ypos);
+    let gap = Find_Gap_Gradient(background, slice, ypos, algo ? { algo } : {});
     if (!gap || gap.confidence < Gap_Confidence_Threshold) {
-      const templateGap = Find_Gap_Template(background, slice, { minY: Math.max(0, ypos - Gap_Y_Tolerance_Max), maxY: ypos > 0 ? ypos + Gap_Y_Tolerance_Max : background.height - slice.height });
+      const templateGap = Find_Gap_Template(background, slice, {
+        minY: Math.max(0, ypos - Gap_Y_Tolerance_Max),
+        maxY: ypos > 0 ? ypos + Gap_Y_Tolerance_Max : background.height - slice.height,
+        ...(algo ? { algo } : {})
+      });
       if (templateGap && (!gap || templateGap.confidence > gap.confidence)) gap = templateGap;
     }
     if (!gap) return { ok: false, code: "failed", reason: "gap_not_found", challengeType, engine: "proof", durationMs: Date.now() - startedAt, provider: "eigisu" };

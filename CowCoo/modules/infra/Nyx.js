@@ -419,6 +419,8 @@ function Parse_Pac_Result(resultText) {
 }
 
 export function Nyx(ctx = {}) {
+  let insecureTlsWarned = false
+  const allowInsecureTls = () => (ctx?.getMBT?.()?.MBTConfig?.NyxAllowInsecureTls ?? ctx?.MiaoPluginMBT?.MBTConfig?.NyxAllowInsecureTls ?? globalThis?.MiaoPluginMBT?.MBTConfig?.NyxAllowInsecureTls) === true
   class Nyx {
     static Proxy_Pro = Proxy_Software_Catalog.map((entry) => ({ ...entry }))
 
@@ -745,7 +747,12 @@ export function Nyx(ctx = {}) {
         const startTunnel = () => {
           phase = 2
           socket.removeAllListeners("data")
-          tlsSocket = tls.connect({ socket, servername: service.host, rejectUnauthorized: false }, () => {
+          const insecureTls = allowInsecureTls()
+          if (insecureTls && !insecureTlsWarned) {
+            insecureTlsWarned = true
+            ctx?.Hades?.W?.("TLS 证书校验已降级为跳过模式 (NyxAllowInsecureTls)")
+          }
+          tlsSocket = tls.connect({ socket, servername: service.host, rejectUnauthorized: !insecureTls }, () => {
             tlsSocket.write(`GET ${service.path} HTTP/1.1\r\nHost: ${service.host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n`)
           })
           tlsSocket.setTimeout(timeout)

@@ -843,6 +843,16 @@
             color: var(--text-sub);
         }
 
+        .command-primary.note-newline {
+            flex-wrap: wrap;
+        }
+
+        .command-primary.note-newline .command-note {
+            flex: 1 1 100%;
+            padding-left: 2px;
+            border-left: none;
+        }
+
         .command-note::before {
             content: 'TIPS';
             flex: 0 0 auto;
@@ -1065,7 +1075,7 @@
                         <circle cx="23.5" cy="28" r="1.2" fill="#7c2d12" />
                     </svg>
                     <div class="brand-stack">
-                        <h1 class="brand-line">咕咕牛的秘密基地</h1>
+                        <h1 class="brand-line">咕咕牛的功能菜单</h1>
                         <div class="badge-row">
                             <span class="nameplate">/STOCK TERMINAL/</span>
                             <span class="vercap">{{ Version }}</span>
@@ -1219,7 +1229,7 @@
                     </div>
 
                     <article class="cmd-card aggregate">
-                        <div class="command-primary">
+                        <div class="command-primary note-newline">
                             <span class="command-caption"><strong>功能指令</strong><small>COMMAND</small></span>
                             <code>#大盘 <span class="slot">&lt;自选操作&gt; [股票代码]</span></code>
                             <span class="command-note">每人最多 {{ watchCap || 60 }} 只，单次最多添加 {{ addPerCall || 10 }} 只；添加与删除支持多只代码。</span>

@@ -576,31 +576,33 @@ export function Argus(ctx = {}) {
     const task = (async () => {
       const startedAt = nowMs();
       try {
+        const preferredUserAgent = String(userAgent || record.userAgent || "").trim();
+        const poolUserAgent = preferredUserAgent ? "" : String((await Pick_Clearance_Ua(Nomos, Logger, "windows")) || "").trim();
         const outcome = await morpheus.withPage(
-          async (page) => {
+          async (page, effSignal, meta = null) => {
             if (typeof page?.setDefaultNavigationTimeout === "function") page.setDefaultNavigationTimeout(Browser_Nav_Timeout_Ms);
-            const profile = await Read_User_Agent_Profile(page);
-            const preferredUserAgent = String(userAgent || record.userAgent || "").trim();
-            const poolUserAgent = String(await Pick_Clearance_Ua(Nomos, Logger, "windows") || "").trim();
-            const browserUserAgent = Normalize_User_Agent_Text(profile?.ua || "");
-            const pageUserAgent = String(preferredUserAgent || poolUserAgent || browserUserAgent).trim();
-            if (pageUserAgent && typeof page?.setUserAgent === "function") {
-              const metadata = Build_User_Agent_Metadata(profile, pageUserAgent);
-              try {
-                if (metadata) await page.setUserAgent(pageUserAgent, metadata);
-                else await page.setUserAgent(pageUserAgent);
-              } catch {
+            if (!meta?.stealthApplied) {
+              const profile = await Read_User_Agent_Profile(page);
+              const browserUserAgent = Normalize_User_Agent_Text(profile?.ua || "");
+              const pageUserAgent = String(preferredUserAgent || poolUserAgent || browserUserAgent).trim();
+              if (pageUserAgent && typeof page?.setUserAgent === "function") {
+                const metadata = Build_User_Agent_Metadata(profile, pageUserAgent);
                 try {
-                  await page.setUserAgent(pageUserAgent);
-                } catch {}
+                  if (metadata) await page.setUserAgent(pageUserAgent, metadata);
+                  else await page.setUserAgent(pageUserAgent);
+                } catch {
+                  try {
+                    await page.setUserAgent(pageUserAgent);
+                  } catch {}
+                }
               }
-            }
-            if (typeof page?.evaluateOnNewDocument === "function") {
-              await page.evaluateOnNewDocument(() => {
-                try {
-                  Object.defineProperty(navigator, "webdriver", { get: () => undefined });
-                } catch {}
-              });
+              if (typeof page?.evaluateOnNewDocument === "function") {
+                await page.evaluateOnNewDocument(() => {
+                  try {
+                    Object.defineProperty(navigator, "webdriver", { get: () => undefined });
+                  } catch {}
+                });
+              }
             }
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: Browser_Nav_Timeout_Ms });
             let policyOutcome = null;
@@ -698,7 +700,21 @@ export function Argus(ctx = {}) {
             return { ok: adopted.importedCount > 0, adopted, html, url: page.url?.() || url, slider: sliderOutcome, type: Clearance_Type_Of(html, Boolean(sliderOutcome?.ok), visualOk) };
           },
           Logger,
-          { priority, kind, deadlineMs, signal, proxy: pageProxy }
+          {
+            lane: "argus-interactive",
+            proxy: pageProxy,
+            proxyKey,
+            isolation: "context",
+            netGuard: true,
+            profile: {
+              userAgent: preferredUserAgent || poolUserAgent,
+              platform: "windows"
+            },
+            priority,
+            kind,
+            deadlineMs,
+            signal
+          }
         );
         const durationMs = Math.max(0, nowMs() - startedAt);
         const outcomeType = String(outcome?.type || Clearance_Type_Of(String(outcome?.html || ""), Boolean(outcome?.slider?.ok), false));
@@ -908,12 +924,19 @@ export function Argus(ctx = {}) {
       return false;
     }
   };
+  const Slider_Algo = () => {
+    try {
+      return ctx.MiaoPluginMBT?.MBTConfig?.ArgusSliderAlgo ?? ctx.argusSliderAlgo ?? "v2";
+    } catch {
+      return "v2";
+    }
+  };
   const Visual_Page = (page, options = {}) => Solve_Visual_Page(page, options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades });
   const Visual_Classify_Page = (page, options = {}) => Classify_Page(page, options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades });
   const router = Create_Router({
     VisualClick: Visual_Page,
     VisualClassify: Visual_Classify_Page,
-    Slider: (page, options = {}) => Solve_Slider_Page(page, { ...options, signal: options.signal || null, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades }),
+    Slider: (page, options = {}) => Solve_Slider_Page(page, { ...options, algo: options.algo ?? Slider_Algo(), signal: options.signal || null, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options.Hades || Hades }),
     Wait: (ms) => Sleep(ms),
     MaxRounds: 4,
     ClassifyConfidence: 0.5
@@ -935,6 +958,7 @@ export function Argus(ctx = {}) {
       Hermes: extra?.Hermes || ticket.Hermes || Hermes,
       getAgent: ctx.getAgent || null,
       visionLongTail: Vision_Long_Tail_Enabled(),
+      algo: extra?.algo ?? Slider_Algo(),
       Confirm_Gap: (options) => Confirm_Gap_Image(options, { getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: options?.Hades || Hades })
     }),
     Visual: (ticket, extra) => Solve_Visual(ticket, { ...extra, getAgent: ctx.getAgent || null, Agent: ctx.Agent || null, Hades: extra?.Hades || Hades }),

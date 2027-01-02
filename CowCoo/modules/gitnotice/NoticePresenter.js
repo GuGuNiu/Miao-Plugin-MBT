@@ -1469,12 +1469,12 @@ function Build_Fallback_Card_Html(eventRule, providerAdapter, providerSvg, repoN
             ${providerSvg}
           </div>
           <div>
-            <div style="font-size:18px;font-weight:800;color:#0f172a;">${repoName}</div>
-            <div style="font-size:12px;color:#64748b;">平台：${providerAdapter.label}</div>
+            <div style="font-size:18px;font-weight:800;color:#0f172a;">${Escape_Html(repoName)}</div>
+            <div style="font-size:12px;color:#64748b;">平台：${Escape_Html(providerAdapter?.label ?? "")}</div>
           </div>
         </div>
-        <div style="background:${eventRule.theme.badgeColor};color:#ffffff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">
-          ${eventRule.theme.badgeLabel}
+        <div style="background:${Escape_Html(eventRule?.theme?.badgeColor ?? "#3b82f6")};color:#ffffff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:6px;">
+          ${Escape_Html(eventRule?.theme?.badgeLabel ?? "")}
         </div>
       </div>
       ${bodyContentHtml}

@@ -2065,14 +2065,14 @@
                                                         <div class="description-commit">
                                                             <div class="title">
                                                                 {{ if commit.commitPrefix }}<span class="commit-prefix prefix-{{commit.commitPrefix}}">{{ commit.commitPrefix }}</span>{{ /if }}
-                                                                {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{@ commit.commitScope }}</span>{{ /if }}
-                                                                <span>{{@ commit.commitTitle }}</span>
+                                                                {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{ commit.commitScope }}</span>{{ /if }}
+                                                                <span>{{ commit.commitTitle }}</span>
                                                             </div>
                                                         </div>
                                                         {{ else if !commit.displayParts || commit.displayParts.length === 0 }}
                                                         <div class="description-commit">
                                                             <div class="title">
-                                                                <span>{{@ commit.commitTitle }}</span>
+                                                                <span>{{ commit.commitTitle }}</span>
                                                             </div>
                                                         </div>
                                                         {{ /if }}
@@ -2115,14 +2115,14 @@
                                                     <div class="description-commit">
                                                         <div class="title">
                                                             {{ if commit.commitPrefix }}<span class="commit-prefix prefix-{{commit.commitPrefix}}">{{ commit.commitPrefix }}</span>{{ /if }}
-                                                            {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{@ commit.commitScope }}</span>{{ /if }}
-                                                            <span>{{@ commit.commitTitle }}</span>
+                                                            {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{ commit.commitScope }}</span>{{ /if }}
+                                                            <span>{{ commit.commitTitle }}</span>
                                                         </div>
                                                     </div>
                                                     {{ else if !commit.displayParts || commit.displayParts.length === 0 }}
                                                     <div class="description-commit">
                                                         <div class="title">
-                                                            <span>{{@ commit.commitTitle }}</span>
+                                                            <span>{{ commit.commitTitle }}</span>
                                                         </div>
                                                     </div>
                                                     {{ /if }}
@@ -2287,8 +2287,8 @@
                                                             <div class="description-commit">
                                                                 <div class="title">
                                                                     {{ if commit.commitPrefix }}<span class="commit-prefix prefix-{{commit.commitPrefix}}">{{ commit.commitPrefix }}</span>{{ /if }}
-                                                                    {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{@ commit.commitScope }}</span>{{ /if }}
-                                                                    <span>{{@ commit.commitTitle }}</span>
+                                                                    {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{ commit.commitScope }}</span>{{ /if }}
+                                                                    <span>{{ commit.commitTitle }}</span>
                                                                 </div>
                                                             </div>
                                                             {{ /if }}
@@ -2330,8 +2330,8 @@
                                                         <div class="description-commit">
                                                             <div class="title">
                                                                 {{ if commit.commitPrefix }}<span class="commit-prefix prefix-{{commit.commitPrefix}}">{{ commit.commitPrefix }}</span>{{ /if }}
-                                                                {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{@ commit.commitScope }}</span>{{ /if }}
-                                                                <span>{{@ commit.commitTitle }}</span>
+                                                                {{ if commit.commitScope }}<span class="commit-scope {{ commit.commitScopeClass }}">{{ commit.commitScope }}</span>{{ /if }}
+                                                                <span>{{ commit.commitTitle }}</span>
                                                             </div>
                                                         </div>
                                                         {{ /if }}

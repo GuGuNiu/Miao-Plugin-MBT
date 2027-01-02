@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { Resolve_Hades } from "../infra/Hades.js";
 import { Resolve_Template_Path, Get_Template } from "./TemplateRoutes.js";
 
@@ -11,6 +13,22 @@ const Morpheus_Engine_Specifiers = ["shotium", "@pixel.js/shotium"];
 const Browser_Endpoint_TTL_Ms = 30 * 24 * 60 * 60 * 1000;
 
 let Morpheus_Context = {};
+const Morpheus_Asset_Server_Symbol = Symbol.for("Yz.CowCoo.MBT.Morpheus.AssetServer.v1");
+const Asset_Doc_TTL_Ms = 120000;
+const Asset_Mime_Map = {
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".css": "text/css; charset=utf-8",
+  ".ico": "image/x-icon"
+};
 let Hestia;
 let Themis;
 let Ananke;
@@ -142,6 +160,17 @@ class Morpheus {
   static #renderFlights = new Map();
   static #renderCache = new Map();
   static #renderCacheBytes = 0;
+  static #Template_Compile_Cache_Max = 64;
+  static #templateCompileCache = new Map();
+  static #nonceSentinel = `__MBT_CSP_NONCE_${crypto.randomBytes(8).toString("hex")}__`;
+  static #browserPool = null;
+  static #browserPoolPromise = null;
+  static #assetServer = null;
+  static #assetServerPromise = null;
+  static #assetPort = 0;
+  static #assetSecret = crypto.randomBytes(24).toString("hex");
+  static #assetSockets = new Set();
+  static #assetDocs = new Map();
   static #S_Businesses = new Set(["Settings", "AdvSettings", "Status", "Git-Event-Switch", "Comm-List"]);
   static #H_Businesses = new Set(["Help", "Stock-Help", "Git-Push-Help", "AphroditeHelp"]);
   static #P2_Businesses = new Set(["Git-Notice", "Update", "Comm-Ops", "Stock-Watch", "Stock-Detail", "auster-weather", "AphroditeGallery"]);
@@ -202,6 +231,15 @@ class Morpheus {
       shotiumReleaseEvery: Number(Get_MBT().MBTConfig?.MorpheusShotiumReleaseEvery || 100),
       renderFlightCount: this.#renderFlights.size,
       renderCacheBytes: this.#renderCacheBytes,
+      templateCompileCacheSize: this.#templateCompileCache.size,
+      dynamicPoolEnabled: this.#isDynamicPoolEnabled(),
+      browserPool: (() => {
+        try {
+          return typeof this.#browserPool?.status === "function" ? this.#browserPool.status() : null;
+        } catch {
+          return null;
+        }
+      })(),
       renderPool: (() => {
         try {
           return typeof this.#poolRef()?.status === "function" ? this.#poolRef().status() : null;
@@ -435,6 +473,24 @@ class Morpheus {
       const oldest = this.#renderCache.get(oldestKey);
       this.#renderCache.delete(oldestKey);
       this.#renderCacheBytes = Math.max(0, this.#renderCacheBytes - (oldest?.buffer?.length ?? 0));
+    }
+  }
+
+  static #compileCacheGet(key) {
+    const entry = this.#templateCompileCache.get(key);
+    if (!entry) return null;
+    this.#templateCompileCache.delete(key);
+    this.#templateCompileCache.set(key, entry);
+    return entry;
+  }
+
+  static #compileCacheSet(key, compiled) {
+    if (this.#templateCompileCache.has(key)) this.#templateCompileCache.delete(key);
+    this.#templateCompileCache.set(key, compiled);
+    while (this.#templateCompileCache.size > this.#Template_Compile_Cache_Max) {
+      const oldestKey = this.#templateCompileCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.#templateCompileCache.delete(oldestKey);
     }
   }
 
@@ -1089,6 +1145,46 @@ class Morpheus {
     return this.#rendererConfig().backend;
   }
 
+  static #isDynamicPoolEnabled() {
+    return Get_MBT()?.MBTConfig?.MorpheusDynamicPool !== false;
+  }
+
+  static async #getBrowserPool(Hades, options = {}) {
+    if (!this.#isDynamicPoolEnabled() || this.#closing) return null;
+    if (this.#browserPool) return this.#browserPool;
+    if (Nomos?.isDeployed === false && !options?.lane && typeof Morpheus_Context.loadBrowserPool !== "function") {
+      return null;
+    }
+    if (!this.#browserPoolPromise) {
+      this.#browserPoolPromise = (async () => {
+        let mod = null;
+        try {
+          mod = typeof Morpheus_Context.loadBrowserPool === "function" ? await Morpheus_Context.loadBrowserPool() : await import("./Morpheus_BrowserPool.js");
+        } catch {
+          return null;
+        }
+        const factory = mod?.MorpheusBrowserPool ?? mod?.default?.MorpheusBrowserPool ?? null;
+        if (typeof factory !== "function") return null;
+        const pool = factory({
+          PuppCow,
+          MBTProcPool,
+          Hestia,
+          Moirai: typeof Morpheus_Context.Moirai !== "undefined" ? Morpheus_Context.Moirai : null,
+          getMBT: Get_MBT,
+          getDocker: Get_Docker,
+          getPool: Get_Pool,
+          Build_Settlement_Receipt,
+          findBrowserPath: () => this.#FindBrowserPath()
+        });
+        this.#browserPool = pool;
+        return pool;
+      })().finally(() => {
+        this.#browserPoolPromise = null;
+      });
+    }
+    return await this.#browserPoolPromise;
+  }
+
   static async #getMorpheusPool(Hades) {
     const current = Get_Pool();
     if (current) return current;
@@ -1319,7 +1415,7 @@ class Morpheus {
       this.#shotiumWedgedReason = "capture";
       if (!abandoned) trace.wedged = true;
       Hades.W(`Shotium 捕获超过 ${cfg.wedgeMs}ms，已切换备用渲染`);
-      void this.#poolRef()?.replaceWedged?.().catch?.(() => {});
+      void this.#poolRef()?.replaceWedged?.(cfg.wedgeMs).catch?.(() => {});
     }, cfg.wedgeMs);
     wedgeTimer.unref?.();
     if (deadlineAt) {
@@ -1616,7 +1712,6 @@ class Morpheus {
           "--no-sandbox",
           "--no-zygote",
           "--disable-features=site-per-process",
-          "--allow-file-access-from-files",
           "--disable-crash-reporter",
           "--disable-crashpad",
           "--disable-background-networking",
@@ -1737,8 +1832,10 @@ class Morpheus {
       Hestia.unregister(this.#regToken);
       this.#regToken = null;
     }
+    this.#templateCompileCache.clear();
     const browserReceipt = await this.closeBrowser("reset", options);
     const shotiumReceipt = await this.stopShotium(options);
+    await this.#closeAssetServer().catch(() => {});
     if (browserReceipt?.stopped && shotiumReceipt?.stopped) {
       this.#pageCloseDegraded = false;
     }
@@ -1776,6 +1873,72 @@ class Morpheus {
     return failed;
   }
 
+  static async acquireSession(options = {}, logger = console) {
+    const Hades = Resolve_Hades(Morpheus_Context, logger);
+    const pool = !options?.legacy ? await this.#getBrowserPool(Hades, options) : null;
+    if (pool && typeof pool.acquireSession === "function") {
+      return await pool.acquireSession(options);
+    }
+    const signal = options?.signal || null;
+    const releaseLease = await this.#acquireBrowserLease(Hades, signal);
+    let context = null;
+    let page = null;
+    let pageCounted = false;
+    try {
+      const browser = await this.#getBrowser(Hades, { signal, initTimeoutMs: options?.initTimeoutMs });
+      if (!browser) throw new Error("浏览器实例尚未就绪");
+      const pageProxy = Normalize_Page_Proxy(options?.proxy);
+      if (typeof browser.createBrowserContext === "function") {
+        context = await browser.createBrowserContext(pageProxy ? { proxyServer: pageProxy.server } : undefined);
+        page = await context.newPage();
+        if (pageProxy?.credentials && typeof page.authenticate === "function") {
+          await page.authenticate(pageProxy.credentials).catch(() => {});
+        }
+      } else {
+        if (pageProxy) {
+          const proxyErr = new Error("当前浏览器上下文不支持按任务指定代理");
+          proxyErr.code = "E_Morpheus_Proxy_Unsupported";
+          throw proxyErr;
+        }
+        page = await browser.newPage();
+      }
+      this.#activePages += 1;
+      pageCounted = true;
+    } catch (err) {
+      if (page || context) {
+        await this.#closePageSafe(page, context, { counted: pageCounted, closeTimeoutMs: 5000 });
+      }
+      releaseLease();
+      throw err;
+    }
+    let released = false;
+    const lane = String(options?.lane || "legacy");
+    const meta = {
+      lane,
+      browserId: this.#instanceId || "legacy",
+      contextId: "legacy",
+      proxyKey: String(options?.proxyKey || "direct"),
+      recycled: false,
+      stealthApplied: false,
+      userAgent: ""
+    };
+    return {
+      page,
+      context,
+      ...meta,
+      meta,
+      release: async (outcome = {}) => {
+        if (released) return;
+        released = true;
+        try {
+          await this.#closePageSafe(page, context, { counted: pageCounted, closeTimeoutMs: outcome?.closeTimeoutMs ?? 5000 });
+        } finally {
+          releaseLease();
+        }
+      }
+    };
+  }
+
   static async withPage(task, logger = console, options = {}) {
     const Hades = Resolve_Hades(Morpheus_Context, logger);
     const deadlineAt = Number(options?.deadlineAt) > 0 ? Number(options.deadlineAt) : Number(options?.deadlineMs) > 0 ? Date.now() + Number(options.deadlineMs) : 0;
@@ -1804,6 +1967,10 @@ class Morpheus {
       if (deadlineTimer) clearTimeout(deadlineTimer);
     };
     const executePage = async (effSignal = signal) => {
+      const pool = !options?.legacy ? await this.#getBrowserPool(Hades, options) : null;
+      if (pool && typeof pool.withPage === "function") {
+        return await pool.withPage(task, Hades, { ...options, signal: effSignal, deadlineAt });
+      }
       const releaseLease = await this.#acquireBrowserLease(Hades, effSignal);
       let context = null;
       let page = null;
@@ -1987,9 +2154,11 @@ class Morpheus {
     const RenderFileName = this.#generateFileId(businessName);
     const htmlPath = path.join(targetDir, `${RenderFileName}.html`);
     let renderHtml = "";
+    let cspNonce = "";
     let Need_Disk = true;
     try {
       let tplSource = "";
+      let tplMtimeMs = 0;
       if (htmlContent) {
         tplSource = htmlContent;
       } else if (tplFile) {
@@ -2000,6 +2169,9 @@ class Morpheus {
           readErr.templateFile = tplFile;
           throw readErr;
         }
+        try {
+          tplMtimeMs = Number((await fsPromises.stat(tplFile))?.mtimeMs) || 0;
+        } catch {}
       } else if (tplName) {
         const tplResolved = await Resolve_Template_Path(tplName, Template_Ctx());
         if (!tplResolved.success) throw tplResolved.error;
@@ -2014,7 +2186,22 @@ class Morpheus {
         }
       }
       if (!pageBoundingRect) pageBoundingRect = { selector: "body" };
-      renderHtml = template.render(tplSource, DataMaps);
+      cspNonce = crypto.randomBytes(16).toString("hex");
+      if (typeof template?.compile === "function") {
+        const tplKey = tplFile ? `file:${tplFile}:${tplMtimeMs}` : tplName ? `tpl:${tplName}` : "html";
+        const tplSha1 = this.#hashText(tplSource);
+        const compileKey = `${tplKey}|${tplSha1}|${this.#nonceSentinel}`;
+        let compiled = this.#compileCacheGet(compileKey);
+        if (!compiled) {
+          const preparedTplSource = this.#tagStaticScriptsNonce(tplSource, this.#nonceSentinel);
+          compiled = template.compile(preparedTplSource);
+          this.#compileCacheSet(compileKey, compiled);
+        }
+        renderHtml = String(compiled(DataMaps)).replaceAll(this.#nonceSentinel, cspNonce);
+      } else {
+        const preparedTplSource = this.#tagStaticScriptsNonce(tplSource, cspNonce);
+        renderHtml = template.render(preparedTplSource, DataMaps);
+      }
       Need_Disk = this.#resolveBackend(options) === "shotium" || !isDisklessHtml(renderHtml);
       if (Need_Disk) {
         const wrote = await Ananke.writeText(htmlPath, renderHtml);
@@ -2068,158 +2255,172 @@ class Morpheus {
 
       fallbackStartedPerf = trace.enabled && trace.completedAt ? performance.now() : null;
       const deadlineAt = Number(options.__deadlineAt) > 0 ? Number(options.__deadlineAt) : 0;
-      const releaseLease = await this.#acquireBrowserLease(Hades, signal);
-      let context = null;
-      let page = null;
-      let pageCounted = false;
-      let signalCleanup = null;
-      try {
-        const browser = await this.#awaitStep(this.#getBrowser(Hades, { signal }), deadlineAt, signal);
-        if (!browser) throw new Error("浏览器实例尚未就绪");
-        if (typeof browser.createBrowserContext === "function") {
-          context = await this.#awaitStep(browser.createBrowserContext(), deadlineAt, signal);
-          page = await this.#awaitStep(context.newPage(), deadlineAt, signal);
-        } else {
-          page = await this.#awaitStep(browser.newPage(), deadlineAt, signal);
-        }
-        this.#activePages += 1;
-        pageCounted = true;
-        const attempt = (async () => {
-          let signalPromise = null;
-          if (MorpheusSignal) {
-            const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
-            let signalResolve;
-            signalPromise = new Promise((resolve) => {
-              signalResolve = resolve;
-            });
-            const Console_SignalListener = (msg) => {
-              const text = msg.text();
-              if (text && text.includes(signalName)) {
-                signalCleanup?.();
-                signalCleanup = null;
-                signalResolve(true);
-              }
-            };
-            page.on("console", Console_SignalListener);
-            signalCleanup = () => page.off("console", Console_SignalListener);
-          }
-
-          if (width) {
-            await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
-          }
-
-          const requestedNavOpts = navOpts && typeof navOpts === "object" ? navOpts : { waitUntil: "load", timeout: 30000 };
-          const requestedTimeout = Number(requestedNavOpts.timeout) > 0 ? Number(requestedNavOpts.timeout) : 30000;
-          const remainingBudget = deadlineAt > 0 ? Math.max(1, deadlineAt - Date.now()) : requestedTimeout;
-          const navigationOptions = {
-            waitUntil: "load",
-            ...requestedNavOpts,
-            timeout: Math.max(1, Math.min(requestedTimeout, remainingBudget))
-          };
-          if (Need_Disk) {
-            await page.goto(toFileUrl(htmlPath), navigationOptions);
-          } else {
-            await page.setContent(renderHtml, navigationOptions);
-          }
-
-          if (MorpheusSignal && signalPromise) {
-            const waitMs = Math.max(1, Math.min(60000, deadlineAt > 0 ? deadlineAt - Date.now() : 60000));
-            await new Promise((resolve) => {
-              let waitTimer = null;
-              const done = () => {
-                if (waitTimer) clearTimeout(waitTimer);
-                signalCleanup?.();
-                signalCleanup = null;
-                resolve(true);
-              };
-              signalPromise.then(done);
-              waitTimer = setTimeout(done, waitMs);
-            });
-          } else {
-            const waitBudget = deadlineAt > 0 ? Math.max(1, Math.min(3000, deadlineAt - Date.now())) : 3000;
-            await Promise.allSettled([
-              page
-                .waitForFunction(
-                  () => {
-                    const images = Array.from(document.images);
-                    if (images.length === 0) return true;
-                    return images.every((img) => img.complete && img.naturalHeight > 0);
-                  },
-                  { timeout: waitBudget }
-                )
-                .catch(() => false),
-              (() => {
-                let fontTimer = null;
-                return Promise.race([
-                  page.evaluate(() => document.fonts.ready),
-                  new Promise((_, reject) => {
-                    fontTimer = setTimeout(() => reject(new Error("font wait timeout")), waitBudget);
-                  })
-                ]).finally(() => {
-                  if (fontTimer) clearTimeout(fontTimer);
-                });
-              })().catch(() => {})
-            ]);
-          }
-
-          if (Transparent_Background) {
-            await page.evaluate(() => {
-              document.documentElement.style.background = "transparent";
-              document.body.style.background = "transparent";
-            });
-          }
-
-          const qualityOptions = {
-            ...(imgType === "webp" ? { quality: 90 } : {}),
-            ...(imgType === "jpeg" ? { quality: 80 } : {})
-          };
-          const screenshotConfig = {
-            type: imgType,
-            encoding: "binary",
-            fullPage: !pageBoundingRect,
-            omitBackground: Transparent_Background,
-            optimizeForSpeed: true,
-            ...qualityOptions
-          };
-          if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
-
-          let imgBuffer;
-          let selectorMissing = false;
-          if (pageBoundingRect && pageBoundingRect.selector) {
-            const element = await page.$(pageBoundingRect.selector);
-            const box = element ? await element.boundingBox() : null;
-            if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
-              imgBuffer = await page.screenshot({
-                type: imgType,
-                encoding: "binary",
-                omitBackground: Transparent_Background,
-                optimizeForSpeed: true,
-                ...qualityOptions,
-                clip: {
-                  x: Math.max(0, box.x - padding),
-                  y: Math.max(0, box.y - padding),
-                  width: box.width + padding * 2,
-                  height: box.height + padding * 2
+      const capturePage = async (page, effSignal) => {
+        let signalCleanup = null;
+        let docId = null;
+        try {
+          const attempt = (async () => {
+            let signalPromise = null;
+            if (MorpheusSignal) {
+              const signalName = typeof MorpheusSignal === "string" ? MorpheusSignal : "CowCoo:Morpheus-Ready";
+              let signalResolve;
+              signalPromise = new Promise((resolve) => {
+                signalResolve = resolve;
+              });
+              const Console_SignalListener = (msg) => {
+                const text = msg.text();
+                if (text && text.includes(signalName)) {
+                  signalCleanup?.();
+                  signalCleanup = null;
+                  signalResolve(true);
                 }
+              };
+              page.on("console", Console_SignalListener);
+              signalCleanup = () => page.off("console", Console_SignalListener);
+            }
+
+            if (width) {
+              await page.setViewport({ width: width, height: 1000, deviceScaleFactor: 1 });
+            }
+
+            const requestedNavOpts = navOpts && typeof navOpts === "object" ? navOpts : { waitUntil: "load", timeout: 30000 };
+            const requestedTimeout = Number(requestedNavOpts.timeout) > 0 ? Number(requestedNavOpts.timeout) : 30000;
+            const remainingBudget = deadlineAt > 0 ? Math.max(1, deadlineAt - Date.now()) : requestedTimeout;
+            const navigationOptions = {
+              waitUntil: "load",
+              ...requestedNavOpts,
+              timeout: Math.max(1, Math.min(requestedTimeout, remainingBudget))
+            };
+            const assetBaseUrl = await this.#ensureAssetServer();
+            const puppetHtml = this.#injectCspAndRewriteAssets(renderHtml, cspNonce, assetBaseUrl, this.#assetSecret);
+            if (assetBaseUrl) {
+              docId = crypto.randomBytes(12).toString("hex");
+              this.#pruneAssetDocs();
+              this.#assetDocs.set(docId, { html: puppetHtml, expiresAt: Date.now() + Asset_Doc_TTL_Ms });
+              const docUrl = `${assetBaseUrl}/mbt/${this.#assetSecret}/doc/${docId}.html`;
+              await page.goto(docUrl, navigationOptions);
+            } else if (Need_Disk) {
+              await page.goto(toFileUrl(htmlPath), navigationOptions);
+            } else {
+              await page.setContent(puppetHtml, navigationOptions);
+            }
+
+            if (typeof page.evaluate === "function") {
+              await page
+                .evaluate(() => {
+                  try {
+                    if (document.body) document.body.classList.add("mbt-cpu-render");
+                    if (document.head && !document.getElementById("__mbt_disable_anim")) {
+                      const style = document.createElement("style");
+                      style.id = "__mbt_disable_anim";
+                      style.textContent =
+                        "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important;}body.mbt-cpu-render,body.mbt-cpu-render *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}";
+                      document.head.appendChild(style);
+                    }
+                  } catch {}
+                })
+                .catch(() => {});
+            }
+
+            if (MorpheusSignal && signalPromise) {
+              const waitMs = Math.max(1, Math.min(60000, deadlineAt > 0 ? deadlineAt - Date.now() : 60000));
+              await new Promise((resolve) => {
+                let waitTimer = null;
+                const done = () => {
+                  if (waitTimer) clearTimeout(waitTimer);
+                  signalCleanup?.();
+                  signalCleanup = null;
+                  resolve(true);
+                };
+                signalPromise.then(done);
+                waitTimer = setTimeout(done, waitMs);
               });
             } else {
-              selectorMissing = true;
+              const waitBudget = deadlineAt > 0 ? Math.max(1, Math.min(3000, deadlineAt - Date.now())) : 3000;
+              await Promise.allSettled([
+                page
+                  .waitForFunction(
+                    () => {
+                      const images = Array.from(document.images);
+                      if (images.length === 0) return true;
+                      return images.every((img) => img.complete && img.naturalHeight > 0);
+                    },
+                    { timeout: waitBudget }
+                  )
+                  .catch(() => false),
+                (() => {
+                  let fontTimer = null;
+                  return Promise.race([
+                    page.evaluate(() => document.fonts.ready),
+                    new Promise((_, reject) => {
+                      fontTimer = setTimeout(() => reject(new Error("font wait timeout")), waitBudget);
+                    })
+                  ]).finally(() => {
+                    if (fontTimer) clearTimeout(fontTimer);
+                  });
+                })().catch(() => {})
+              ]);
             }
-          }
 
-          if (!imgBuffer) {
-            if (selectorMissing) throw new Error(`渲染区域不存在: ${pageBoundingRect.selector}`);
-            imgBuffer = await page.screenshot(screenshotConfig);
-          }
-          return imgBuffer;
-        })();
-        const imgBuffer = await this.#awaitStep(attempt, deadlineAt, signal);
-        this.#shotCount += 1;
-        if (this.#shotCount >= this.#threshold()) {
-          this.#shotCount = 0;
-          this.#recyclePending = true;
-          this.#pendingCloseReason = "threshold";
+            if (Transparent_Background) {
+              await page.evaluate(() => {
+                document.documentElement.style.background = "transparent";
+                document.body.style.background = "transparent";
+              });
+            }
+
+            const qualityOptions = {
+              ...(imgType === "webp" ? { quality: 90 } : {}),
+              ...(imgType === "jpeg" ? { quality: 80 } : {})
+            };
+            const screenshotConfig = {
+              type: imgType,
+              encoding: "binary",
+              fullPage: !pageBoundingRect,
+              omitBackground: Transparent_Background,
+              optimizeForSpeed: true,
+              ...qualityOptions
+            };
+            if (pageBoundingRect && !pageBoundingRect.selector) screenshotConfig.clip = pageBoundingRect;
+
+            let imgBuffer;
+            let selectorMissing = false;
+            if (pageBoundingRect && pageBoundingRect.selector) {
+              const element = await page.$(pageBoundingRect.selector);
+              const box = element ? await element.boundingBox() : null;
+              if (box && Number.isFinite(box.x) && Number.isFinite(box.y) && Number.isFinite(box.width) && Number.isFinite(box.height) && box.width > 0 && box.height > 0) {
+                imgBuffer = await page.screenshot({
+                  type: imgType,
+                  encoding: "binary",
+                  omitBackground: Transparent_Background,
+                  optimizeForSpeed: true,
+                  ...qualityOptions,
+                  clip: {
+                    x: Math.max(0, box.x - padding),
+                    y: Math.max(0, box.y - padding),
+                    width: box.width + padding * 2,
+                    height: box.height + padding * 2
+                  }
+                });
+              } else {
+                selectorMissing = true;
+              }
+            }
+
+            if (!imgBuffer) {
+              if (selectorMissing) throw new Error(`渲染区域不存在: ${pageBoundingRect.selector}`);
+              imgBuffer = await page.screenshot(screenshotConfig);
+            }
+            return imgBuffer;
+          })();
+          return await this.#awaitStep(attempt, deadlineAt, effSignal);
+        } finally {
+          if (docId) this.#assetDocs.delete(docId);
+          signalCleanup?.();
         }
+      };
+
+      const finishPuppeteerShot = (imgBuffer) => {
         if (trace.enabled) {
           const isFallback = fallbackStartedPerf !== null;
           trace.fallback = isFallback || trace.fallback;
@@ -2235,8 +2436,42 @@ class Morpheus {
           if (isFallback) Hades.D(`${this.#traceLabel(trace, Hades)} 渲染回退: [${trace.businessName}] (结果 成功, 回退 ${this.#formatMs(trace.fallbackMs)}, 全流程 ${this.#formatMs(trace.captureMs)})`);
         }
         return imgBuffer;
+      };
+
+      const pool = !options?.legacy ? await this.#getBrowserPool(Hades, { lane: "render-puppeteer" }) : null;
+      if (pool && typeof pool.withPage === "function") {
+        const imgBuffer = await pool.withPage(
+          (page, effSignal) => capturePage(page, effSignal),
+          Hades,
+          { lane: "render-puppeteer", disableGpu: true, injectDisableAnimation: true, deadlineAt, signal }
+        );
+        return finishPuppeteerShot(imgBuffer);
+      }
+
+      const releaseLease = await this.#acquireBrowserLease(Hades, signal);
+      let context = null;
+      let page = null;
+      let pageCounted = false;
+      try {
+        const browser = await this.#awaitStep(this.#getBrowser(Hades, { signal }), deadlineAt, signal);
+        if (!browser) throw new Error("浏览器实例尚未就绪");
+        if (typeof browser.createBrowserContext === "function") {
+          context = await this.#awaitStep(browser.createBrowserContext(), deadlineAt, signal);
+          page = await this.#awaitStep(context.newPage(), deadlineAt, signal);
+        } else {
+          page = await this.#awaitStep(browser.newPage(), deadlineAt, signal);
+        }
+        this.#activePages += 1;
+        pageCounted = true;
+        const imgBuffer = await capturePage(page, signal);
+        this.#shotCount += 1;
+        if (this.#shotCount >= this.#threshold()) {
+          this.#shotCount = 0;
+          this.#recyclePending = true;
+          this.#pendingCloseReason = "threshold";
+        }
+        return finishPuppeteerShot(imgBuffer);
       } finally {
-        signalCleanup?.();
         if (page || context) {
           const closeTimeoutMs = deadlineAt > 0 ? Math.max(50, Math.min(5000, deadlineAt - Date.now())) : 5000;
           await this.#closePageSafe(page, context, { counted: pageCounted, closeTimeoutMs });
@@ -2383,6 +2618,7 @@ class Morpheus {
   static async closeBrowser(reason = "manual", options = {}) {
     if (this.#closePromise) return this.#closePromise;
     if (reason === "idle" && (this.#activeBrowserLeases > 0 || this.#activePages > 0 || (options?.idleMs > 0 && this.idleAge < options.idleMs))) {
+      await this.#browserPool?.sweepIdle?.().catch(() => {});
       return Build_Settlement_Receipt({
         resource: "morpheus",
         instanceId: this.#instanceId,
@@ -2396,6 +2632,16 @@ class Morpheus {
     this.#closeReason = reason;
     const timeoutMs = Number.isFinite(Number(options?.timeoutMs)) ? Math.max(0, Number(options.timeoutMs)) : 15000;
     const op = (async () => {
+      let poolReceipt = null;
+      if (this.#browserPool) {
+        if (options?.lane && typeof this.#browserPool.closeLane === "function") {
+          poolReceipt = await this.#browserPool.closeLane(options.lane, reason, { timeoutMs }).catch(() => null);
+        } else {
+          const pool = this.#browserPool;
+          this.#browserPool = null;
+          poolReceipt = await pool.dispose?.({ timeoutMs }).catch(() => null);
+        }
+      }
       if (this.#browserInitPromise) {
         let timer = null;
         try {
@@ -2453,7 +2699,8 @@ class Morpheus {
       const instanceId = this.#instanceId;
       const gen = this.#browserGen;
       if (!target) {
-        this.#closeFailed = false;
+        await this.#closeAssetServer().catch(() => {});
+        this.#closeFailed = Boolean(poolReceipt && poolReceipt.stopped === false);
         this.#recyclePending = false;
         this.#pendingCloseReason = null;
         this.#clearStoredEndpoint();
@@ -2461,11 +2708,12 @@ class Morpheus {
           resource: "morpheus",
           instanceId,
           generation: gen,
-          stopped: true,
+          stopped: !this.#closeFailed,
           exited: "notApplicable",
-          closed: true,
+          closed: !this.#closeFailed,
           descendantsDone: "notApplicable",
-          registryCleared: true
+          registryCleared: true,
+          failed: poolReceipt?.failed || []
         });
       }
       if (!isOwned) {
@@ -2538,6 +2786,7 @@ class Morpheus {
         this.#recyclePending = false;
         this.#pendingCloseReason = null;
       }
+      await this.#closeAssetServer().catch(() => {});
       return Build_Settlement_Receipt({
         resource: "morpheus",
         instanceId,
@@ -2556,6 +2805,268 @@ class Morpheus {
     });
     this.#closePromise = op;
     return op;
+  }
+
+  static #isPathInsideRoot(candidatePath, rootPath) {
+    const rel = path.relative(rootPath, candidatePath);
+    return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+  }
+
+  static #allowedAssetRoots() {
+    const p = Get_MBT()?.Paths ?? {};
+    const yzRoot = p.YzPath ? path.resolve(String(p.YzPath)) : "";
+    const candidates = [
+      p.OpsPath ? path.join(String(p.OpsPath), "resources") : "",
+      this.RenderDir,
+      p.TempNiuPath,
+      yzRoot ? path.join(yzRoot, "resources") : "",
+      yzRoot ? path.join(yzRoot, "plugins", "miao-plugin", "resources") : "",
+      yzRoot ? path.join(yzRoot, "temp", "CowCoo") : "",
+      p.MountRepoPath,
+      p.MountRepoPath2,
+      p.MountRepoPath3,
+      p.MountRepoPath4,
+      p.MountRepoPath5,
+      p.MountRepoPath6
+    ];
+    const roots = [];
+    for (const dir of candidates) {
+      if (!dir) continue;
+      const resolved = path.resolve(String(dir));
+      let real = resolved;
+      try {
+        real = fs.realpathSync(resolved);
+      } catch {}
+      if (!roots.includes(real)) roots.push(real);
+    }
+    return roots;
+  }
+
+  static #resolveAllowedAssetPath(rawFileUrl) {
+    let parsedPath = "";
+    try {
+      const parsed = new URL(rawFileUrl);
+      parsedPath = typeof fileURLToPath === "function" ? fileURLToPath(parsed) : decodeURIComponent(parsed.pathname || "").replace(/^\/([A-Za-z]:)/, "$1");
+    } catch {
+      return null;
+    }
+    if (!parsedPath) return null;
+    const ext = path.extname(parsedPath).toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(Asset_Mime_Map, ext)) return null;
+    let realPath = "";
+    let stat = null;
+    try {
+      realPath = fs.realpathSync(parsedPath);
+      stat = fs.statSync(realPath);
+    } catch {
+      return null;
+    }
+    if (!stat?.isFile()) return null;
+    const roots = this.#allowedAssetRoots();
+    for (const root of roots) {
+      if (this.#isPathInsideRoot(realPath, root)) return realPath;
+    }
+    return null;
+  }
+
+  static #checkAssetSecret(candidate) {
+    const raw = String(candidate ?? "");
+    if (!raw || raw.length !== this.#assetSecret.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(raw, "utf8"), Buffer.from(this.#assetSecret, "utf8"));
+    } catch {
+      return false;
+    }
+  }
+
+  static #pruneAssetDocs() {
+    const now = Date.now();
+    for (const [key, entry] of this.#assetDocs) {
+      if (!entry || entry.expiresAt <= now) this.#assetDocs.delete(key);
+    }
+  }
+
+  static #tagStaticScriptsNonce(tplSource, nonce) {
+    return String(tplSource ?? "").replace(/<script\b(?![^>]*\bnonce\s*=)([^>]*)>/gi, `<script nonce="${nonce}"$1>`);
+  }
+
+  static #injectCspAndRewriteAssets(html, cspNonce, baseUrl, secret) {
+    const originPolicy = baseUrl ? `${baseUrl} data:` : "file: data:";
+    const cspMeta = `<meta http-equiv="Content-Security-Policy" content="default-src 'self' ${originPolicy}; script-src 'nonce-${cspNonce}'; style-src 'self' 'unsafe-inline' ${originPolicy}; img-src 'self' ${originPolicy} file:; font-src 'self' ${originPolicy} file:; object-src 'none'; base-uri 'none'; connect-src 'none';">`;
+    let out = String(html ?? "");
+    if (/<head\b[^>]*>/i.test(out)) {
+      out = out.replace(/<head\b[^>]*>/i, (match) => `${match}\n${cspMeta}`);
+    } else {
+      out = `${cspMeta}\n${out}`;
+    }
+    if (!baseUrl) return out;
+    return out.replace(/file:\/\/\/[^\s"'<>()]+/gi, (matched) => {
+      const realPath = this.#resolveAllowedAssetPath(matched);
+      if (!realPath) return matched;
+      const encoded = Buffer.from(realPath, "utf8").toString("base64url");
+      return `${baseUrl}/mbt/${secret}/asset?p=${encoded}`;
+    });
+  }
+
+  static async #ensureAssetServer() {
+    const httpApi = typeof http !== "undefined" ? http : null;
+    if (typeof httpApi?.createServer !== "function") return "";
+    if (this.#assetServer && this.#assetPort > 0) return `http://127.0.0.1:${this.#assetPort}`;
+    if (this.#assetServerPromise) return await this.#assetServerPromise;
+    const globalHolder = typeof global !== "undefined" ? global : globalThis;
+    const op = (async () => {
+      const stale = globalHolder[Morpheus_Asset_Server_Symbol];
+      if (stale && stale !== this.#assetServer) {
+        try {
+          stale.closeAllConnections?.();
+          await new Promise((resolve) => {
+            const timer = setTimeout(() => resolve(), 500);
+            stale.close(() => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+        } catch {}
+        if (globalHolder[Morpheus_Asset_Server_Symbol] === stale) delete globalHolder[Morpheus_Asset_Server_Symbol];
+      }
+      const server = httpApi.createServer((req, res) => {
+        if (req.method !== "GET") {
+          res.writeHead(405);
+          res.end();
+          return;
+        }
+        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        const parts = url.pathname.split("/").filter(Boolean);
+        if (parts.length < 3 || parts[0] !== "mbt" || !this.#checkAssetSecret(parts[1])) {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
+        if (parts[2] === "doc" && parts.length === 4 && parts[3].endsWith(".html")) {
+          const id = parts[3].slice(0, -5);
+          this.#pruneAssetDocs();
+          const entry = this.#assetDocs.get(id);
+          if (!entry) {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          const body = Buffer.from(entry.html, "utf8");
+          res.writeHead(200, {
+            "Content-Type": "text/html; charset=utf-8",
+            "Content-Length": body.length,
+            "Cache-Control": "no-store"
+          });
+          res.end(body);
+          return;
+        }
+        if (parts[2] === "asset" && parts.length === 3) {
+          const rawParam = url.searchParams.get("p") ?? "";
+          let decoded = "";
+          try {
+            decoded = Buffer.from(rawParam, "base64url").toString("utf8");
+          } catch {
+            res.writeHead(400);
+            res.end();
+            return;
+          }
+          const ext = path.extname(decoded).toLowerCase();
+          if (!decoded || !Object.prototype.hasOwnProperty.call(Asset_Mime_Map, ext)) {
+            res.writeHead(403);
+            res.end();
+            return;
+          }
+          let realPath = "";
+          let stat = null;
+          try {
+            realPath = fs.realpathSync(decoded);
+            stat = fs.statSync(realPath);
+          } catch {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          if (!stat?.isFile()) {
+            res.writeHead(404);
+            res.end();
+            return;
+          }
+          const allowed = this.#allowedAssetRoots().some((root) => this.#isPathInsideRoot(realPath, root));
+          if (!allowed) {
+            res.writeHead(403);
+            res.end();
+            return;
+          }
+          res.writeHead(200, {
+            "Content-Type": Asset_Mime_Map[ext],
+            "Content-Length": stat.size,
+            "Cache-Control": "no-store"
+          });
+          const stream = fs.createReadStream(realPath);
+          stream.on("error", () => {
+            try {
+              res.destroy();
+            } catch {}
+          });
+          stream.pipe(res);
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+      server.on("connection", (socket) => {
+        this.#assetSockets.add(socket);
+        socket.once("close", () => this.#assetSockets.delete(socket));
+      });
+      await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", () => {
+          server.removeListener("error", reject);
+          resolve();
+        });
+      });
+      const addr = server.address();
+      this.#assetServer = server;
+      this.#assetPort = typeof addr === "object" && addr ? addr.port : 0;
+      globalHolder[Morpheus_Asset_Server_Symbol] = server;
+      return `http://127.0.0.1:${this.#assetPort}`;
+    })().finally(() => {
+      if (this.#assetServerPromise === op) this.#assetServerPromise = null;
+    });
+    this.#assetServerPromise = op;
+    return await op;
+  }
+
+  static async #closeAssetServer(timeoutMs = 1000) {
+    const server = this.#assetServer;
+    this.#assetServer = null;
+    this.#assetPort = 0;
+    this.#assetDocs.clear();
+    if (!server) return;
+    const globalHolder = typeof global !== "undefined" ? global : globalThis;
+    if (globalHolder[Morpheus_Asset_Server_Symbol] === server) delete globalHolder[Morpheus_Asset_Server_Symbol];
+    try {
+      server.closeAllConnections?.();
+    } catch {}
+    for (const socket of this.#assetSockets) {
+      try {
+        socket.destroy();
+      } catch {}
+    }
+    this.#assetSockets.clear();
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(), timeoutMs);
+      timer.unref?.();
+      try {
+        server.close(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      } catch {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
   }
 }
 

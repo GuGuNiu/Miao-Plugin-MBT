@@ -307,7 +307,16 @@ export async function Solve_Eigisu_Tessera(ticket = {}, ctx = {}) {
         return { ok: false, code: "failed", reason: "proof_timeout", engine: "proof", durationMs: Date.now() - startedAt };
       },
       Hades || undefined,
-      { priority: ticket.priority || "P3", kind: ticket.kindName || "argus_proof", deadlineMs: Math.max(5000, Number(deadlineMs) || 45000), signal, proxy: ticket.proxy }
+      {
+        lane: "argus-utility",
+        isolation: !ticket.proxy || ticket.proxy.direct === true ? "warm-page" : "context",
+        netGuard: ticket.netGuard !== false,
+        priority: ticket.priority || "P3",
+        kind: ticket.kindName || "argus_proof",
+        deadlineMs: Math.max(5000, Number(deadlineMs) || 45000),
+        signal,
+        proxy: ticket.proxy
+      }
     );
   } catch (err) {
     if (err?.name === "AbortError" || signal?.aborted) {

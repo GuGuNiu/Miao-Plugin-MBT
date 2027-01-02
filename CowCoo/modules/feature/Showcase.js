@@ -236,11 +236,29 @@ const Resolve_Repo_Updated = async (repoPath, sha) => {
   return formatted;
 };
 
+const Safe_Body_Tag_Set = new Set(["span", "br", "code", "strong", "p", "ul", "li", "h3"]);
+
+const Sanitize_Rich_Html = (rawHtml = "") => {
+  const text = String(rawHtml ?? "");
+  if (!text) return "";
+  return text
+    .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, "")
+    .replace(/<(\/?)([a-zA-Z0-9-]+)(?:\s+[^>]*)?>/g, (_, slash, tagRaw) => {
+      const tag = tagRaw.toLowerCase();
+      if (!Safe_Body_Tag_Set.has(tag)) return "";
+      if (tag === "br" && !slash) return "<br>";
+      return `<${slash ? "/" : ""}${tag}>`;
+    });
+};
+
 const Format_Commit_Body = (body) => {
-  let html = body
+  let html = String(body ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
     .replace(/`([^`]+)`/g, "<code>$1</code>");
   let inList = false;
@@ -265,7 +283,7 @@ const Format_Commit_Body = (body) => {
     })
     .join("");
   if (inList) html += "</ul>";
-  return html;
+  return Sanitize_Rich_Html(html);
 };
 
 const Format_Token_Count = (value) => {
@@ -1890,8 +1908,20 @@ export function Showcase(ctx = {}) {
       }
     }
 
-    const newShots = isAnyChanged && MiaoPluginMBT?.InstallMode?.() !== 2 ? await Pick_Shots(reportResults, preIndex, Hades) : [];
-    const viewProps = { duration, results: reportResults, allSuccess, HasAnyChanges: isAnyChanged, reportTime, summaryText };
+    const safeResults = Array.isArray(reportResults)
+      ? reportResults.map((repo) => ({
+          ...repo,
+          log: Array.isArray(repo?.log)
+            ? repo.log.map((commit) => ({
+                ...commit,
+                descriptionBodyHtml: commit?.descriptionBodyHtml ? Sanitize_Rich_Html(commit.descriptionBodyHtml) : ""
+              }))
+            : repo?.log
+        }))
+      : reportResults;
+
+    const newShots = isAnyChanged && MiaoPluginMBT?.InstallMode?.() !== 2 ? await Pick_Shots(safeResults, preIndex, Hades) : [];
+    const viewProps = { duration, results: safeResults, allSuccess, HasAnyChanges: isAnyChanged, reportTime, summaryText };
 
     let imgBuffer = null;
     const notifyStatus = isScheduled && viewProps.HasAnyChanges;
