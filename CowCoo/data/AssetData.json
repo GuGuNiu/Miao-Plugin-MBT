@@ -23133,5 +23133,197 @@
       "url": "https://www.pixiv.net/artworks/152028398",
       "pixivPid": "152028398"
     }
+  },
+  {
+    "gid": "5201038822",
+    "path": "gs-character/安娜丝塔夏/安娜丝塔夏Gu4.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "安娜丝塔夏",
+    "attributes": {
+      "filename": "安娜丝塔夏Gu4.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "ba479d279646f277208996d84a9d0306",
+      "phash": "d9759223859532aa",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:47:45.797Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/154047142",
+      "pixivPid": "154047142"
+    }
+  },
+  {
+    "gid": "8860952185",
+    "path": "gs-character/安娜丝塔夏/安娜丝塔夏Gu5.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "安娜丝塔夏",
+    "attributes": {
+      "filename": "安娜丝塔夏Gu5.webp",
+      "rated": "r18",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "7a0eb641d5f9f594a0b61f118699e288",
+      "phash": "ca74556d45abb6b2",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:48:01.784Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/154061002",
+      "pixivPid": "154061002"
+    }
+  },
+  {
+    "gid": "1795151719",
+    "path": "gs-character/达妮卡/达妮卡Gu1.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "达妮卡",
+    "attributes": {
+      "filename": "达妮卡Gu1.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "2f2fdc3d6121749468163c44c2087ece",
+      "phash": "fa82b2b20ea60322",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:48:24.316Z",
+    "source": {
+      "platform": "x",
+      "url": "https://x.com/EN6cUMxx0rE6FFz/status/2113968017172562153/photo/1",
+      "xAccountId": "@EN6cUMxx0rE6FFz"
+    }
+  },
+  {
+    "gid": "2472166961",
+    "path": "gs-character/达妮卡/达妮卡Gu2.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "达妮卡",
+    "attributes": {
+      "filename": "达妮卡Gu2.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "14d41f14a8382cef91024c7a3a3e17d6",
+      "phash": "fbd151ba0a4d0d85",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:48:47.712Z",
+    "source": {
+      "platform": "x",
+      "url": "https://x.com/mayuma_0715/status/2133882497058656716/photo/1",
+      "xAccountId": "@mayuma_0715"
+    }
+  },
+  {
+    "gid": "8552306393",
+    "path": "gs-character/达妮卡/达妮卡Gu3.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "达妮卡",
+    "attributes": {
+      "filename": "达妮卡Gu3.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "b6730713533c04d63aa5565f6ecf5204",
+      "phash": "f29255d41a1c0ea3",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:49:01.505Z",
+    "source": {
+      "platform": "x",
+      "url": "https://x.com/angeofpearls/status/2099168531640144091/photo/1",
+      "xAccountId": "@angeofpearls"
+    }
+  },
+  {
+    "gid": "4962902885",
+    "path": "gs-character/达妮卡/达妮卡Gu4.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "达妮卡",
+    "attributes": {
+      "filename": "达妮卡Gu4.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "5fb624b2ad9441493dd49f851e4c9ec0",
+      "phash": "d9c50ad88da40911",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:49:14.544Z",
+    "source": {
+      "platform": "x",
+      "url": "https://x.com/silverharuto/status/2136361670255779903/photo/1",
+      "xAccountId": "@silverharuto"
+    }
+  },
+  {
+    "gid": "4658071923",
+    "path": "gs-character/薇斯纳/薇斯纳Gu3.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "薇斯纳",
+    "attributes": {
+      "filename": "薇斯纳Gu3.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "70a49ef5551c3f016e7f63b91f0744f1",
+      "phash": "da4d6555b806238a",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:49:28.645Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/153626365",
+      "pixivPid": "153626365"
+    }
+  },
+  {
+    "gid": "8355936601",
+    "path": "gs-character/沃雅妮莎/沃雅妮莎Gu5.webp",
+    "storagebox": "Miao-Plugin-MBT",
+    "storagebox_type": "gs-character",
+    "characterName": "沃雅妮莎",
+    "attributes": {
+      "filename": "沃雅妮莎Gu5.webp",
+      "rated": "none",
+      "PicType": "tp",
+      "isBan": false,
+      "md5": "fb6a28215c95af0df67b65a714843f1a",
+      "phash": "caf535153525e525",
+      "other": [],
+      "secTags": [],
+      "generation": 9
+    },
+    "timestamp": "2027-01-02T07:49:36.997Z",
+    "source": {
+      "platform": "pixiv",
+      "url": "https://www.pixiv.net/artworks/152920397",
+      "pixivPid": "152920397"
+    }
   }
 ]
