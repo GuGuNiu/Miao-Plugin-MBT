@@ -17,8 +17,8 @@ import { Resolve_Hades } from "../infra/Hades.js";
 
 const Tick_Interval_Default_Ms = 60000;
 const Interval_Active_Ms = 3 * 60 * 1000;
-const Interval_Standard_Ms = 15 * 60 * 1000;
-const Interval_Cold_Ms = 20 * 60 * 1000;
+const Interval_Standard_Ms = 30 * 60 * 1000;
+const Interval_Cold_Ms = 40 * 60 * 1000;
 const Max_Backoff_Ms = 60 * 60 * 1000;
 const Active_Window_Ms = 24 * 60 * 60 * 1000;
 const Cold_Window_Ms = 7 * 24 * 60 * 60 * 1000;

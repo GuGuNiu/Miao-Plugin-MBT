@@ -59,7 +59,7 @@ export function NoticeRouter(ctx = {}) {
 
   let state = {
     autoCheck: true,
-    cron: "0 */15 * * * *",
+    cron: "0 */30 * * * *",
     masterNotify: true,
     eventSwitches: { ...Event_Switch_Defaults },
     repos: {}
